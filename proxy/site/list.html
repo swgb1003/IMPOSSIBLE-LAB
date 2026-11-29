@@ -4,7 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>発明品一覧 | IMPOSSIBLE LIBRARY</title>
-<meta name="description" content="IMPOSSIBLE LAB で生まれた発明品の一覧。研究や製品化に使えるものを探して、採用できる">
+<meta name="description" content="Meta Quest の VR アプリ IMPOSSIBLE LAB で作り、仮想の実験場で試した発明の一覧。研究や製品化に使えるものを探して採用できる">
+<link rel="canonical" href="{{url}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="IMPOSSIBLE LIBRARY">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="発明品一覧 | IMPOSSIBLE LIBRARY">
+<meta property="og:description" content="Meta Quest の VR アプリで作って試した発明の一覧。研究や製品化に使えるものを探して採用できる">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="{{origin}}/site/sample/images/p-7a2e6c0086-0.jpg">
+<meta property="og:image:alt" content="IMPOSSIBLE LAB の発明台に置いた試作品">
+<meta name="twitter:card" content="summary_large_image">
 <script>document.documentElement.classList.add("js")</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
@@ -12,7 +22,7 @@
 <link rel="stylesheet" href="/site/site.css">
 <script type="importmap">
 { "imports": {
-  "three": "/vendor/three/build/three.module.js",
+  "three": "/vendor/three/build/three.module.min.js",
   "three/addons/": "/vendor/three/examples/jsm/"
 } }
 </script>
@@ -37,14 +47,15 @@
     <div class="t w6 h2 name">
       <h1 id="list-h">発明品一覧</h1>
       <div class="intro">
-        <p class="lead">IMPOSSIBLE LAB で生まれた発明品です。研究や製品化に使えるものを探して、採用できます。</p>
-        <p class="meta" data-slot="count"></p>
+        <p class="meta" data-slot="count">読み込んでいます</p>
+        <p class="list-note">IMPOSSIBLE LAB で作り、仮想の実験場で試した発明です。数値は重さと電力を入れて簡易に計算した値で、実物では確かめていません。<b>Rev.</b>&nbsp;は版の番号です。</p>
+        <button class="filter-btn" type="button" data-slot="filter-btn" aria-haspopup="dialog"><b data-slot="filter-text">並べ方と絞り込み</b><span data-slot="filter-count"></span></button>
       </div>
     </div>
 
-    <div class="t w6 h2 alt controls">
+    <div class="t w6 h2 alt controls" data-slot="controls">
       <div class="ctl" role="group" aria-labelledby="sort-l">
-        <p id="sort-l" class="ctl-l">並べる順</p>
+        <p id="sort-l" class="ctl-l">並べ方</p>
         <div class="seg" data-slot="sort"></div>
       </div>
       <div class="ctl" role="group" aria-labelledby="tag-l">
@@ -59,7 +70,12 @@
   </section>
 
   <section class="shelf" aria-label="発明">
-    <ol class="rows" data-slot="rows"></ol>
+    <p class="list-note sample-banner" data-slot="sample-banner" hidden></p>
+    <ol class="rows" data-slot="rows" aria-busy="true">
+      <li class="t row skel" aria-hidden="true"><div class="thumb"></div><div class="body"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></div><div class="result"><span class="skel-line"></span><span class="skel-line big"></span><span class="skel-line"></span></div></li>
+      <li class="t row skel" aria-hidden="true"><div class="thumb"></div><div class="body"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></div><div class="result"><span class="skel-line"></span><span class="skel-line big"></span><span class="skel-line"></span></div></li>
+      <li class="t row skel" aria-hidden="true"><div class="thumb"></div><div class="body"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></div><div class="result"><span class="skel-line"></span><span class="skel-line big"></span><span class="skel-line"></span></div></li>
+    </ol>
     <div class="t empty" data-slot="empty" hidden>
       <h2>この条件の発明はまだありません</h2>
       <p>機能か状態の絞り込みを外すと、ほかの発明が出ます。</p>
@@ -71,7 +87,7 @@
       <p class="big" lang="en">IMPOSSIBLE LIBRARY</p>
       <div class="end-row">
         <div class="end-text">
-          <p>IMPOSSIBLE LAB で試して直した発明を、研究と製品化につなぐライブラリーです。この&nbsp;PC の中だけで動いています。</p>
+          <p>IMPOSSIBLE LAB で試して直した発明を、研究と製品化につなぐライブラリーです。</p>
           <p data-slot="sample-note"></p>
         </div>
         <nav aria-label="サイトの終わりのリンク">

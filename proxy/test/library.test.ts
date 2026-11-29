@@ -43,7 +43,7 @@ function publication(over: { id?: string; name?: string; displayName?: string; a
         { id: "shield", type: "canopy", label: "キャノピー", role: "雨を受ける", shape: "cylinder", material: "fabric", sizeM: [1.6, 0.02, 1.6], massKg: null },
       ],
       experiments: [{
-        revision: 1, title: "横風の雨", mode: "dream", conditions: [{ label: "雨量", value: "30 mm/h" }],
+        revision: 1, title: "横風の雨", mode: "reality", conditions: [{ label: "雨量", value: "30 mm/h" }],
         metrics: [{ key: "coverageRatio", label: "防護率", value: 0.409, unit: "%", display: "40.9%", lowerIsBetter: false, primary: true }],
         passed: false, criteria: "防護率 70% 以上", seed: 2026, notes: [], at: "2026-11-25T19:00:00",
       }],
@@ -67,6 +67,8 @@ function freshStore() {
 }
 
 const pub = (over?: Parameters<typeof publication>[0]) => Publication.parse(publication(over));
+/** 採用の理由（30 字以上）。 */
+const ADOPT_REASON = "雨粒の当たり方の研究に使えると考えました。横風の条件で試作を比べたいです。";
 
 function code(fn: () => unknown): string {
   try { fn(); } catch (e) { if (e instanceof HttpError) return `${e.status} ${e.code}`; throw e; }
@@ -107,7 +109,7 @@ test("publish: creates once per device and invention, republish updates and keep
   const { store } = freshStore();
   const a = store.publish(KEY_A, pub(), tinyGlb());
   assert.deepEqual(a, { id: "p-0001", created: true });
-  store.wantSite(a.id, "browser-aaaaaaaa");
+  store.wantSite(a.id, { kind: "creator", hash: creatorHashOf(KEY_B) });
   const again = store.publish(KEY_A, pub({ name: "雨よけ 改" }), tinyGlb());
   assert.deepEqual(again, { id: "p-0001", created: false });
   assert.equal(store.get(a.id).invention.name, "雨よけ 改");
@@ -146,18 +148,72 @@ test("takedown by the operator cannot be undone by republishing", () => {
 });
 
 // ---------------- ほしい・試した ----------------
-test("wants: site once per browser, VR only after trying and once per device", () => {
+test("wants: site once per signed-in person, VR only after trying and once per device", () => {
   const { store } = freshStore();
   const { id } = store.publish(KEY_A, pub(), tinyGlb());
-  assert.equal(store.wantSite(id, "browser-aaaaaaaa").added, true);
-  assert.equal(store.wantSite(id, "browser-aaaaaaaa").added, false);
+  const dev = store.createAccount({ name: "山田", affiliation: "大学", field: "", intro: "" });
+  const devWho = { kind: "account", id: dev.id } as const;
+  assert.equal(store.wantSite(id, devWho).added, true);
+  assert.equal(store.wantSite(id, devWho).added, false, "同じ人は1回");
   assert.equal(code(() => store.wantVr(id, KEY_B)), "409 not_tried");
   store.tried(id, KEY_B);
   store.tried(id, KEY_B);
   assert.equal(store.wantVr(id, KEY_B).wants, 2, "ほしいは VR とサイトを合わせた人数");
   assert.equal(store.wantVr(id, KEY_B).added, false);
-  assert.equal(store.get(id).wants, 2);
+  const page = store.get(id);
+  assert.deepEqual([page.wants, page.wantsVr, page.wantsSite], [2, 1, 1], "VR で試した人とサイトの人を分けて返す");
   assert.equal(store.mine(KEY_A)[0].tried, 1, "試した数は発案者にだけ返す");
+  assert.deepEqual(store.mine(KEY_A)[0].wants, { vr: 1, site: 1, total: 2 });
+});
+
+test("wants: the creator's own presses do not count, operators cannot press, old browser counts are not counted", () => {
+  const { store } = freshStore();
+  const { id } = store.publish(KEY_A, pub(), tinyGlb());
+  const owner = { kind: "creator", hash: creatorHashOf(KEY_A) } as const;
+  // VR：試してから自分の発明にほしいを押しても数えない
+  store.tried(id, KEY_A);
+  assert.deepEqual([store.wantVr(id, KEY_A).added, store.wantVr(id, KEY_A).own], [false, true]);
+  // サイト：発案者としてログインして、自分の発明に押しても数えない
+  assert.deepEqual([store.wantSite(id, owner).added, store.wantSite(id, owner).own], [false, true]);
+  assert.equal(store.get(id).wants, 0);
+  assert.equal(code(() => store.wantSite(id, { kind: "operator", id: "o-1" })), "403 forbidden");
+  // ほかの発案者は押せる
+  assert.equal(store.wantSite(id, { kind: "creator", hash: creatorHashOf(KEY_B) }).wants, 1);
+  // 前の版のブラウザごとの記録は、だれか確かめられないので数えない
+  (store as unknown as { db: { pubs: { wantsSite: string[] }[] } }).db.pubs[0].wantsSite.push("legacy-hash");
+  assert.equal(store.get(id).wants, 1);
+  // 詳しい内容に、自分が押したかと自分の発明かを返す
+  assert.deepEqual([store.detail(id, owner).own, store.detail(id, owner).wanted], [true, false]);
+  assert.equal(store.detail(id, { kind: "creator", hash: creatorHashOf(KEY_B) }).wanted, true);
+});
+
+test("wants: the site shows one number, and the list sorts by that total (a VR press counts the same as a site press)", () => {
+  const { store } = freshStore();
+  const older = store.publish(KEY_A, pub({ id: "old" }), tinyGlb()).id;
+  const newer = store.publish(KEY_A, pub({ id: "new" }), tinyGlb()).id;
+  // 古い発明は VR で1人、新しい発明はサイトで1人：同じ数なので新しい順
+  store.tried(older, KEY_B);
+  store.wantVr(older, KEY_B);
+  const dev = store.createAccount({ name: "山田", affiliation: "", field: "", intro: "" });
+  store.wantSite(newer, { kind: "account", id: dev.id });
+  assert.deepEqual(store.list({ sort: "wants" }).items.map((x) => [x.id, x.wants]), [[newer, 1], [older, 1]]);
+  // 古い発明にサイトでも1人増えると、合計 2 人で先になる
+  const dev2 = store.createAccount({ name: "佐藤", affiliation: "", field: "", intro: "" });
+  store.wantSite(older, { kind: "account", id: dev2.id });
+  assert.deepEqual(store.list({ sort: "wants" }).items.map((x) => [x.id, x.wants]), [[older, 2], [newer, 1]]);
+  assert.equal(store.get(older).wants, 2, "1件のページも合計");
+});
+
+test("wants: a creator who presses in VR and on the site counts as one person", () => {
+  const { store } = freshStore();
+  const { id } = store.publish(KEY_A, pub(), tinyGlb());
+  const b = { kind: "creator", hash: creatorHashOf(KEY_B) } as const;
+  store.tried(id, KEY_B);
+  store.wantVr(id, KEY_B);
+  assert.equal(store.detail(id, b).wanted, true, "VR で押した人には、サイトでも押した印を出す");
+  store.wantSite(id, b);
+  assert.equal(store.get(id).wants, 1, "VR とサイトの両方で押しても1人");
+  assert.equal(store.list({ sort: "wants" }).items[0].wants, 1);
 });
 
 // ---------------- 一覧の並びと絞り込み ----------------
@@ -166,8 +222,10 @@ test("list: sorts by wants, new, name and creator adoptions, and filters by tag 
   const r1 = store.publish(KEY_A, pub({ id: "a", name: "うちわ", tag: "comfort" }), tinyGlb()).id;
   const r2 = store.publish(KEY_A, pub({ id: "b", name: "あまがさ", tag: "protection" }), tinyGlb()).id;
   const r3 = store.publish(KEY_B, pub({ id: "c", name: "かばん", tag: "carrier" }), tinyGlb()).id;
-  store.wantSite(r2, "browser-11111111"); store.wantSite(r2, "browser-22222222"); store.wantSite(r3, "browser-11111111");
   const u = store.createAccount({ name: "山田", affiliation: "大学", field: "材料", intro: "" });
+  const u2 = store.createAccount({ name: "佐藤", affiliation: "", field: "", intro: "" });
+  const w1 = { kind: "account", id: u.id } as const, w2 = { kind: "account", id: u2.id } as const;
+  store.wantSite(r2, w1); store.wantSite(r2, w2); store.wantSite(r3, w1);
   store.adopt(r3, u.id, "研究テーマに近い");
   const ids = (sort: string) => store.list({ sort }).items.map((x) => x.id);
   assert.deepEqual(ids("wants"), [r2, r3, r1]);
@@ -218,6 +276,52 @@ test("adopt: needs a registered account and a reason; creates a private thread f
   assert.equal(mine.adoptions[0].adopter.affiliation, "大学");
   assert.equal(store.thread(a.threadId, creator).adopter.intro, "雨の研究");
   assert.deepEqual(store.accountActivity(res.id).adopted.map((x) => x.id), [id]);
+});
+
+test("considering can be undone; an adoption keeps its purpose for the creator", () => {
+  const { store } = freshStore();
+  const { id } = store.publish(KEY_A, pub(), tinyGlb());
+  const dev = store.createAccount({ name: "佐藤", affiliation: "メーカー", field: "", intro: "" });
+  store.consider(id, dev.id);
+  assert.equal(store.get(id).considering, 1);
+  assert.deepEqual(store.unconsider(id, dev.id), { status: "open", considering: false });
+  assert.equal(store.get(id).considering, 0);
+  assert.equal(store.detail(id, { kind: "account", id: dev.id }).mine?.considering, false);
+  const a = store.adopt(id, dev.id, ADOPT_REASON, "product");
+  assert.equal(store.mine(KEY_A)[0].adoptions[0].purpose, "product");
+  assert.equal(store.thread(a.threadId, { kind: "creator", hash: creatorHashOf(KEY_A) }).purpose, "product");
+});
+
+test("threads: whose turn it is, when the other side opened (site or Quest), and a contract question for the operator", () => {
+  const { store } = freshStore();
+  const { id } = store.publish(KEY_A, pub(), tinyGlb());
+  const dev = store.createAccount({ name: "山田", affiliation: "大学", field: "", intro: "" });
+  const adopter = { kind: "account", id: dev.id } as const;
+  const creator = { kind: "creator", hash: creatorHashOf(KEY_A) } as const;
+  const { threadId } = store.adopt(id, dev.id, ADOPT_REASON, "research");
+  // 言葉がまだ無いときは、採用の理由への発案者の返事を待つ
+  assert.equal(store.threads(creator)[0].turn, "you");
+  assert.equal(store.threads(adopter)[0].turn, "partner");
+  assert.deepEqual(store.threads(adopter)[0].partnerOpens, [], "発案者はまだ開いていない");
+  // 発案者が Quest で開く → 採用した人に、開いた時刻と Quest が見える
+  store.thread(threadId, creator, "quest");
+  store.thread(threadId, creator, "quest");
+  const opens = store.thread(threadId, adopter).partnerOpens;
+  assert.equal(opens.length, 1, "読み直しても増えない");
+  assert.equal(opens[0].via, "quest");
+  store.postMessage(threadId, creator, "ありがとうございます", "quest");
+  assert.equal(store.threads(adopter)[0].turn, "you", "相手が書いたら、あなたの返事待ち");
+  assert.equal(store.threads(creator)[0].turn, "partner");
+  // 採用した人が新しい言葉を開くと、発案者に開いた記録が見える（サイトで）
+  store.thread(threadId, adopter);
+  assert.equal(store.thread(threadId, creator).partnerOpens.at(-1)?.via, "site");
+  // 契約の相談：運営だけが読む。送った人には最後に送った時刻を返す
+  store.consult(threadId, adopter, "製品化の条件を相談したい");
+  assert.equal(store.consults()[0].fromName, "山田");
+  assert.equal(store.consults()[0].pubName, "ハンズフリー雨よけ装置");
+  assert.ok(store.thread(threadId, adopter).consultedAt);
+  assert.equal(store.thread(threadId, creator).consultedAt, null, "相手には見せない");
+  assert.equal(code(() => store.consult(threadId, { kind: "creator", hash: creatorHashOf(KEY_B) }, "割り込み")), "404 not_found");
 });
 
 /** 詳しい内容つきの発明（だれでも見られる形には無い欄を読む）。 */
@@ -334,24 +438,34 @@ test("http: publish → list → page → model → want → register → adopt 
     assert.equal(checkGlb(Buffer.from(await model.arrayBuffer())), null);
 
     r = await post(base, `/library/${id}/want`, { voter: "browser-aaaaaaaa" });
-    assert.equal(((await r.json()) as { wants: unknown }).wants, 1);
+    assert.equal(r.status, 401, "サイトのほしいは、ログインした人だけ");
+    r = await post(base, `/api/library/${id}/want`, {});
+    assert.equal(r.status, 401);
     r = await post(base, `/library/${id}/want`, {}, { "x-ilab-creator": KEY_B });
     assert.equal(r.status, 409, "VR は試してから");
     await post(base, `/library/${id}/tried`, {}, { "x-ilab-creator": KEY_B });
     r = await post(base, `/library/${id}/want`, {}, { "x-ilab-creator": KEY_B });
-    assert.equal(((await r.json()) as { wants: unknown }).wants, 2);
+    assert.equal(((await r.json()) as { wants: unknown }).wants, 1);
 
-    r = await post(base, `/api/library/${id}/adopt`, { reason: "研究テーマにしたい" });
+    r = await post(base, `/api/library/${id}/adopt`, { purpose: "research", reason: ADOPT_REASON });
     assert.equal(r.status, 401, "採用はログインが要る");
     r = await post(base, "/api/signup", { name: "山田", affiliation: "大学", field: "流体", intro: "雨の研究", email: "Yamada@Example.jp", password: "rain-research", agreed: true });
     assert.equal(r.status, 201);
     const cookie = sid(r);
-    const full = await (await fetch(`${base}/api/library/${id}`, { headers: { cookie } })).json() as { detail: boolean; invention: { request: string } };
+    r = await post(base, `/api/library/${id}/want`, {}, { cookie });
+    assert.deepEqual(await r.json(), { added: true, own: false, wants: 2, wantsVr: 1, wantsSite: 1 });
+    const full = await (await fetch(`${base}/api/library/${id}`, { headers: { cookie } })).json() as { detail: boolean; wanted: boolean; invention: { request: string } };
     assert.equal(full.detail, true);
+    assert.equal(full.wanted, true);
     assert.equal(full.invention.request, "手を使わず雨を防ぐ装置を作って");
-    r = await post(base, `/api/library/${id}/adopt`, { reason: " " }, { cookie });
+    r = await post(base, `/api/library/${id}/adopt`, { purpose: "research", reason: " " }, { cookie });
     assert.equal(r.status, 400, "理由は必須");
-    r = await post(base, `/api/library/${id}/adopt`, { reason: "研究テーマにしたい" }, { cookie });
+    r = await post(base, `/api/library/${id}/adopt`, { purpose: "research", reason: "研究テーマにしたい" }, { cookie });
+    assert.equal(r.status, 400, "理由は 30 字以上");
+    assert.match(((await r.json()) as { message: string }).message, /^理由：/, "欄の名前は日本語");
+    r = await post(base, `/api/library/${id}/adopt`, { reason: ADOPT_REASON }, { cookie });
+    assert.equal(r.status, 400, "目的は必須");
+    r = await post(base, `/api/library/${id}/adopt`, { purpose: "research", reason: ADOPT_REASON }, { cookie });
     const { threadId } = await r.json() as { threadId: string };
 
     r = await post(base, `/api/threads/${threadId}/messages`, { text: "はじめまして" }, { cookie });
@@ -384,7 +498,7 @@ test("http: bad input gets a short reason; unknown paths and methods are refused
     p.invention.request = "あ".repeat(500);
     let r = await post(base, "/library", { publication: p, glbBase64: tinyGlb().toString("base64") }, { "x-ilab-creator": KEY_A });
     assert.equal(r.status, 400);
-    assert.match(((await r.json()) as { message: string }).message, /invention\.request/);
+    assert.match(((await r.json()) as { message: string }).message, /^発明の依頼の文：/);
     r = await fetch(base + "/library", { method: "POST", headers: { "content-type": "text/plain", "x-ilab-creator": KEY_A }, body: "x" });
     assert.equal(r.status, 415);
     assert.equal((await fetch(base + "/library/p-9999")).status, 404);
@@ -405,25 +519,73 @@ test("http: with a token set, Quest calls need it", async () => {
   }, "secret");
 });
 
-test("list: each item carries the first and last tested revision of its main experiment", () => {
+test("list: each item carries the first and last REALITY revision of its main experiment; DREAM is never used", () => {
   const { store } = freshStore();
   const p = publication();
-  p.invention.experiments.push({ ...p.invention.experiments[0], revision: 3, passed: true,
-    metrics: [{ ...p.invention.experiments[0].metrics[0], value: 0.664, display: "66.4" }] });
-  p.invention.experiments.push({ ...p.invention.experiments[0], revision: 3, mode: "reality", title: "横風の雨",
-    metrics: [{ ...p.invention.experiments[0].metrics[0], value: 0.307, display: "30.7" }] });
+  const base = p.invention.experiments[0];
+  // 前の版のアプリが公開した DREAM の記録（Rev.1・Rev.3）と、REALITY の Rev.3
+  p.invention.experiments = [
+    { ...base, revision: 1, mode: "dream" },
+    { ...base, revision: 3, mode: "dream", passed: true, metrics: [{ ...base.metrics[0], value: 0.664, display: "66.4" }] },
+    { ...base, revision: 3, mode: "reality", metrics: [{ ...base.metrics[0], value: 0.307, display: "30.7" }] },
+  ];
   const { id } = store.publish(KEY_A, Publication.parse(p), tinyGlb());
   const r = store.list().items.find((x) => x.id === id)!.result!;
-  assert.equal(r.mode, "dream", "DREAM を先に見る");
-  assert.deepEqual(r.before, { revision: 1, display: "40.9%", passed: false });
-  assert.deepEqual(r.after, { revision: 3, display: "66.4", passed: true });
-  assert.equal(r.label, "防護率");
+  assert.equal(r.mode, "reality");
+  assert.equal(r.before, null, "REALITY は Rev.3 だけ（DREAM の Rev.1 とは比べない）");
+  assert.deepEqual(r.after, { revision: 3, display: "30.7", passed: false });
+  assert.equal(r.criteria, "防護率 70% 以上");
+  // REALITY を2つの版で測っていれば、最初の版と最後の版を比べる
+  const twice = Publication.parse(p);
+  twice.invention.experiments[0].mode = "reality";
+  const t = resultSummary(twice.invention)!;
+  assert.deepEqual(t.before, { revision: 1, display: "40.9%", passed: false });
+  assert.deepEqual(t.after, { revision: 3, display: "30.7", passed: false });
+  assert.equal(t.label, "防護率");
+  // DREAM だけなら、結果の欄は無い（サイトは「実験の結果はまだありません」と出す）
+  const dreamOnly = Publication.parse(p);
+  dreamOnly.invention.experiments = dreamOnly.invention.experiments.filter((e) => e.mode === "dream");
+  assert.equal(resultSummary(dreamOnly.invention), null);
   // 実験が1回だけなら、前は無い
   const one = Publication.parse(publication());
   assert.equal(resultSummary(one.invention)!.before, null);
   // 実験が無ければ要約も無い
   const none = Publication.parse(publication()); none.invention.experiments = [];
   assert.equal(resultSummary(none.invention), null);
+});
+
+test("list: with two main measurements, the one that changed is shown; an unchanged one has no before", () => {
+  const p = publication();
+  const base = p.invention.experiments[0];
+  const metric = (key: string, value: number) => ({ key, label: key, value, unit: "回", display: String(value), lowerIsBetter: true, primary: true });
+  p.invention.experiments = [
+    { ...base, revision: 1, title: "持ち上げて置く（積荷）", metrics: [metric("dropCount", 0), metric("liftTime", 8)] },
+    { ...base, revision: 2, title: "持ち上げて置く（積荷）", metrics: [metric("dropCount", 0), metric("liftTime", 6)] },
+  ];
+  const s = resultSummary(Publication.parse(p).invention)!;
+  assert.equal(s.label, "liftTime", "変わった計測を出す");
+  assert.equal(s.before?.display, "8");
+  p.invention.experiments[1].metrics = [metric("dropCount", 0), metric("liftTime", 8)];
+  const same = resultSummary(Publication.parse(p).invention)!;
+  assert.equal(same.label, "dropCount");
+  assert.equal(same.before, null, "0 → 0 のような変わらない比べは出さない");
+});
+
+test("safety measurements: no pass or criteria on public pages, developers keep the data", () => {
+  const { store } = freshStore();
+  const p = publication();
+  p.invention.experiments.push({ ...p.invention.experiments[0], revision: 3, title: "落とす（落下）", passed: true, criteria: "最大の衝撃≤100G",
+    metrics: [{ key: "peakImpactG", label: "最大の衝撃", value: 94, unit: "G", display: "94", lowerIsBetter: true, primary: true }] });
+  const { id } = store.publish(KEY_A, Publication.parse(p), tinyGlb());
+  const pubExp = store.get(id).invention.experiments.find((e) => e.title === "落とす（落下）")!;
+  assert.deepEqual([pubExp.safety, pubExp.passed, pubExp.criteria], [true, null, ""]);
+  assert.equal(store.get(id).invention.experiments[0].safety, false);
+  const s = store.list().items[0].result!;
+  assert.deepEqual([s.safety, s.after.passed, s.criteria], [true, null, ""], "一覧も合否と目安を出さない");
+  const dev = store.createAccount({ name: "山田", affiliation: "", field: "", intro: "" });
+  const full = store.detail(id, { kind: "account", id: dev.id }).invention as { experiments: { title: string; passed: boolean | null; safety: boolean }[] };
+  const e = full.experiments.find((x) => x.title === "落とす（落下）")!;
+  assert.deepEqual([e.safety, e.passed], [true, true], "詳しい内容には元の値と印");
 });
 
 // ---------------- 写真 ----------------
@@ -465,6 +627,41 @@ test("http: photos come with the publish request and are served as JPEG", async 
   });
 });
 
+test("site view: DREAM records stay in the stored data but never reach the pages", () => {
+  const { dir, store } = freshStore();
+  // アプリが前の版で作った雨よけの公開データ（DREAM の Rev.1・Rev.3、REALITY の Rev.3）
+  const raw = Publication.parse(JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "publication-rain.json"), "utf8")));
+  const { id } = store.publish(KEY_A, raw, tinyGlb(), [
+    { kind: "stage", caption: "発明台に置いた Rev.3", revision: 3, jpg: tinyJpeg() },
+    { kind: "experiment", caption: "Rev.1 の実験", revision: 1, jpg: tinyJpeg() },
+    { kind: "experiment", caption: "Rev.3 を REALITY で測ると、覆いが外れた", revision: 3, jpg: tinyJpeg() },
+    { kind: "result", caption: "Rev.1 の結果", revision: 1, jpg: tinyJpeg() },
+  ]);
+  // だれでも見られる1件：実験は REALITY だけ、写真は発明台と REALITY のある版だけ（URL の番号は元のまま）
+  const page = store.get(id);
+  assert.deepEqual(page.invention.experiments.map((e) => [e.mode, e.revision]), [["reality", 3]]);
+  assert.equal(page.invention.experimentCount, 1);
+  assert.deepEqual(page.images.map((m) => m.url), [`/library/${id}/images/0.jpg`, `/library/${id}/images/2.jpg`]);
+  assert.equal(page.images[1].caption, "Rev.3 を測ると、覆いが外れた", "写真の説明からもモードの名前を外す");
+  assert.ok(!JSON.stringify(store.list()).includes('"dream"'), "一覧にも DREAM は出ない");
+  // 詳しい内容：DREAM の実験と、DREAM の注記にしか無い前提を外し、課題の文からモードの名前を外す
+  const dev = store.createAccount({ name: "山田", affiliation: "", field: "", intro: "" });
+  const d = full(store.detail(id, { kind: "account", id: dev.id })) as unknown as {
+    experiments: { mode: string }[]; research: { assumptions: string[] }; developer: { challenges: string[] }; revisions: { revision: number; resultChanged: boolean }[];
+  };
+  assert.deepEqual(d.experiments.map((e) => e.mode), ["reality"]);
+  assert.ok(!d.research.assumptions.some((a) => a.startsWith("空想シミュレーション")), "空想の条件の説明は出さない");
+  assert.ok(d.research.assumptions.includes("簡易モデルによる参考値。現実の性能・安全性は保証しない"), "REALITY の前提は残す");
+  assert.deepEqual(d.developer.challenges, ["雨を防いだ割合が 30.7 % で、目安に届かない"]);
+  // 改良で結果が変わったかは REALITY だけで比べ直す（Rev.3 の前に REALITY が無いので、変わらない）
+  assert.deepEqual(d.revisions.map((r) => [r.revision, r.resultChanged]), [[2, false], [3, false]]);
+  // 入口の紹介に使う見本も同じ形
+  store.markSample(id);
+  assert.deepEqual(store.showcase(id).invention.experiments.map((e) => e.mode), ["reality"]);
+  // 保存したデータは変えない
+  assert.equal(JSON.parse(readFileSync(path.join(dir, "pubs", `${id}.json`), "utf8")).invention.experiments.length, 3);
+});
+
 // ---------------- Unity（C# の PublicationBuilder）が作った公開データ ----------------
 test("contract: a publication built by the app passes the library schema", () => {
   const raw = JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "publication-rain.json"), "utf8"));
@@ -474,10 +671,12 @@ test("contract: a publication built by the app passes the library schema", () =>
   assert.equal(inv.request, "手を使わず雨を防ぐ装置を作って");
   assert.ok(inv.experiments.some((e) => e.mode === "reality"));
   assert.ok(inv.revisions.every((x) => x.revision > x.parent));
-  // 一覧の要約も作れる（DREAM の Rev.1 → Rev.3）
+  // 一覧の要約も作れる（REALITY の Rev.3。目安は Quest が送った文のまま）
   const s = resultSummary(inv)!;
-  assert.equal(s.before?.revision, 1);
+  assert.equal(s.mode, "reality");
   assert.equal(s.after.revision, 3);
+  assert.equal(s.after.display, "30.7");
+  assert.ok(s.criteria.length > 0);
 });
 
 test("operator's account list carries adoption counts; creators list only named, live creators", () => {

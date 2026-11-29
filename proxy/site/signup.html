@@ -32,14 +32,14 @@
       <h1 id="page-h">開発者の新規登録</h1>
       <p class="lead-s">登録すると、発明の詳しい内容を読み、理由を書いて採用できます。</p>
       <form class="form" data-slot="form" novalidate>
-        <label class="field"><span>名前<small>必須</small></span><input name="name" maxlength="40" autocomplete="name" required></label>
+        <label class="field"><span>名前<small class="req">必須</small></span><input name="name" maxlength="40" autocomplete="name" required aria-required="true"></label>
         <label class="field"><span>所属<small>大学・会社・個人など</small></span><input name="affiliation" maxlength="60" autocomplete="organization"></label>
         <label class="field"><span>専門の分野</span><input name="field" maxlength="60"></label>
         <label class="field"><span>ひとことの紹介<small>200 字まで</small></span><textarea name="intro" maxlength="200" rows="3"></textarea></label>
         <p class="note">名前・所属・専門・紹介は、あなたが採用した発明の発案者にだけ伝わります。</p>
-        <label class="field"><span>メールアドレス<small>ほかの人には見せません</small></span><input name="email" type="email" maxlength="254" autocomplete="email" required></label>
-        <label class="field"><span>パスワード<small>8 文字以上</small></span><input name="password" type="password" maxlength="128" autocomplete="new-password" required></label>
-        <label class="check"><input type="checkbox" name="agreed"><span>発案者の許諾なく製品にしないことを含め、<a href="/terms" target="_blank">利用規約</a>と<a href="/privacy" target="_blank">個人情報の扱い</a>に同意する</span></label>
+        <label class="field"><span>メールアドレス<small class="req">必須</small><small>ほかの人には見せません</small></span><input name="email" type="email" maxlength="254" autocomplete="email" required aria-required="true"></label>
+        <label class="field"><span>パスワード<small class="req">必須</small><small>8 文字以上</small></span><input name="password" type="password" maxlength="128" autocomplete="new-password" required aria-required="true"></label>
+        <label class="check"><input type="checkbox" name="agreed" required aria-required="true"><span>発案者の許諾なく製品にしないことを含め、<a href="/terms" target="_blank">利用規約</a>と<a href="/privacy" target="_blank">個人情報の扱い</a>に同意する<small class="req">必須</small></span></label>
         <p class="err" role="alert" data-slot="err"></p>
         <div class="acts"><button class="btn p sm" type="submit">登録する</button></div>
       </form>

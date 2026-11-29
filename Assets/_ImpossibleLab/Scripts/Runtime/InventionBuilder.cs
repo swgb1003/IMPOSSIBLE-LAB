@@ -49,6 +49,7 @@ namespace ImpossibleLab
             }
             if (ProductLook.Enabled) ProductLook.AddDetails(view, report.Dna, _assets);
             BuildJoints(report.Dna, view);
+            AddConnectors(report.Dna, view);
 
             // 動作プログラム（仕様 28）：試用で同じインタプリタを動かす
             if (Features.MotionProgram && report.Dna.Program != null)
@@ -73,7 +74,7 @@ namespace ImpossibleLab
                     case "move_forward":
                         // 発明台での試用では見た目の変化なし。性能は実験場（CourseSimulator）で計測する
                         behavior = root.AddComponent<PassiveBehavior>(); ((PassiveBehavior)behavior).Type = b.Type; break;
-                    default: result.Warnings.Add($"「{LabCatalog.Behavior(b.Type)?.LabelJa ?? b.Type}」は試用では動きません（実験では計算します）"); break;
+                    default: result.Warnings.Add($"{LabCatalog.Behavior(b.Type)?.LabelJa ?? b.Type}は試用では動かず、実験で計算します"); break;
                 }
                 if (behavior == null) continue;
                 behavior.Configure(b, view);
@@ -104,6 +105,31 @@ namespace ImpossibleLab
             PartShading.Apply(view, _assets.PartShade);
             result.View = view;
             return result;
+        }
+
+        /// <summary>
+        /// 離れた部品をつなぐ細い棒（車輪の軸・センサーの台座・支柱。PartConnectors）。見た目のみで、DNA・重さ・実験には入れない。
+        /// 関節で動く部品にはつながないので、発明の根元に置く。
+        /// </summary>
+        void AddConnectors(InventionDna dna, InventionView view)
+        {
+            var links = PartConnectors.Plan(dna);
+            if (links.Count == 0) return;
+            var holder = new GameObject("Connectors").transform;
+            holder.SetParent(view.transform, false);
+            var mat = _assets.For(PartSurface.Aluminum);
+            foreach (var l in links)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                go.name = $"Link_{l.Kind}_{l.From}_{l.To}";
+                Object.Destroy(go.GetComponent<Collider>());
+                go.transform.SetParent(holder, false);
+                var d = l.B - l.A;
+                go.transform.localPosition = (l.A + l.B) * 0.5f;
+                go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, d.normalized);
+                go.transform.localScale = new Vector3(l.Radius * 2f, d.magnitude * 0.5f, l.Radius * 2f); // Unity の円柱は高さ 2
+                go.GetComponent<Renderer>().sharedMaterial = mat;
+            }
         }
 
         /// <summary>骨組みの箱で、1辺がほかより極端に薄いもの（持ち手・枠など）。中の詰まった板ではなく、細い棒4本の枠で描く。</summary>
@@ -371,6 +397,9 @@ namespace ImpossibleLab
         public Transform Target;
         /// <summary>目標高さ = Target.y + TargetHeadTop + HeightOffset。XRカメラは目の高さのため +0.1m。</summary>
         public float TargetHeadTop = 0.1f;
+        /// <summary>頭に付ける形（HeadForm）：本体の下端を頭のてっぺんに載せ、揺らさない。風上への寄せは、装置全体を風上へ傾けて見せる。</summary>
+        public bool Worn;
+        public float ContactY, CanopyHeight;
         InventionView _view;
         bool _active;
         float _stab;
@@ -380,7 +409,18 @@ namespace ImpossibleLab
             _view = view;
             HeightOffset = spec.Parameters["heightOffset"];
             _stab = view.Dna.GetParameter("stabilize", "stabilizationStrength", 0f);
+            Worn = HeadForm.Worn(view.Dna);
+            ContactY = HeadForm.ContactY(view.Dna);
+            CanopyHeight = HeadForm.CanopyHeight(view.Dna);
         }
+
+        /// <summary>頭のてっぺん（Target の位置 + TargetHeadTop）に対する、装置の根元の高さ。</summary>
+        public float RootAboveHead => Worn ? -ContactY : HeightOffset;
+
+        /// <summary>頭に付ける形で、覆いを ExtraOffset だけ風上へ寄せる傾き。</summary>
+        public Quaternion Lean => Worn && _view != null && _view.ExtraOffset.sqrMagnitude > 1e-6f
+            ? Quaternion.FromToRotation(Vector3.up, (Vector3.up * Mathf.Sqrt(Mathf.Max(0.0001f, CanopyHeight * CanopyHeight - _view.ExtraOffset.sqrMagnitude)) + new Vector3(_view.ExtraOffset.x, 0f, _view.ExtraOffset.z)).normalized)
+            : Quaternion.identity;
 
         public void Activate() { _active = true; }
         public void Deactivate() { _active = false; }
@@ -389,13 +429,13 @@ namespace ImpossibleLab
         {
             if (!_active || Target == null) return;
             var flatFwd = Vector3.ProjectOnPlane(Target.forward, Vector3.up);
-            var goal = new Vector3(Target.position.x, Target.position.y + TargetHeadTop + HeightOffset, Target.position.z) + _view.ExtraOffset;
-            // 安定化が弱いほど揺れる（見た目のみ。計測は RainSimulator が行う）
-            float wobble = (1f - _stab) * 0.015f;
+            var goal = new Vector3(Target.position.x, Target.position.y + TargetHeadTop + RootAboveHead, Target.position.z) + (Worn ? Vector3.zero : _view.ExtraOffset);
+            // 安定化が弱いほど揺れる（見た目のみ。計測は RainSimulator が行う）。頭に付ける形は頭と一緒に動くので揺らさない
+            float wobble = Worn ? 0f : (1f - _stab) * 0.015f;
             goal += new Vector3(Mathf.Sin(Time.time * 2.1f), Mathf.Sin(Time.time * 3.3f) * 0.5f, Mathf.Cos(Time.time * 1.7f)) * wobble;
             transform.position = Vector3.Lerp(transform.position, goal, 1f - Mathf.Exp(-8f * Time.deltaTime));
             if (flatFwd.sqrMagnitude > 1e-4f)
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(flatFwd), 1f - Mathf.Exp(-4f * Time.deltaTime));
+                transform.rotation = Quaternion.Slerp(transform.rotation, Lean * Quaternion.LookRotation(flatFwd), 1f - Mathf.Exp(-4f * Time.deltaTime));
         }
     }
 

@@ -143,6 +143,9 @@ namespace ImpossibleLab.Core
                 case ExperimentCatalog.ClimbSlope: return new ClimbSlopeScenario();
                 case ExperimentCatalog.ApproachDevice: return new ApproachDeviceScenario();
                 case ExperimentCatalog.DailyUse: return new DailyUseScenario();
+                case ExperimentCatalog.WearWalk: case ExperimentCatalog.OutdoorWeather: case ExperimentCatalog.SafetyCheck: case ExperimentCatalog.KeepTemp:
+                case ExperimentCatalog.StrengthCheck: case ExperimentCatalog.NightRoad: case ExperimentCatalog.NoiseCheck: case ExperimentCatalog.StepOver:
+                    return new CheckScenario(plan.Scenario);
                 case ExperimentCatalog.Stand:
                     if (plan.Has("rain")) throw new ArgumentException("雨のある stand は RainSimulator で実行してください");
                     return new StandScenario();
@@ -173,6 +176,9 @@ namespace ImpossibleLab.Core
                 case ExperimentCatalog.ClimbSlope: list.Add(new DriveBlock()); break; // 走行がなくても「上れない」と結果に出す
                 case ExperimentCatalog.ApproachDevice: if (Features.MotionProgram && dna.Program != null) list.Add(new ProgramModel()); break;
                 case ExperimentCatalog.DailyUse: if (EnergyModel.UsesPower(dna)) list.Add(new EnergyBlock()); break;
+                case ExperimentCatalog.WearWalk: case ExperimentCatalog.OutdoorWeather: case ExperimentCatalog.SafetyCheck: case ExperimentCatalog.KeepTemp:
+                case ExperimentCatalog.StrengthCheck: case ExperimentCatalog.NightRoad: case ExperimentCatalog.NoiseCheck: case ExperimentCatalog.StepOver:
+                    list.Add(new CheckBlock(plan.Scenario)); break; // 測れる項目がなければ、結果の「制限」に理由を出す
             }
             return list;
         }
@@ -187,20 +193,20 @@ namespace ImpossibleLab.Core
             if (ctx.Reality && ctx.BlockPowerW > 0f) ctx.AddMetric("blockPowerW", ctx.BlockPowerW);
             if (ctx.Reality) { AddMass(ctx); AddCost(ctx); }
             if (modelCount == 0) r.Limits.Add(ctx.Plan.Scenario == ExperimentCatalog.DailyUse ? "電気を使う部品がこの発明にない" : "このシナリオで働く機能がこの発明にない");
-            var criteria = ctx.Plan.Criteria.Count > 0 ? ctx.Plan.Criteria : ExperimentCatalog.DefaultCriteria.Where(c => r.Metric(c.Metric) != null).ToList();
+            var criteria = ctx.Plan.Criteria.Count > 0 ? ctx.Plan.Criteria : ExperimentCatalog.DefaultCriteriaFor(ctx.Plan).Where(c => r.Metric(c.Metric) != null).ToList();
             bool ok = criteria.Count > 0;
             var texts = new List<string>();
             foreach (var c in criteria)
             {
                 var info = ExperimentCatalog.Metric(c.Metric);
-                string target = $"{info.LabelJa}{(c.Op == ">=" ? "≥" : "≤")}{c.Value.ToString(info.Format, System.Globalization.CultureInfo.InvariantCulture)}{info.Unit.Trim()}";
+                string target = MetricText.Criterion(info, c.Op, c.Value);
                 texts.Add(target);
                 var m = r.Metric(c.Metric);
-                if (m == null) { ok = false; r.Limits.Add($"合格条件「{target}」を測れなかった"); continue; }
-                if (!c.Check(m.Value)) { ok = false; r.Limits.Add($"合格条件を満たさない：{info.LabelJa} {m.Value.ToString(info.Format, System.Globalization.CultureInfo.InvariantCulture)}{info.Unit}（{target}{(string.IsNullOrEmpty(c.Reason) ? "" : "、" + c.Reason)}）"); }
+                if (m == null) { ok = false; r.Limits.Add($"合格条件 {target} を測れなかった"); continue; }
+                if (!c.Check(m.Value)) { ok = false; r.Limits.Add($"合格条件 {target} を満たさない：結果は {MetricText.Value(info, m.Value)}"); }
             }
             r.Passed = ok;
-            r.Criteria = texts.Count > 0 ? string.Join("・", texts) : "合格条件なし（測れる計測項目がない）";
+            r.Criteria = texts.Count > 0 ? string.Join("・", texts) : "測れる計測項目がなく、合格条件なし";
         }
 
         /// <summary>REALITY の共通層：総質量（推定）と、装着部位の重さの目安に対する割合（体に付けるものだけ）。</summary>
@@ -209,12 +215,12 @@ namespace ImpossibleLab.Core
             var dna = ctx.Dna; var r = ctx.Result;
             float kg = MassModel.TotalKg(dna), lo = MassModel.TotalKg(dna, RealityCase.Optimistic), hi = MassModel.TotalKg(dna, RealityCase.Pessimistic);
             ctx.AddMetric("totalMassKg", kg);
-            r.Assumptions.Add($"総質量 約 {kg:0.00} kg（{lo:0.00}〜{hi:0.00} kg）：部品を中空の殻として、表面積×外殻の厚み×素材の密度で推定（布は面密度、発泡材・電池は中身が詰まったもの）");
+            r.Assumptions.Add($"総質量 約 {kg:0.00} kg（{lo:0.00}〜{hi:0.00} kg）：部品を中空の殻とみなし、表面積×殻の厚み×密度で推定。布は面密度で、発泡材と電池は中身を詰めて計算");
             var limit = MassModel.BodyLoadLimitKg(dna);
             if (limit == null) return;
             ctx.AddMetric("mountLoadRatio", kg / limit.Value);
             string where = LabCatalog.Mount(dna.Mount)?.LabelJa ?? dna.Mount;
-            if (kg > limit.Value) r.Limits.Add($"{where}に付けるには重い：約 {kg:0.00} kg（目安 {limit.Value:0.0} kg）");
+            if (kg > limit.Value) r.Limits.Add($"{where}に付けるには重い：約 {kg:0.00} kg で、目安は {limit.Value:0.0} kg");
         }
 
         /// <summary>REALITY の共通層：部品代（推定。CostModel）。</summary>
@@ -225,7 +231,7 @@ namespace ImpossibleLab.Core
             ctx.AddMetric("partsCostJpy", c.Jpy);
             if (ctx.Result.Metrics.Count == before) return;
             string how = c.FromMedian > 0 ? $"品番 {c.FromModel} 個は品番の値段、品番のない {c.FromMedian} 個は同じ種類の品番の中央値" : $"品番 {c.FromModel} 個の値段";
-            string skip = c.Uncounted.Count > 0 ? $"。{string.Join("・", c.Uncounted.Distinct())}（{c.Uncounted.Count} 個）は値段の目安がなく数えていない" : "";
+            string skip = c.Uncounted.Count > 0 ? $"。{string.Join("・", c.Uncounted.Distinct())}の {c.Uncounted.Count} 個は値段の目安がなく数えていない" : "";
             ctx.Result.Assumptions.Add($"部品代 約 {c.Jpy:#,0} 円：{how}{skip}。加工・組み立て・送料・税は入れない");
         }
     }
@@ -299,23 +305,23 @@ namespace ImpossibleLab.Core
             payload = ctx.Plan.Get("payload", "kg");
             accel = 3f;
 
-            r.Assumptions.Add($"案内役は決まったルート（{CourseSimulator.PathLength(L.Route):0.0} m）を {CourseSimulator.LeaderSpeed:0.0} m/s で歩く。ロボットは案内役へ直進し、追従距離まで近づくと止まる");
-            r.Assumptions.Add($"ロボットは半径 {CourseSimulator.RobotRadius:0.0} m の円、障害物は半径 {CourseSimulator.ObstacleRadius:0.00} m の円柱。接触1回で衝突1回と数え、0.4秒止まる。旋回は毎秒 {(reality ? 90 : 150)}° まで。センサーの反応遅れ {CourseSimulator.SensorLatency} 秒の間に進む分だけ検知距離が短くなる（仮定）");
+            r.Assumptions.Add($"案内役は決まった {CourseSimulator.PathLength(L.Route):0.0} m のルートを {CourseSimulator.LeaderSpeed:0.0} m/s で歩く。ロボットは案内役へ直進し、追従距離まで近づくと止まる");
+            r.Assumptions.Add($"ロボットは半径 {CourseSimulator.RobotRadius:0.0} m の円、障害物は半径 {CourseSimulator.ObstacleRadius:0.00} m の円柱。接触1回で衝突1回と数え、0.4秒止まる。旋回は毎秒 {(reality ? 90 : 150)}° まで。センサーの反応遅れ {CourseSimulator.SensorLatency} 秒の間に進む分だけ検知距離が短くなる");
             if (reality)
             {
                 float cap = CourseSimulator.RealityCarrierSpeedCap * (1f - 0.25f * payload / RainExperimentConfig.MaxPayload);
-                if (speed > cap) r.Limits.Add($"追従速度 {speed:0.00} m/s → {cap:0.00} m/s に制限（歩道走行ロボットの速度上限 {CourseSimulator.RealityCarrierSpeedCap} m/s と積荷による低下を仮定）");
+                if (speed > cap) r.Limits.Add($"追従速度 {speed:0.00} m/s → {cap:0.00} m/s に制限：歩道を走るロボットの速度上限 {CourseSimulator.RealityCarrierSpeedCap} m/s と、積荷による低下を仮定");
                 speed = Mathf.Min(speed, cap);
                 accel = 1.2f * (1f - 0.5f * payload / RainExperimentConfig.MaxPayload);
-                r.Assumptions.Add($"REALITY：加速度 {accel:0.00} m/s²（積荷で低下）、車体 {CourseSimulator.RobotMassKg:0} kg、転がり抵抗係数 {CourseSimulator.RollingResistance}、待機電力 {CourseSimulator.CarrierBasePowerW:0} W、駆動効率 {CourseSimulator.CarrierDriveEfficiency}（いずれも仮定）");
+                r.Assumptions.Add($"加速度 {accel:0.00} m/s² は積荷が重いほど下がる。車体 {CourseSimulator.RobotMassKg:0} kg、転がり抵抗係数 {CourseSimulator.RollingResistance}、待機電力 {CourseSimulator.CarrierBasePowerW:0} W、駆動効率 {CourseSimulator.CarrierDriveEfficiency}");
             }
-            else r.Assumptions.Add("DREAM：加速度 3 m/s²、電力・重量の制約なし");
+            else r.Assumptions.Add("加速度 3 m/s²、電力・重量の制約なし");
             r.Assumptions.Add("移動ロボットの実際の制御・センサー性能の予測ではない");
 
             bool overload = !hasCarry || capacity < payload;
-            if (!canFollow) r.Limits.Add("「ユーザー追従」の機能がないため、ロボットはついて来られない");
-            if (overload) r.Limits.Add(hasCarry ? $"積載量 {capacity:0.0} kg < 積荷 {payload:0.0} kg：運べない" : "「積載」の機能がないため、積荷を運べない");
-            if (!avoid) r.Assumptions.Add("「障害物回避」の機能がないため、障害物を避けずに進む");
+            if (!canFollow) r.Limits.Add("ユーザー追従の機能がないため、ロボットはついて来られない");
+            if (overload) r.Limits.Add(hasCarry ? $"積載量 {capacity:0.0} kg < 積荷 {payload:0.0} kg：運べない" : "積載の機能がないため、積荷を運べない");
+            if (!avoid) r.Assumptions.Add("障害物回避の機能がないため、障害物を避けずに進む");
 
             var ahead = L.Route[Mathf.Min(5, L.Route.Count - 1)] - L.Start;
             p = L.Start - ahead.normalized * followDist;
@@ -460,11 +466,11 @@ namespace ImpossibleLab.Core
             climb = 0.3f + 1.2f * lift;
             available = float.PositiveInfinity;
 
-            r.Assumptions.Add("観察モード：人型モデルが靴で飛ぶのを外から見る（酔い対策のため視点は動かさない）");
-            r.Assumptions.Add($"離陸 → 高度 {L.CruiseHeight:0.0} m へ上昇（{climb:0.0} m/s）→ 最大 {vmax:0.0} m/s で目標へ → 着地。風は横方向の揺れとして加える");
-            r.Assumptions.Add($"揺れ：横風と突風（シード固定）に対し、姿勢安定の強さ s で戻す力が (1 + 4s) 倍になると仮定（調整用の仮定）");
-            if (!canHover) r.Limits.Add(dna.FindBehavior("hover") == null ? "「浮遊」の機能がないため浮上できない" : "揚力・最大高度が小さく浮上できない（揚力0.15以上・最大高度0.2 m以上が必要）");
-            if (canHover && !canMove) r.Limits.Add("「推進」の機能がない（または推力0）ため前へ進めない");
+            r.Assumptions.Add("人型モデルが靴で飛ぶのを外から見る。酔わないよう視点は動かさない");
+            r.Assumptions.Add($"離陸 → {climb:0.0} m/s で高度 {L.CruiseHeight:0.0} m へ → 最大 {vmax:0.0} m/s で目標へ → 着地。風は横の揺れとして加える");
+            r.Assumptions.Add("揺れ：条件の番号で決まる横風と突風に対し、姿勢安定の強さ s で戻す力が (1 + 4s) 倍になると仮定");
+            if (!canHover) r.Limits.Add(dna.FindBehavior("hover") == null ? "浮遊の機能がないため浮上できない" : "揚力・最大高度が小さく浮上できない。揚力 0.15 以上、最大高度 0.2 m 以上が必要");
+            if (canHover && !canMove) r.Limits.Add("推進の機能がないか推力が 0 のため、前へ進めない");
             if (reality)
             {
                 var fp = CourseSimulator.EstimateFlightPower(dna);
@@ -473,13 +479,13 @@ namespace ImpossibleLab.Core
                 {
                     var f = fp.Value;
                     available = f.AvailableSec;
-                    r.Assumptions.Add($"REALITY：体重 {CourseSimulator.PilotMassKg:0} kg＋靴 {CourseSimulator.ShoesMassKg:0} kg＋電池 {CourseSimulator.ShoeBatteryKg:0} kg を推進ユニットの円板（合計 {f.DiscAreaM2:0.000} m²）で浮かせる");
-                    r.Assumptions.Add($"必要電力 約 {f.RequiredKW:0} kW（運動量理論 P = T^1.5/√(2ρA) を効率で割る）。電池で浮いていられる時間 約 {f.AvailableSec:0.0} 秒");
+                    r.Assumptions.Add($"体重 {CourseSimulator.PilotMassKg:0} kg＋靴 {CourseSimulator.ShoesMassKg:0} kg＋電池 {CourseSimulator.ShoeBatteryKg:0} kg を、合計 {f.DiscAreaM2:0.000} m² の推進ユニットの円板で浮かせる");
+                    r.Assumptions.Add($"必要電力 約 {f.RequiredKW:0} kW：運動量理論の P = T^1.5/√(2ρA) を効率で割る。電池で浮いていられる時間 約 {f.AvailableSec:0.0} 秒");
                     ctx.AddMetric("requiredPowerKW", f.RequiredKW);
                     ctx.AddMetric("availableFlightSec", f.AvailableSec);
                 }
             }
-            else r.Assumptions.Add("DREAM：電力・重量の制約なし（空想シミュレーション）");
+            else r.Assumptions.Add("電力・重量の制約なし");
             r.Assumptions.Add("ゲーム的な飛行モデル。現実の飛行性能・安全性の予測ではない");
 
             rng = new XorShift(ctx.Plan.Seed);
@@ -496,7 +502,7 @@ namespace ImpossibleLab.Core
             gustState = Mathf.Lerp(gustState, rng.NextFloat() * 2f - 1f, 0.05f);
             float gust = 0.7f + 0.3f * Mathf.Sin(6.283f * t / 3.1f + phase) + 0.4f * gustState;
             bool powered = canHover && !batteryOut;
-            if (ctx.Reality && airborne && t > available && !batteryOut) { batteryOut = true; powered = false; ctx.Result.Limits.Add($"{available:0.0} 秒で電池切れ、途中で着地（推定）"); }
+            if (ctx.Reality && airborne && t > available && !batteryOut) { batteryOut = true; powered = false; ctx.Result.Limits.Add($"{available:0.0} 秒で電池切れになり、途中で着地する"); }
             float dx = L.Goal.x - x;
             if (powered)
             {

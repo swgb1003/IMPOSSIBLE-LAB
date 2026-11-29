@@ -1,6 +1,6 @@
 // 送ったメール（このデモではメールを外へ送らない）。左に一覧、右に読んでいる1通。リンクはこのサイトの中だけ。
 import { $, el, phraseBreaks } from "./text.js";
-import { api, mountAccount, stamp } from "./session.js";
+import { api, mountAccount, OFFLINE, stamp } from "./session.js";
 
 const phone = () => matchMedia("(max-width: 760px)").matches;
 let items = [], selected = null;
@@ -52,7 +52,7 @@ function draw() {
 }
 
 const s = await mountAccount();
-if (!s.live) $("lead").textContent = "ライブラリーにつながりません。PC の中継のプログラムが動いているか確かめてください。";
+if (!s.live) $("lead").textContent = OFFLINE;
 else {
   items = (await api("/api/mail")).items;
   if (!phone()) selected = items[0]?.id ?? null;

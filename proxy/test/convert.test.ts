@@ -168,6 +168,10 @@ test("a design with a motion program converts to the app's program format", () =
   assert.deepEqual(bd.dna.functionMap[0].blocks, ["detect"]);
   assert.deepEqual((bd.dna.functionMap[0] as { metrics?: string[] }).metrics, ["batteryHours", "chargeDays"]);
   assert.ok(bd.fixes.some((f) => f.includes("無い機能・計測項目")));
+  // 確かめる実験（2026-11-27）の計測項目も同じく分ける（雨でも使える → 濡れて壊れる電気部品の数）
+  const rain = toDna({ ...out.design!, functionMap: [{ need: "雨でも使える", blocks: ["wetPartCount"], status: "simplified", note: "防水の等級だけを見る" }] }, catalog);
+  assert.deepEqual((rain.dna.functionMap[0] as { metrics?: string[] }).metrics, ["wetPartCount"]);
+  assert.equal(rain.dna.functionMap[0].status, "simplified");
   const none = toDna({ ...out.design!, functionMap: [{ ...battery, blocks: ["nope"] }] }, catalog);
   assert.equal(none.dna.functionMap[0].status, "unverifiable");
   assert.ok(!("metrics" in none.dna.functionMap[0]), "空の metrics は出さない");
@@ -330,6 +334,9 @@ test("system prompts include the whole catalog, the experiment rules and the inj
   // 電池の持ち（1日使う）と部品代：電気の部品が要る計測項目・要望の metrics・電池の部品
   assert.ok(d.includes("needs a part that uses electricity") && d.includes('blocks ["batteryHours", "chargeDays"]') && d.includes("needs a battery part"));
   assert.ok(!/unverifiable" \(the app cannot test it, e\.g\.[^)]*cost/.test(d), "部品代は確かめられない例から外す");
+  // 確かめる実験（2026-11-27）：シナリオの説明・計測に要る形・要望と計測項目の対応。防水・着け心地は確かめられない例から外す
+  assert.ok(d.includes("Check experiments compute") && d.includes("needs mount head") && d.includes('["wetPartCount"] (outdoor_weather'));
+  assert.ok(!/unverifiable" \(the app cannot test it, e\.g\.[^)]*waterproofing/.test(d), "防水は確かめられない例から外す");
 });
 
 test("part models: candidates follow the request, and the AI's model is checked", () => {

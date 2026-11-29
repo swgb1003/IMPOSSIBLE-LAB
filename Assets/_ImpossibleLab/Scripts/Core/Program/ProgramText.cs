@@ -18,8 +18,7 @@ namespace ImpossibleLab.Core
 
         public static string PartName(InventionDna dna, string id)
         {
-            var p = dna?.FindPart(id ?? "");
-            return p == null ? id : $"{LabCatalog.Part(p.Type)?.LabelJa ?? p.Type}（{p.Id}）";
+            return PartNames.Label(dna, id);
         }
 
         public static string JointValue(InventionDna dna, string joint, float v)
@@ -54,7 +53,7 @@ namespace ImpossibleLab.Core
                 {
                     // 速さを指定したときだけ添える（改良で「動かす速さ」を変えたことが手順の文で分かるように）
                     var j = dna?.FindPart(a.Joint ?? "")?.Joint;
-                    string speed = a.Speed.HasValue && j != null ? $"（{a.Speed.Value:0.##}{(j.IsHinge ? "°" : " m")}/秒）" : "";
+                    string speed = a.Speed.HasValue && j != null ? $"、毎秒 {a.Speed.Value:0.##}{(j.IsHinge ? "°" : " m ")}で" : "";
                     return $"{PartName(dna, a.Joint)}を {JointValue(dna, a.Joint, a.Target)}へ{speed}";
                 }
                 case ProgramAction.SetBehavior: return $"{LabCatalog.Behavior(a.Behavior)?.LabelJa ?? a.Behavior}を{(a.On ? "オン" : "オフ")}";
@@ -74,10 +73,12 @@ namespace ImpossibleLab.Core
         {
             string join = r.Mode == "any" ? "、または" : "、";
             string when = string.Join(join, r.When.Select(c => Condition(c, dna)));
-            string trig = r.Trigger == ProgramRule.While ? "間ずっと" : "とき";
+            // 名詞で終わる条件（「状態が真」など）は「の」をはさむ（「真とき」にしない）
+            bool noun = when.EndsWith("真") || when.EndsWith("偽");
+            string trig = r.Trigger == ProgramRule.While ? (noun ? "の間ずっと" : "間ずっと") : (noun ? "のとき" : "とき");
             string steps = string.Join(" → ", r.Do.Select(a => Action(a, dna)));
-            string off = r.Enabled ? "" : "（オフ）";
-            return $"{Number(index)} {when}{trig} → {steps}{off}";
+            string off = r.Enabled ? "" : "オフ：";
+            return $"{Number(index)} {off}{when}{trig} → {steps}";
         }
 
         public static List<string> Rules(InventionDna dna) =>

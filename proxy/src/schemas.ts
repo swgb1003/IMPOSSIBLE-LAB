@@ -44,7 +44,7 @@ export function buildSchemas(c: Catalog) {
     // 文法の大きさを抑えるため文字列（設計に無い機能は toDna が外す）。
     // 計測項目（電池の持ち・部品代）も同じ配列で受け取り、toDna がアプリの形の metrics に分ける。
     // 別の配列にすると構造化出力の文法が API の上限を超える（2026-11-27 に確認）
-    blocks: z.array(z.string()).describe("behavior types (from the design) that realize and test this need, or metric keys (batteryHours, chargeDays, partsCostJpy) when no behavior does; empty when unverifiable"),
+    blocks: z.array(z.string()).describe("behavior types (from the design) that realize and test this need, or the metric keys allowed in the honesty rules when no behavior does; empty when unverifiable"),
     status,
     note: z.string().describe("Japanese. Required for simplified/unverifiable: what is simplified or why it cannot be tested"),
   });

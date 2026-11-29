@@ -48,8 +48,8 @@ namespace ImpossibleLab
 
         void InitLibrary()
         {
-            Library = LibraryLocal.Load(Application.persistentDataPath);
-            try { Library.Save(Application.persistentDataPath); } catch (Exception e) { Debug.LogWarning("[ILAB] library.json を保存できません: " + e.Message); }
+            Library = LibraryLocal.Load(DataRoot);
+            try { Library.Save(DataRoot); } catch (Exception e) { Debug.LogWarning("[ILAB] library.json を保存できません: " + e.Message); }
             _library = new LibraryClient(Proxy, () => Library.CreatorKey);
             Sm.Changed += (from, to) =>
             {
@@ -73,7 +73,7 @@ namespace ImpossibleLab
 
         /// <summary>画面の作り直しの判定に使う（状態・数・知らせが変わったら描き直す）。</summary>
         public string LibrarySignature =>
-            $"{Publish}{PublishAnonymous}{PublishError}|{MineLoaded}|{string.Join(",", Mine.Select(m => $"{m.Id}{m.Status}{m.WantsVr}{m.WantsSite}{m.Adoptions.Count}"))}|{AdoptionNotices.Count}|{PairCodeNow}{PairError}{_pairBusy}";
+            $"{Publish}{PublishAnonymous}{PublishError}|{MineLoaded}|{string.Join(",", Mine.Select(m => $"{m.Id}{m.Status}{m.WantsTotal}{m.Adoptions.Count}"))}|{AdoptionNotices.Count}|{PairCodeNow}{PairError}{_pairBusy}";
 
         // ---------------- 公開の流れ ----------------
         public void StartPublish()
@@ -94,7 +94,7 @@ namespace ImpossibleLab
         public void PublishToConsent()
         {
             if (Publish != PublishStep.Confirm) return;
-            if (!PublishAnonymous && string.IsNullOrWhiteSpace(PublishName)) { ShowToast("表示名を入れるか、匿名で載せるを選んでください"); return; }
+            if (!PublishAnonymous && string.IsNullOrWhiteSpace(PublishName)) { ShowToast("表示名を入れるか、匿名を選んでください"); return; }
             Publish = PublishStep.Consent;
             Notify();
         }
@@ -213,7 +213,7 @@ namespace ImpossibleLab
 
         void SaveLibrary()
         {
-            try { Library.Save(Application.persistentDataPath); }
+            try { Library.Save(DataRoot); }
             catch (Exception e) { Debug.LogWarning("[ILAB] library.json を保存できません: " + e.Message); }
         }
     }

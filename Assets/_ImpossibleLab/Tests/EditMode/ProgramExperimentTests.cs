@@ -45,6 +45,37 @@ namespace ImpossibleLab.Tests
             Assert.IsTrue(r.Timeline.Any(t => t.Contains("open_lid") && t.Contains("start")));
         }
 
+        [Test] public void Expectation_CanBeEditedOnTheExperimentScreen()
+        {
+            var dna = Bin();
+            var p = Approach();
+            Assert.IsNull(p.Expect, "標準の候補は動作プログラムから決まる期待を使う");
+            var rows = PlanEditor.ExpectRows(p, dna);
+            CollectionAssert.AreEqual(new[] { "value", "atLeast", "minRatio" }, rows.Select(x => x.Key).ToArray());
+            Assert.AreEqual("70%", rows[2].Value);
+            string key0 = PlanCandidates.ConditionKey(p);
+            var def = ProgramExpectation.FromProgram(dna);
+
+            Assert.IsTrue(PlanEditor.StepExpect(p, dna, "atLeast", +1));
+            Assert.AreEqual(def.AtLeast + 5f, p.Expect.AtLeast, 1e-4f, "角度は 5° ずつ");
+            Assert.AreNotEqual(key0, PlanCandidates.ConditionKey(p), "期待を変えたら別の条件として扱う");
+            for (int i = 0; i < 100; i++) PlanEditor.StepExpect(p, dna, "atLeast", +1);
+            Assert.AreEqual(dna.FindPart("lid").Joint.Max, p.Expect.AtLeast, 1e-4f, "関節の範囲で止まる");
+            Assert.IsTrue(PlanEditor.StepExpect(p, dna, "value", -1));
+            Assert.AreEqual(def.Value - 0.1f, p.Expect.Value, 1e-4f, "距離は 0.1 m ずつ");
+            Assert.IsFalse(PlanEditor.StepExpect(p, dna, "nope", +1));
+
+            // 時間の割合を 100% にすると、閉じている時間があるので達成しない
+            var q = Approach();
+            for (int i = 0; i < 10; i++) PlanEditor.StepExpect(q, dna, "minRatio", +1);
+            Assert.AreEqual(1f, q.Expect.MinRatio, 1e-4f);
+            var errors = new System.Collections.Generic.List<string>();
+            ExperimentPlanJson.Validate(q, dna, errors);
+            Assert.IsEmpty(errors, string.Join(" / ", errors));
+            var r = ScenarioRunner.RunPlan(dna, q).Result;
+            Assert.IsTrue(r.Passed == false, "100% の時間は満たせない：" + string.Join(" / ", r.Limits));
+        }
+
         [Test] public void ApproachExperiment_IsDeterministic_AndRealityAddsEnergy()
         {
             var a = ScenarioRunner.RunPlan(Bin(), Approach(LabModes.Reality));

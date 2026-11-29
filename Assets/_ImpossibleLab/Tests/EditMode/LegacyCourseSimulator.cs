@@ -95,23 +95,23 @@ namespace ImpossibleLab.Tests
             float payload = cfg.PayloadKg;
             float accel = 3f;
 
-            r.Assumptions.Add($"案内役は決まったルート（{PathLength(L.Route):0.0} m）を {LeaderSpeed:0.0} m/s で歩く。ロボットは案内役へ直進し、追従距離まで近づくと止まる");
-            r.Assumptions.Add($"ロボットは半径 {RobotRadius:0.0} m の円、障害物は半径 {ObstacleRadius:0.00} m の円柱。接触1回で衝突1回と数え、0.4秒止まる。旋回は毎秒 {(reality ? 90 : 150)}° まで。センサーの反応遅れ {SensorLatency} 秒の間に進む分だけ検知距離が短くなる（仮定）");
+            r.Assumptions.Add($"案内役は決まった {PathLength(L.Route):0.0} m のルートを {LeaderSpeed:0.0} m/s で歩く。ロボットは案内役へ直進し、追従距離まで近づくと止まる");
+            r.Assumptions.Add($"ロボットは半径 {RobotRadius:0.0} m の円、障害物は半径 {ObstacleRadius:0.00} m の円柱。接触1回で衝突1回と数え、0.4秒止まる。旋回は毎秒 {(reality ? 90 : 150)}° まで。センサーの反応遅れ {SensorLatency} 秒の間に進む分だけ検知距離が短くなる");
             if (reality)
             {
                 float cap = RealityCarrierSpeedCap * (1f - 0.25f * payload / RainExperimentConfig.MaxPayload);
-                if (speed > cap) r.Limits.Add($"追従速度 {speed:0.00} m/s → {cap:0.00} m/s に制限（歩道走行ロボットの速度上限 {RealityCarrierSpeedCap} m/s と積荷による低下を仮定）");
+                if (speed > cap) r.Limits.Add($"追従速度 {speed:0.00} m/s → {cap:0.00} m/s に制限：歩道を走るロボットの速度上限 {RealityCarrierSpeedCap} m/s と、積荷による低下を仮定");
                 speed = Mathf.Min(speed, cap);
                 accel = 1.2f * (1f - 0.5f * payload / RainExperimentConfig.MaxPayload);
-                r.Assumptions.Add($"REALITY：加速度 {accel:0.00} m/s²（積荷で低下）、車体 {RobotMassKg:0} kg、転がり抵抗係数 {RollingResistance}、待機電力 {CarrierBasePowerW:0} W、駆動効率 {CarrierDriveEfficiency}（いずれも仮定）");
+                r.Assumptions.Add($"加速度 {accel:0.00} m/s² は積荷が重いほど下がる。車体 {RobotMassKg:0} kg、転がり抵抗係数 {RollingResistance}、待機電力 {CarrierBasePowerW:0} W、駆動効率 {CarrierDriveEfficiency}");
             }
-            else r.Assumptions.Add("DREAM：加速度 3 m/s²、電力・重量の制約なし");
+            else r.Assumptions.Add("加速度 3 m/s²、電力・重量の制約なし");
             r.Assumptions.Add("移動ロボットの実際の制御・センサー性能の予測ではない");
 
             bool overload = !hasCarry || capacity < payload;
-            if (!canFollow) r.Limits.Add("「ユーザー追従」の機能がないため、ロボットはついて来られない");
-            if (overload) r.Limits.Add(hasCarry ? $"積載量 {capacity:0.0} kg < 積荷 {payload:0.0} kg：運べない" : "「積載」の機能がないため、積荷を運べない");
-            if (!avoid) r.Assumptions.Add("「障害物回避」の機能がないため、障害物を避けずに進む");
+            if (!canFollow) r.Limits.Add("ユーザー追従の機能がないため、ロボットはついて来られない");
+            if (overload) r.Limits.Add(hasCarry ? $"積載量 {capacity:0.0} kg < 積荷 {payload:0.0} kg：運べない" : "積載の機能がないため、積荷を運べない");
+            if (!avoid) r.Assumptions.Add("障害物回避の機能がないため、障害物を避けずに進む");
 
             var p = L.Start - (L.Route[Mathf.Min(5, L.Route.Count - 1)] - L.Start).normalized * followDist;
             var v = Vector2.zero;
@@ -271,11 +271,11 @@ namespace ImpossibleLab.Tests
             float climb = 0.3f + 1.2f * lift;
             float available = float.PositiveInfinity;
 
-            r.Assumptions.Add("観察モード：人型モデルが靴で飛ぶのを外から見る（酔い対策のため視点は動かさない）");
-            r.Assumptions.Add($"離陸 → 高度 {L.CruiseHeight:0.0} m へ上昇（{climb:0.0} m/s）→ 最大 {vmax:0.0} m/s で目標へ → 着地。風は横方向の揺れとして加える");
-            r.Assumptions.Add($"揺れ：横風と突風（シード固定）に対し、姿勢安定の強さ s で戻す力が (1 + 4s) 倍になると仮定（調整用の仮定）");
-            if (!canHover) r.Limits.Add(dna.FindBehavior("hover") == null ? "「浮遊」の機能がないため浮上できない" : "揚力・最大高度が小さく浮上できない（揚力0.15以上・最大高度0.2 m以上が必要）");
-            if (canHover && !canMove) r.Limits.Add("「推進」の機能がない（または推力0）ため前へ進めない");
+            r.Assumptions.Add("人型モデルが靴で飛ぶのを外から見る。酔わないよう視点は動かさない");
+            r.Assumptions.Add($"離陸 → {climb:0.0} m/s で高度 {L.CruiseHeight:0.0} m へ → 最大 {vmax:0.0} m/s で目標へ → 着地。風は横の揺れとして加える");
+            r.Assumptions.Add("揺れ：条件の番号で決まる横風と突風に対し、姿勢安定の強さ s で戻す力が (1 + 4s) 倍になると仮定");
+            if (!canHover) r.Limits.Add(dna.FindBehavior("hover") == null ? "浮遊の機能がないため浮上できない" : "揚力・最大高度が小さく浮上できない。揚力 0.15 以上、最大高度 0.2 m 以上が必要");
+            if (canHover && !canMove) r.Limits.Add("推進の機能がないか推力が 0 のため、前へ進めない");
             if (reality)
             {
                 var fp = EstimateFlightPower(dna);
@@ -284,13 +284,13 @@ namespace ImpossibleLab.Tests
                 {
                     var f = fp.Value;
                     available = f.AvailableSec;
-                    r.Assumptions.Add($"REALITY：体重 {PilotMassKg:0} kg＋靴 {ShoesMassKg:0} kg＋電池 {ShoeBatteryKg:0} kg を推進ユニットの円板（合計 {f.DiscAreaM2:0.000} m²）で浮かせる");
-                    r.Assumptions.Add($"必要電力 約 {f.RequiredKW:0} kW（運動量理論 P = T^1.5/√(2ρA) を効率で割る）。電池で浮いていられる時間 約 {f.AvailableSec:0.0} 秒");
+                    r.Assumptions.Add($"体重 {PilotMassKg:0} kg＋靴 {ShoesMassKg:0} kg＋電池 {ShoeBatteryKg:0} kg を、合計 {f.DiscAreaM2:0.000} m² の推進ユニットの円板で浮かせる");
+                    r.Assumptions.Add($"必要電力 約 {f.RequiredKW:0} kW：運動量理論の P = T^1.5/√(2ρA) を効率で割る。電池で浮いていられる時間 約 {f.AvailableSec:0.0} 秒");
                     r.Metrics.Add(M("requiredPowerKW", "必要電力", f.RequiredKW, "0", true, " kW", primary: false));
                     r.Metrics.Add(M("availableFlightSec", "電池で飛べる時間", f.AvailableSec, "0.0", false, " 秒", primary: false));
                 }
             }
-            else r.Assumptions.Add("DREAM：電力・重量の制約なし（空想シミュレーション）");
+            else r.Assumptions.Add("電力・重量の制約なし");
             r.Assumptions.Add("ゲーム的な飛行モデル。現実の飛行性能・安全性の予測ではない");
 
             var rng = new XorShift(cfg.Seed);
@@ -306,7 +306,7 @@ namespace ImpossibleLab.Tests
                 gustState = Mathf.Lerp(gustState, rng.NextFloat() * 2f - 1f, 0.05f);
                 float gust = 0.7f + 0.3f * Mathf.Sin(6.283f * t / 3.1f + phase) + 0.4f * gustState;
                 bool powered = canHover && !batteryOut;
-                if (reality && airborne && t > available && !batteryOut) { batteryOut = true; powered = false; r.Limits.Add($"{available:0.0} 秒で電池切れ、途中で着地（推定）"); }
+                if (reality && airborne && t > available && !batteryOut) { batteryOut = true; powered = false; r.Limits.Add($"{available:0.0} 秒で電池切れになり、途中で着地する"); }
                 float dx = L.Goal.x - x;
                 if (powered)
                 {
@@ -344,7 +344,7 @@ namespace ImpossibleLab.Tests
             float landingError = new Vector2(L.Goal.x - x, z).magnitude;
             bool reached = landed && landingError <= LandingTolerance;
             r.Metrics.Add(M("completionTime", "所要時間", reached ? t : FlightTimeout, "0.0", true, " 秒"));
-            r.Metrics.Add(M("stabilityScore", "安定度（100点満点）", score, "0", false, " 点"));
+            r.Metrics.Add(M("stabilityScore", "安定度", score, "0", false, " 点"));
             r.Metrics.Add(M("maxDeviation", "横の最大の揺れ", maxDev, "0.00", true, " m"));
             r.Metrics.Add(M("landingError", "着地点のずれ", landingError, "0.00", true, " m"));
             r.Metrics.Add(M("maxAltitude", "最高高度", maxAlt, "0.00", false, " m", primary: false));

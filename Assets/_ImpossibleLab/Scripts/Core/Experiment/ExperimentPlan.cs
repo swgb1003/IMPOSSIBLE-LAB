@@ -216,7 +216,7 @@ namespace ImpossibleLab.Core
         {
             if (ExperimentCatalog.Scenario(p.Scenario) == null)
                 errors.Add($"未対応のシナリオ: {Short(p.Scenario)}（使用可能: {string.Join(", ", ExperimentCatalog.Scenarios.Select(s => s.Id))}）");
-            if (!LabModes.IsValid(p.Mode)) errors.Add($"未対応のモード: {Short(p.Mode)}");
+            if (!LabModes.IsValid(p.Mode)) errors.Add($"mode の値が未対応です: {Short(p.Mode)}");
             if (p.DurationSec < RainExperimentConfig.MinDuration || p.DurationSec > RainExperimentConfig.MaxDuration) errors.Add("durationSec が範囲外です");
             if (p.Modules.Count > ExperimentCatalog.MaxModules) errors.Add($"環境モジュールは{ExperimentCatalog.MaxModules}個までです");
             if (p.Metrics.Count > ExperimentCatalog.MaxMetrics) errors.Add($"計測項目は{ExperimentCatalog.MaxMetrics}個までです");
@@ -287,9 +287,10 @@ namespace ImpossibleLab.Core
             foreach (var need in mi.Modules) if (!p.Has(need)) errors.Add($"{mi.LabelJa}を測るには環境モジュール {need} が必要です");
             if (p.Scenario == ExperimentCatalog.Stand)
                 foreach (var need in mi.StandModules) if (!p.Has(need)) errors.Add($"{mi.LabelJa}をシナリオ stand で測るには環境モジュール {need} が必要です");
-            if (mi.RealityOnly && p.Mode != LabModes.Reality) errors.Add($"{mi.LabelJa}は REALITY MODE でのみ測れます");
+            if (mi.RealityOnly && p.Mode != LabModes.Reality) errors.Add($"{mi.LabelJa}は、重さと電力を入れた計算でだけ測れます");
             if (dna != null && mi.RequiresProgram && dna.Program == null) errors.Add($"{mi.LabelJa}を測るには動作プログラムが必要です");
-            if (dna != null && mi.NeedsPower && !EnergyModel.UsesPower(dna)) errors.Add($"{mi.LabelJa}を測るには電気を使う部品（照明・モーター・センサーなど）が必要です");
+            if (dna != null && mi.NeedsPower && !EnergyModel.UsesPower(dna)) errors.Add($"{mi.LabelJa}を測るには、照明・モーター・センサーなど電気を使う部品が必要です");
+            if (dna != null && !string.IsNullOrEmpty(mi.Needs) && CheckModels.WhyNot(mi.Needs, dna) is string why) errors.Add($"{mi.LabelJa}は{why}");
             if (dna != null && mi.AnyBlocks.Length > 0 && !mi.AnyBlocks.Any(b => dna.FindBehavior(b) != null))
                 errors.Add($"{mi.LabelJa}を測るには機能 {string.Join(" か ", mi.AnyBlocks)} が必要です");
         }

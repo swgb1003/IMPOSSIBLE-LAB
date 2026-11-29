@@ -8,53 +8,129 @@ import { HttpError } from "../http-util.ts";
 import type { Invention, Publication } from "./schema.ts";
 import { hashPassword } from "./auth.ts";
 import {
-  accountView, Members,
+  accountView, Members, whoKey,
   type CreatorLoginRecord, type MailRecord, type MailTokenRecord, type NoticeRecord, type OperatorRecord, type ReportRecord,
   type SessionRecord, type Who,
 } from "./members.ts";
 
-/** 一覧に出す実験の要約：同じ実験（DREAM を優先）の最初の版と最後の版の主な計測と合否。 */
+/**
+ * 安全に関わる計測（人がはさまれる・やけど・倒れる・落ちる・衝撃・首の負担・視界・車からの見え方）。
+ * 仮想の計算で目安を満たしても安全を確かめたことにはならないので、だれでも見られるページでは合否と目安を出さない。
+ * 計測の名前（key）は Quest のアプリの実験カタログ（catalog.json の experiments.metrics）と同じ。
+ */
+export const SAFETY_METRICS: ReadonlySet<string> = new Set([
+  "pinchForceN", "surfaceTempC", "standTipDeg", "fallEnergyJ", "peakImpactG", "cushionCompression",
+  "neckMomentNm", "viewBlockedRatio", "visibleM", "visibleMarginM",
+]);
+export const isSafetyExperiment = (e: { metrics: { key: string }[] }) => e.metrics.some((m) => SAFETY_METRICS.has(m.key));
+
+/**
+ * サイトに出す実験は REALITY（部品の重さと電力を入れた計算）だけ。
+ * 前の版のアプリが公開した DREAM の記録は、公開データの形を変えずに、ここで出さないようにする。
+ */
+export const isShownExperiment = (e: { mode: string }) => e.mode === "reality";
+type Experiment = Invention["experiments"][number];
+
+/**
+ * サイトに出す形の発明：実験は REALITY だけ。DREAM の実験の注記にしか無い計算の前提（空想の条件の説明など）は外す。
+ * 改良で実験の結果が変わったか（resultChanged）は、REALITY の実験だけで比べ直す。課題の文の頭のモードの名前も外す。
+ */
+export function siteInvention(inv: Invention): Invention {
+  const shown = inv.experiments.filter(isShownExperiment);
+  const dreamNotes = new Set(inv.experiments.filter((e) => !isShownExperiment(e)).flatMap((e) => e.notes));
+  const shownNotes = new Set(shown.flatMap((e) => e.notes));
+  const keep = (s: string) => !dreamNotes.has(s) || shownNotes.has(s);
+  return {
+    ...inv,
+    experiments: shown,
+    revisions: inv.revisions.map((r) => ({ ...r, resultChanged: resultChangedAt(shown, r.revision) })),
+    research: { ...inv.research, assumptions: inv.research.assumptions.filter(keep), simplified: inv.research.simplified.filter(keep) },
+    // 前の版のアプリは「REALITY では〇〇が 30.7 % で、合格の目安に届かない」と書いていた
+    developer: { ...inv.developer, challenges: inv.developer.challenges.map((c) => c.replace(/^REALITY では/, "").replace(/合格の目安に届かない$/, "目安に届かない")) },
+  };
+}
+
+/** その版の実験の主な計測か合否が、同じ実験（題名と条件が同じ）の前の版から変わったか。アプリの PublicationBuilder.ResultChanged と同じ考え方。 */
+function resultChangedAt(exps: Experiment[], revision: number) {
+  const key = (e: Experiment) => `${e.title}|${e.conditions.map((c) => `${c.label}=${c.value}`).join("・")}`;
+  for (const r of exps.filter((e) => e.revision === revision)) {
+    const before = exps.filter((e) => e.revision < revision && key(e) === key(r)).at(-1);
+    if (!before) continue;
+    const a = before.metrics.find((m) => m.primary)?.value, b = r.metrics.find((m) => m.primary)?.value;
+    if (a != null && b != null && Math.abs(a - b) > 1e-4) return true;
+    if (before.passed !== r.passed) return true;
+  }
+  return false;
+}
+
+/** 一覧に出す実験の要約：REALITY の同じ実験の最初の版と最後の版の主な計測と、目安を満たしたか。 */
 export interface ResultSummary {
-  title: string; mode: "dream" | "reality"; label: string; unit: string; lowerIsBetter: boolean;
+  title: string; mode: "reality"; label: string; unit: string; lowerIsBetter: boolean;
+  /** 目安（安全に関わる計測では空）。 */
+  criteria: string;
+  /** 安全に関わる計測（合否は null）。 */
+  safety: boolean;
+  /** 改良の前の版。主な計測の値が変わったときだけ（0 → 0 のような変わらない比べは出さない）。 */
   before: { revision: number; display: string; passed: boolean | null } | null;
   after: { revision: number; display: string; passed: boolean | null };
 }
 
+/** 一覧の結果の欄：REALITY の実験だけで作る（無ければ null。サイトは「実験の結果はまだありません」と出す）。 */
 export function resultSummary(inv: Invention): ResultSummary | null {
-  for (const mode of ["dream", "reality"] as const) {
-    const runs = inv.experiments.filter((e) => e.mode === mode && e.metrics.some((m) => m.primary));
-    if (runs.length === 0) continue;
-    // いちばん多くの版で測った実験を選ぶ（改良の前後を比べられる）
-    const byTitle = new Map<string, typeof runs>();
-    for (const r of runs) byTitle.set(r.title, [...(byTitle.get(r.title) ?? []), r]);
-    const group = [...byTitle.values()].sort((a, b) => new Set(b.map((x) => x.revision)).size - new Set(a.map((x) => x.revision)).size)[0];
-    const sorted = [...group].sort((a, b) => a.revision - b.revision);
-    const last = sorted[sorted.length - 1];
-    const m = last.metrics.find((x) => x.primary)!;
-    const first = sorted.find((r) => r.revision < last.revision && r.metrics.some((x) => x.key === m.key));
-    const fm = first?.metrics.find((x) => x.key === m.key);
-    return {
-      title: last.title, mode, label: m.label, unit: m.unit, lowerIsBetter: m.lowerIsBetter,
-      before: first && fm ? { revision: first.revision, display: fm.display, passed: first.passed } : null,
-      after: { revision: last.revision, display: m.display, passed: last.passed },
-    };
-  }
-  return null;
+  const runs = inv.experiments.filter((e) => isShownExperiment(e) && e.metrics.some((m) => m.primary));
+  if (runs.length === 0) return null;
+  // いちばん多くの版で測った実験を選ぶ（改良の前後を比べられる）。同じなら新しい版で測ったもの
+  const byTitle = new Map<string, typeof runs>();
+  for (const r of runs) byTitle.set(r.title, [...(byTitle.get(r.title) ?? []), r]);
+  const revs = (g: typeof runs) => new Set(g.map((x) => x.revision)).size;
+  const top = (g: typeof runs) => Math.max(...g.map((x) => x.revision));
+  const group = [...byTitle.values()].sort((a, b) => revs(b) - revs(a) || top(b) - top(a))[0];
+  const sorted = [...group].sort((a, b) => a.revision - b.revision);
+  const last = sorted[sorted.length - 1];
+  const first = sorted.find((r) => r.revision < last.revision) ?? null;
+  const prev = (key: string) => first?.metrics.find((x) => x.key === key);
+  const primaries = last.metrics.filter((x) => x.primary);
+  // 主な計測が2つ以上あるときは、改良の前後で値が変わったものを出す
+  const m = primaries.find((x) => { const p = prev(x.key); return p != null && p.value !== x.value; }) ?? primaries[0];
+  const fm = prev(m.key);
+  const safety = isSafetyExperiment(last);
+  const pass = (p: boolean | null) => (safety ? null : p);
+  return {
+    title: last.title, mode: "reality", label: m.label, unit: m.unit, lowerIsBetter: m.lowerIsBetter,
+    criteria: safety ? "" : last.criteria, safety,
+    before: first && fm && fm.value !== m.value ? { revision: first.revision, display: fm.display, passed: pass(first.passed) } : null,
+    after: { revision: last.revision, display: m.display, passed: pass(last.passed) },
+  };
 }
 
 /**
- * だれでも見られる発明の中身：名前・何をするものか・分類と、実験の結果の要点（主な計測と合否、合格の目安）。
+ * だれでも見られる発明の中身：名前・何をするものか・分類と、実験の結果の要点（REALITY の主な計測と、目安を満たしたか）。
+ * 安全に関わる計測は、合否と目安を出さない（safety: true）。
  * 依頼の原文・部品としくみ・実験の条件とほかの計測・改良の履歴・計算の前提と課題は、ログインした開発者だけに見せる（detail）。
  */
 export function publicInvention(inv: Invention) {
+  const experiments = inv.experiments.filter(isShownExperiment);
   return {
     id: inv.id, revision: inv.revision, name: inv.name, summary: inv.summary, purpose: inv.purpose,
     tags: inv.tags, sceneTags: inv.sceneTags, mount: inv.mount,
-    partCount: inv.parts.length, experimentCount: inv.experiments.length,
-    experiments: inv.experiments.map((e) => ({
-      revision: e.revision, title: e.title, mode: e.mode, passed: e.passed, criteria: e.criteria,
-      metrics: e.metrics.filter((m) => m.primary),
-    })),
+    partCount: inv.parts.length, experimentCount: experiments.length,
+    experiments: experiments.map((e) => {
+      const safety = isSafetyExperiment(e);
+      return {
+        revision: e.revision, title: e.title, mode: e.mode, safety,
+        passed: safety ? null : e.passed, criteria: safety ? "" : e.criteria,
+        metrics: e.metrics.filter((m) => m.primary),
+      };
+    }),
+  };
+}
+
+/** 詳しい内容（ログインした開発者など）：サイトに出す形の公開データ。実験には安全に関わる計測の印を足す。 */
+function detailInvention(inv: Invention) {
+  const v = siteInvention(inv);
+  return {
+    ...v, partCount: v.parts.length, experimentCount: v.experiments.length,
+    experiments: v.experiments.map((e) => ({ ...e, safety: isSafetyExperiment(e) })),
   };
 }
 
@@ -71,8 +147,14 @@ export const LIMITS = {
 
 export type PubStatus = "open" | "considering" | "adopted";
 export type SortKey = "wants" | "new" | "adoptions" | "name";
+/** 採用の目的：研究のテーマ・製品化の検討。 */
+export type AdoptPurpose = "research" | "product";
+/** やりとりのどちらの側か。 */
+type Side = "adopter" | "creator";
+/** やりとりを開いた所：サイトか Quest か。 */
+export type Via = "site" | "quest";
 
-interface Adoption { id: string; accountId: string; reason: string; at: string; threadId: string }
+interface Adoption { id: string; accountId: string; reason: string; at: string; threadId: string; purpose?: AdoptPurpose }
 export interface ImageInput { kind: "stage" | "experiment" | "result"; caption: string; revision: number; jpg: Buffer }
 interface ImageMeta { kind: ImageInput["kind"]; caption: string; revision: number }
 interface Considering { accountId: string; at: string }
@@ -89,9 +171,13 @@ export interface PubRecord {
   withdrawn: boolean;
   withdrawnBy: "creator" | "admin" | null;
   withdrawReason: string;
-  /** ほしい：サイトはブラウザごと、VR は端末ごと（どちらもハッシュ）。 */
+  /**
+   * ほしい：VR は試した端末ごと、サイトはログインした人ごと（wantsMembers。どちらもハッシュ）。サイトに出すのは両方の合計だけ。
+   * wantsSite は前の版のブラウザごとの記録。だれが押したか確かめられないので、今は数えない（記録は消さずに残す）。
+   */
   wantsSite: string[];
   wantsVr: string[];
+  wantsMembers?: string[];
   /** VR で呼び出して試した端末。 */
   tried: string[];
   considering: Considering[];
@@ -110,18 +196,23 @@ export interface AccountRecord {
   /** ログイン（小文字にしたメールアドレスと、元に戻せない形のパスワード）。 */
   email?: string; passwordHash?: string; emailVerified?: boolean;
 }
-interface Message { id: string; from: "adopter" | "creator"; text: string; at: string }
+interface Message { id: string; from: Side; text: string; at: string }
+interface Open { at: string; via: Via }
 interface ThreadRecord {
   id: string; pubId: string; accountId: string; creatorHash: string; createdAt: string; messages: Message[];
   /** それぞれが最後に読んだ時刻。 */
   readAt?: { adopter?: string; creator?: string };
+  /** それぞれが、相手の新しい言葉のあとに初めて開いた時刻と所（相手の言葉の下に出す）。 */
+  opens?: { adopter?: Open[]; creator?: Open[] };
   /** 採用した人が退会したら終わる。 */
   closed?: boolean;
 }
+/** やりとりから運営に送った、契約の相談。 */
+export interface ConsultRecord { id: string; threadId: string; pubId: string; from: Side; text: string; at: string }
 export interface Db {
   version: 1; pubs: PubRecord[]; accounts: AccountRecord[]; threads: ThreadRecord[];
   operators?: OperatorRecord[]; creatorLogins?: CreatorLoginRecord[]; sessions?: SessionRecord[]; mailTokens?: MailTokenRecord[];
-  outbox?: MailRecord[]; notices?: NoticeRecord[]; reports?: ReportRecord[];
+  outbox?: MailRecord[]; notices?: NoticeRecord[]; reports?: ReportRecord[]; consults?: ConsultRecord[];
 }
 
 /** やりとりに加わる人。Quest は端末の鍵、サイトはログインした開発者か発案者。 */
@@ -264,9 +355,11 @@ export class LibraryStore {
       name: this.pubData.get(p.id)!.invention.name,
       status: p.withdrawn ? "withdrawn" : this.status(p),
       withdrawnBy: p.withdrawnBy,
-      wants: { vr: p.wantsVr.length, site: p.wantsSite.length },
+      wants: this.wantsOf(p), // total は VR とサイトの両方で押した同じ人を1人と数えた合計
       tried: p.tried.length,
-      adoptions: p.adoptions.map((a) => ({ id: a.id, at: a.at, reason: a.reason, adopter: this.partner(a.accountId), threadId: a.threadId, ...this.threadCounts(a.threadId) })),
+      adoptions: p.adoptions.map((a) => ({
+        id: a.id, at: a.at, reason: a.reason, purpose: a.purpose ?? null, adopter: this.partner(a.accountId), threadId: a.threadId, ...this.threadCounts(a.threadId),
+      })),
       considering: p.considering.length, publishedAt: p.publishedAt, sample: p.sample,
     }));
   }
@@ -280,14 +373,15 @@ export class LibraryStore {
     if (q.scene) items = items.filter((x) => x.inv.sceneTags.some((t) => t.id === q.scene));
     if (q.status) items = items.filter((x) => this.status(x.rec) === q.status);
     const sort = (["wants", "new", "adoptions", "name"] as const).includes(q.sort as SortKey) ? (q.sort as SortKey) : "wants";
-    const wants = (p: PubRecord) => p.wantsVr.length + p.wantsSite.length;
+    const wants = (p: PubRecord) => this.wantsOf(p);
     const newer = (a: PubRecord, b: PubRecord) => b.publishedAt.localeCompare(a.publishedAt);
     items.sort((a, b) => {
       switch (sort) {
         case "new": return newer(a.rec, b.rec);
         case "name": return a.inv.name.localeCompare(b.inv.name, "ja") || newer(a.rec, b.rec);
         case "adoptions": return (adoptionsByCreator.get(b.rec.creatorHash)! - adoptionsByCreator.get(a.rec.creatorHash)!) || newer(a.rec, b.rec);
-        default: return (wants(b.rec) - wants(a.rec)) || (b.rec.wantsVr.length - a.rec.wantsVr.length) || newer(a.rec, b.rec);
+        // ほしいは VR とサイトの合計で並べる（同じ数なら新しい順）
+        default: return (wants(b.rec).total - wants(a.rec).total) || newer(a.rec, b.rec);
       }
     });
     return {
@@ -296,7 +390,8 @@ export class LibraryStore {
         id: rec.id, name: inv.name, summary: inv.summary,
         tags: inv.tags, sceneTags: inv.sceneTags, mount: inv.mount, status: this.status(rec), revision: inv.revision,
         creator: this.creatorPublic(rec), creatorAdoptions: adoptionsByCreator.get(rec.creatorHash) ?? 0,
-        wants: wants(rec), adoptions: rec.adoptions.length, considering: rec.considering.length,
+        wants: wants(rec).total, wantsVr: wants(rec).vr, wantsSite: wants(rec).site,
+        adoptions: rec.adoptions.length, considering: rec.considering.length,
         publishedAt: rec.publishedAt, updatedAt: rec.updatedAt, sample: rec.sample,
         result: resultSummary(inv),
         thumb: this.imagesOf(rec).find((m) => m.kind === "stage")?.url ?? null,
@@ -304,15 +399,19 @@ export class LibraryStore {
     };
   }
 
-  /** だれでも見られる1件：名前・何をするものか・3D と写真・実験の結果の要点・ほしいと採用の数。採用した人の名前は出さない。 */
+  /**
+   * だれでも見られる1件：名前・何をするものか・3D と写真・実験の結果の要点・ほしいと採用の数。採用した人の名前は出さない。
+   * ほしいは合計（wants。サイトはこれだけを出す）と、VR で試して押した人（wantsVr）・サイトでログインして押した人（wantsSite）を返す。
+   */
   get(id: string) {
     const rec = this.pubOrThrow(id);
+    const w = this.wantsOf(rec);
     return {
       id: rec.id, status: this.status(rec), sample: rec.sample, detail: false,
       publishedAt: rec.publishedAt, updatedAt: rec.updatedAt, consentVersion: rec.consentVersion,
       creator: this.creatorPublic(rec),
-      wants: rec.wantsVr.length + rec.wantsSite.length, adoptions: rec.adoptions.length, considering: rec.considering.length,
-      images: this.imagesOf(rec),
+      wants: w.total, wantsVr: w.vr, wantsSite: w.site, adoptions: rec.adoptions.length, considering: rec.considering.length,
+      images: this.shownImages(rec),
       invention: publicInvention(this.pubData.get(rec.id)!.invention),
     };
   }
@@ -321,12 +420,15 @@ export class LibraryStore {
    * 詳しい内容つきの1件。読めるのは、ログインした開発者・公開した発案者・運営だけ。
    * ほかの発案者には、だれでも見られる1件を返す（detail: false）。
    * 開発者が読んだら、その記録を残す（運営が確かめる）。開発者には、自分の採用と検討中の状態も返す。
+   * どのログインにも、自分がほしいを押したか（wanted）と、自分が公開した発明か（own）を返す。
    */
   detail(id: string, who: Who) {
     const rec = this.pubOrThrow(id);
-    if (who.kind === "creator" && who.hash !== rec.creatorHash) return { ...this.get(id), mine: null };
-    const inv = this.pubData.get(rec.id)!.invention;
-    const page = { ...this.get(id), detail: true, invention: { ...inv, partCount: inv.parts.length, experimentCount: inv.experiments.length } };
+    const own = who.kind === "creator" && who.hash === rec.creatorHash;
+    // VR で押した発案者も、押した人として扱う（数は1人）
+    const wanted = !own && who.kind !== "operator" && ((rec.wantsMembers ?? []).includes(this.memberWant(who)) || (who.kind === "creator" && rec.wantsVr.includes(who.hash)));
+    if (who.kind === "creator" && !own) return { ...this.get(id), mine: null, wanted, own };
+    const page = { ...this.get(id), detail: true, invention: detailInvention(this.pubData.get(rec.id)!.invention), wanted, own };
     if (who.kind !== "account") return { ...page, mine: null };
     this.accountOrThrow(who.id);
     const now = this.now();
@@ -336,6 +438,27 @@ export class LibraryStore {
     this.save();
     const a = rec.adoptions.find((x) => x.accountId === who.id);
     return { ...page, mine: { adopted: !!a, threadId: a?.threadId ?? null, considering: rec.considering.some((c) => c.accountId === who.id) } };
+  }
+
+  /** 公開の状態（サイトの画面の入口で、見つからない・取り下げたを分ける）。 */
+  pubState(id: string): "live" | "withdrawn" | "missing" {
+    const rec = this.db.pubs.find((p) => p.id === id);
+    return !rec ? "missing" : rec.withdrawn ? "withdrawn" : "live";
+  }
+
+  /** 1件のページの HTML に入れる題名・説明・写真（だれでも見られる内容だけ）。公開中でなければ null。 */
+  pageMeta(id: string) {
+    const rec = this.db.pubs.find((p) => p.id === id && !p.withdrawn);
+    const inv = rec ? this.pubData.get(rec.id)?.invention : undefined;
+    if (!rec || !inv) return null;
+    const images = this.shownImages(rec);
+    const image = images.find((m) => m.kind === "stage") ?? images[0];
+    return { name: inv.name, summary: inv.summary, image: image?.url ?? null, imageAlt: image?.caption ?? "", sample: rec.sample, updatedAt: rec.updatedAt };
+  }
+
+  /** サイトマップに載せる公開中の発明。 */
+  sitemap() {
+    return this.db.pubs.filter((p) => !p.withdrawn).map((p) => ({ id: p.id, updatedAt: p.updatedAt }));
   }
 
   model(id: string): Buffer {
@@ -353,14 +476,44 @@ export class LibraryStore {
     return (rec.images ?? []).map((m, i) => ({ ...m, url: `/library/${rec.id}/images/${i}.jpg` }));
   }
 
+  /**
+   * ページに出す写真：発明台の写真と、REALITY の実験がある版の実験と結果の写真（DREAM だけの版の写真は出さない）。
+   * 前の版のアプリが書いた説明の「REALITY で」も外す（Rev.3 を REALITY で測ると → Rev.3 を測ると）。
+   */
+  private shownImages(rec: PubRecord) {
+    const revs = new Set(this.pubData.get(rec.id)!.invention.experiments.filter(isShownExperiment).map((e) => e.revision));
+    return this.imagesOf(rec).filter((m) => m.kind === "stage" || revs.has(m.revision))
+      .map((m) => ({ ...m, caption: m.caption.replace(/ ?(?:REALITY|DREAM) ?で/g, "") }));
+  }
+
   // ---------------- ほしい・試した ----------------
-  /** サイトのほしい（ブラウザごとに1回）。 */
-  wantSite(id: string, voter: string) {
+  /**
+   * ほしいの数。VR は試した端末ごと（発案者の端末は数えない）、サイトはログインした人ごと。
+   * 前の版のブラウザごとの記録（wantsSite）は、だれが押したか確かめられないので数えない。
+   */
+  private wantsOf(p: PubRecord) {
+    const vrHashes = p.wantsVr.filter((h) => h !== p.creatorHash);
+    const members = p.wantsMembers ?? [];
+    // 同じ発案者が VR とサイトの両方で押したら、1人と数える
+    const both = vrHashes.filter((h) => members.includes(this.memberWant({ kind: "creator", hash: h }))).length;
+    return { vr: vrHashes.length, site: members.length, total: vrHashes.length + members.length - both };
+  }
+  private wantsView(p: PubRecord) { const w = this.wantsOf(p); return { wants: w.total, wantsVr: w.vr, wantsSite: w.site }; }
+  private memberWant(who: Who) { return hash("member:" + whoKey(who)); }
+
+  /** サイトのほしい（ログインした人ごとに1回）。運営は押せない。発案者が自分の発明に押しても数えない（own）。 */
+  wantSite(id: string, who: Who) {
     const rec = this.pubOrThrow(id);
-    const h = hash("site:" + voter);
-    const added = !rec.wantsSite.includes(h);
-    if (added) { rec.wantsSite.push(h); this.save(); }
-    return { added, wants: rec.wantsVr.length + rec.wantsSite.length };
+    if (who.kind === "operator") throw new HttpError(403, "forbidden", "運営のアカウントでは、ほしいは押せません");
+    if (who.kind === "account") this.accountOrThrow(who.id);
+    const own = who.kind === "creator" && who.hash === rec.creatorHash;
+    let added = false;
+    if (!own) {
+      const h = this.memberWant(who);
+      const list = (rec.wantsMembers ??= []);
+      if (!list.includes(h)) { list.push(h); added = true; this.save(); }
+    }
+    return { added, own, ...this.wantsView(rec) };
   }
 
   /** VR で呼び出して試した（端末ごとに1回）。 */
@@ -372,14 +525,15 @@ export class LibraryStore {
     return { added, tried: rec.tried.length };
   }
 
-  /** VR のほしい（試した端末だけ、端末ごとに1回）。 */
+  /** VR のほしい（試した端末だけ、端末ごとに1回）。発案者が自分の発明に押しても数えない（own）。 */
   wantVr(id: string, creatorKey: string) {
     const rec = this.pubOrThrow(id);
     const h = creatorHashOf(creatorKey);
+    if (h === rec.creatorHash) return { added: false, own: true, ...this.wantsView(rec) };
     if (!rec.tried.includes(h)) throw new HttpError(409, "not_tried", "VR で試してから、ほしいを押してください");
     const added = !rec.wantsVr.includes(h);
     if (added) { rec.wantsVr.push(h); this.save(); }
-    return { added, wants: rec.wantsVr.length + rec.wantsSite.length };
+    return { added, own: false, ...this.wantsView(rec) };
   }
 
   // ---------------- 検討中・採用（登録した開発者） ----------------
@@ -392,18 +546,28 @@ export class LibraryStore {
       this.members.notify({ kind: "creator", hash: rec.creatorHash }, { kind: "considering", pubId: rec.id, pubName: this.nameOf(rec.id) });
       this.save();
     }
-    return { status: this.status(rec) };
+    return { status: this.status(rec), considering: true };
   }
 
-  /** 採用する。採用した人と発案者の2人だけが読めるやりとりの場を作る（採用した人ごとに1つ）。 */
-  adopt(id: string, accountId: string, reason: string) {
+  /** 検討中を取り消す（発案者への知らせは送らない）。 */
+  unconsider(id: string, accountId: string) {
+    const rec = this.pubOrThrow(id);
+    this.accountOrThrow(accountId);
+    const before = rec.considering.length;
+    rec.considering = rec.considering.filter((c) => c.accountId !== accountId);
+    if (rec.considering.length !== before) this.save();
+    return { status: this.status(rec), considering: false };
+  }
+
+  /** 採用する。採用した人と発案者の2人だけが読めるやりとりの場を作る（採用した人ごとに1つ）。目的は研究のテーマか製品化の検討。 */
+  adopt(id: string, accountId: string, reason: string, purpose?: AdoptPurpose) {
     const rec = this.pubOrThrow(id);
     const acc = this.accountOrThrow(accountId);
     if (rec.adoptions.some((a) => a.accountId === accountId)) throw new HttpError(409, "already_adopted", "すでに採用しています");
     if (this.db.threads.length >= LIMITS.maxThreads) throw new HttpError(507, "library_full", "やりとりの数の上限です");
     const now = this.now();
     const thread: ThreadRecord = { id: this.newId("t"), pubId: rec.id, accountId, creatorHash: rec.creatorHash, createdAt: now, messages: [] };
-    const adoption: Adoption = { id: this.newId("a"), accountId, reason: reason.trim(), at: now, threadId: thread.id };
+    const adoption: Adoption = { id: this.newId("a"), accountId, reason: reason.trim(), at: now, threadId: thread.id, ...(purpose ? { purpose } : {}) };
     rec.adoptions.push(adoption);
     this.db.threads.push(thread);
     this.members.notify({ kind: "creator", hash: rec.creatorHash }, { kind: "adopted", pubId: rec.id, pubName: this.nameOf(rec.id), threadId: thread.id, fromName: acc.name });
@@ -505,7 +669,7 @@ export class LibraryStore {
       inventions: pubs.map((p) => {
         const inv = this.pubData.get(p.id)!.invention;
         return { id: p.id, name: inv.name, summary: inv.summary, status: this.status(p), publishedAt: p.publishedAt,
-          wants: p.wantsVr.length + p.wantsSite.length, adoptions: p.adoptions.length };
+          wants: this.wantsOf(p).total, adoptions: p.adoptions.length };
       }),
     };
   }
@@ -515,22 +679,31 @@ export class LibraryStore {
     return this.db.threads.filter((t) => this.isMember(t, who)).map((t) => this.threadView(t, who));
   }
 
-  /** 1件を読む（読んだ時刻を残し、このやりとりの知らせを読んだことにする）。 */
-  thread(id: string, who: Identity) {
+  /**
+   * 1件を読む（読んだ時刻を残し、このやりとりの知らせを読んだことにする）。
+   * via：サイトで開いたか Quest で開いたか。相手の新しい言葉のあとに初めて開いた時刻を、相手に見せる。
+   */
+  thread(id: string, who: Identity, via: Via = "site") {
     const t = this.threadFor(id, who);
+    const now = this.now();
+    const side = this.sideOf(who);
+    t.readAt = { ...(t.readAt ?? {}), [side]: now };
+    this.noteOpen(t, side, via, now);
     const view = { ...this.threadView(t, who), messages: t.messages.map((m) => ({ ...m })) };
-    t.readAt = { ...(t.readAt ?? {}), [who.kind === "creator" ? "creator" : "adopter"]: this.now() };
     this.members.readNotices(who, t.id);
     this.save();
     return view;
   }
 
-  postMessage(id: string, who: Identity, text: string) {
+  postMessage(id: string, who: Identity, text: string, via: Via = "site") {
     const t = this.threadFor(id, who);
     if (t.closed) throw new HttpError(410, "closed", "採用した人が退会したため、このやりとりは終わりました");
     if (t.messages.length >= LIMITS.maxMessagesPerThread) throw new HttpError(429, "too_many", "このやりとりの上限に達しました");
-    const from = who.kind === "creator" ? "creator" : "adopter";
-    const m: Message = { id: this.newId("m"), from, text: text.trim(), at: this.now() };
+    const from = this.sideOf(who);
+    const at = this.now();
+    // 書いた人は、それまでの相手の言葉を開いている
+    this.noteOpen(t, from, via, at);
+    const m: Message = { id: this.newId("m"), from, text: text.trim(), at };
     t.messages.push(m);
     t.readAt = { ...(t.readAt ?? {}), [from]: m.at };
     const rec = this.db.pubs.find((p) => p.id === t.pubId);
@@ -539,6 +712,28 @@ export class LibraryStore {
     this.members.notify(to, { kind: "message", pubId: t.pubId, pubName: this.nameOf(t.pubId), threadId: t.id, fromName });
     this.save();
     return m;
+  }
+
+  /** やりとりの当事者が、製品化の条件などを運営に相談する（運営の画面に出る。相手には見せない）。 */
+  consult(threadId: string, who: Identity, text: string) {
+    const t = this.threadFor(threadId, who);
+    const list = this.db.consults ?? [];
+    if (list.length >= 500) throw new HttpError(507, "too_many", "相談の数の上限です");
+    const rec: ConsultRecord = { id: this.newId("k"), threadId: t.id, pubId: t.pubId, from: this.sideOf(who), text: text.trim(), at: this.now() };
+    this.db.consults = [...list, rec];
+    this.save();
+    return { id: rec.id, at: rec.at };
+  }
+
+  /** 運営に見せる契約の相談（新しい順。発明の名前と、送った人・相手の名前つき）。 */
+  consults() {
+    return [...(this.db.consults ?? [])].reverse().map((c) => {
+      const t = this.db.threads.find((x) => x.id === c.threadId);
+      const rec = this.db.pubs.find((p) => p.id === c.pubId);
+      const adopter = t ? this.partner(t.accountId).name : "";
+      const creator = rec ? this.creatorPublic(rec).name : "発案者";
+      return { ...c, pubName: this.nameOf(c.pubId), fromName: c.from === "creator" ? creator : adopter, toName: c.from === "creator" ? adopter : creator };
+    });
   }
 
   // ---------------- 運営 ----------------
@@ -642,17 +837,47 @@ export class LibraryStore {
     return { messageCount: t?.messages.length ?? 0, lastFrom: last?.from ?? null, lastAt: last?.at ?? null };
   }
 
+  private sideOf(who: Identity): Side { return who.kind === "creator" ? "creator" : "adopter"; }
+
+  /**
+   * 開いた記録を残す。相手の新しい言葉（発案者には採用の理由も）のあとで初めて開いたときだけ足す
+   * （開いている間に読み直しても増えない）。新しい 100 件まで。
+   */
+  private noteOpen(t: ThreadRecord, side: Side, via: Via, at: string) {
+    const other = t.messages.filter((m) => m.from !== side);
+    const lastNew = [other[other.length - 1]?.at ?? "", side === "creator" ? t.createdAt : ""].sort().pop()!;
+    const opens = ((t.opens ??= {})[side] ??= []);
+    const lastOpen = opens[opens.length - 1]?.at ?? "";
+    if (opens.length > 0 && lastOpen >= lastNew) return;
+    opens.push({ at, via });
+    if (opens.length > 100) opens.splice(0, opens.length - 100);
+  }
+
+  /**
+   * 一覧と1件に出すやりとり。見ている人（who）から見て：
+   * turn は返事を待っている側（you：あなたの返事待ち・partner：相手の返事待ち）。言葉がまだ無いときは、採用の理由への発案者の返事を待つ。
+   * partnerOpens は相手が開いた時刻と所（自分の言葉の下に出す）。consultedAt は自分が運営に相談した最後の時刻。
+   */
   private threadView(t: ThreadRecord, who?: Identity) {
     const rec = this.db.pubs.find((p) => p.id === t.pubId);
-    const side = who?.kind === "creator" ? "creator" : "adopter";
+    const side: Side = who?.kind === "creator" ? "creator" : "adopter";
+    const other: Side = side === "creator" ? "adopter" : "creator";
     const readAt = t.readAt?.[side] ?? "";
+    const last = t.messages[t.messages.length - 1];
+    const adoption = rec?.adoptions.find((a) => a.threadId === t.id);
+    const mineConsults = (this.db.consults ?? []).filter((c) => c.threadId === t.id && c.from === side);
     return {
       id: t.id, pubId: t.pubId, pubName: this.nameOf(t.pubId), createdAt: t.createdAt,
       adopter: this.partner(t.accountId),
       creator: rec ? this.creatorPublic(rec) : { name: "発案者", publicId: null },
-      reason: rec?.adoptions.find((a) => a.threadId === t.id)?.reason ?? "",
+      reason: adoption?.reason ?? "",
+      purpose: adoption?.purpose ?? null,
       closed: t.closed ?? false,
       unread: who ? t.messages.filter((m) => m.from !== side && m.at > readAt).length : 0,
+      turn: t.closed ? null : !last ? (side === "creator" ? "you" : "partner") : last.from === side ? "partner" : "you",
+      partnerOpens: (t.opens?.[other] ?? []).map((o) => ({ ...o })),
+      partnerReadAt: t.readAt?.[other] ?? null,
+      consultedAt: mineConsults[mineConsults.length - 1]?.at ?? null,
       ...this.threadCounts(t.id),
     };
   }
@@ -663,8 +888,7 @@ export class LibraryStore {
   showcase(id: string) {
     const rec = this.pubOrThrow(id);
     if (!rec.sample) throw new HttpError(403, "not_sample", "入口に出せるのは見本だけです");
-    const inv = this.pubData.get(rec.id)!.invention;
-    return { ...this.get(id), detail: true, invention: { ...inv, partCount: inv.parts.length, experimentCount: inv.experiments.length } };
+    return { ...this.get(id), detail: true, invention: detailInvention(this.pubData.get(rec.id)!.invention) };
   }
 
   /** テスト・見本用：公開を見本として印を付ける。 */

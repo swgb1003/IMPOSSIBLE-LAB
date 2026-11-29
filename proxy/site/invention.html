@@ -4,7 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>発明のページ | IMPOSSIBLE LIBRARY</title>
-<meta name="description" content="IMPOSSIBLE LAB で試して直した発明の、回せる試作品と実験の結果。依頼の原文と設計の詳しい内容は、ログインした開発者が読める">
+<meta name="description" content="Meta Quest の VR アプリ IMPOSSIBLE LAB で作り、仮想の実験場で試した発明の 3D と実験の結果">
+<link rel="canonical" href="{{url}}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="IMPOSSIBLE LIBRARY">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="発明のページ">
+<meta property="og:description" content="Meta Quest の VR アプリ IMPOSSIBLE LAB で作り、仮想の実験場で試した発明">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="{{origin}}/site/mark.svg">
+<meta property="og:image:alt" content="">
+<meta name="twitter:card" content="summary_large_image">
 <script>document.documentElement.classList.add("js")</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
@@ -12,7 +22,7 @@
 <link rel="stylesheet" href="/site/site.css">
 <script type="importmap">
 { "imports": {
-  "three": "/vendor/three/build/three.module.js",
+  "three": "/vendor/three/build/three.module.min.js",
   "three/addons/": "/vendor/three/examples/jsm/"
 } }
 </script>
@@ -33,82 +43,85 @@
 </header>
 
 <main>
-  <section class="board first" aria-labelledby="inv-name">
+  <section class="board first" aria-labelledby="inv-name" data-slot="board-first">
     <div class="t name">
       <h1 id="inv-name" data-slot="name">発明</h1>
       <p class="lead" data-slot="summary"></p>
+      <div class="wants" data-slot="wants" aria-live="polite"></div>
       <p class="meta" data-slot="meta"></p>
     </div>
 
     <figure class="t w6 h2 ask">
       <blockquote data-slot="request"></blockquote>
-      <figcaption>発案者が IMPOSSIBLE LAB で頼んだ言葉。原文のまま載せています</figcaption>
+      <figcaption>発案者が AI に送った依頼文を、原文のまま載せています。</figcaption>
     </figure>
 
-    <div class="t stage">
-      <canvas data-slot="canvas" aria-label="試作品の立体。押したまま動かすと回せます" role="img"></canvas>
+    <div class="t stage" data-slot="stage" tabindex="0" role="group" aria-label="試作品の 3D。左右の矢印キーで回し、上下の矢印キーで傾け、プラスとマイナスで大きさを変えられます">
+      <canvas data-slot="canvas" aria-label="試作品の立体" role="img"></canvas>
+      <img class="stage-photo" data-slot="stage-photo" alt="" width="720" height="504" hidden>
       <p class="fallback" data-slot="fallback" hidden>この画面では 3D を表示できません</p>
-      <div class="over top"><h2>試作品 <span class="rev num" data-slot="rev"></span></h2><p class="pick" data-slot="pick" aria-live="polite"></p></div>
-      <div class="over foot"><p data-slot="stage-hint">押したまま動かすと回せます。部品を押すと光ります</p><p class="num size" data-slot="size"></p></div>
+      <div class="over top"><h2>試作品 <span class="rev" data-slot="rev"></span></h2><p class="pick" data-slot="pick" aria-live="polite"></p></div>
+      <div class="over foot"><p data-slot="stage-hint"></p><p class="num size" data-slot="size"></p></div>
+      <p class="load" data-slot="load" role="status" hidden></p>
+      <button class="btn s sm go3d" type="button" data-slot="go3d" hidden>3D で回して見る</button>
+      <div class="tools" data-slot="tools" role="toolbar" aria-label="試作品の見え方" hidden>
+        <button type="button" data-tool="left" aria-label="左へ回す" title="左へ回す"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4 3 9l5 5M3.5 9H12a5 5 0 0 1 0 10h-1"/></svg></button>
+        <button type="button" data-tool="right" aria-label="右へ回す" title="右へ回す"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4 5 5-5 5M16.5 9H8a5 5 0 0 0 0 10h1"/></svg></button>
+        <button type="button" data-tool="reset" aria-label="元の向きに戻す" title="元の向きに戻す"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5M4 3v3.5h3.5"/></svg></button>
+        <button type="button" data-tool="zoom" aria-label="拡大する" aria-pressed="false" title="拡大する"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5M6 8.5h5M8.5 6v5"/></svg></button>
+        <button type="button" data-tool="full" aria-label="全画面で見る" title="全画面で見る"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button>
+      </div>
     </div>
 
-    <div class="t w3 h2 fig">
-      <p class="v num" data-slot="dream"></p>
-      <p data-slot="dream-note"></p>
-    </div>
-    <div class="t w3 h2 fig alt">
-      <p class="v num" data-slot="reality"></p>
-      <p data-slot="reality-note"></p>
+    <div class="t w3 h2 fig" data-slot="fig">
+      <p class="v num" data-slot="fig-value"></p>
+      <p class="fig-s" data-slot="fig-state"></p>
+      <p class="fig-n"><b class="fig-l" data-slot="fig-label"></b><span data-slot="fig-where"></span></p>
+      <p class="fig-c" data-slot="fig-note"></p>
     </div>
 
-    <div class="t w3 h2 revs alt">
-      <h2>改良の履歴</h2>
-      <ol data-slot="revisions"></ol>
-    </div>
-
-    <div class="t w3 h2 act">
+    <div class="t w3 h2 act" data-slot="act">
       <h2>開発に使う</h2>
-      <p>登録した開発者が、理由を書いて採用できます。採用すると発案者に知らせが届きます。</p>
-      <button class="btn" type="button" data-slot="adopt">採用する</button>
+      <p data-slot="act-text">採用は、発案者との連絡を始める宣言です。製品にしてよいという許諾ではありません。</p>
+      <div class="acts" data-slot="act-acts"><button class="btn" type="button" data-slot="adopt">採用する</button></div>
+      <p class="act-note" data-slot="act-note" role="status"></p>
     </div>
   </section>
 
-  <section class="board" aria-labelledby="how-h" data-slot="board-how">
-    <div class="t w6 h4 how">
-      <h2 id="how-h">しくみ</h2>
+  <section class="board" aria-labelledby="exp-h" data-slot="board-exp">
+    <div class="t w12 log">
+      <div class="blk-h"><h2 id="exp-h">実験の記録</h2><span class="num" data-slot="exp-count"></span></div>
+      <div class="tbl-wrap" data-slot="exp-table"></div>
+    </div>
+  </section>
+
+  <section class="board" aria-labelledby="parts-h" data-slot="board-parts" hidden>
+    <div class="t w8 parts">
+      <div class="blk-h"><h2 id="parts-h">部品表</h2><span class="num" data-slot="part-count"></span></div>
+      <div class="tbl-wrap" data-slot="parts"></div>
+    </div>
+    <div class="t w4 alt how">
+      <h2>しくみ</h2>
       <ol data-slot="needs"></ol>
     </div>
-    <div class="t w3 h4 parts">
-      <h2>部品<span class="num" data-slot="part-count"></span></h2>
-      <ul data-slot="parts"></ul>
-    </div>
-    <div class="t w3 h2 slot" data-slot="slot-a"></div>
-    <div class="t w3 h2 slot" data-slot="slot-b"></div>
   </section>
 
-  <section class="board" aria-labelledby="real-h" data-slot="board-real">
-    <div class="t w6 h2 pair">
-      <div class="fig"><p class="v num" data-slot="power"></p><p data-slot="power-note"></p></div>
-      <div class="fig"><p class="v num" data-slot="runtime"></p><p data-slot="runtime-note"></p></div>
-      <p class="pair-note">REALITY の計算による推定</p>
+  <section class="board" aria-labelledby="revs-h" data-slot="board-revs" hidden>
+    <div class="t w12 revs">
+      <div class="blk-h"><h2 id="revs-h">改良の履歴</h2><span class="num" data-slot="rev-count"></span></div>
+      <div class="tbl-wrap" data-slot="revisions"></div>
     </div>
-    <div class="t w6 h2 notes">
-      <h2 id="real-h">現実にするための課題</h2>
-      <ul data-slot="challenges"></ul>
-    </div>
-    <div class="t w3 h2 slot" data-slot="slot-c"></div>
-    <div class="t w6 h2 notes alt assume">
-      <h2>計算の前提</h2>
+  </section>
+
+  <section class="board" aria-labelledby="notes-h" data-slot="board-notes" hidden>
+    <div class="t w6 notes">
+      <h2 id="notes-h">計算の前提</h2>
       <ul data-slot="assumptions"></ul>
     </div>
-    <div class="t w3 h2 slot" data-slot="slot-d"></div>
-  </section>
-
-  <section class="board" aria-labelledby="want-h">
-    <div class="t want" data-slot="want">
-      <h2 id="want-h">ほしいと採用</h2>
-      <div class="want-figs" data-slot="want-figs"></div>
-      <div class="want-act" data-slot="want-act"></div>
+    <div class="t w6 notes alt">
+      <h2>現実にするための課題</h2>
+      <dl class="kv" data-slot="estimates"></dl>
+      <ul data-slot="challenges"></ul>
     </div>
   </section>
 
@@ -117,7 +130,7 @@
       <p class="big" lang="en">IMPOSSIBLE LIBRARY</p>
       <div class="end-row">
         <div class="end-text">
-          <p>IMPOSSIBLE LAB で試して直した発明を、研究と製品化につなぐライブラリーです。この&nbsp;PC の中だけで動いています。</p>
+          <p>IMPOSSIBLE LAB で試して直した発明を、研究と製品化につなぐライブラリーです。</p>
           <p data-slot="sample-note"></p>
         </div>
         <nav aria-label="サイトの終わりのリンク">

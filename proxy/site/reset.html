@@ -31,7 +31,7 @@
     <div class="t span6c form-plate">
       <h1 id="page-h">新しいパスワード</h1>
       <form class="form" data-slot="form" novalidate>
-        <label class="field"><span>新しいパスワード<small>8 文字以上</small></span><input name="password" type="password" autocomplete="new-password" maxlength="128" required></label>
+        <label class="field"><span>新しいパスワード<small class="req">必須</small><small>8 文字以上</small></span><input name="password" type="password" autocomplete="new-password" maxlength="128" required aria-required="true"></label>
         <p class="err" role="alert" data-slot="err"></p>
         <div class="acts"><button class="btn p sm" type="submit">パスワードを変える</button></div>
       </form>

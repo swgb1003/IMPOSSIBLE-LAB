@@ -203,8 +203,10 @@ namespace ImpossibleLab
     public sealed class ConsolePulse : MonoBehaviour
     {
         public float Period = 1.6f, Min = 0.35f;
+        /// <summary>設定の「明滅を止める」。true なら明滅させずに見せる。</summary>
+        public static bool Still;
         CanvasRenderer _cr;
         void Awake() { _cr = GetComponent<CanvasRenderer>(); }
-        void Update() { if (_cr != null) _cr.SetAlpha(Mathf.Lerp(Min, 1f, 0.5f + 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / Period))); }
+        void Update() { if (_cr != null) _cr.SetAlpha(Still ? 0.85f : Mathf.Lerp(Min, 1f, 0.5f + 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / Period))); }
     }
 }

@@ -1,18 +1,21 @@
 // やりとり（/messages と /messages/<ID>）：ログインした人（開発者か発案者）が加わっている連絡の一覧（左）と、読んでいる1件（右）。
+// ・一覧には「あなたの返事待ち」「相手の返事待ち」を分けて出す（サーバーが turn で返す）。
+// ・自分の言葉の下に、相手が開いた日時を出す（発案者が Quest で開いたときは、そう書く）。
+// ・製品化の条件などは、やりとりの画面から運営に相談できる（運営だけが読む）。
 // 発案者は Quest からも返事を送るので、開いている間は数秒ごとに読み直す。
 import { $, el, date, phraseBreaks } from "./text.js";
-import { api, mountAccount, stamp } from "./session.js";
+import { api, errLine, failBox, idOf, loadError, markInvalid, mountAccount, OFFLINE, stamp } from "./session.js";
 
 const MAX = 500;
+const PURPOSE = { research: "研究のテーマにする", product: "製品化を検討する" };
 const phone = () => matchMedia("(max-width: 760px)").matches;
 let state, items = [], open = null;
 const pathId = () => /^\/messages\/([a-z0-9-]{3,40})$/.exec(location.pathname)?.[1] ?? null;
 let selected = pathId();
 
 const mine = (m) => (state.me.kind === "account" ? m.from === "adopter" : m.from === "creator");
-/** 相手が返事を待っているか（最後に書いたのが相手。発案者には、採用の理由がまだ返事のない最初の言葉になる）。 */
-const yourTurn = (t) => (state.me.kind === "creator" ? t.lastFrom === "adopter" || t.messageCount === 0 : t.lastFrom === "creator");
-const other = (t) => (state.me.kind === "creator" ? (t.adopter.affiliation ? `${t.adopter.name}（${t.adopter.affiliation}）` : t.adopter.name) : `発案者　${t.creator.name}`);
+const other = (t) => (state.me.kind === "creator" ? [t.adopter.name, t.adopter.affiliation].filter(Boolean).join("・") : `発案者　${t.creator.name}`);
+const partnerName = (t) => (state.me.kind === "creator" ? t.adopter.name : t.creator.name);
 
 function go(id) {
   history.pushState(null, "", id ? `/messages/${id}` : "/messages");
@@ -21,31 +24,57 @@ function go(id) {
 }
 addEventListener("popstate", () => { selected = pathId(); draw(); });
 
+/** 一覧の右下の状態：新しい返事・あなたの返事待ち・相手の返事待ち・終わった。 */
+function stateOf(t) {
+  if (t.closed) return el("span", "state turn-partner", "終わったやりとり");
+  if (t.unread > 0) return el("span", "state turn-you", `新しい返事 ${t.unread} 通`);
+  if (t.turn === "you") return el("span", "state turn-you", "あなたの返事待ち");
+  if (t.turn === "partner") return el("span", "state turn-partner", "相手の返事待ち");
+  return el("span", "state turn-partner", `${t.messageCount} 通`);
+}
+
 function drawList() {
-  const waiting = items.filter(yourTurn).length;
-  $("lead").textContent = waiting ? `返事を待っているやりとりが ${waiting} 件あります。` : "返事を待っているやりとりはありません。";
+  const you = items.filter((t) => t.turn === "you" && !t.closed).length;
+  const them = items.filter((t) => t.turn === "partner" && !t.closed).length;
+  $("lead").textContent = items.length === 0 ? "まだやりとりはありません。"
+    : !you && !them ? "返事を待っているやりとりはありません。"
+    : [you ? `あなたの返事待ちが ${you} 件あります。` : "", them ? `相手の返事待ちが ${them} 件あります。` : ""].join("");
   $("count").textContent = `${items.length} 件`;
   const ul = $("threads");
   ul.replaceChildren();
   if (items.length === 0) {
     ul.append(el("li", "note", state.me.kind === "creator"
-      ? "まだ採用されていません。開発者が採用すると、ここにその人とのやりとりができます。"
-      : "まだ発明を採用していません。発明のページで採用すると、発案者とのやりとりができます。"));
+      ? "まだ採用されていません。開発者が採用すると、ここでやりとりできます。"
+      : "まだ発明を採用していません。発明のページで採用すると、ここで発案者とやりとりできます。"));
     return;
   }
   for (const t of items) {
     const a = el("a", "th-item");
     a.href = `/messages/${t.id}`;
     if (t.id === selected) a.setAttribute("aria-current", "true");
-    a.append(el("b", null, t.pubName), el("span", "when", stamp(t.lastAt ?? t.createdAt)), el("span", "who2", other(t)));
-    a.append(t.unread > 0 ? el("span", "mark-wait state", `新しい返事 ${t.unread} 通`)
-      : t.closed ? el("span", "state count", "終わったやりとり")
-      : yourTurn(t) ? el("span", "mark-wait state", "返事を待っています") : el("span", "state count", `${t.messageCount} 通`));
+    a.append(el("b", null, t.pubName), el("span", "when", stamp(t.lastAt ?? t.createdAt)), el("span", "who2", other(t)), stateOf(t));
     a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(t.id); });
     const li = el("li");
     li.append(a);
     ul.append(li);
   }
+}
+
+/** 相手がその時刻のあとに初めて開いた記録（無ければ null）。 */
+function openedAfter(t, at) {
+  const o = (t.partnerOpens ?? []).find((x) => x.at >= at);
+  if (o) return o;
+  // 開いた記録を残す前のやりとり：最後に開いた時刻だけが分かる
+  if (t.partnerReadAt && t.partnerReadAt >= at) return { at: t.partnerReadAt, via: null, lastOnly: true };
+  return null;
+}
+/** 自分の言葉の下の1行：相手が開いた日時（Quest で開いたか）。 */
+function seenLine(t, at) {
+  const o = openedAfter(t, at);
+  const who = partnerName(t);
+  if (!o) return el("p", "seen", `${who}はまだ開いていません`);
+  if (o.lastOnly) return el("p", "seen", `${who}が最後に開いたのは ${stamp(o.at)}`);
+  return el("p", "seen", `${who}が ${stamp(o.at)} に${o.via === "quest" ? " Quest で" : ""}開きました`);
 }
 
 function msgBlock(t, m) {
@@ -54,6 +83,7 @@ function msgBlock(t, m) {
   const name = m.from === "adopter" ? t.adopter.name : t.creator.name;
   from.append(el("b", null, mine(m) ? `${name}（あなた）` : name), el("span", null, stamp(m.at)));
   b.append(from, el("p", null, m.text));
+  if (mine(m)) b.append(seenLine(t, m.at));
   return b;
 }
 
@@ -74,14 +104,16 @@ function drawThread(pane, t) {
     row("所属の確認", t.adopter.verified ? "運営が確かめました" : "運営はまだ確かめていません");
     pane.append(kv);
   }
-  // 採用の理由が、このやりとりの最初の言葉になる
+  // 採用の理由（と目的）が、このやりとりの最初の言葉になる。採用した人には、発案者が開いたかを出す
   const r = el("div", "reason");
-  const by = `${t.adopter.name}が${date(t.createdAt)}に採用した理由`;
-  r.append(el("h3", null, by), el("p", null, t.reason));
+  r.append(el("h3", null, `${t.adopter.name}が${date(t.createdAt)}に採用した理由`));
+  if (t.purpose) r.append(el("p", "purpose", `目的：${PURPOSE[t.purpose] ?? t.purpose}`));
+  r.append(el("p", null, t.reason));
+  if (state.me.kind === "account") r.append(seenLine(t, t.createdAt));
   pane.append(r);
   const list = el("div", "msgs");
   list.dataset.slot = "msgs";
-  if (t.messages.length === 0) list.append(el("p", "note msg", state.me.kind === "creator" ? "まだ言葉はありません。採用の理由への返事を書いてください。" : "まだ言葉はありません。発案者が Quest かこのサイトで返事を書くと、ここに出ます。"));
+  if (t.messages.length === 0) list.append(el("p", "note msg", state.me.kind === "creator" ? "採用の理由への返事を、下の欄に書いてください。" : "まだ返事はありません。発案者が Quest かこのサイトで書くと、ここに出ます。"));
   for (const m of t.messages) list.append(msgBlock(t, m));
   pane.append(list);
   if (t.closed) { pane.append(el("p", "note compose", "採用した人が退会したため、このやりとりは終わりました。")); return; }
@@ -92,8 +124,7 @@ function drawThread(pane, t) {
   ta.rows = 4; ta.maxLength = MAX; ta.name = "text";
   label.append(el("span", null, state.me.kind === "creator" ? "返事を書く" : "発案者に書く"), ta);
   const count = el("span", "count", `0 / ${MAX}`);
-  const err = el("p", "err");
-  err.setAttribute("role", "alert");
+  const err = errLine();
   const send = el("button", "btn p sm", "送る");
   send.type = "submit";
   const acts = el("div", "acts");
@@ -104,7 +135,7 @@ function drawThread(pane, t) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = ta.value.trim();
-    if (!text) { err.textContent = "本文を書いてください。"; return; }
+    if (!text) { err.textContent = "本文を書いてください。"; markInvalid(ta, err); return; }
     send.disabled = true; err.textContent = "";
     try {
       await api(`/api/threads/${t.id}/messages`, { method: "POST", body: { text } });
@@ -115,15 +146,77 @@ function drawThread(pane, t) {
     ta.focus();
   });
   pane.append(form);
+  pane.append(consultBlock(t));
+}
+
+/** 運営に契約の相談をする入口（製品化の条件など。運営だけが読み、相手には見せない）。 */
+function consultBlock(t) {
+  const box = el("div", "consult");
+  box.append(el("h3", null, "運営に契約の相談をする"),
+    el("p", null, "対価や名前の表示など、製品化の条件を決めるときに運営に相談できます。相談は運営だけが読み、相手には見せません。"));
+  const status = el("p", "note");
+  status.setAttribute("role", "status");
+  if (t.consultedAt) status.textContent = `${stamp(t.consultedAt)} に運営に相談を送りました。`;
+  const b = el("button", "btn s sm", "相談を書く");
+  b.type = "button";
+  b.addEventListener("click", () => consultDialog(t, status));
+  box.append(b, status);
+  return box;
+}
+
+function consultDialog(t, status) {
+  const dlg = el("dialog", "dlg");
+  dlg.setAttribute("aria-labelledby", "dlg-h");
+  const form = el("form", "form");
+  form.noValidate = true;
+  const h = el("h2", null, "運営に契約の相談をする");
+  h.id = "dlg-h";
+  const label = el("label", "field");
+  const s = el("span", null, "相談したいこと");
+  s.append(el("small", "req", "必須"), el("small", null, `${MAX} 字まで。運営だけが読みます`));
+  const ta = el("textarea");
+  ta.rows = 5; ta.maxLength = MAX; ta.required = true;
+  ta.setAttribute("aria-required", "true");
+  label.append(s, ta);
+  const err = errLine();
+  const ok = el("button", "btn p sm", "運営に送る");
+  ok.type = "submit";
+  const no = el("button", "btn s sm", "やめる");
+  no.type = "button";
+  no.addEventListener("click", () => dlg.close());
+  const acts = el("div", "acts");
+  acts.append(ok, no);
+  form.append(h, el("p", "note", `${t.pubName}の、${partnerName(t)}とのやりとりについての相談です。`), label, err, acts);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = ta.value.trim();
+    if (!text) { err.textContent = "相談したいことを書いてください。"; markInvalid(ta, err); ta.focus(); return; }
+    ok.disabled = true; err.textContent = "";
+    try {
+      const r = await api(`/api/threads/${t.id}/consult`, { method: "POST", body: { text } });
+      status.textContent = `${stamp(r.at)} に運営に相談を送りました。`;
+      dlg.close();
+    } catch (x) { err.textContent = x.message; ok.disabled = false; }
+  });
+  dlg.append(form);
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  phraseBreaks(dlg);
+  ta.focus();
+  idOf(ta, "consult");
 }
 
 async function draw() {
-  drawList();
   const pane = $("pane");
   if (!selected && !phone()) selected = items[0]?.id ?? null;
   document.body.classList.toggle("picked", Boolean(selected));
   drawList();
   pane.replaceChildren();
+  // まだ1件も無いときは、一覧の板だけを全幅で出す（右の板に同じことを書かない）
+  const empty = items.length === 0 && !selected;
+  document.querySelector(".list-col")?.classList.toggle("span12", empty);
+  pane.style.display = empty ? "none" : "";
   if (phone()) {
     const b = el("button", "txt phone-only", "一覧に戻る");
     b.type = "button";
@@ -131,33 +224,36 @@ async function draw() {
     pane.append(b);
   }
   if (!selected) {
-    pane.append(el("h2", null, "やりとりはまだありません"), el("p", "note", "採用されると、採用した人ごとにここにやりとりができます。"));
     open = null;
   } else {
     try {
       open = await api(`/api/threads/${encodeURIComponent(selected)}`);
-      mountAccount(); // 読んだので、上の帯の知らせの数を直す
+      mountAccount(); // 読んだので、上の帯のお知らせの数を直す
       drawThread(pane, open);
     } catch (x) {
       open = null;
-      pane.append(el("h2", null, "このやりとりは読めません"), el("p", "note", x.status === 404 ? "このアカウントが加わっていないやりとりか、アドレスが違います。" : x.message));
+      pane.append(el("h2", null, "このやりとりは読めません"));
+      pane.append(x.status === 404 ? el("p", "note", "このアカウントが加わっていないやりとりか、アドレスが違います。") : failBox(x.message, () => draw()));
     }
   }
   phraseBreaks(document.querySelector("main"));
 }
 
-/** 読み直す。新しい言葉があれば、書きかけの文を残したまま、言葉の欄だけ入れ替える。 */
+/** 読み直す。新しい言葉や、相手が開いた記録があれば、書きかけの文を残したまま、言葉の欄だけ入れ替える。 */
 async function refresh(force = false) {
   try {
     items = sortItems((await api("/api/threads")).items);
     drawList();
     if (open) {
       const t = await api(`/api/threads/${encodeURIComponent(open.id)}`);
-      if (force || t.messages.length !== open.messages.length) {
+      const seenChanged = JSON.stringify(t.partnerOpens) !== JSON.stringify(open.partnerOpens);
+      if (force || seenChanged || t.messages.length !== open.messages.length) {
         open = t;
         const list = document.querySelector('[data-slot="msgs"]');
         list.replaceChildren(...t.messages.map((m) => msgBlock(t, m)));
-        list.lastElementChild?.scrollIntoView({ block: "nearest" });
+        const reasonSeen = document.querySelector(".reason .seen");
+        if (reasonSeen) reasonSeen.replaceWith(seenLine(t, t.createdAt));
+        if (force) list.lastElementChild?.scrollIntoView({ block: "nearest" });
       }
     }
     phraseBreaks(document.querySelector("main"));
@@ -169,13 +265,17 @@ const sortItems = (xs) => [...xs].sort((a, b) => (b.lastAt ?? b.createdAt).local
 const session = await mountAccount();
 state = { ...session, me: session.user };
 if (!state.live) {
-  $("lead").textContent = "ライブラリーにつながりません。この画面は PC のサイト（中継のプログラム）で開いてください。";
+  $("lead").textContent = OFFLINE;
   $("pane").remove();
   $("list-note").remove();
 } else if (!state.me) {
   location.replace(`/login?next=${encodeURIComponent(location.pathname)}`);
 } else {
-  items = sortItems((await api("/api/threads")).items);
-  await draw();
+  try {
+    items = sortItems((await api("/api/threads")).items);
+    await draw();
+  } catch (x) {
+    $("threads").replaceChildren(failBox(loadError("やりとり", x), () => location.reload()));
+  }
   setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 8000);
 }

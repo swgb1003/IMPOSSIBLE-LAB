@@ -1,0 +1,414 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+
+namespace ImpossibleLab.Core
+{
+    /// <summary>失敗したときの改良の案（1 件）。</summary>
+    public sealed class FixSuggestion
+    {
+        /// <summary>何を変えるか（短く。例：車輪を直径 46 cm にする）。</summary>
+        public string Title = "";
+        /// <summary>計算し直した結果（例：段差を越えられたか 0 → 1）。</summary>
+        public string Detail = "";
+        public string Metric;
+        public RevisionProposal Proposal;
+        /// <summary>案を当てた設計で同じ実験を計算し直した結果、すべての合格条件を満たす。</summary>
+        public bool PassesAll;
+    }
+
+    /// <summary>
+    /// 実験に失敗したときの改良の案（2026-11-27、D-53）。満たさなかった合格条件ごとに、部品の大きさ・位置・素材・品番、機能の値を変える案を作り、
+    /// 案を当てた設計で同じ実験計画を計算し直して、その条件を満たすものだけを返す（AI を使わない。PC がなくても使える）。
+    /// </summary>
+    public static class FixSuggestions
+    {
+        public const int MaxShown = 2;
+        static CultureInfo Ci => CultureInfo.InvariantCulture;
+        static string Cm(float m) => (m * 100f).ToString(m * 100f < 10f ? "0.#" : "0", Ci);
+        static string Name(PartSpec p) => p.ModelInfo?.LabelJa ?? TypeName(p.Type);
+        static string TypeName(string type) => LabCatalog.Part(type)?.LabelJa ?? type;
+
+        public static List<FixSuggestion> For(InventionDna dna, RainExperimentResult r, int max = MaxShown)
+        {
+            var list = new List<FixSuggestion>();
+            if (dna == null || r == null || !r.IsScenarioLab || r.Passed != false) return list;
+            var plan = ResultCriteria.PlanOf(r);
+            if (plan == null) return list;
+            var failed = ResultCriteria.Evaluate(r).Where(c => c.Measured && !c.Passed).Select(c => c.Metric).ToList();
+            foreach (var metric in failed)
+            {
+                foreach (var (title, proposal) in Candidates(dna, r, plan, metric))
+                {
+                    if (list.Count >= max) return list;
+                    var s = Check(dna, r, plan, metric, title, proposal);
+                    if (s != null && !list.Any(x => x.Title == s.Title)) list.Add(s);
+                }
+            }
+            // すべての条件を満たす案を先に
+            return list.OrderByDescending(x => x.PassesAll).ToList();
+        }
+
+        /// <summary>案を当てて同じ実験を計算し直し、その条件を満たせば案にする。</summary>
+        static FixSuggestion Check(InventionDna dna, RainExperimentResult before, ExperimentPlan plan, string metric, string title, RevisionProposal proposal)
+        {
+            if (proposal == null || proposal.Operations.Count == 0) return null;
+            var applied = RevisionEngine.Apply(dna, proposal);
+            if (!applied.Success) return null;
+            RainExperimentResult after;
+            try { after = ScenarioRunner.RunPlan(applied.NewDna, PlanEditor.Clone(plan)).Result; }
+            catch (ArgumentException) { return null; }
+            var crit = ResultCriteria.Evaluate(after).FirstOrDefault(c => c.Metric == metric);
+            if (crit == null || !crit.Measured || !crit.Passed) return null;
+            var info = ExperimentCatalog.Metric(metric);
+            string Fmt(RainExperimentResult x) { var m = x.Metric(metric); return m == null ? "—" : m.Value.ToString(info?.Format ?? "0.##", Ci) + (info?.Unit ?? "").TrimEnd(); }
+            string label = System.Text.RegularExpressions.Regex.Replace(info?.LabelJa ?? metric, "（[^）]*）", "");
+            proposal.Summary = title;
+            return new FixSuggestion
+            {
+                Title = title, Metric = metric, Proposal = proposal, PassesAll = after.Passed == true,
+                Detail = $"{label} {Fmt(before)} → {Fmt(after)}、" + (after.Passed == true ? "計算では合格" : "ほかの条件はまだ届かない"),
+            };
+        }
+
+        static RevisionOperation Update(PartSpec p, Vector3? scale = null, Vector3? pos = null, string material = null, string model = null) =>
+            new RevisionOperation { Op = RevisionOps.UpdatePart, PartId = p.Id, Scale = scale, Position = pos, Material = material, Model = model };
+
+        static RevisionOperation Param(string behavior, string key, float v) =>
+            new RevisionOperation { Op = RevisionOps.UpdateParameter, BehaviorType = behavior, Parameter = key, Value = v };
+
+        static RevisionOperation Add(InventionDna dna, string idBase, string type, Vector3 pos, Vector3 scale, string shape = "box", string material = null)
+        {
+            string id = idBase; int n = 2;
+            while (dna.FindPart(id) != null) id = idBase + "-" + n++;
+            return new RevisionOperation { Op = RevisionOps.AddPart, Part = new PartSpec { Id = id, Type = type, Position = pos, Scale = scale, Shape = shape, Material = material ?? "" } };
+        }
+
+        static RevisionProposal P(params RevisionOperation[] ops)
+        {
+            var p = new RevisionProposal { Source = "fix" };
+            p.Operations.AddRange(ops.Where(o => o != null).Take(RevisionEngine.MaxOperations));
+            return p;
+        }
+
+        /// <summary>満たさなかった条件ごとの案の候補（試す順）。</summary>
+        static IEnumerable<(string, RevisionProposal)> Candidates(InventionDna dna, RainExperimentResult r, ExperimentPlan plan, string metric)
+        {
+            switch (metric)
+            {
+                case "stepCleared": return Step(dna, plan);
+                case "walkLoadRatio": return Lighter(dna);
+                case "neckMomentNm": return Center(dna);
+                case "viewBlockedRatio": return ClearView(dna);
+                case "wetPartCount": return Waterproof(dna, plan);
+                case "surfaceTempC": return Cooler(dna);
+                case "standTipDeg": return Wider(dna);
+                case "keepRatio": return Insulate(dna);
+                case "holdRatio": return MoreHold(dna);
+                case "windRatio": return MoreHold(dna, wind: true);
+                case "squeezeRatio": return Gentler(dna, plan);
+                case "visibleMarginM": return Visible(dna);
+                case "operatingNoiseDb": return Quieter(dna);
+                case "alertHeardM": return Louder(dna, plan);
+                case "climbedRatio": return Steeper(dna, plan);
+                case "chargeDays": return BiggerBattery(dna, plan);
+                case "detectionRate": return Stronger(dna, "detect", ("rangeM", 1.5f), ("fovDeg", 1.5f));
+                case "shadeRatio": return Stronger(dna, "sun_shade", ("radius", 1.3f), ("opacity", 1.2f));
+                case "peakImpactG": return Stronger(dna, "impact_cushion", ("thicknessM", 2f));
+                default: return Enumerable.Empty<(string, RevisionProposal)>();
+            }
+        }
+
+        // ---------- 段差：車輪を大きくする・車輪を下げて底を高くする ----------
+        static IEnumerable<(string, RevisionProposal)> Step(InventionDna dna, ExperimentPlan plan)
+        {
+            float h = plan.Get("step", "heightM");
+            var wheels = dna.Parts.Where(p => (p.Type == "wheel" || p.Type == "caster") && p.Joint == null).ToList();
+            if (wheels.Count == 0 || wheels.Count > RevisionEngine.MaxOperations) yield break;
+            float mu = BlockCoefficients.V("wheelStepFriction");
+            float k = 1f - 1f / Mathf.Sqrt(1f + mu * mu);
+            float needR = h / k * 1.05f;
+            var st = CheckModels.Step(dna);
+            // 1. 車輪を大きくする（中心はそのまま。床が下がるので底も高くなる）
+            float d = Mathf.Ceil(needR * 2f * 100f) / 100f;
+            yield return ($"車輪を直径 {Cm(d)} cm にする", P(wheels.Select(w => Update(w, scale: WheelScale(w, d))).ToArray()));
+            // 2. 底がつかえるときは、車輪を下げて本体の底を高くする
+            if (st.ClearanceM < h)
+            {
+                float down = h - st.ClearanceM + 0.01f;
+                float d2 = Mathf.Max(d, Mathf.Ceil(LayoutFixer.Half(wheels[0]).y * 2f * 100f) / 100f);
+                yield return ($"車輪を直径 {Cm(d2)} cm にして {Cm(down)} cm 下げる", P(wheels.Select(w => Update(w, scale: WheelScale(w, d2), pos: w.Position + Vector3.down * down)).ToArray()));
+            }
+        }
+
+        /// <summary>車輪の直径を d にした大きさ（横倒しの円柱は scale の x・z が直径）。</summary>
+        static Vector3 WheelScale(PartSpec w, float d) => w.ShapeOrDefault == "cylinder" ? new Vector3(d, w.Scale.y, d) : new Vector3(d, d, Mathf.Max(w.Scale.z, d));
+
+        // ---------- 重さ：重い部品の素材を軽くする ----------
+        static readonly Dictionary<string, string> LighterMaterial = new Dictionary<string, string> { ["steel"] = "aluminum", ["aluminum"] = "plastic", ["glass"] = "plastic", ["rubber"] = "plastic" };
+
+        static IEnumerable<(string, RevisionProposal)> Lighter(InventionDna dna)
+        {
+            var heavy = dna.Parts.Where(p => LighterMaterial.ContainsKey(p.MaterialOrDefault) && p.ModelInfo == null)
+                .OrderByDescending(p => MassModel.Part(p).Kg).Take(3).ToList();
+            if (heavy.Count > 0)
+            {
+                var top = heavy[0];
+                yield return ($"{Name(top)}の素材を{LabCatalog.Material(LighterMaterial[top.MaterialOrDefault]).LabelJa}にする", P(Update(top, material: LighterMaterial[top.MaterialOrDefault])));
+                if (heavy.Count > 1)
+                    yield return ($"重い部品 {heavy.Count} 個の素材を軽くする", P(heavy.Select(p => Update(p, material: LighterMaterial[p.MaterialOrDefault])).ToArray()));
+            }
+            // 品番の電池が重ければ、同じ種類で軽い品番にする
+            var bat = dna.Parts.Where(p => p.ModelInfo != null).OrderByDescending(p => MassModel.Part(p).Kg).FirstOrDefault();
+            var light = bat != null ? PartModels.OfType(bat.Type).Where(m => m.MassKg > 0f && m.MassKg < bat.ModelInfo.MassKg * 0.6f).OrderByDescending(m => m.MassKg).FirstOrDefault() : null;
+            if (light != null) yield return ($"{TypeName(bat.Type)}を軽い{light.LabelJa}にする", P(Update(bat, model: light.Id)));
+        }
+
+        // ---------- 首：重い部品を頭の中心に寄せる ----------
+        static IEnumerable<(string, RevisionProposal)> Center(InventionDna dna)
+        {
+            var heavy = dna.Parts.Where(p => p.Joint == null && new Vector2(p.Position.x, p.Position.z).magnitude > 0.02f)
+                .OrderByDescending(p => MassModel.Part(p).Kg * new Vector2(p.Position.x, p.Position.z).magnitude).Take(2).ToList();
+            foreach (var p in heavy)
+            {
+                // 頭の中心（取り付けた点の真上）へ寄せる（半分・全部）
+                foreach (float f in new[] { 0.5f, 0f })
+                {
+                    var to = new Vector3(p.Position.x * f, p.Position.y, p.Position.z * f);
+                    yield return ($"{Name(p)}を頭の中心へ {Cm(new Vector2(p.Position.x - to.x, p.Position.z - to.z).magnitude)} cm 寄せる", P(Update(p, pos: to)));
+                }
+            }
+        }
+
+        // ---------- 視界：前の部品を目より上に上げる ----------
+        static IEnumerable<(string, RevisionProposal)> ClearView(InventionDna dna)
+        {
+            var eye = CheckModels.EyeFromHeadTop;
+            var front = dna.Parts.Where(p => p.Joint == null && p.Position.z > eye.z && p.Type != "window" && p.MaterialOrDefault != "glass")
+                .OrderByDescending(p => LayoutFixer.Half(p).x * LayoutFixer.Half(p).y).Take(3).ToList();
+            if (front.Count == 0) yield break;
+            foreach (float up in new[] { 0.04f, 0.08f, 0.12f })
+                yield return ($"前の{string.Join("・", front.Select(Name).Distinct())}を {Cm(up)} cm 上げる", P(front.Select(p => Update(p, pos: p.Position + Vector3.up * up)).ToArray()));
+            yield return ("前の部品をガラスにする", P(front.Select(p => Update(p, material: "glass")).ToArray()));
+        }
+
+        // ---------- 雨：パッキン・防水の品番・覆い ----------
+        static IEnumerable<(string, RevisionProposal)> Waterproof(InventionDna dna, ExperimentPlan plan)
+        {
+            var w = CheckModels.Weather(dna, plan.Get("outdoor", "puddleM"), plan.Get("outdoor", "ambientC"));
+            if (w.Wet.Count == 0) yield break;
+            var ops = new List<RevisionOperation>();
+            var names = new List<string>();
+            // 本体のすき間から入る → 防水パッキンを足す（本体・格納部の上の面に薄く）
+            var housing = dna.Parts.Where(p => (p.Type == "body" || p.Type == "container") && p.MaterialOrDefault != "fabric" && p.MaterialOrDefault != "foam")
+                .OrderByDescending(p => MassModel.Part(p).SolidM3).FirstOrDefault();
+            if (w.Wet.Any(x => x.Why.Contains("すき間")) && housing != null && !w.Sealed)
+            {
+                var h = LayoutFixer.Half(housing);
+                ops.Add(Add(dna, "seal", "gasket", housing.Position + new Vector3(0f, h.y + 0.002f, 0f), new Vector3(h.x * 2f * 0.95f, 0.004f, h.z * 2f * 0.95f), material: "rubber"));
+                names.Add("防水パッキンを足す");
+            }
+            // 雨が当たる・水たまりにつかる → 同じ種類の防水の品番にする（なければ上に覆い）
+            foreach (var wp in w.Wet.Where(x => !x.Why.Contains("すき間")))
+            {
+                var p = dna.FindPart(wp.Id);
+                var m = PartModels.OfType(p.Type).Where(x => x.Ip >= wp.Need).OrderBy(x => (x.Size - p.Scale).sqrMagnitude).FirstOrDefault();
+                if (m != null) { ops.Add(Update(p, model: m.Id)); names.Add($"{Name(p)}を IPX{m.Ip} の品番にする"); }
+                else if (wp.Need == 4)
+                {
+                    var h = LayoutFixer.Half(p);
+                    ops.Add(Add(dna, "cover-" + p.Id, "panel", p.Position + new Vector3(0f, h.y + 0.012f, 0f), new Vector3(h.x * 2f + 0.03f, 0.004f, h.z * 2f + 0.03f), material: "plastic"));
+                    names.Add($"{Name(p)}の上に覆いを付ける");
+                }
+            }
+            if (ops.Count == 0) yield break;
+            yield return (names.Count == 1 ? names[0] : string.Join("、", names.Take(2)) + (names.Count > 2 ? $" ほか {names.Count - 2} 件" : ""), P(ops.ToArray()));
+        }
+
+        // ---------- やけど：加熱の電力を下げる・加熱部を広くする ----------
+        static IEnumerable<(string, RevisionProposal)> Cooler(InventionDna dna)
+        {
+            var s = CheckModels.Safety(dna);
+            var heat = dna.Behaviors.FirstOrDefault(b => b.Type == "heat" && b.Parameters.ContainsKey("powerW"));
+            var pad = heat != null ? dna.FindPart(heat.TargetPart ?? "") : dna.Parts.FirstOrDefault(p => p.Type == "heater");
+            if (pad == null) yield break;
+            float area = MassModel.Part(pad).AreaM2;
+            float maxW = (BlockCoefficients.V("burnLimitC") - CheckModels.RoomC) * BlockCoefficients.V("convectionH") * area / BlockCoefficients.V("heaterEfficiency") * 0.95f;
+            if (heat != null) yield return ($"加温の電力を {maxW.ToString("0.#", Ci)} W に下げる", P(Param("heat", "powerW", maxW)));
+            if (s.SurfaceC.HasValue)
+            {
+                float k = Mathf.Sqrt((s.SurfaceC.Value - CheckModels.RoomC) / (BlockCoefficients.V("burnLimitC") - CheckModels.RoomC)) * 1.05f;
+                yield return ($"加熱部の縦と横を {k.ToString("0.0#", Ci)} 倍にして熱を広げる", P(Update(pad, scale: new Vector3(pad.Scale.x * k, pad.Scale.y, pad.Scale.z * k))));
+            }
+        }
+
+        // ---------- 倒れる：床に着く部品の幅と奥行きを広げる ----------
+        static IEnumerable<(string, RevisionProposal)> Wider(InventionDna dna)
+        {
+            float floor = dna.Parts.Min(p => p.Position.y - LayoutFixer.Half(p).y);
+            var bases = dna.Parts.Where(p => p.Joint == null && p.Type != "wheel" && p.Type != "caster" && p.Position.y - LayoutFixer.Half(p).y <= floor + 0.005f).ToList();
+            var b = bases.OrderByDescending(p => p.Scale.x * p.Scale.z).FirstOrDefault();
+            if (b != null)
+                foreach (float k in new[] { 1.3f, 1.6f, 2f })
+                    yield return ($"{Name(b)}の幅と奥行きを {k.ToString("0.0", Ci)} 倍にする", P(Update(b, scale: new Vector3(b.Scale.x * k, b.Scale.y, b.Scale.z * k))));
+            // 床に着く部品がなければ、台を足す
+            var c = CheckModels.Center(dna, out _);
+            float w = Mathf.Max(0.2f, dna.Parts.Max(p => Mathf.Abs(p.Position.x) + LayoutFixer.Half(p).x) * 2.4f);
+            float dpt = Mathf.Max(0.2f, dna.Parts.Max(p => Mathf.Abs(p.Position.z) + LayoutFixer.Half(p).z) * 2.4f);
+            yield return ($"幅 {Cm(w)} cm の重い台を下に足す", P(Add(dna, "base", "panel", new Vector3(c.x, floor - 0.01f, c.z), new Vector3(w, 0.02f, dpt), material: "steel")));
+        }
+
+        // ---------- 温度を保つ：パッキン・断熱材 ----------
+        static IEnumerable<(string, RevisionProposal)> Insulate(InventionDna dna)
+        {
+            var box = dna.Parts.Where(p => p.Type == "container").OrderByDescending(p => MassModel.Part(p).SolidM3).FirstOrDefault();
+            if (box == null) yield break;
+            var k = CheckModels.Keep(dna, 70f, 10f, 55f, 3f);
+            var h = LayoutFixer.Half(box);
+            RevisionOperation Seal() => k.Sealed ? null : Add(dna, "seal", "gasket", box.Position + new Vector3(0f, h.y + 0.002f, 0f), new Vector3(h.x * 2f * 0.95f, 0.004f, h.z * 2f * 0.95f), material: "rubber");
+            var ins = dna.Parts.Where(p => p.Type == "insulation" && LayoutFixer.SurfaceGap(p, box) <= LayoutFixer.Touch).OrderByDescending(p => p.Scale.x * p.Scale.z).FirstOrDefault();
+            foreach (float t in new[] { 0.02f, 0.04f, 0.06f })
+            {
+                if (ins != null)
+                {
+                    if (t <= k.InsulationM + 1e-4f) continue;
+                    var s = ins.Scale; var e = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+                    int thin = e.x <= e.y && e.x <= e.z ? 0 : e.y <= e.z ? 1 : 2;
+                    var ns = e; ns[thin] = t;
+                    var pos = ins.Position; pos[thin] += Mathf.Sign(ins.Position[thin] - box.Position[thin]) * (t - e[thin]) * 0.5f;
+                    yield return ($"断熱材の厚みを {Cm(t)} cm にする" + (k.Sealed ? "" : "、防水パッキンを足す"), P(Update(ins, scale: ns, pos: pos), Seal()));
+                }
+                else
+                    yield return ($"厚さ {Cm(t)} cm の断熱材で包む" + (k.Sealed ? "" : "、防水パッキンを足す"),
+                        P(Add(dna, "wrap", "insulation", box.Position + new Vector3(0f, -h.y - t * 0.5f, 0f), new Vector3(h.x * 2f, t, h.z * 2f), material: "foam"), Seal()));
+            }
+        }
+
+        // ---------- 取り付け・風：取り付け具を足す・強い品番 ----------
+        static readonly string[] AttachTypes = { "magnet", "suction_cup", "clip", "velcro", "hook", "latch" };
+
+        static IEnumerable<(string, RevisionProposal)> MoreHold(InventionDna dna, bool wind = false)
+        {
+            var att = dna.Parts.Where(p => AttachTypes.Contains(p.Type)).ToList();
+            var strongest = att.OrderByDescending(p => p.ModelInfo?.Spec("forceN") ?? 0f).FirstOrDefault();
+            if (strongest != null)
+            {
+                var best = PartModels.OfType(strongest.Type).Where(m => (m.Spec("forceN") ?? 0f) > (strongest.ModelInfo?.Spec("forceN") ?? 0f)).OrderByDescending(m => m.Spec("forceN")).FirstOrDefault();
+                if (best != null) yield return ($"{TypeName(strongest.Type)}を強い{best.LabelJa}にする", P(att.Where(p => p.Type == strongest.Type).Select(p => Update(p, model: best.Id)).ToArray()));
+                foreach (int n in new[] { 1, 2, 4 })
+                {
+                    var ops = Enumerable.Range(0, n).Select(i => Add(dna, $"{strongest.Id}-plus{i + 1}", strongest.Type,
+                        strongest.Position + new Vector3((i % 2 == 0 ? 1f : -1f) * (0.04f + 0.04f * (i / 2)), 0f, 0f), strongest.Scale, strongest.ShapeOrDefault)).ToArray();
+                    yield return ($"{LabCatalog.Part(strongest.Type)?.LabelJa}を {n} 個足す", P(ops));
+                }
+            }
+            else if (wind)
+            {
+                // 床に置く発明：底に吸盤を付ける
+                float floor = dna.Parts.Min(p => p.Position.y - LayoutFixer.Half(p).y);
+                var c = CheckModels.Center(dna, out _);
+                foreach (int n in new[] { 2, 4 })
+                    yield return ($"底に吸盤を {n} 個付ける", P(Enumerable.Range(0, n).Select(i => Add(dna, $"cup{i + 1}", "suction_cup",
+                        new Vector3(c.x + (i % 2 == 0 ? 0.05f : -0.05f), floor - 0.005f, c.z + (i < 2 ? 0.05f : -0.05f)), new Vector3(0.04f, 0.01f, 0.04f), "cylinder", "rubber")).ToArray()));
+            }
+        }
+
+        // ---------- つぶす：つかむ力を下げる ----------
+        static IEnumerable<(string, RevisionProposal)> Gentler(InventionDna dna, ExperimentPlan plan)
+        {
+            if (!plan.Has("fragile") || dna.FindBehavior("grip") == null) yield break;
+            float f = Mathf.Floor(plan.Get("fragile", "crushN") * 0.8f);
+            yield return ($"つかむ力を {f.ToString("0", Ci)} N に下げる", P(Param("grip", "gripForceN", f)));
+        }
+
+        // ---------- 夜道：反射材・光る部品 ----------
+        static IEnumerable<(string, RevisionProposal)> Visible(InventionDna dna)
+        {
+            var body = dna.Parts.Where(p => p.Joint == null).OrderByDescending(p => MassModel.Part(p).SolidM3).First();
+            var h = LayoutFixer.Half(body);
+            // 体に付ける物は背中側（−z）、床を走る物は前（+z）に貼る
+            float sz = dna.Mount == "ground" ? 1f : -1f;
+            yield return ("反射材を付ける", P(Add(dna, "reflector", "reflector", body.Position + new Vector3(0f, 0f, sz * (h.z + 0.0015f)), new Vector3(Mathf.Min(0.2f, h.x * 1.6f), 0.04f, 0.003f))));
+            var al = dna.FindBehavior("alert");
+            if (al != null) yield return ("知らせる光を 50 lm にする", P(Param("alert", "lightLumens", 50f)));
+        }
+
+        // ---------- 音：静かな品番 ----------
+        static IEnumerable<(string, RevisionProposal)> Quieter(InventionDna dna)
+        {
+            var loud = dna.Parts.Where(p => p.Type == "motor" || p.Type == "fan")
+                .OrderByDescending(p => p.ModelInfo?.Spec("noiseDb") ?? 0f).ToList();
+            foreach (var type in loud.Select(p => p.Type).Distinct())
+            {
+                var quiet = PartModels.OfType(type).Where(m => (m.Spec("noiseDb") ?? 99f) > 0f).OrderBy(m => m.Spec("noiseDb") ?? 99f).FirstOrDefault();
+                if (quiet == null) continue;
+                var parts = loud.Where(p => p.Type == type && p.Model != quiet.Id).Take(RevisionEngine.MaxOperations).ToList();
+                if (parts.Count > 0) yield return ($"{TypeName(type)}を静かな{quiet.LabelJa}にする", P(parts.Select(p => Update(p, model: quiet.Id)).ToArray()));
+            }
+        }
+
+        // ---------- 知らせる音：大きくする ----------
+        static IEnumerable<(string, RevisionProposal)> Louder(InventionDna dna, ExperimentPlan plan)
+        {
+            if (dna.FindBehavior("alert") == null) yield break;
+            float need = plan.Get("noise", "ambientDb") + BlockCoefficients.V("audibleMarginDb") + 20f * Mathf.Log10(5f) + 1f;
+            yield return ($"知らせる音を {Mathf.Ceil(need).ToString("0", Ci)} dB にする", P(Param("alert", "loudnessDb", Mathf.Ceil(need))));
+        }
+
+        // ---------- 機能の値を大きくする（検知・日よけ・緩衝材） ----------
+        static IEnumerable<(string, RevisionProposal)> Stronger(InventionDna dna, string behavior, params (string key, float factor)[] steps)
+        {
+            var info = LabCatalog.Behavior(behavior);
+            if (info == null || dna.FindBehavior(behavior) == null) yield break;
+            foreach (var (key, factor) in steps)
+            {
+                var pi = info.Param(key);
+                if (pi == null) continue;
+                float now = dna.GetParameter(behavior, key, pi.Default);
+                // 1 段・2 段・上限まで（計算し直して届くものだけが残る）
+                foreach (float k in new[] { factor, factor * factor, 0f })
+                {
+                    float v = k == 0f ? pi.Max : Mathf.Min(pi.Max, now * k);
+                    if (v <= now + 1e-6f) continue;
+                    yield return ($"{pi.LabelJa}を {LabCatalog.FormatValue(pi, v)} にする", P(Param(behavior, key, v)));
+                }
+            }
+        }
+
+        // ---------- 電池：容量の大きい品番・電池を足す ----------
+        static IEnumerable<(string, RevisionProposal)> BiggerBattery(InventionDna dna, ExperimentPlan plan)
+        {
+            var e = EnergyModel.Evaluate(dna, plan.Get("usage", "hoursPerDay"), plan.Get("usage", "activePercent"), plan.Get("usage", "sunHours"));
+            var bat = dna.Parts.Where(p => p.Type == "battery").OrderByDescending(p => p.Scale.x * p.Scale.y * p.Scale.z).FirstOrDefault();
+            float now = bat?.ModelInfo?.Spec("capacityWh") ?? 0f;
+            // 1日の電力量に 2 割の余裕を見て、足りる容量の品番を小さい順に
+            float need = (e.DailyWh - e.SolarWh) * 1.2f / Mathf.Max(0.1f, e.UsableWh > 0f && e.NominalWh > 0f ? e.UsableWh / e.NominalWh : 0.8f);
+            var models = PartModels.OfType("battery").Where(m => (m.Spec("capacityWh") ?? 0f) > now).OrderBy(m => m.Spec("capacityWh")).ToList();
+            var fit = models.FirstOrDefault(m => (m.Spec("capacityWh") ?? 0f) >= need) ?? models.LastOrDefault();
+            if (bat != null && fit != null) yield return ($"電池を {fit.LabelJa} にする", P(Update(bat, model: fit.Id)));
+            if (bat == null && fit != null)
+            {
+                // 電池がない：いちばん大きい部品の中に、足りる容量の電池を入れる
+                var body = dna.Parts.Where(p => p.Joint == null).OrderByDescending(p => MassModel.Part(p).SolidM3).First();
+                var add = Add(dna, "battery", "battery", body.Position, fit.Size, string.IsNullOrEmpty(fit.Shape) ? "box" : fit.Shape);
+                add.Part.Model = fit.Id;
+                yield return ($"{fit.LabelJa}を入れる", P(add));
+            }
+            if (bat != null)
+            {
+                var h = LayoutFixer.Half(bat);
+                yield return ("同じ電池をもう 1 つ足す", P(Add(dna, bat.Id + "-2", "battery", bat.Position + new Vector3(h.x * 2f + 0.002f, 0f, 0f), bat.Scale, bat.ShapeOrDefault)));
+            }
+        }
+
+        // ---------- 坂：上れる角度を上げる ----------
+        static IEnumerable<(string, RevisionProposal)> Steeper(InventionDna dna, ExperimentPlan plan)
+        {
+            if (dna.FindBehavior("drive") == null || !plan.Has("slope")) yield break;
+            float a = Mathf.Ceil(plan.Get("slope", "angleDeg") + 1f);
+            yield return ($"上れる坂の角度を {a.ToString("0", Ci)}° にする", P(Param("drive", "maxSlopeDeg", a)));
+        }
+    }
+}

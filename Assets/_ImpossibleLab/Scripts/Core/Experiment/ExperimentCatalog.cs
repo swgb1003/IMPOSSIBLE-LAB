@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
 
 namespace ImpossibleLab.Core
 {
@@ -46,12 +48,17 @@ namespace ImpossibleLab.Core
         public bool RequiresProgram;
         /// <summary>電気を使う部品か機能が必要（1日使う：EnergyModel.UsesPower）。</summary>
         public bool NeedsPower;
+        /// <summary>確かめる実験の計測に要る発明の形（CheckModels.WhyNot のキー：worn・head・electric・battery・joint・heater・ground・flying・container・attacher・wind_resist・noisy・speaker）。</summary>
+        public string Needs;
         /// <summary>すべて必要な環境モジュール。</summary>
         public string[] Modules = new string[0];
         /// <summary>stand で測るときだけ追加で必要な環境モジュール（例：消費エネルギーは雨の実験でだけ出す）。</summary>
         public string[] StandModules = new string[0];
         /// <summary>合格条件に使える値の範囲。</summary>
         public float Min, Max;
+        /// <summary>はい・いいえの計測（1＝はい）。画面では YesText／NoText と書く。</summary>
+        public bool YesNo;
+        public string YesText = "はい", NoText = "いいえ";
 
         public ExperimentMetric Make(float value) => new ExperimentMetric
         { Key = Key, LabelJa = LabelJa, Value = value, Format = Format, LowerIsBetter = LowerIsBetter, Unit = Unit, Primary = Primary };
@@ -71,6 +78,10 @@ namespace ImpossibleLab.Core
         public const string ApproachDevice = "approach_device";
         /// <summary>1日使う（電池の持ち。docs/blocks.md 9章）。</summary>
         public const string DailyUse = "daily_use";
+        /// <summary>確かめる実験（2026-11-27。docs/blocks.md 14章）。</summary>
+        public const string WearWalk = "wear_walk", OutdoorWeather = "outdoor_weather", SafetyCheck = "safety_check", KeepTemp = "keep_temp",
+            StrengthCheck = "strength_check", NightRoad = "night_road", NoiseCheck = "noise_check", StepOver = "step_over";
+        public static readonly string[] CheckScenarioIds = { WearWalk, OutdoorWeather, SafetyCheck, KeepTemp, StrengthCheck, NightRoad, NoiseCheck, StepOver };
         /// <summary>関節が目標に着く前に実験が終わったときの反応時間（秒）。</summary>
         public const float ReactionTimeout = 30f;
 
@@ -78,25 +89,40 @@ namespace ImpossibleLab.Core
         {
             new ScenarioInfo { Id = Stand, LabelJa = "その場に立つ", Description = "人型モデルが立ち、装置が頭上などで働く",
                 AllowedModules = new[] { "rain", "wind", "darkness", "sunlight", "targets", "obstacles" }, JudgedByCriteria = true },
-            new ScenarioInfo { Id = WalkRoute, LabelJa = "ルートを歩く", Description = "人型モデル（案内役）が決まったルートを歩き、装置がついていく",
+            new ScenarioInfo { Id = WalkRoute, LabelJa = "ルートを歩く", Description = "案内役の人型モデルが決まったルートを歩き、装置がついていく",
                 AllowedModules = new[] { "obstacles", "payload" }, RequiredModules = new[] { "obstacles", "payload" } },
-            new ScenarioInfo { Id = FlyToTarget, LabelJa = "目標まで飛ぶ", Description = "人型モデルが装置で目標地点まで飛ぶ（観察モード）",
+            new ScenarioInfo { Id = FlyToTarget, LabelJa = "目標まで飛ぶ", Description = "人型モデルが装置で目標地点まで飛ぶ",
                 AllowedModules = new[] { "target", "wind" }, RequiredModules = new[] { "target" } },
-            new ScenarioInfo { Id = SitStill, LabelJa = "座って過ごす", Description = "人型モデルが座って過ごし、装置が温める・冷やす（時間は早送りで再生）",
+            new ScenarioInfo { Id = SitStill, LabelJa = "座って過ごす", Description = "人型モデルが座って過ごし、装置が温める・冷やす",
                 AllowedModules = new[] { "temperature" }, RequiredModules = new[] { "temperature" }, JudgedByCriteria = true },
-            new ScenarioInfo { Id = DropTest, LabelJa = "落とす", Description = "発明品（または守る物）を落とし、床に当たるときの衝撃を測る",
+            new ScenarioInfo { Id = DropTest, LabelJa = "落とす", Description = "発明品か守る物を落とし、床に当たるときの衝撃を測る",
                 AllowedModules = new[] { "drop" }, RequiredModules = new[] { "drop" }, JudgedByCriteria = true },
-            new ScenarioInfo { Id = LiftTask, LabelJa = "持ち上げて置く", Description = "荷物を棚の高さまで持ち上げる（装置の持ち上げ機構、またはつかみ具で人が持ち上げる）",
+            new ScenarioInfo { Id = LiftTask, LabelJa = "持ち上げて置く", Description = "装置の持ち上げ機構か、つかみ具を使う人が、荷物を棚の高さまで持ち上げる",
                 AllowedModules = new[] { "payload", "shelf" }, RequiredModules = new[] { "payload", "shelf" }, JudgedByCriteria = true },
             // 6週目：機能ブロック第2弾
-            new ScenarioInfo { Id = ClimbSlope, LabelJa = "坂を上る", Description = "発明品が坂を上る（荷物を載せることもある）",
+            new ScenarioInfo { Id = ClimbSlope, LabelJa = "坂を上る", Description = "発明品が坂を上る。荷物を載せることもある",
                 AllowedModules = new[] { "slope", "payload" }, RequiredModules = new[] { "slope" }, JudgedByCriteria = true },
             // 8週目：動作プログラム
-            new ScenarioInfo { Id = ApproachDevice, LabelJa = "近づいて離れる", Description = "人型モデルが、設置した発明に近づいて留まり、離れる（回数・速さを指定）",
+            new ScenarioInfo { Id = ApproachDevice, LabelJa = "近づいて離れる", Description = "人型モデルが、設置した発明に近づいて留まり、離れる",
                 AllowedModules = new[] { "approach" }, RequiredModules = new[] { "approach" }, JudgedByCriteria = true },
             // 2026-11-27：電池の持ち
-            new ScenarioInfo { Id = DailyUse, LabelJa = "1日使う", Description = "人型モデルが発明を身に付けて（置いて）1日を過ごし、使う時間・動く割合・日なたの時間から電池の減り方を見る（24時間を早送りで再生）",
+            new ScenarioInfo { Id = DailyUse, LabelJa = "1日使う", Description = "人型モデルが発明を使って1日を過ごし、電池の減り方を見る",
                 AllowedModules = new[] { "usage" }, RequiredModules = new[] { "usage" }, JudgedByCriteria = true },
+            // 2026-11-27：確かめる実験
+            new ScenarioInfo { Id = WearWalk, LabelJa = "身に付けて歩く", Description = "人型モデルが発明を身に付けて歩き、重さ・首にかかる力・前の見やすさを見る", JudgedByCriteria = true },
+            new ScenarioInfo { Id = OutdoorWeather, LabelJa = "雨と寒さの中で使う", Description = "雨・水たまり・寒さの中で使い、電気部品が濡れないか、電池が弱らないかを見る",
+                AllowedModules = new[] { "outdoor" }, RequiredModules = new[] { "outdoor" }, JudgedByCriteria = true },
+            new ScenarioInfo { Id = SafetyCheck, LabelJa = "安全を確かめる", Description = "関節にはさまれる力・加熱部の表面温度・置いたときの倒れにくさ・落ちたときのエネルギーを見る", JudgedByCriteria = true },
+            new ScenarioInfo { Id = KeepTemp, LabelJa = "中身の温度を保つ", Description = "格納部の中身の温度が、保ちたい時間のあいだ境目の温度を越えないかを見る",
+                AllowedModules = new[] { "keep" }, RequiredModules = new[] { "keep" }, JudgedByCriteria = true },
+            new ScenarioInfo { Id = StrengthCheck, LabelJa = "取り付けと風", Description = "取り付け具が揺れに耐えるか、風で飛ばされないか、つかむ力で物がつぶれないかを見る",
+                AllowedModules = new[] { "wind", "fragile" }, JudgedByCriteria = true },
+            new ScenarioInfo { Id = NightRoad, LabelJa = "夜道で車から見えるか", Description = "夜、車の運転者が発明に気づく距離と、車が止まるのに要る距離を比べる",
+                AllowedModules = new[] { "car" }, RequiredModules = new[] { "car" }, JudgedByCriteria = true },
+            new ScenarioInfo { Id = NoiseCheck, LabelJa = "音を確かめる", Description = "動く音の大きさと、周りの騒音の中で知らせる音が聞こえる距離を見る",
+                AllowedModules = new[] { "noise" }, RequiredModules = new[] { "noise" }, JudgedByCriteria = true },
+            new ScenarioInfo { Id = StepOver, LabelJa = "段差を越える", Description = "床を走る発明が、段差に乗り上がれるかを見る",
+                AllowedModules = new[] { "step" }, RequiredModules = new[] { "step" }, JudgedByCriteria = true },
         };
 
         public static readonly ModuleInfo[] Modules =
@@ -104,7 +130,7 @@ namespace ImpossibleLab.Core
             new ModuleInfo { Id = "rain", LabelJa = "雨", Params = new[] { P("intensity", "雨量", "mm/h", 5f, 80f, 20f, step: 5f) } },
             new ModuleInfo { Id = "wind", LabelJa = "風", Params = new[] { P("speed", "風速", "m/s", 0f, 15f, 3f, step: 1f), P("directionDeg", "風向", "°", 0f, 359.9f, 90f, step: 45f) } },
             new ModuleInfo { Id = "obstacles", LabelJa = "障害物", Params = new[] { P("count", "障害物の数", "個", 0f, 10f, 4f, step: 1f, integer: true) } },
-            new ModuleInfo { Id = "payload", LabelJa = "積荷", Params = new[] { P("kg", "積荷の重さ", "kg", 0f, 30f, 5f, step: 5f), P("sizeM", "積荷の大きさ（幅）", "m", 0.05f, 0.8f, 0.3f, step: 0.05f) } },
+            new ModuleInfo { Id = "payload", LabelJa = "積荷", Params = new[] { P("kg", "積荷の重さ", "kg", 0f, 30f, 5f, step: 5f), P("sizeM", "積荷の幅", "m", 0.05f, 0.8f, 0.3f, step: 0.05f) } },
             new ModuleInfo { Id = "target", LabelJa = "目標地点", Params = new[] { P("distanceM", "目標までの距離", "m", 4f, 10f, 7f, step: 1f) } },
             // 4週目
             new ModuleInfo { Id = "darkness", LabelJa = "暗さ", Params = new[] { P("lux", "周りの明るさ", "lx", 0f, 1000f, 2f, levels: new[] { 0f, 0.2f, 1f, 2f, 5f, 10f, 20f, 50f, 100f, 300f, 1000f }) } },
@@ -129,13 +155,28 @@ namespace ImpossibleLab.Core
                 P("hoursPerDay", "1日に使う時間", "時間", 0.5f, 24f, 4f, step: 0.5f),
                 P("activePercent", "動く時間の割合", "%", 5f, 100f, 20f, step: 5f),
                 P("sunHours", "日なたにいる時間", "時間", 0f, 12f, 2f, step: 1f) } },
+            // 2026-11-27：確かめる実験
+            new ModuleInfo { Id = "outdoor", LabelJa = "雨の日の外", Params = new[] {
+                P("puddleM", "水たまりの深さ", "m", 0f, 0.3f, 0.03f, levels: new[] { 0f, 0.01f, 0.03f, 0.05f, 0.1f, 0.2f, 0.3f }),
+                P("ambientC", "気温", "°C", -20f, 40f, 0f, step: 5f) } },
+            new ModuleInfo { Id = "keep", LabelJa = "中身の温度", Params = new[] {
+                P("startC", "初めの温度", "°C", -20f, 100f, 70f, step: 5f),
+                P("limitC", "保ちたい温度の境目", "°C", -20f, 100f, 55f, step: 5f),
+                P("ambientC", "周りの気温", "°C", -20f, 45f, 10f, step: 5f),
+                P("hours", "保ちたい時間", "時間", 0.5f, 24f, 3f, step: 0.5f) } },
+            new ModuleInfo { Id = "fragile", LabelJa = "つかむ物", Params = new[] {
+                P("crushN", "物がつぶれる力", "N", 5f, 500f, 50f, levels: new[] { 5f, 10f, 20f, 30f, 50f, 100f, 200f, 500f }) } },
+            new ModuleInfo { Id = "car", LabelJa = "車", Params = new[] { P("speedKmh", "車の速さ", "km/h", 10f, 80f, 40f, step: 10f) } },
+            new ModuleInfo { Id = "noise", LabelJa = "周りの騒音", Params = new[] { P("ambientDb", "騒音の大きさ", "dB", 30f, 90f, 55f, step: 5f) } },
+            new ModuleInfo { Id = "step", LabelJa = "段差", Params = new[] {
+                P("heightM", "段差の高さ", "m", 0.01f, 0.3f, 0.05f, levels: new[] { 0.01f, 0.02f, 0.03f, 0.05f, 0.08f, 0.1f, 0.15f, 0.2f, 0.3f }) } },
         };
 
         static readonly string[] Rain = { "rain" };
 
         /// <summary>総質量を出すシナリオ（合格条件で判定する組み立て式の実験。雨の stand は RainSimulator のため出さない）。
         /// Metrics より前に宣言する（静的フィールドは書いた順に初期化される）。</summary>
-        static readonly string[] MassScenarios = { Stand, SitStill, DropTest, LiftTask, ClimbSlope, DailyUse };
+        static readonly string[] MassScenarios = { Stand, SitStill, DropTest, LiftTask, ClimbSlope, DailyUse, WearWalk, OutdoorWeather, SafetyCheck, KeepTemp, StrengthCheck, NightRoad, NoiseCheck, StepOver };
         static readonly string[] Daily = { DailyUse };
         static readonly string[] Usage = { "usage" };
 
@@ -155,7 +196,7 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "requiredPowerKW", LabelJa = "必要電力", Unit = " kW", Format = "0", Primary = false, RealityOnly = true, Scenarios = new[] { FlyToTarget }, AnyBlocks = new[] { "hover" }, Min = 0, Max = 100000 },
             new MetricInfo { Key = "availableFlightSec", LabelJa = "電池で飛べる時間", Unit = " 秒", Format = "0.0", LowerIsBetter = false, Primary = false, RealityOnly = true, Scenarios = new[] { FlyToTarget }, AnyBlocks = new[] { "hover" }, Min = 0, Max = 100000 },
             new MetricInfo { Key = "completionTime", LabelJa = "所要時間", Unit = " 秒", Format = "0.0", Scenarios = new[] { FlyToTarget }, Min = 0, Max = 60 },
-            new MetricInfo { Key = "stabilityScore", LabelJa = "安定度（100点満点）", Unit = " 点", Format = "0", LowerIsBetter = false, Scenarios = new[] { FlyToTarget }, Min = 0, Max = 100 },
+            new MetricInfo { Key = "stabilityScore", LabelJa = "安定度", Unit = " 点", Format = "0", LowerIsBetter = false, Scenarios = new[] { FlyToTarget }, Min = 0, Max = 100 },
             new MetricInfo { Key = "maxDeviation", LabelJa = "横の最大の揺れ", Unit = " m", Scenarios = new[] { FlyToTarget }, Min = 0, Max = 20 },
             new MetricInfo { Key = "landingError", LabelJa = "着地点のずれ", Unit = " m", Scenarios = new[] { FlyToTarget }, Min = 0, Max = 50 },
             new MetricInfo { Key = "maxAltitude", LabelJa = "最高高度", Unit = " m", LowerIsBetter = false, Primary = false, Scenarios = new[] { FlyToTarget }, Min = 0, Max = 10 },
@@ -185,14 +226,38 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "reactionTime", LabelJa = "反応時間", Unit = " 秒", Format = "0.00", Scenarios = new[] { ApproachDevice }, RequiresProgram = true, Min = 0, Max = ReactionTimeout },
             new MetricInfo { Key = "expectationRate", LabelJa = "期待の達成率", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { ApproachDevice }, RequiresProgram = true, Min = 0, Max = 1 },
             new MetricInfo { Key = "jointEnergyWh", LabelJa = "関節の消費電力量", Unit = " Wh", Format = "0.0000", Primary = false, RealityOnly = true, Scenarios = new[] { ApproachDevice }, RequiresProgram = true, Min = 0, Max = 10000 },
-            new MetricInfo { Key = "totalMassKg", LabelJa = "総質量（推定）", Unit = " kg", Format = "0.00", Primary = false, RealityOnly = true, Scenarios = MassScenarios, Min = 0, Max = 10000 },
-            new MetricInfo { Key = "mountLoadRatio", LabelJa = "装着部位の重さの目安に対する割合", Format = "0.00", RealityOnly = true, Scenarios = MassScenarios, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "totalMassKg", LabelJa = "総質量", Unit = " kg", Format = "0.00", Primary = false, RealityOnly = true, Scenarios = MassScenarios, Min = 0, Max = 10000 },
+            new MetricInfo { Key = "mountLoadRatio", LabelJa = "体に付ける重さと目安の比", Format = "0.00", RealityOnly = true, Scenarios = MassScenarios, Min = 0, Max = 1000 },
             // 2026-11-27：部品代（REALITY の共通層）と、1日使う（電池の持ち。モードによらず同じ計算）
-            new MetricInfo { Key = "partsCostJpy", LabelJa = "部品代（推定）", Unit = " 円", Format = "0", Primary = false, RealityOnly = true, Scenarios = MassScenarios, Min = 0, Max = 10000000 },
+            new MetricInfo { Key = "partsCostJpy", LabelJa = "部品代", Unit = " 円", Format = "0", Primary = false, RealityOnly = true, Scenarios = MassScenarios, Min = 0, Max = 10000000 },
             new MetricInfo { Key = "batteryHours", LabelJa = "電池で動ける時間", Unit = " 時間", Format = "0.0", LowerIsBetter = false, Scenarios = Daily, Modules = Usage, NeedsPower = true, Min = 0, Max = EnergyModel.MaxHours },
             new MetricInfo { Key = "chargeDays", LabelJa = "充電1回で使える日数", Unit = " 日", Format = "0.0", LowerIsBetter = false, Scenarios = Daily, Modules = Usage, NeedsPower = true, Min = 0, Max = EnergyModel.MaxDays },
             new MetricInfo { Key = "usePowerW", LabelJa = "使っている間の平均電力", Unit = " W", Format = "0.00", Primary = false, Scenarios = Daily, Modules = Usage, NeedsPower = true, Min = 0, Max = 100000 },
             new MetricInfo { Key = "dailyEnergyWh", LabelJa = "1日に使う電力量", Unit = " Wh", Format = "0.0", Primary = false, Scenarios = Daily, Modules = Usage, NeedsPower = true, Min = 0, Max = 1000000 },
+            // 2026-11-27：確かめる実験（式は docs/blocks.md 14章）
+            new MetricInfo { Key = "walkLoadRatio", LabelJa = "歩くときの重さと目安の比", Format = "0.00", Scenarios = new[] { WearWalk }, Needs = "worn", Min = 0, Max = 1000 },
+            new MetricInfo { Key = "loadArmM", LabelJa = "重心のずれ", Unit = " m", Format = "0.000", Primary = false, Scenarios = new[] { WearWalk }, Needs = "worn", Min = 0, Max = 10 },
+            new MetricInfo { Key = "neckMomentNm", LabelJa = "首にかかる力のモーメント", Unit = " N·m", Format = "0.00", Scenarios = new[] { WearWalk }, Needs = "head", Min = 0, Max = 1000 },
+            new MetricInfo { Key = "viewBlockedRatio", LabelJa = "前の視界をさえぎる割合", Format = "0.00", Scenarios = new[] { WearWalk }, Needs = "head", Min = 0, Max = 1 },
+            new MetricInfo { Key = "wetPartCount", LabelJa = "濡れて壊れるおそれのある電気部品", Unit = " 個", Format = "0", Scenarios = new[] { OutdoorWeather }, Modules = new[] { "outdoor" }, Needs = "electric", Min = 0, Max = 100 },
+            new MetricInfo { Key = "coldBatteryRatio", LabelJa = "寒さでの電池の容量", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { OutdoorWeather }, Modules = new[] { "outdoor" }, Needs = "battery", Min = 0, Max = 1 },
+            new MetricInfo { Key = "pinchForceN", LabelJa = "関節にはさまれる力", Unit = " N", Format = "0", Scenarios = new[] { SafetyCheck }, Needs = "joint", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "surfaceTempC", LabelJa = "加熱部の表面温度", Unit = " °C", Format = "0.0", Scenarios = new[] { SafetyCheck }, Needs = "heater", Min = -50, Max = 1000 },
+            new MetricInfo { Key = "standTipDeg", LabelJa = "置いたときに倒れない傾き", Unit = "°", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { SafetyCheck }, Needs = "ground", Min = 0, Max = 90 },
+            new MetricInfo { Key = "fallEnergyJ", LabelJa = "落ちたときのエネルギー", Unit = " J", Format = "0.0", Scenarios = new[] { SafetyCheck }, Needs = "flying", Min = 0, Max = 1000000 },
+            new MetricInfo { Key = "keepRatio", LabelJa = "保てる時間と保ちたい時間の比", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = 0, Max = 1000 },
+            new MetricInfo { Key = "holdHours", LabelJa = "温度を保てる時間", Unit = " 時間", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = 0, Max = CheckModels.MaxHoldHours },
+            new MetricInfo { Key = "endTempC", LabelJa = "最後の中身の温度", Unit = " °C", Format = "0.0", Primary = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = -100, Max = 200 },
+            new MetricInfo { Key = "holdRatio", LabelJa = "取り付けの力の余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { StrengthCheck }, Needs = "attacher", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "windRatio", LabelJa = "風に耐える余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { StrengthCheck }, Modules = new[] { "wind" }, Needs = "wind_resist", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "blowAwayMs", LabelJa = "飛ばされる風速", Unit = " m/s", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { StrengthCheck }, Modules = new[] { "wind" }, Needs = "wind_resist", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "squeezeRatio", LabelJa = "つかむ力とつぶれる力の比", Format = "0.00", Scenarios = new[] { StrengthCheck }, AnyBlocks = new[] { "grip" }, Modules = new[] { "fragile" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "visibleM", LabelJa = "車から見える距離", Unit = " m", Format = "0", LowerIsBetter = false, Scenarios = new[] { NightRoad }, Modules = new[] { "car" }, Min = 0, Max = AlertModel.MaxRangeM },
+            new MetricInfo { Key = "visibleMarginM", LabelJa = "車が止まれる距離との差", Unit = " m", Format = "0", LowerIsBetter = false, Scenarios = new[] { NightRoad }, Modules = new[] { "car" }, Min = -1000, Max = AlertModel.MaxRangeM },
+            new MetricInfo { Key = "operatingNoiseDb", LabelJa = "1 m 先の動く音", Unit = " dB", Format = "0", Scenarios = new[] { NoiseCheck }, Needs = "noisy", Min = 0, Max = 200 },
+            new MetricInfo { Key = "alertHeardM", LabelJa = "騒音の中で知らせる音が聞こえる距離", Unit = " m", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { NoiseCheck }, Modules = new[] { "noise" }, Needs = "speaker", Min = 0, Max = AlertModel.MaxRangeM },
+            new MetricInfo { Key = "stepCleared", LabelJa = "段差を越えられたか", YesNo = true, YesText = "越えた", NoText = "越えられない", Format = "0", LowerIsBetter = false, Scenarios = new[] { StepOver }, Modules = new[] { "step" }, Needs = "ground", Min = 0, Max = 1 },
+            new MetricInfo { Key = "maxStepM", LabelJa = "越えられる段差", Unit = " m", Format = "0.000", LowerIsBetter = false, Primary = false, Scenarios = new[] { StepOver }, Needs = "ground", Min = 0, Max = 10 },
         };
 
         /// <summary>坂を上り切れなかったときの「坂を上り切る時間」の値（秒）。</summary>
@@ -205,23 +270,50 @@ namespace ImpossibleLab.Core
 
         /// <summary>
         /// 合格条件が計画にないときの目安（4週目以降のシナリオ）。値は調整用・要出典で、6週目の係数調査で見直す。
-        /// 結果に出た計測項目の分だけ使う。
+        /// 結果に出た計測項目の分だけ使う。理由の文には（要出典）（調整用）を付けない（画面の合格の基準の板に、出典未確認の目安と出す）。
         /// </summary>
         public static readonly PlanCriterion[] DefaultCriteria =
         {
-            new PlanCriterion { Metric = "footIlluminance", Op = ">=", Value = 10f, Reason = "足元の段差が見える目安（要出典）" },
-            new PlanCriterion { Metric = "shadeRatio", Op = ">=", Value = 0.6f, Reason = "体の6割以上を日陰にする（調整用）" },
-            new PlanCriterion { Metric = "detectionRate", Op = ">=", Value = 0.8f, Reason = "8割以上の対象に気づく（調整用）" },
-            new PlanCriterion { Metric = "alertRange", Op = ">=", Value = 30f, Reason = "30 m 先の人・車に気づいてもらう（要出典）" },
-            new PlanCriterion { Metric = "timeToTarget", Op = "<=", Value = 15f, Reason = "15分以内に目標の温度変化に届く（調整用）" },
-            new PlanCriterion { Metric = "peakImpactG", Op = "<=", Value = 100f, Reason = "中身が壊れにくい衝撃の目安（要出典）" },
+            new PlanCriterion { Metric = "footIlluminance", Op = ">=", Value = 10f, Reason = "足元の段差が見える目安" },
+            new PlanCriterion { Metric = "shadeRatio", Op = ">=", Value = 0.6f, Reason = "体の6割以上を日陰にする" },
+            new PlanCriterion { Metric = "detectionRate", Op = ">=", Value = 0.8f, Reason = "8割以上の対象に気づく" },
+            new PlanCriterion { Metric = "alertRange", Op = ">=", Value = 30f, Reason = "30 m 先の人・車に気づいてもらう" },
+            new PlanCriterion { Metric = "timeToTarget", Op = "<=", Value = 15f, Reason = "15分以内に目標の温度変化に届く" },
+            new PlanCriterion { Metric = "peakImpactG", Op = "<=", Value = 100f, Reason = "中身が壊れにくい衝撃の目安" },
             new PlanCriterion { Metric = "dropCount", Op = "<=", Value = 0f, Reason = "落とさない" },
-            new PlanCriterion { Metric = "liftTime", Op = "<=", Value = 10f, Reason = "10秒以内に棚へ置く（調整用）" },
+            new PlanCriterion { Metric = "liftTime", Op = "<=", Value = 10f, Reason = "10秒以内に棚へ置く" },
             new PlanCriterion { Metric = "climbedRatio", Op = ">=", Value = 1f, Reason = "坂を上り切る" },
             new PlanCriterion { Metric = "chargeDays", Op = ">=", Value = 1f, Reason = "毎日の充電で1日もつ" },
-            new PlanCriterion { Metric = "mountLoadRatio", Op = "<=", Value = 1f, Reason = "装着部位の重さの目安以内（目安の出典は係数の表）" },
-            new PlanCriterion { Metric = "expectationRate", Op = ">=", Value = 0.7f, Reason = "期待どおりに動いている時間が7割以上（調整用）" },
+            new PlanCriterion { Metric = "mountLoadRatio", Op = "<=", Value = 1f, Reason = "体に付ける重さの目安以内" },
+            new PlanCriterion { Metric = "expectationRate", Op = ">=", Value = 0.7f, Reason = "期待どおりに動いている時間が7割以上" },
+            // 2026-11-27：確かめる実験（値は BlockCoefficients。出典は docs/blocks.md 14章）
+            new PlanCriterion { Metric = "walkLoadRatio", Op = "<=", Value = 1f, Reason = "歩いても体に付ける重さの目安以内" },
+            new PlanCriterion { Metric = "neckMomentNm", Op = "<=", Value = BlockCoefficients.V("neckMomentLimitNm"), Reason = "首にかかる力のモーメントの目安" },
+            new PlanCriterion { Metric = "viewBlockedRatio", Op = "<=", Value = 0.1f, Reason = "前の視界の 1 割まで" },
+            new PlanCriterion { Metric = "wetPartCount", Op = "<=", Value = 0f, Reason = "濡れて壊れる電気部品がない" },
+            new PlanCriterion { Metric = "pinchForceN", Op = "<=", Value = BlockCoefficients.V("pinchLimitN"), Reason = "ISO/TS 15066 で手・指が耐えられる力" },
+            new PlanCriterion { Metric = "surfaceTempC", Op = "<=", Value = BlockCoefficients.V("burnLimitC"), Reason = "ISO 13732-1 で長く触れてもやけどしない温度" },
+            new PlanCriterion { Metric = "standTipDeg", Op = ">=", Value = BlockCoefficients.V("standTipLimitDeg"), Reason = "少し傾いても倒れない" },
+            new PlanCriterion { Metric = "keepRatio", Op = ">=", Value = 1f, Reason = "保ちたい時間のあいだ温度を保つ" },
+            new PlanCriterion { Metric = "holdRatio", Op = ">=", Value = 1f, Reason = "揺れても外れない" },
+            new PlanCriterion { Metric = "windRatio", Op = ">=", Value = 1f, Reason = "この風で飛ばされない" },
+            new PlanCriterion { Metric = "squeezeRatio", Op = "<=", Value = 1f, Reason = "つかむ物をつぶさない" },
+            new PlanCriterion { Metric = "visibleMarginM", Op = ">=", Value = 0f, Reason = "車が止まれる距離より先から見える" },
+            new PlanCriterion { Metric = "operatingNoiseDb", Op = "<=", Value = BlockCoefficients.V("noiseLimitDb"), Reason = "静かな事務所くらいの音まで" },
+            new PlanCriterion { Metric = "alertHeardM", Op = ">=", Value = 5f, Reason = "5 m 先の人に気づいてもらう" },
+            new PlanCriterion { Metric = "stepCleared", Op = ">=", Value = 1f, Reason = "段差を越えられる" },
         };
+
+        /// <summary>計画に合格条件がないときの条件。期待（動きの手順の実験）を決めた計画では、期待の達成率の基準を期待の時間の割合にする。</summary>
+        public static IEnumerable<PlanCriterion> DefaultCriteriaFor(ExperimentPlan plan)
+        {
+            foreach (var c in DefaultCriteria)
+            {
+                if (c.Metric == "expectationRate" && plan?.Expect != null && !Mathf.Approximately(plan.Expect.MinRatio, c.Value))
+                    yield return new PlanCriterion { Metric = c.Metric, Op = c.Op, Value = plan.Expect.MinRatio, Reason = "実験の画面で決めた期待" };
+                else yield return c;
+            }
+        }
 
         static ModuleParam P(string key, string label, string unit, float min, float max, float def, float step = 0f, bool integer = false, float[] levels = null) =>
             new ModuleParam { Key = key, LabelJa = label, Unit = unit, Min = min, Max = max, Default = def, Step = step, Integer = integer, Levels = levels };

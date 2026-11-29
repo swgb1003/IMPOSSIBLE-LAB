@@ -56,7 +56,7 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual("とても明るく", checks[0].Reason);
             Assert.IsFalse(r.Success);
             var hints = CourseSimulator.Hints(r);
-            Assert.IsTrue(hints.Any(x => x.StartsWith("「足元の照度」が目標に届かない", System.StringComparison.Ordinal)), string.Join(" / ", hints));
+            Assert.IsTrue(hints.Any(x => x.StartsWith("足元の照度が目標に届かない", System.StringComparison.Ordinal)), string.Join(" / ", hints));
         }
 
         [Test]

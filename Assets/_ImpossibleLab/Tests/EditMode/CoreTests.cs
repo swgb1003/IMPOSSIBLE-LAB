@@ -320,7 +320,7 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual(DesignStatus.Success, r.Status);
             Assert.AreEqual("offline", r.Source);
             Assert.IsTrue(down.LastUsedFallback);
-            StringAssert.Contains("AIに接続できなかった", r.Message);
+            StringAssert.Contains("見本の設計図を使いました", r.Message);
 
             var badAi = new FakeService { Status = DesignStatus.Failed };
             var f = new FallbackDesignService(badAi, offline);

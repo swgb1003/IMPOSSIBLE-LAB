@@ -98,7 +98,7 @@ namespace ImpossibleLab.Core
             new PartTypeInfo { Type = "container", LabelJa = "格納部", MinScale = 0.05f, MaxScale = 1.0f, DefaultShape = "box" },
             new PartTypeInfo { Type = "sensor", LabelJa = "センサー", MinScale = 0.001f, MaxScale = 0.3f, DefaultShape = "sphere" },
             new PartTypeInfo { Type = "arm", LabelJa = "アーム", MinScale = 0.02f, MaxScale = 1.0f, DefaultShape = "capsule", DefaultMaterial = "aluminum" },
-            new PartTypeInfo { Type = "canopy", LabelJa = "キャノピー（覆い）", MinScale = 0.02f, MaxScale = 3.0f, DefaultMaterial = "fabric" },
+            new PartTypeInfo { Type = "canopy", LabelJa = "キャノピー", MinScale = 0.02f, MaxScale = 3.0f, DefaultMaterial = "fabric" },
             new PartTypeInfo { Type = "thruster", LabelJa = "推進ユニット", MinScale = 0.03f, MaxScale = 0.5f, DefaultMaterial = "aluminum" },
             new PartTypeInfo { Type = "stabilizer", LabelJa = "姿勢安定ユニット", MinScale = 0.02f, MaxScale = 0.5f, DefaultShape = "box" },
             new PartTypeInfo { Type = "connector", LabelJa = "接続部", MinScale = 0.01f, MaxScale = 1.0f, DefaultMaterial = "aluminum" },
@@ -108,7 +108,7 @@ namespace ImpossibleLab.Core
             new PartTypeInfo { Type = "light", LabelJa = "発光部", MinScale = 0.002f, MaxScale = 1.0f },
             new PartTypeInfo { Type = "heater", LabelJa = "加熱部", MinScale = 0.001f, MaxScale = 0.5f, DefaultShape = "box", DefaultMaterial = "aluminum" },
             new PartTypeInfo { Type = "cooler", LabelJa = "冷却部", MinScale = 0.003f, MaxScale = 0.5f, DefaultShape = "box", DefaultMaterial = "aluminum" },
-            new PartTypeInfo { Type = "motor", LabelJa = "駆動部（モーター）", MinScale = 0.008f, MaxScale = 0.8f, DefaultMaterial = "steel" },
+            new PartTypeInfo { Type = "motor", LabelJa = "駆動部", MinScale = 0.008f, MaxScale = 0.8f, DefaultMaterial = "steel" },
             new PartTypeInfo { Type = "gripper", LabelJa = "つかみ具", MinScale = 0.02f, MaxScale = 0.4f, DefaultShape = "box" },
             new PartTypeInfo { Type = "cushion", LabelJa = "緩衝材", MinScale = 0.005f, MaxScale = 1.0f, DefaultShape = "box", DefaultMaterial = "foam" },
             new PartTypeInfo { Type = "battery", LabelJa = "電池", MinScale = 0.002f, MaxScale = 0.5f, DefaultShape = "box" },
@@ -142,7 +142,7 @@ namespace ImpossibleLab.Core
             new PartTypeInfo { Type = "switch", LabelJa = "スイッチ・ボタン", MinScale = 0.003f, MaxScale = 0.1f, DefaultShape = "box", Group = "power" },
             new PartTypeInfo { Type = "radio", LabelJa = "無線モジュール", MinScale = 0.002f, MaxScale = 0.15f, DefaultShape = "box", Group = "power" },
             new PartTypeInfo { Type = "charger", LabelJa = "ワイヤレス充電", MinScale = 0.002f, MaxScale = 0.3f, DefaultShape = "cylinder", Group = "power" },
-            new PartTypeInfo { Type = "capacitor", LabelJa = "コンデンサ（キャパシタ）", MinScale = 0.005f, MaxScale = 0.15f, DefaultShape = "cylinder", DefaultMaterial = "aluminum", Group = "power" },
+            new PartTypeInfo { Type = "capacitor", LabelJa = "コンデンサ", MinScale = 0.005f, MaxScale = 0.15f, DefaultShape = "cylinder", DefaultMaterial = "aluminum", Group = "power" },
             // 熱
             new PartTypeInfo { Type = "heat_sink", LabelJa = "放熱板", MinScale = 0.005f, MaxScale = 0.4f, DefaultShape = "box", DefaultMaterial = "aluminum", Group = "thermal" },
             new PartTypeInfo { Type = "insulation", LabelJa = "断熱材", MinScale = 0.002f, MaxScale = 1.5f, DefaultShape = "box", DefaultMaterial = "foam", Group = "thermal" },
@@ -215,7 +215,7 @@ namespace ImpossibleLab.Core
         {
             new NamedOption("head", "頭"), new NamedOption("back", "背中"), new NamedOption("waist", "腰"),
             new NamedOption("wrist", "手首"), new NamedOption("hand", "手"), new NamedOption("foot", "足"),
-            new NamedOption("ground", "床（自走）"), new NamedOption("air", "空中"), new NamedOption("fixed", "設置"),
+            new NamedOption("ground", "床"), new NamedOption("air", "空中"), new NamedOption("fixed", "設置"),
         };
 
         /// <summary>タグを日本語で「防護・安全」のようにつなぐ。</summary>
@@ -249,17 +249,19 @@ namespace ImpossibleLab.Core
                 P("stabilizationStrength", "安定化の強さ", "", 0f, 1f, 0.3f) } },
             new BehaviorInfo { Type = "follow_head", LabelJa = "頭上追従", RequiresTargetPart = true,
                 AllowedTargetTypes = new[] { "body", "canopy" }, Parameters = new[] {
-                P("heightOffset", "頭上からの高さ", "m", 0.15f, 0.8f, 0.35f) } },
+                P("heightOffset", "頭上からの高さ", "m", 0.15f, 0.8f, 0.35f),
+                // 風上への寄せ：0 は頭の真上、1 は雨の傾きの分だけ風上に寄り、胴の中ほどを覆う位置（風の向きと強さを測れる前提）
+                P("windLead", "風上への寄せ", "", 0f, 1f, 0f) } },
             new BehaviorInfo { Type = "rain_shield", LabelJa = "雨よけ判定", RequiresTargetPart = true,
                 AllowedTargetTypes = new[] { "canopy" }, Parameters = new[] {
-                P("radius", "防護半径", "m", 0.2f, 1.5f, 0.6f, "0.00", 0.9f, "大型化で重量と風荷重が増すため（仮定）"),
+                P("radius", "防護半径", "m", 0.2f, 1.5f, 0.6f, "0.00", 0.9f, "大型化で重量と風荷重が増すと仮定"),
                 P("effectiveness", "遮水効率", "", 0.1f, 1f, 0.9f, "0.00", 0.95f, "縁からの跳ね返り・漏れを仮定"),
                 P("skirtLength", "側面カバーの長さ", "m", 0f, 0.6f, 0f) } },
 
             // ---- 機能ブロック 第1弾（3週目）。計算式は Core/Blocks/BlockModels.cs・docs/blocks.md。実験場への組み込みは4週目 ----
             new BehaviorInfo { Type = "illuminate", LabelJa = "照明", RequiresTargetPart = true,
                 AllowedTargetTypes = new[] { "light" }, ModelJa = "光度 I = lm ÷ (2π(1−cos(θ/2)))、床の照度 E = I cosα ÷ d²", Parameters = new[] {
-                P("lumens", "明るさ（光束）", "lm", 10f, 2000f, 150f, "0"),
+                P("lumens", "明るさ", "lm", 10f, 2000f, 150f, "0"),
                 P("beamAngleDeg", "光の広がり", "°", 10f, 160f, 60f, "0"),
                 P("tiltDeg", "下向きの角度", "°", 0f, 90f, 45f, "0") } },
             new BehaviorInfo { Type = "heat", LabelJa = "加温", RequiresTargetPart = true,
@@ -269,11 +271,11 @@ namespace ImpossibleLab.Core
                 AllowedTargetTypes = new[] { "cooler", "fan" }, ModelJa = "集中定数の熱モデル C dT/dt = −電力×成績係数 − G(T − 外気温)", Parameters = new[] {
                 P("powerW", "冷却の電力", "W", 1f, 100f, 10f, "0") } },
             new BehaviorInfo { Type = "sun_shade", LabelJa = "日よけ", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "canopy", "panel" }, ModelJa = "平行光線と人型モデル（円柱）の影の判定（雨の実験と同じ方式）", Parameters = new[] {
+                AllowedTargetTypes = new[] { "canopy", "panel" }, ModelJa = "平行光線で、円柱にした人型モデルの影を判定する", Parameters = new[] {
                 P("radius", "日よけの半径", "m", 0.2f, 1.5f, 0.6f),
                 P("opacity", "遮光率", "", 0.1f, 1f, 0.9f) } },
             new BehaviorInfo { Type = "impact_cushion", LabelJa = "衝撃吸収", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "cushion" }, ModelJa = "ばね・ダンパーの落下モデル（厚みを使い切ると硬くなる）", Parameters = new[] {
+                AllowedTargetTypes = new[] { "cushion" }, ModelJa = "ばね・ダンパーの落下モデル。厚みを使い切ると硬くなる", Parameters = new[] {
                 P("thicknessM", "緩衝材の厚み", "m", 0.005f, 0.2f, 0.03f, "0.000"),
                 P("stiffness", "緩衝材の硬さ", "N/m", 500f, 200000f, 20000f, "0") } },
             new BehaviorInfo { Type = "grip", LabelJa = "つかむ", RequiresTargetPart = true,
@@ -296,7 +298,7 @@ namespace ImpossibleLab.Core
                 P("fovDeg", "視野角", "°", 10f, 360f, 90f, "0") } },
             new BehaviorInfo { Type = "alert", LabelJa = "通知", RequiresTargetPart = true,
                 AllowedTargetTypes = new[] { "light", "speaker", "display", "vibrator" }, ModelJa = "音：距離の逆二乗で弱まる、光：点の光が気づく照度に届く距離", Parameters = new[] {
-                P("loudnessDb", "音の大きさ（1 m）", "dB", 0f, 110f, 80f, "0"),
+                P("loudnessDb", "1 m 先の音の大きさ", "dB", 0f, 110f, 80f, "0"),
                 P("lightLumens", "光の明るさ", "lm", 0f, 500f, 50f, "0"),
                 P("flashHz", "点滅の速さ", "Hz", 0f, 10f, 2f, "0.0") } },
         };
@@ -369,7 +371,7 @@ namespace ImpossibleLab.Core
                 {
                     ["key"] = m.Key, ["labelJa"] = m.LabelJa, ["unit"] = (m.Unit ?? "").Trim(), ["lowerIsBetter"] = m.LowerIsBetter, ["realityOnly"] = m.RealityOnly,
                     ["scenarios"] = Strs(m.Scenarios), ["anyBlocks"] = Strs(m.AnyBlocks), ["modules"] = Strs(m.Modules), ["standModules"] = Strs(m.StandModules), ["min"] = m.Min, ["max"] = m.Max,
-                    ["needsPower"] = m.NeedsPower,
+                    ["needsPower"] = m.NeedsPower, ["needs"] = m.Needs ?? "",
                 })),
             };
             var cats = new Newtonsoft.Json.Linq.JArray(Categories.Select(c => new Newtonsoft.Json.Linq.JObject

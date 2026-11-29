@@ -162,5 +162,16 @@ namespace ImpossibleLab.Tests
             Assert.IsTrue(PlanEditor.StepParam(p, "slope", "angleDeg", +1)); Assert.AreEqual(6f, p.Get("slope", "angleDeg"));
             Assert.IsTrue(PlanEditor.StepParam(p, "slope", "angleDeg", -1)); Assert.AreEqual(4.76f, p.Get("slope", "angleDeg"), 1e-4f);
         }
+
+        [Test]
+        public void CarrierSample_GetsRampPlan_AndClimbsItWithTheLoad()
+        {
+            // 実機の確認で、見本の運搬ロボットに坂の実験が無かった（2026-11-27）
+            var dna = DnaJson.Parse(Resources.Load<TextAsset>("ImpossibleLabSamples/carrier_robot").text).Dna;
+            var c = PlanCandidates.Build(dna, null).First(x => x.Plan.Scenario == ExperimentCatalog.ClimbSlope);
+            Assert.IsTrue(c.Plan.Has("payload"), "運ぶ機能があるので荷物を載せる");
+            var r = ScenarioRunner.RunPlan(dna, c.Plan).Result;
+            Assert.AreEqual(1f, r.Metric("climbedRatio").Value, 1e-4f, "車いす用スロープの上限の坂は上り切る");
+        }
     }
 }

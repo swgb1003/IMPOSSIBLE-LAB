@@ -27,7 +27,10 @@ namespace ImpossibleLab
         static readonly string[] ConStages = { "指示", "設計", "編集", "実験", "結果", "保存" };
 
         // ---------------- 枠（上の帯・下の帯） ----------------
-        void ConFrame(IList<ConBtn> left, ConBtn? primary, Dictionary<int, UnityAction> nav = null)
+        // 上の帯：名前、今どの段階か（押せない表示）、保存した発明・設定、つながり。
+        // 下の帯：左に操作（3つまで）、真ん中に主役のボタン、右に補助の操作。ボタンの間は 20 mm あける。
+        // nav は前の形（段階を押して移る）の名残で、使わない。
+        void ConFrame(IList<ConBtn> left, ConBtn? primary, Dictionary<int, UnityAction> nav = null, IList<ConBtn> right = null)
         {
             var c = _con;
             int cur = StepIndex();
@@ -35,48 +38,55 @@ namespace ImpossibleLab
             if (App.Current != null && cur > 0 && cur < 5)
             {
                 var dna = App.Current.Current;
-                var name = c.T(248f, 46f, ConsoleLayer.Fit(dna.Name, 18), 20f);
+                var name = c.T(248f, 46f, ConsoleLayer.Fit(dna.Name, 14), 20f);
                 c.T(248f + name.preferredWidth + 14f, 46f, "Rev." + dna.Revision, 20f, LabTheme.ConCy, bold: true);
             }
-            // パネルの位置（VR で必要な操作。コントローラーの A／B・メニューでも同じことができる）
-            float ux = 860f;
-            c.Button(ux, 17f, 112f, 44f, "▼ 下げる", () => App.NudgeConsoleHeight(-1), ConKind.Quiet, 16f); ux += 118f;
-            c.Button(ux, 17f, 112f, 44f, "▲ 上げる", () => App.NudgeConsoleHeight(+1), ConKind.Quiet, 16f); ux += 118f;
-            c.Button(ux, 17f, 100f, 44f, "正面へ", App.RecenterToHead, ConKind.Quiet, 16f); ux += 106f;
-            c.Button(ux, 17f, 146f, 44f, App.Seated ? "座位 → 立位" : "立位 → 座位", App.ToggleSeated, ConKind.Quiet, 16f);
-            // PC とのつながり（点は、つながっているときだけ光る）
-            var dot = new Vector2(1372f, 39f);
-            if (App.ProxyOnline == true) { c.G.Disc(dot, 12f, VecGraphic.Soft(LabTheme.ConCy, 0.16f)); c.G.Disc(dot, 6f, LabTheme.ConCy); }
-            else c.G.Disc(dot, 6f, App.ProxyOnline == false ? LabTheme.ConOr : LabTheme.ConCyDim);
-            c.T(1388f, 46f, App.ProxyOnline == true ? "PC 接続中" : App.ProxyOnline == false ? "PC 未接続" : "PC 確認中", 17f, LabTheme.ConMut);
-            bool busy = App.RevisionBusy || App.Sm.State == LabState.GeneratingDesign;
-            c.T(1560f, 46f, busy ? "AI 作成中" : App.ProxyOnline == true ? "AI 待機" : "見本で設計", 17f, busy ? LabTheme.ConCy : LabTheme.ConMut, anchor: 1);
-
-            // 6段階（今の段階だけ光る）
-            const float sw = 104f; float sx = 800f - sw * 3f;
+            // 今の段階（押せない）。済んだ段階は白、今は太字と下線、まだの段階は灰
+            float sx = 664f;
             for (int i = 0; i < ConStages.Length; i++)
             {
-                float x = sx + i * sw; bool now = i == cur, done = i < cur;
-                var pts = new[] { new Vector2(x + 14f, 806f), new Vector2(x + sw - 4f, 806f), new Vector2(x + sw - 18f, 850f), new Vector2(x, 850f) };
-                if (now) { c.G.Glow(LabTheme.ConCy, pts); c.G.Poly(LabTheme.ConCy, pts); }
-                else if (done) c.G.Poly(LabTheme.ConCyDeep, pts);
-                c.G.PolyLine(1.5f, now ? LabTheme.ConCy : LabTheme.ConCyDim, true, pts);
-                UnityAction go = null;
-                if (!now && nav != null && nav.TryGetValue(i, out go) && go != null) c.Hit(x + 6f, 806f, sw - 14f, 44f, go, "Stage_" + ConStages[i]);
-                c.T(x + sw * 0.5f - 2f, 835f, ConStages[i], 18f, now ? LabTheme.ConOnCy : done || go != null ? LabTheme.ConInk : LabTheme.ConMut, bold: now, anchor: 0);
+                bool now = i == cur, done = i < cur;
+                var t = c.T(sx, 46f, ConStages[i], now ? 19f : 17f, now ? LabTheme.ConInk : done ? LabTheme.ConInk : LabTheme.ConMut, bold: now);
+                if (now) c.G.Rect(sx, 56f, t.preferredWidth, 3f, LabTheme.ConCy);
+                sx += t.preferredWidth + 26f;
             }
+            // 保存した発明・設定（どの画面からでも同じ場所）
+            if (cur != 5 || App.Sm.State == LabState.Saved)
+                c.Button(1104f, 17f, 186f, 46f, "保存した発明", App.OpenGallery, ConKind.Quiet, 17f, App.CanOpenGallery);
+            c.Button(1300f, 17f, 96f, 46f, "設定", ToggleSettings, _settings ? ConKind.On : ConKind.Quiet, 17f, App.Sm.State != LabState.Building);
+            // つながり（点は、つながっているときだけ光る）
+            bool busy = App.RevisionBusy || App.Sm.State == LabState.GeneratingDesign;
+            var dot = new Vector2(1424f, 39f);
+            if (App.ProxyOnline == true) c.G.Disc(dot, 6f, LabTheme.ConCy);
+            else c.G.Disc(dot, 6f, App.ProxyOnline == false ? LabTheme.ConMut : LabTheme.ConCyDim);
+            c.T(1560f, 46f, busy ? "AI 作成中" : App.ProxyOnline == true ? "オンライン" : App.ProxyOnline == false ? "オフライン" : "確認中", 17f,
+                busy ? LabTheme.ConCy : LabTheme.ConMut, anchor: 1);
+
+            const float gap = 20f, by = 794f, bh = 64f;
             float bx = 40f;
             foreach (var b in left)
             {
-                c.Button(bx, 800f, b.W, 56f, b.Label, b.OnClick, b.Kind, b.Size > 0f ? b.Size : 20f, !b.Disabled);
-                bx += b.W + 8f;
+                c.Button(bx, by, b.W, bh, b.Label, b.OnClick, b.Kind, b.Size > 0f ? b.Size : 20f, !b.Disabled);
+                bx += b.W + gap;
             }
+            if (right != null)
+            {
+                float rx = 1560f;
+                foreach (var b in right)
+                {
+                    rx -= b.W;
+                    c.Button(rx, by, b.W, bh, b.Label, b.OnClick, b.Kind, b.Size > 0f ? b.Size : 20f, !b.Disabled);
+                    rx -= gap;
+                }
+            }
+            _primaryRect = null;
             if (primary.HasValue)
             {
                 var p = primary.Value;
-                c.Button(1560f - p.W, 794f, p.W, 68f, p.Label, p.OnClick, p.Kind, p.Size > 0f ? p.Size : 24f, !p.Disabled);
+                c.Button(800f - p.W * 0.5f, by - 4f, p.W, bh + 8f, p.Label, p.OnClick, p.Kind, p.Size > 0f ? p.Size : 24f, !p.Disabled);
+                if (!p.Disabled) _primaryRect = new Rect(800f - p.W * 0.5f, by - 4f, p.W, bh + 8f);
             }
-            _toast = c.T(800f, 776f, App.Toast ?? StatusLine(), 17f, LabTheme.ConMut, anchor: 0);
+            _toast = c.T(800f, 772f, App.Toast ?? StatusLine(), 17f, App.ToastIsError ? LabTheme.ConRed : App.Toast != null ? LabTheme.ConInk : LabTheme.ConMut, anchor: 0);
         }
 
         // ---------------- 計器の中：発明を上から見た図 ----------------
@@ -133,7 +143,7 @@ namespace ImpossibleLab
         {
             var c = _con;
             var exps = App.Current.Experiments;
-            var last = exps.LastOrDefault();
+            var last = exps.LastOrDefault(LabApp.IsRealityResult);
             var g = ResultCriteria.Headline(last);
             if (g == null)
             {
@@ -142,16 +152,17 @@ namespace ImpossibleLab
                 return;
             }
             float? prev = null; string prevLabel = null;
-            for (int i = exps.Count - 2; i >= 0; i--)
+            for (int i = exps.Count - 1; i >= 0; i--)
             {
                 var e = exps[i];
-                if (e.Revision == last.Revision || !e.SameConditionsAs(last, true)) continue;
+                if (e == last || e.Revision == last.Revision || !e.SameConditionsAs(last, true)) continue;
                 var pg = ResultCriteria.Headline(e);
                 if (pg == null || pg.Key != g.Key) continue;
                 prev = pg.Value; prevLabel = $"Rev.{e.Revision} {pg.ValueText}";
                 break;
             }
-            string pass = g.Pass.HasValue ? $"合格 {g.Pass.Value:0.##}{g.Unit}{(g.LowerIsBetter ? " 以下" : "")}" : null;
+            // 結果の画面と同じ言い方（目安 80 %）
+            string pass = g.Pass.HasValue ? $"目安 {g.Pass.Value:0.##}{(g.Unit == "%" ? " %" : g.Unit)}{(g.LowerIsBetter ? " 以下" : "")}" : null;
             if (gauge) c.Gauge(g.Value, g.Max, g.Pass, pass, prev, prevLabel);
             c.BigNumber(g.ValueText, g.Unit, labelPrefix + g.LabelJa);
         }
@@ -188,23 +199,22 @@ namespace ImpossibleLab
             ConMassBox(dna);
 
             var left = new List<ConBtn>();
+            var right = new List<ConBtn>();
             if (App.TrialHasProgram)
             {
                 // 試用中：人型モデルを動かして、座ったままでも距離の条件を試す
-                left.Add(new ConBtn("停止", App.ToggleDevice, ConKind.On, 100f));
-                left.Add(new ConBtn("人を近づける", () => App.StepTrialPerson(-1), ConKind.Normal, 170f, App.TrialPersonDistance > LabApp.TrialPersonMin + 1e-3f));
-                left.Add(new ConBtn("遠ざける", () => App.StepTrialPerson(+1), ConKind.Normal, 130f, App.TrialPersonDistance < LabApp.TrialPersonMax - 1e-3f));
+                left.Add(new ConBtn("停止", App.ToggleDevice, ConKind.On, 120f));
+                left.Add(new ConBtn("人を近づける", () => App.StepTrialPerson(-1), ConKind.Normal, 190f, App.TrialPersonDistance > LabApp.TrialPersonMin + 1e-3f));
+                left.Add(new ConBtn("遠ざける", () => App.StepTrialPerson(+1), ConKind.Normal, 150f, App.TrialPersonDistance < LabApp.TrialPersonMax - 1e-3f));
             }
             else
             {
-                // 下の6段階の帯（x=488 から）に重ならない幅に収める
-                left.Add(new ConBtn("元に戻す", App.Undo, ConKind.Quiet, 108f, App.CanUndo));
-                left.Add(new ConBtn(App.DeviceRunning ? "停止" : "試用する", App.ToggleDevice, App.DeviceRunning ? ConKind.On : ConKind.Normal, 108f));
-                left.Add(new ConBtn("保存", App.Save, ConKind.Normal, 80f));
-                left.Add(new ConBtn("製品の説明", OpenExplain, ConKind.Quiet, 120f, size: 18f));
+                left.Add(new ConBtn("元に戻す", App.Undo, ConKind.Quiet, 140f, App.CanUndo));
+                left.Add(new ConBtn(App.DeviceRunning ? "停止" : "試用する", App.ToggleDevice, App.DeviceRunning ? ConKind.On : ConKind.Normal, 140f));
+                left.Add(new ConBtn("保存", App.Save, ConKind.Normal, 120f));
+                right.Add(new ConBtn("製品の説明", OpenExplain, ConKind.Quiet, 170f));
             }
-            ConFrame(left, new ConBtn("実験へ進む", App.GoToTestSetup, App.PendingRevision != null ? ConKind.Normal : ConKind.Primary, 260f),
-                new Dictionary<int, UnityAction> { { 0, App.NewInvention }, { 3, App.GoToTestSetup }, { 5, App.OpenGallery } });
+            ConFrame(left, new ConBtn("実験へ進む", App.GoToTestSetup, App.PendingRevision != null ? ConKind.Normal : ConKind.Primary, 260f), right: right);
         }
 
         /// <summary>板の見出しの右に置くページ送り。</summary>
@@ -344,7 +354,7 @@ namespace ImpossibleLab
             }
             if (App.PendingRevision != null)
             {
-                c.Plate(LX, 558f, PW, 190f, "改良案", App.PendingProposal.Source == "offline" ? "見本の決まりから（AI 未接続）" : "AI から");
+                c.Plate(LX, 558f, PW, 190f, "改良案", App.PendingProposal.Source == "offline" ? "見本の決まりから" : "AI から");
                 c.TBox(48f, 600f, 414f, 46f, App.PendingProposal.Summary, 16f, LabTheme.ConOr);
                 var lines = App.PendingRevision.Changes.Select(ch => $"{ch.Label}：{ch.Before} → {ch.After}").ToList();
                 string warn = App.PendingProposal.Notes.Concat(App.PendingRevision.Warnings).FirstOrDefault();
@@ -362,22 +372,23 @@ namespace ImpossibleLab
             }
             c.Plate(LX, 558f, PW, 190f, "AI に改良を頼む");
             var sugs = OfflineRevisionRules.SuggestedRequestsFor(dna).ToList();
-            _revisionInput = c.Input(48f, 606f, 250f, 52f, sugs.Count > 0 ? "例：" + sugs[0] : "どう変えたいか", RequestRules.MaxRequestLength, s => App.RevisionText = s);
+            // 全文が見えるよう、横いっぱい・2 行で折り返す（入りきらない分は上下に送る）
+            _revisionInput = c.Input(48f, 602f, 414f, 68f, sugs.Count > 1 ? "例：" + sugs[1] : "どう変えたいか", RequestRules.MaxRequestLength, s => App.RevisionText = s, multiLine: true);
             _revisionInput.SetTextWithoutNotify(App.RevisionText);
             _revisionInput.onSelect.AddListener(_ => App.CancelVoice());
             bool mine = App.VoiceTarget == "revision";
             bool rec = mine && App.Voice == LabApp.VoiceState.Recording, conv = mine && App.Voice == LabApp.VoiceState.Transcribing;
-            c.Button(306f, 606f, 78f, 52f, rec ? "止める" : conv ? "変換中" : "話す", () => App.ToggleVoice("revision"), rec ? ConKind.On : ConKind.Normal, 17f,
+            c.Button(48f, 678f, 76f, 44f, rec ? "止める" : conv ? "変換中" : "話す", () => App.ToggleVoice("revision"), rec ? ConKind.On : ConKind.Normal, 17f,
                 App.Voice == LabApp.VoiceState.Idle || rec);
-            c.Button(388f, 606f, 82f, 52f, "依頼", App.RequestRevision, ConKind.Normal, 18f);
-            if (rec) c.T(48f, 686f, $"録音中（最大 {VoiceInput.MaxSeconds} 秒）。話し終えたら止めるを押す", 16f, LabTheme.ConCy);
-            else if (conv) c.T(48f, 686f, "声を文字にしています（数秒）", 16f, LabTheme.ConCy);
-            else if (App.RevisionMessage != null) c.TLine(48f, 686f, 414f, App.RevisionMessage, 16f, LabTheme.ConMut);
-            for (int i = 0; i < Mathf.Min(2, sugs.Count); i++)
+            c.Button(130f, 678f, 76f, 44f, "頼む", App.RequestRevision, ConKind.Normal, 18f);
+            if (sugs.Count > 0)
             {
-                string text = sugs[i];
-                c.Button(48f + i * 212f, 698f, 204f, 46f, ConsoleLayer.Fit(text, 11), () => { App.PickRevision(text); if (_revisionInput != null) _revisionInput.SetTextWithoutNotify(text); }, ConKind.Quiet, 16f);
+                string text = sugs[0];
+                c.Button(212f, 678f, 250f, 44f, ConsoleLayer.Fit(text, 14), () => { App.PickRevision(text); if (_revisionInput != null) _revisionInput.SetTextWithoutNotify(text); }, ConKind.Quiet, 16f);
             }
+            if (rec) c.TLine(48f, 740f, 414f, $"録音中：{VoiceInput.MaxSeconds} 秒まで。話し終えたら止めるを押す", 16f, LabTheme.ConCy);
+            else if (conv) c.TLine(48f, 740f, 414f, "声を文字にしています", 16f, LabTheme.ConCy);
+            else if (App.RevisionMessage != null) c.TLine(48f, 740f, 414f, App.RevisionMessage, 16f, LabTheme.ConMut);
         }
 
         /// <summary>右上：部品（選ぶ → 形・素材・外観・向き）。</summary>
@@ -399,7 +410,7 @@ namespace ImpossibleLab
             {
                 var p = dna.Parts[i]; int delta = i - selIndex;
                 var mat = LabCatalog.Material(p.MaterialOrDefault);
-                c.Row(RX, 128f + (i - start) * 58f, PW, 56f, LabCatalog.Part(p.Type)?.LabelJa ?? p.Type, PartNames.WithJa(p.Id),
+                c.Row(RX, 128f + (i - start) * 58f, PW, 56f, PartNames.Label(dna, p), PartTypeIfDifferent(dna, p),
                     $"{LabCatalog.Shape(p.ShapeOrDefault)?.LabelJa ?? p.ShapeOrDefault}・{mat?.LabelJa ?? p.MaterialOrDefault}",
                     sel: i == selIndex, onClick: ZoomThen(() => App.StepSelectedPart(delta)), name: "PartRow");
             }
@@ -451,16 +462,16 @@ namespace ImpossibleLab
             c.Tri(RX + 394f, y + 1f, +1, next, name: name);
         }
 
-        /// <summary>右下：総質量（推定）と、体に付けるときの目安。</summary>
+        /// <summary>右下：総質量と、体に付けるときの目安。</summary>
         void ConMassBox(InventionDna dna)
         {
             var c = _con;
             const float RX = ConsoleLayer.RX, PW = ConsoleLayer.PW;
-            c.Plate(RX, 558f, PW, 190f, "総質量（推定）");
+            c.Plate(RX, 558f, PW, 190f, "総質量");
             float kg = MassModel.TotalKg(dna);
             var limit = MassModel.BodyLoadLimitKg(dna);
             bool over = limit.HasValue && kg > limit.Value;
-            Color col = over ? LabTheme.ConOr : LabTheme.ConCy;
+            Color col = over ? LabTheme.ConRed : LabTheme.ConCy;
             c.T(1518f, 606f, kg.ToString("0.00"), 44f, col, bold: true, anchor: 1);
             c.T(1524f, 606f, "kg", 20f, col, bold: true);
             if (limit.HasValue)
@@ -473,12 +484,11 @@ namespace ImpossibleLab
                 if (over)
                 {
                     float ox = X(limit.Value), ow = X(kg) - ox;
-                    c.G.Rect(ox, 624f, ow, 14f, LabTheme.ConOr);
-                    c.G.Glow(LabTheme.ConOr, new Vector2(ox, 624f), new Vector2(ox + ow, 624f), new Vector2(ox + ow, 638f), new Vector2(ox, 638f));
+                    c.G.Rect(ox, 624f, ow, 14f, LabTheme.ConRed);
                 }
                 c.G.Line(new Vector2(X(limit.Value), 616f), new Vector2(X(limit.Value), 648f), 3f, LabTheme.ConInk);
                 c.T(X(limit.Value), 672f, $"体に付ける目安 {limit.Value:0.00} kg", 16f, LabTheme.ConMut, anchor: 0);
-                c.T(1138f, 718f, over ? $"目安を {kg - limit.Value:0.00} kg 超えています" : "目安の範囲内です", 17f, over ? LabTheme.ConOr : LabTheme.ConInk);
+                c.T(1138f, 718f, over ? $"× 目安を {kg - limit.Value:0.00} kg 超えています" : "目安の範囲内です", 17f, over ? LabTheme.ConRed : LabTheme.ConInk);
             }
             else
             {
@@ -487,7 +497,7 @@ namespace ImpossibleLab
                 {
                     // 地面を走る・置く道具：重さの目安の代わりに、重心から計算した倒れる角度を出す
                     bool falls = st.TipBackDeg < 0.5f;
-                    c.T(1138f, 652f, falls ? "重心が後ろの接地より後ろにあり、平らな床でも倒れます" : $"後ろに倒れずに上れる坂　{st.TipBackDeg:0} °", 17f, falls ? LabTheme.ConOr : LabTheme.ConInk);
+                    c.T(1138f, 652f, falls ? "重心が後ろの接地より後ろにあり、平らな床でも倒れます" : $"後ろに倒れずに上れる坂　{st.TipBackDeg:0} °", 17f, falls ? LabTheme.ConRed : LabTheme.ConInk);
                 }
                 else
                 c.T(1138f, 652f, MassModel.FloatsOverHead(dna) ? "頭の上に浮いて体に触れないので、目安はありません" : "体に付けない道具なので、重さの目安はありません", 16f, LabTheme.ConMut);

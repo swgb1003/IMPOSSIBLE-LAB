@@ -33,6 +33,9 @@ namespace ImpossibleLab
         {
             _app = FindFirstObjectByType<LabApp>();
             Directory.CreateDirectory(OutputDir);
+            // 見本の書き出しは毎回作り直す（前の回の古いフォルダーが npm run samples に入らないように）
+            string libOut = Path.Combine(OutputDir, "library");
+            if (string.IsNullOrEmpty(ShowcaseDir) && Directory.Exists(libOut)) Directory.Delete(libOut, true);
             var go = new GameObject("CaptureCamera");
             _cam = go.AddComponent<Camera>();
             _cam.enabled = false; _cam.fieldOfView = 62f; _cam.nearClipPlane = 0.05f;
@@ -174,13 +177,19 @@ namespace ImpossibleLab
             float tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
         }
 
-        IEnumerator Shot(string name, bool rainLab = false, bool overview = false, string facePanel = null, bool device = false, string devicePart = null, Vector3? eyeAt = null, Vector3? lookAt = null, bool productView = false)
+        IEnumerator Shot(string name, bool rainLab = false, bool overview = false, string facePanel = null, bool device = false, string devicePart = null, Vector3? eyeAt = null, Vector3? lookAt = null, bool productView = false, bool hidePanel = false)
         {
             yield return null; // batchmode では WaitForEndOfFrame が呼ばれないため
             Vector3 basePos = rainLab ? _app.RainLab.transform.position : Vector3.zero;
             var panel = facePanel != null ? _app.ConsoleRoot.Find(facePanel) : null;
             bool hideConsole = false;
             Transform hiddenFrame = null;
+            if (hidePanel)
+            {
+                // サイトに載せる実験の写真：パネルは右前にあって写り込むので隠す
+                hideConsole = _app.ConsoleRoot.gameObject.activeSelf;
+                _app.ConsoleRoot.gameObject.SetActive(false);
+            }
             if (eyeAt.HasValue && lookAt.HasValue)
             {
                 // 研究室の決まった場所を撮る（小物の見た目の確認用）。パネルは隠す
@@ -292,6 +301,22 @@ namespace ImpossibleLab
             yield return Shot("lab_window", eyeAt: new Vector3(-1.5f, 1.6f, 3.0f), lookAt: new Vector3(1.5f, 0.6f, 7.8f));
             var grab = UnityEngine.Object.FindFirstObjectByType<ConsoleGrabHandle>();
             Check(grab != null && grab.Target == _app.ConsoleRoot && grab.isActiveAndEnabled, "panel grab handle exists under console");
+            // 初めての人への案内（最初の起動だけ出る。検証では呼び出して撮り、終える）。設定の画面も撮る
+            _app.RestartGuide();
+            yield return null; yield return null;
+            Check(_app.GuideStep == 0, "guide: starts on the request screen");
+            yield return Shot("S01_guide_welcome_face", facePanel: "MainConsole");
+            _app.GuideNext(); _app.GuideNext();
+            yield return null; yield return null;
+            yield return Shot("S01_guide_pick_face", facePanel: "MainConsole");
+            _app.EndGuide();
+            Check(!_app.GuideActive, "guide: can be ended");
+            var uiForSettings = FindFirstObjectByType<LabUI>();
+            uiForSettings.ToggleSettings();
+            yield return null; yield return null;
+            yield return Shot("settings_face", facePanel: "MainConsole");
+            uiForSettings.ToggleSettings();
+            yield return null;
             // S01：クイック発明は入力欄に反映するだけ
             _app.PickQuickInvention(LabAppText.RainRequest);
             Check(_app.Sm.State == LabState.Drafting, "quick pick does not start generation");
@@ -411,8 +436,8 @@ namespace ImpossibleLab
             Check(Mathf.Abs(Mathf.DeltaAngle(_app.View.transform.eulerAngles.y, want)) < 0.5f, "display keeps its turn after the trial");
             _app.TurnDisplay(-90f);
 
-            // 実験 Rev.1（DREAM, 風3m/s）
-            _app.TestConfig = new RainExperimentConfig { Mode = LabModes.Dream, RainIntensity = 30, WindSpeed = 4, WindDirectionDeg = 90, Seed = 2026, DurationSec = 10 };
+            // 実験 Rev.1（重さと電力を入れた計算。空想の条件は 2026-11-28 になくした）
+            _app.TestConfig = new RainExperimentConfig { Mode = LabModes.Reality, RainIntensity = 30, WindSpeed = 4, WindDirectionDeg = 90, Seed = 2026, DurationSec = 10 };
             _app.GoToTestSetup();
             yield return WaitState(LabState.ConfiguringTest);
             yield return Shot("S04_test_setup");
@@ -427,32 +452,32 @@ namespace ImpossibleLab
             var r1 = _app.LastResult;
             Log($"RESULT rev{r1.Revision} {r1.Config.Mode} wetness={r1.WetnessScore:0.00} coverage={r1.CoverageRatio:0.000} hits={r1.DeviceHits}/{r1.BaselineHits}");
             yield return Shot("S05_result_rev1", rainLab: true);
-            _rainResultShot = _lastShot;
             yield return Shot("S05_result_rev1_face", facePanel: "MainConsole");
+            _rainResultShot = _lastShot; // サイトの見本の結果の写真（パネルを正面から）
 
-            // 改良：横からの雨 → 範囲
+            // 改良：風上に寄せる（雨の傾きの分だけ覆いを風上へ。2 回で目安の 80 % に届く）
             _app.ImproveAndRetest();
             yield return WaitState(LabState.Editing);
-            _app.PickRevision("横からの雨も防いで");
+            _app.PickRevision("風上に寄せて");
             _app.RequestRevision();
             float t = 0; while (_app.PendingRevision == null && t < 5f) { t += Time.unscaledDeltaTime; yield return null; }
-            Check(_app.PendingRevision != null && _app.PendingRevision.Success, "revision proposal (side rain)");
+            Check(_app.PendingRevision != null && _app.PendingRevision.Success, "revision proposal (wind)");
             yield return Shot("S03_revision_diff");
             yield return Shot("S03_revision_diff_face", facePanel: "MainConsole");
             _app.Save();
             Check(_app.Sm.State == LabState.Editing && _app.PendingRevision != null && _app.Toast != null && _app.Toast.Contains("未適用"),
                 "save is blocked with a notice while a revision proposal is pending");
             _app.ApproveRevision();
-            _app.PickRevision("防ぐ範囲を広げて");
+            _app.PickRevision("風上に寄せて");
             _app.RequestRevision();
             t = 0; while (_app.PendingRevision == null && t < 5f) { t += Time.unscaledDeltaTime; yield return null; }
             _app.ApproveRevision();
             Check(_app.Current.Current.Revision == 3, "revision count = 3");
-            Check(Mathf.Approximately(_app.Current.Current.GetParameter("rain_shield", "radius", 0), 0.8f), "radius widened to 0.8");
+            Check(Mathf.Approximately(_app.Current.Current.GetParameter("follow_head", "windLead", 0), 1f), "windward lead raised to 1");
             // 元に戻す → やり直し
             _app.Undo();
             Check(_app.Current.Current.Revision == 2, "undo returns to rev2");
-            _app.PickRevision("防ぐ範囲を広げて");
+            _app.PickRevision("風上に寄せて");
             _app.RequestRevision();
             t = 0; while (_app.PendingRevision == null && t < 5f) { t += Time.unscaledDeltaTime; yield return null; }
             _app.ApproveRevision();
@@ -478,6 +503,7 @@ namespace ImpossibleLab
             Log($"RESULT rev{r2.Revision} {r2.Config.Mode} wetness={r2.WetnessScore:0.00} coverage={r2.CoverageRatio:0.000} hits={r2.DeviceHits}/{r2.BaselineHits}");
             Check(_app.BaselineResult != null && _app.BaselineResult.Revision == 1, "comparison baseline is rev1 under same conditions");
             Check(r2.WetnessScore < r1.WetnessScore, "improvement reduced wetness");
+            Check(r2.CoverageRatio >= RainExperimentResult.SuccessCoverage, $"rev3 reaches the 80% target ({r2.CoverageRatio:0.000})");
             yield return Shot("S05_result_compare", rainLab: true);
             yield return Shot("S05_result_compare_face", facePanel: "MainConsole");
             // 結果の画面からも開ける。開いたまま次の実験に移ると閉じる
@@ -489,14 +515,13 @@ namespace ImpossibleLab
                 yield return Shot("S05_explain_face", facePanel: "MainConsole");
             }
 
-            // REALITY で比較
-            _app.RerunOtherMode();
+            // 同じ条件でもう一度（重さと電力を入れた計算なので、電力と電池の持ちが出る）
+            _app.RerunSameConditions();
             yield return WaitState(LabState.ReviewingResult, 40f);
             Check(exUi == null || !exUi.ExplainPage, "explain closes when the screen changes");
             var r3 = _app.LastResult;
             Log($"RESULT rev{r3.Revision} {r3.Config.Mode} wetness={r3.WetnessScore:0.00} coverage={r3.CoverageRatio:0.000} energy={r3.EnergyWh:0.000}Wh drift={r3.DriftM:0.00}");
             Check(r3.Config.Mode == LabModes.Reality && r3.EnergyWh.HasValue, "reality result has energy");
-            Check(_app.OtherModeResult != null, "dream/reality comparison available");
             yield return Shot("S05_result_reality", rainLab: true);
             _rainRealityShot = _lastShot;
             yield return Shot("S05_result_reality_face", facePanel: "MainConsole");
@@ -529,8 +554,8 @@ namespace ImpossibleLab
                 var saved = _app.Repo.Load(_app.Current.Current.Id, out var loadErr);
                 var n2 = saved?.NoteFor(2); var n3 = saved?.NoteFor(3);
                 Check(saved != null && saved.RequestText == LabApp.DefaultRainRequest && saved.DesignSource == "offline", "saved: request text and design source " + loadErr);
-                Check(n2 != null && n2.Request == "横からの雨も防いで" && n2.Source == "offline" && n2.Changes.Count > 0, "saved: rev2 note keeps the revision request");
-                Check(n3 != null && n3.Request == "防ぐ範囲を広げて" && saved.RevisionNotes.Count == 2, "saved: rev3 note after undo and redo");
+                Check(n2 != null && n2.Request == "風上に寄せて" && n2.Source == "offline" && n2.Changes.Count > 0, "saved: rev2 note keeps the revision request");
+                Check(n3 != null && n3.Request == "風上に寄せて" && saved.RevisionNotes.Count == 2, "saved: rev3 note after undo and redo");
             }
             ExportGlb("rain_rev" + _app.Current.Current.Revision, _app.Current.Current);
             // 発明ライブラリの見本：公開データ・3D・写真（発明台に置いた最後の版、実験の様子、研究所の結果の画面）
@@ -542,8 +567,8 @@ namespace ImpossibleLab
                 {
                     ("stage", $"IMPOSSIBLE LAB の発明台に置いた Rev.{rev}", rev, CropJpg(_lastShot, 300, 60, 1000, 700)),
                     ("experiment", "Rev.1 の実験。横風 4 m/s、雨量 30 mm/h の中で人型の頭が濡れた", 1, CropJpg(_rainRunningShot, 440, 0, 720, 400)),
-                    ("experiment", $"Rev.{rev} を REALITY で測ると、覆いが風で流されて頭から外れた", rev, CropJpg(_rainRealityShot, 440, 0, 720, 400)),
-                    ("result", "IMPOSSIBLE LAB の操作パネルで見た Rev.1 の結果", 1, CropJpg(_rainResultShot, 540, 415, 520, 485)),
+                    ("experiment", $"Rev.{rev} の実験。雨の傾きに合わせて風上へ寄せ、目安の 80 % に届いた", rev, CropJpg(_rainRealityShot, 440, 0, 720, 400)),
+                    ("result", "IMPOSSIBLE LAB の操作パネルで見た Rev.1 の結果", 1, CropJpg(_rainResultShot, 40, 80, 1060, 670)),
                 });
             }
             yield return Shot("S06_saved");
@@ -604,12 +629,12 @@ namespace ImpossibleLab
             _app.CancelDelete();
 
             // 再起動相当：新しいリポジトリから読み込み、同じDNAか
-            var repo = new InventionRepository(Application.persistentDataPath);
+            var repo = new InventionRepository(_app.DataRoot);
             var loaded = repo.Load(_app.Current.Current.Id, out var err);
             Check(loaded != null && DnaJson.ToJson(loaded.Current) == DnaJson.ToJson(_app.Current.Current), "saved DNA restores identically " + err);
             Check(loaded != null && loaded.Experiments.Count >= 3, "experiment records persisted");
             string rainId = _app.Current.Current.Id;
-            _app.LoadFromGallery(rainId);
+            yield return LoadDiscarding(rainId);
             yield return WaitState(LabState.Editing);
             yield return Shot("S03_loaded_from_gallery");
 
@@ -637,7 +662,7 @@ namespace ImpossibleLab
             }
 
             // 採用の知らせ：最初の指示の画面に一度だけ出て、読んだら消える
-            _app.NewInvention();
+            yield return NewInventionDiscarding();
             yield return null; yield return null;
             Check(_app.AdoptionNotices.Count == 1 && _app.AdoptionNotices[0].adoption.Id == library.AdoptionId, "library: adoption notice waits on the request screen");
             yield return Shot("S01_adoption_notice_face", facePanel: "MainConsole");
@@ -647,7 +672,7 @@ namespace ImpossibleLab
             // 端末の記録から検証の分を消して、次の検証でも同じように出るようにする
             _app.Library.SeenAdoptions.Remove(library.AdoptionId);
             _app.Library.Published.Remove(library.InventionId);
-            _app.Library.Save(Application.persistentDataPath);
+            _app.Library.Save(_app.DataRoot);
             _app.Mine.Clear();
             _app.VerifyHoldsPc = false;
             _app.ProxyOnline = null;
@@ -658,12 +683,14 @@ namespace ImpossibleLab
                 ("自動でついてくる運搬ロボットを作って", "carrier", "障害物をよけて", "collisionCount"),
                 ("空を飛べる靴を作って", "mobility", "風で揺れないようにして", "stabilityScore") })
             {
-                _app.NewInvention();
+                yield return NewInventionDiscarding();
                 _app.SetRequestText(req);
                 float w0 = 0;
                 while (_app.Sm.State == LabState.Drafting && w0 < 10f) { _app.SubmitRequest(); w0 += Time.unscaledDeltaTime; yield return null; }
                 yield return WaitState(LabState.AwaitingApproval);
                 Check(_app.Preview != null && _app.Preview.Category == cat, $"{cat}: offline design generated");
+                // 読み上げ（2026-11-27）：設計ができたら読み上げる文を用意する（PC とつながっていないので声は出さない）
+                Check(_app.SpeechOn && _app.SpeechWanted == SpeechLines.Design(_app.Preview), $"{cat}: design is announced ({_app.SpeechWanted})");
                 yield return Shot($"S02_preview_{cat}");
                 _app.ApprovePreview();
                 yield return WaitState(LabState.Editing);
@@ -677,6 +704,7 @@ namespace ImpossibleLab
                     yield return null;
                     Check(_app.Current.Current.Appearance == "safety_orange" && _app.Current.Current.Revision == rev, "appearance preset changes without a new revision");
                     yield return Shot("S03_appearance_carrier");
+                    Check(FindFirstObjectByType<ProductPreview>()?.ShownAppearance == "safety_orange", "panel product is redrawn in the new appearance");
                     // 部品の形・素材の切り替え：改良の版が増え、総質量が変わり、元に戻せる
                     _app.StepSelectedPart(+1);
                     yield return null;
@@ -741,17 +769,12 @@ namespace ImpossibleLab
                 Check(_app.BaselineResult != null, $"{cat}: compared with previous revision");
                 Check(cat == "carrier" ? after < before : after > before, $"{cat}: {key} improved {before:0.##} -> {after:0.##}");
                 yield return Shot($"S05_result_{cat}_compare", rainLab: true);
-                _app.RerunOtherMode();
-                yield return WaitState(LabState.ReviewingResult, 60f);
-                var c3 = _app.LastResult;
-                Log($"RESULT {cat} rev{c3?.Revision} {c3?.Config.Mode} passed={c3?.Passed} {string.Join(" ", c3?.Metrics.Select(m => m.Key + "=" + m.Display) ?? new string[0])} | {string.Join(" / ", c3?.Limits ?? new System.Collections.Generic.List<string>())}");
-                Check(c3 != null && c3.Config.Mode == LabModes.Reality, $"{cat}: REALITY run");
-                if (cat == "mobility") Check(c3 != null && c3.Limits.Any(l => l.Contains("電池切れ")), "mobility: REALITY shows power limit");
-                yield return Shot($"S05_result_{cat}_reality", rainLab: true);
+                Check(c2 != null && c2.Config.Mode == LabModes.Reality, $"{cat}: runs with weight and power");
+                if (cat == "mobility") Check(c2 != null && c2.Limits.Any(l => l.Contains("電池切れ")), "mobility: shows the power limit");
                 _app.Save();
                 yield return WaitState(LabState.Saved, 20f);
                 var saved = _app.Repo.Load(_app.Current.Current.Id, out var serr);
-                Check(saved != null && saved.Experiments.Count >= 3 && saved.Experiments.All(e => e.Environment == LabEnvironments.ForCategory(cat)), $"{cat}: saved with experiments {serr}");
+                Check(saved != null && saved.Experiments.Count >= 2 && saved.Experiments.All(e => e.Environment == LabEnvironments.ForCategory(cat)), $"{cat}: saved with experiments {serr}");
             }
 
             // 動作プログラム（仕様 28、G-A2）：見本「自動で開くゴミ箱」を研究室で試用する
@@ -761,7 +784,7 @@ namespace ImpossibleLab
             yield return CarryBagFlow();
 
             // 移動の実験のあとに雨具へ戻ると、風が雨の初期値（90°・3 m/s）に戻る（Quest 実機で 4 m/s が引き継がれた不具合）
-            _app.LoadFromGallery(rainId);
+            yield return LoadDiscarding(rainId);
             yield return WaitState(LabState.Editing);
             _app.GoToTestSetup();
             yield return WaitState(LabState.ConfiguringTest);
@@ -776,7 +799,7 @@ namespace ImpossibleLab
             if (File.Exists(fixture))
             {
                 _app.SetDesignServiceForVerify(new FixtureDesignService(File.ReadAllText(fixture)));
-                _app.NewInvention();
+                yield return NewInventionDiscarding();
                 _app.SetRequestText("雨の日に両手が空く道具");
                 // 画面移動の演出中は送信を受け付けないため、受け付けられるまで送り直す
                 float wait = 0;
@@ -803,7 +826,7 @@ namespace ImpossibleLab
             if (File.Exists(fixtureV2))
             {
                 _app.SetDesignServiceForVerify(new FixtureDesignService(File.ReadAllText(fixtureV2)));
-                _app.NewInvention();
+                yield return NewInventionDiscarding();
                 _app.SetRequestText("暑い日の通学で日陰がほしい");
                 float wait2 = 0;
                 while (_app.Sm.State == LabState.Drafting && wait2 < 10f) { _app.SubmitRequest(); wait2 += Time.unscaledDeltaTime; yield return null; }
@@ -869,6 +892,12 @@ namespace ImpossibleLab
   ""behaviors"": [ { ""type"": ""drive"", ""targetPart"": ""m"", ""parameters"": { ""speedLimit"": 0.8, ""maxSlopeDeg"": 8 } },
                    { ""type"": ""carry_load"", ""targetPart"": ""body"", ""parameters"": { ""capacity"": 10 } } ], ""revision"": 1, ""parentRevision"": null }",
                 ExperimentCatalog.ClimbSlope, "climbedRatio", addModule: null, stepModule: "slope", stepKey: "angleDeg");
+            // 2026-11-27：見本の運搬ロボットにも坂の実験（実機の確認で候補に無かった）
+            yield return PlanLabFlow("carrier", Resources.Load<TextAsset>("ImpossibleLabSamples/carrier_robot").text.Replace("\"inv-follow-carrier\"", "\"verify-ramp-carrier\""),
+                ExperimentCatalog.ClimbSlope, "climbedRatio", addModule: null, stepModule: "slope", stepKey: "angleDeg");
+            // 2026-11-27：確かめる実験（体への負担・雨と寒さ・安全・温度を保つ・取り付けと風・夜道・音・段差）
+            yield return CheckFlows();
+            yield return FixFlow();
             // 2026-11-27：1日使う（品番の消費電力と電池の容量から、電池の持ちを見る）
             yield return PlanLabFlow("daily", @"{ ""schemaVersion"": 3, ""id"": ""verify-daily-lantern"", ""name"": ""背負うランタン"", ""purpose"": ""夜道で足元を照らし、1日もつ"", ""tags"": [""lighting""], ""mount"": ""back"",
   ""parts"": [ { ""id"": ""body"", ""type"": ""body"", ""position"": [0, 0, 0], ""scale"": [0.12, 0.08, 0.05] },
@@ -888,7 +917,49 @@ namespace ImpossibleLab
                 if (ok) repPassed++;
             }
             Check(repPassed == 6, $"representative: {repPassed}/6 completed design -> test -> revise -> retest -> save");
+            yield return WornHeadFlow();
             Time.timeScale = 1f;
+        }
+
+        /// <summary>
+        /// 頭に付ける形（D-60）：AI が設計した、バンドと支柱で頭にかぶる傘（Quest で利用者が作った設計）を実験する。
+        /// 本体が人型の頭に載り、流されず、飛ぶ電力を計算しないこと。画面は S05_running_worn・S05_result_worn_face。
+        /// </summary>
+        IEnumerator WornHeadFlow()
+        {
+            string path = Path.Combine(Application.dataPath, "_ImpossibleLab/Tests/EditMode/Fixtures/head_worn_umbrella.json");
+            var body = new JObject { ["status"] = "ok", ["dna"] = JObject.Parse(File.ReadAllText(path)) };
+            _app.SetDesignServiceForVerify(new FixtureDesignService(body.ToString()));
+            if (_app.Sm.State == LabState.Saved) _app.ContinueEditing();
+            yield return NewInventionDiscarding();
+            _app.SetRequestText("頭にかぶる傘");
+            float w = 0;
+            while (_app.Sm.State == LabState.Drafting && w < 10f) { _app.SubmitRequest(); w += Time.unscaledDeltaTime; yield return null; }
+            yield return WaitState(LabState.AwaitingApproval);
+            if (_app.Preview == null) { Check(false, "worn: design"); yield break; }
+            _app.ApprovePreview();
+            yield return WaitState(LabState.Editing);
+            Check(HeadForm.Worn(_app.Current.Current), "worn: the umbrella with a band and a pole is the worn form");
+            _app.GoToTestSetup();
+            yield return WaitState(LabState.ConfiguringTest);
+            float tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
+            _app.StartExperiment();
+            yield return WaitState(LabState.RunningTest);
+            yield return new WaitForSeconds(1.5f);
+            var follow = _app.View != null ? _app.View.Get<FollowHeadBehavior>() : null;
+            if (follow != null && _app.InRainLab)
+            {
+                // 本体の下端が人型の頭のてっぺんにある（浮いていない）
+                float bandBottom = _app.View.transform.position.y + follow.ContactY;
+                Check(follow.Worn && Mathf.Abs(bandBottom - _app.RainLab.MannequinHeadTop.position.y) < 0.08f,
+                    $"worn: the band sits on the head ({bandBottom:0.00} vs {_app.RainLab.MannequinHeadTop.position.y:0.00})");
+            }
+            yield return Shot("S05_running_worn", rainLab: true, hidePanel: true);
+            yield return WaitState(LabState.ReviewingResult, 90f);
+            var r = _app.LastResult;
+            Log($"RESULT worn rain={r?.IsRain} coverage={r?.CoverageRatio:0.000} drift={r?.DriftM:0.00} energy={r?.EnergyWh} mass={r?.MassKg}");
+            if (r != null && r.IsRain) Check(r.DriftM < 1e-4f && !r.EnergyWh.HasValue, "worn: no drift and no flight power");
+            yield return Shot("S05_result_worn_face", facePanel: "MainConsole");
         }
 
         /// <summary>
@@ -902,7 +973,7 @@ namespace ImpossibleLab
             var prevDesign = _app.Design;
             _app.SetDesignServiceForVerify(new FixtureDesignService(File.ReadAllText(path)));
             if (_app.Sm.State == LabState.Saved) _app.ContinueEditing();
-            _app.NewInvention();
+            yield return NewInventionDiscarding();
             _app.SetRequestText("自動で後ろからついてくるキャリーバッグ");
             float w0 = 0;
             while (_app.Sm.State == LabState.Drafting && w0 < 10f) { _app.SubmitRequest(); w0 += Time.unscaledDeltaTime; yield return null; }
@@ -942,7 +1013,7 @@ namespace ImpossibleLab
 
         IEnumerator MotionBinFlow()
         {
-            _app.NewInvention();
+            yield return NewInventionDiscarding();
             _app.SetRequestText("近づくと自動で開くゴミ箱が欲しい");
             float w0 = 0;
             while (_app.Sm.State == LabState.Drafting && w0 < 10f) { _app.SubmitRequest(); w0 += Time.unscaledDeltaTime; yield return null; }
@@ -1020,6 +1091,20 @@ namespace ImpossibleLab
             Check(_app.EditPlan != null && _app.EditPlan.Scenario == ExperimentCatalog.ApproachDevice, $"motion: first plan is approach_device ({_app.EditPlan?.Scenario})");
             yield return Shot("S04_motion_bin");
             yield return Shot("S04_motion_bin_face", facePanel: "MainConsole");
+            // 2026-11-27：実験の画面で期待の値を変える（時間の割合 70% → 75%）と、合格の基準も同じ割合になる
+            _app.StepExpect("minRatio", +1);
+            yield return null;
+            var exPlan = _app.ActivePlan();
+            var exCrit = exPlan != null ? PlanEditor.EffectiveCriteria(exPlan, _app.Current.Current).FirstOrDefault(c => c.Metric == "expectationRate") : null;
+            var exUi = FindFirstObjectByType<LabUI>();
+            exUi.SetEnvPage(1); // 期待の行は環境の欄の2ページ目（近づき方の5行のあと）
+            yield return null;
+            var exTexts = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Where(t => t.gameObject.activeInHierarchy).Select(t => t.text).ToList();
+            Check(exPlan?.Expect != null && Mathf.Approximately(exPlan.Expect.MinRatio, 0.75f) && exCrit != null && Mathf.Approximately(exCrit.Value, 0.75f)
+                  && exTexts.Contains("期待") && exTexts.Contains("75%"),
+                $"motion: expectation edited on the experiment screen (minRatio={exPlan?.Expect?.MinRatio}, criterion={exCrit?.Value})");
+            yield return Shot("S04_motion_bin_expect");
+            exUi.SetEnvPage(0);
             float tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
             _app.StartExperiment();
             yield return WaitState(LabState.RunningTest);
@@ -1083,6 +1168,34 @@ namespace ImpossibleLab
         /// 発明ライブラリの見本を書き出す：OutputDir/library/&lt;発明 ID&gt;/ に公開データ（publication.json）・3D（model.glb）・写真（imageN.jpg と images.json）。
         /// PC 側の proxy/tools/load-samples.ts がこれをライブラリに入れる。
         /// </summary>
+        // 保存していない発明があると、新しい発明・別の発明を開く前に確認が出る。検証では最初の1回だけ画面を撮り、保存せずに進む
+        bool _leaveShot;
+        IEnumerator NewInventionDiscarding()
+        {
+            _app.NewInvention();
+            yield return AnswerLeave();
+        }
+
+        IEnumerator LoadDiscarding(string id)
+        {
+            _app.LoadFromGallery(id);
+            yield return AnswerLeave();
+        }
+
+        IEnumerator AnswerLeave()
+        {
+            if (_app.LeavePrompt == null) yield break;
+            if (!_leaveShot)
+            {
+                _leaveShot = true;
+                var before = _app.Sm.State;
+                yield return null; yield return null;
+                Check(_app.Sm.State == before && _app.Current != null, "leave: an unsaved invention is kept until the user answers");
+                yield return Shot("S03_leave_confirm_face", facePanel: "MainConsole");
+            }
+            _app.LeaveDiscardAndGo();
+        }
+
         void WriteSample(SavedInvention inv, (string kind, string caption, int revision, byte[] jpg)[] images)
         {
             var pub = PublicationBuilder.Build(inv, new PublishOptions { Anonymous = true, AgreedAt = LabClock.NowIso() });
@@ -1133,7 +1246,7 @@ namespace ImpossibleLab
                 string id = Path.GetFileNameWithoutExtension(path);
                 _app.SetDesignServiceForVerify(new FixtureDesignService(File.ReadAllText(path)));
                 if (_app.Sm.State == LabState.Saved) _app.ContinueEditing();
-                _app.NewInvention();
+                yield return NewInventionDiscarding();
                 _app.SetRequestText("見比べ " + id);
                 float w = 0;
                 while (_app.Sm.State == LabState.Drafting && w < 10f) { _app.SubmitRequest(); w += Time.unscaledDeltaTime; yield return null; }
@@ -1159,7 +1272,7 @@ namespace ImpossibleLab
             if (!File.Exists(path)) { Check(false, $"rep-{id}: fixture exists"); done(false); yield break; }
             _app.SetDesignServiceForVerify(new FixtureDesignService(File.ReadAllText(path)));
             if (_app.Sm.State == LabState.Saved) _app.ContinueEditing();
-            _app.NewInvention();
+            yield return NewInventionDiscarding();
             // 見本として公開するので、AI の評価で実際に使った依頼の原文を入れる（proxy/eval/requests.json）
             _app.SetRequestText(EvalRequest(id) ?? "代表 " + id);
             float w = 0;
@@ -1167,13 +1280,17 @@ namespace ImpossibleLab
             yield return WaitState(LabState.AwaitingApproval);
             if (_app.Preview == null) { Check(false, $"rep-{id}: design"); done(false); yield break; }
             yield return Shot($"S02_explain_rep_{id}_face", facePanel: "MainConsole");
+            // 見本は元の ID で書き出す。前の流れで同じ設計を保存していると、組み立てで ID に -2 が付き、サイトの見本が重なる
+            string sampleId = _app.Preview.Id;
+            if (_app.Repo.Exists(sampleId)) _app.Repo.Delete(sampleId);
             _app.ApprovePreview();
             yield return WaitState(LabState.Editing);
             var dna = _app.Current.Current;
+            Check(dna.Id == sampleId, $"rep-{id}: keeps the sample id {sampleId} ({dna.Id})");
             ExportGlb("rep_" + id, dna);
             yield return Shot($"S03_device_rep_{id}", device: true);
             yield return Shot($"S03_product_rep_{id}", device: true, productView: true);
-            _app.TestConfig.Mode = LabModes.Dream;
+            _app.TestConfig.Mode = LabModes.Reality;
             _app.GoToTestSetup();
             yield return WaitState(LabState.ConfiguringTest);
             Check(_app.SelectedPlan != null && _app.SelectedPlan.FromAi, $"rep-{id}: AI plan selected ({_app.SelectedPlan?.Title})");
@@ -1189,6 +1306,11 @@ namespace ImpossibleLab
             string req = target != null ? OfflineRevisionRules.RequestForMetric(dna, target.Metric) : null;
             req = req ?? OfflineRevisionRules.SuggestedRequestsFor(dna).First();
             yield return Shot($"S05_rep_{id}_rev1", rainLab: true);
+            // サイトの見本の写真：改良前の実験（パネルを隠す）と、結果の画面（パネルを正面から）
+            yield return Shot($"S05_rep_{id}_rev1_photo", rainLab: true, hidePanel: true);
+            string rev1Shot = _lastShot;
+            yield return Shot($"S05_rep_{id}_rev1_face", facePanel: "MainConsole");
+            string rev1ResultShot = _lastShot;
             _app.ImproveAndRetest();
             yield return WaitState(LabState.Editing);
             _app.PickRevision(req);
@@ -1222,6 +1344,8 @@ namespace ImpossibleLab
             Check(better, $"rep-{id}: {change} after 「{req}」");
             Log($"RESULT rep-{id} plan={planTitle} rev1 passed={r1?.Passed} rev2 passed={r2?.Passed} | {change} | request={req}");
             yield return Shot($"S05_rep_{id}_rev2", rainLab: true);
+            yield return Shot($"S05_rep_{id}_photo", rainLab: true, hidePanel: true);
+            string experimentShot = _lastShot;
             _app.Save();
             yield return WaitState(LabState.Saved, 20f);
             var saved = _app.Repo.Load(dna.Id, out var err);
@@ -1233,7 +1357,14 @@ namespace ImpossibleLab
             if (saved != null)
             {
                 yield return Shot($"S06_product_final_rep_{id}", device: true, productView: true);
-                WriteSample(saved, new[] { ("stage", $"IMPOSSIBLE LAB の発明台に置いた Rev.{saved.Current.Revision}", saved.Current.Revision, CropJpg(_lastShot, 300, 60, 1000, 700)) });
+                int rev = saved.Current.Revision;
+                WriteSample(saved, new[]
+                {
+                    ("stage", $"IMPOSSIBLE LAB の発明台に置いた Rev.{rev}", rev, CropJpg(_lastShot, 300, 60, 1000, 700)),
+                    ("experiment", $"Rev.{r1.Revision} の実験。{planTitle}", r1.Revision, CropJpg(rev1Shot, 300, 120, 1000, 560)),
+                    ("experiment", $"Rev.{rev} の実験。依頼：{req}", rev, CropJpg(experimentShot, 300, 120, 1000, 560)),
+                    ("result", $"IMPOSSIBLE LAB の操作パネルで見た Rev.{r1.Revision} の結果", r1.Revision, CropJpg(rev1ResultShot, 40, 80, 1060, 670)),
+                });
             }
             _app.ContinueEditing();
             yield return WaitState(LabState.Editing);
@@ -1244,6 +1375,99 @@ namespace ImpossibleLab
         /// 組み立て式の実験の通し：保存した発明を読み込み → S04 で標準の計画が選ばれる → 条件の追加・値の変更 → 実行 → 結果（ScenarioLab）
         /// → REALITY で比較 → 保存して読み直す（計画も復元される）。
         /// </summary>
+        /// <summary>確かめる実験（2026-11-27）を、見本と検証用の発明で 1 つずつ通す（候補に出る・値を変える・実験・結果・REALITY・保存）。</summary>
+        IEnumerator CheckFlows()
+        {
+            string Sample(string file, string id) => Resources.Load<TextAsset>("ImpossibleLabSamples/" + file).text.Replace(JsonId(file), $"\"{id}\"");
+            yield return PlanLabFlow("wear", @"{ ""schemaVersion"": 3, ""id"": ""verify-head-visor"", ""name"": ""ひさし付きヘッドライト"", ""purpose"": ""頭に付けて前を照らす"", ""tags"": [""lighting""], ""mount"": ""head"",
+  ""parts"": [ { ""id"": ""band"", ""type"": ""strap"", ""position"": [0, -0.06, 0], ""scale"": [0.19, 0.03, 0.22], ""shape"": ""ring"" },
+             { ""id"": ""lamp"", ""type"": ""light"", ""position"": [0, -0.06, 0.115], ""scale"": [0.05, 0.03, 0.03] },
+             { ""id"": ""cell"", ""type"": ""battery"", ""position"": [0, -0.06, -0.12], ""scale"": [0.06, 0.03, 0.02] } ],
+  ""behaviors"": [ { ""type"": ""illuminate"", ""targetPart"": ""lamp"", ""parameters"": { ""lumens"": 150, ""beamAngleDeg"": 60, ""tiltDeg"": 30 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.WearWalk, "neckMomentNm", addModule: null, stepModule: null, stepKey: null);
+            yield return PlanLabFlow("weather", @"{ ""schemaVersion"": 3, ""id"": ""verify-back-lamp"", ""name"": ""背中の見守りランプ"", ""purpose"": ""夜道で後ろから見えるように光る"", ""tags"": [""lighting""], ""mount"": ""back"",
+  ""parts"": [ { ""id"": ""pack"", ""type"": ""body"", ""position"": [0, 0, -0.05], ""scale"": [0.25, 0.3, 0.1] },
+             { ""id"": ""lamp"", ""type"": ""light"", ""position"": [0, 0.1, -0.11], ""scale"": [0.06, 0.06, 0.02] },
+             { ""id"": ""cell"", ""type"": ""battery"", ""position"": [0, -0.05, -0.05], ""scale"": [0.1, 0.05, 0.05] },
+             { ""id"": ""ref"", ""type"": ""reflector"", ""position"": [0, -0.1, -0.1005], ""scale"": [0.2, 0.04, 0.003] } ],
+  ""behaviors"": [ { ""type"": ""alert"", ""targetPart"": ""lamp"", ""parameters"": { ""loudnessDb"": 0, ""lightLumens"": 30, ""flashHz"": 2 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.OutdoorWeather, "wetPartCount", addModule: null, stepModule: "outdoor", stepKey: "puddleM");
+            yield return PlanLabFlow("night", @"{ ""schemaVersion"": 3, ""id"": ""verify-back-lamp2"", ""name"": ""背中の見守りランプ（夜道）"", ""purpose"": ""夜道で後ろから見えるように光る"", ""tags"": [""lighting""], ""mount"": ""back"",
+  ""parts"": [ { ""id"": ""pack"", ""type"": ""body"", ""position"": [0, 0, -0.05], ""scale"": [0.25, 0.3, 0.1] },
+             { ""id"": ""ref"", ""type"": ""reflector"", ""position"": [0, -0.1, -0.1005], ""scale"": [0.2, 0.04, 0.003] } ],
+  ""behaviors"": [ ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.NightRoad, "visibleMarginM", addModule: null, stepModule: "car", stepKey: "speedKmh");
+            yield return PlanLabFlow("safety", Sample("auto_bin", "verify-safety-bin"), ExperimentCatalog.SafetyCheck, "pinchForceN", addModule: null, stepModule: null, stepKey: null);
+            yield return PlanLabFlow("keep", @"{ ""schemaVersion"": 3, ""id"": ""verify-lunch-box"", ""name"": ""保温ランチボックス"", ""purpose"": ""お昼まで温かいまま運ぶ"", ""tags"": [""daily""], ""mount"": ""hand"",
+  ""parts"": [ { ""id"": ""box"", ""type"": ""container"", ""position"": [0, 0, 0], ""scale"": [0.2, 0.1, 0.15] },
+             { ""id"": ""wrap"", ""type"": ""insulation"", ""position"": [0, 0.06, 0], ""scale"": [0.2, 0.02, 0.15] },
+             { ""id"": ""seal"", ""type"": ""gasket"", ""position"": [0, 0.051, 0], ""scale"": [0.2, 0.003, 0.15] },
+             { ""id"": ""grip"", ""type"": ""handle"", ""position"": [0, 0.085, 0], ""scale"": [0.1, 0.03, 0.02] } ],
+  ""behaviors"": [ ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.KeepTemp, "keepRatio", addModule: null, stepModule: "keep", stepKey: "hours");
+            yield return PlanLabFlow("strength", @"{ ""schemaVersion"": 3, ""id"": ""verify-magnet-sign"", ""name"": ""磁石で付ける案内板"", ""purpose"": ""金属の柱に付けて道を案内する"", ""tags"": [""daily""], ""mount"": ""fixed"",
+  ""parts"": [ { ""id"": ""board"", ""type"": ""panel"", ""position"": [0, 0, 0], ""scale"": [0.3, 0.4, 0.01] },
+             { ""id"": ""mag1"", ""type"": ""magnet"", ""position"": [0.1, 0.15, -0.01], ""scale"": [0.03, 0.03, 0.01] },
+             { ""id"": ""mag2"", ""type"": ""magnet"", ""position"": [-0.1, 0.15, -0.01], ""scale"": [0.03, 0.03, 0.01] } ],
+  ""behaviors"": [ ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.StrengthCheck, "holdRatio", addModule: null, stepModule: "wind", stepKey: "speed");
+            yield return PlanLabFlow("noise", @"{ ""schemaVersion"": 3, ""id"": ""verify-desk-fan"", ""name"": ""首振り卓上ファン"", ""purpose"": ""机の上で風を送る"", ""tags"": [""thermal""], ""mount"": ""fixed"",
+  ""parts"": [ { ""id"": ""base"", ""type"": ""body"", ""position"": [0, 0, 0], ""scale"": [0.15, 0.05, 0.15] },
+             { ""id"": ""fan"", ""type"": ""fan"", ""shape"": ""cylinder"", ""position"": [0, 0.1, 0], ""scale"": [0.12, 0.15, 0.12] } ],
+  ""behaviors"": [ ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.NoiseCheck, "operatingNoiseDb", addModule: null, stepModule: "noise", stepKey: "ambientDb");
+            yield return PlanLabFlow("step", Sample("carrier_robot", "verify-step-carrier"), ExperimentCatalog.StepOver, "stepCleared", addModule: null, stepModule: "step", stepKey: "heightM");
+        }
+
+        /// <summary>
+        /// 失敗したときの改良の案（D-53）：運搬ロボットが 5 cm の段差を越えられない → 結果の画面に案が出る → 「改良して再実験」で新しい版になり、同じ実験で合格する。
+        /// </summary>
+        IEnumerator FixFlow()
+        {
+            var rep = DnaJson.Parse(Resources.Load<TextAsset>("ImpossibleLabSamples/carrier_robot").text.Replace(JsonId("carrier_robot"), "\"verify-fix-carrier\""));
+            Check(rep.IsValid, "fix: verify DNA is valid " + rep.Summary);
+            if (!rep.IsValid) yield break;
+            _app.Repo.Save(new SavedInvention { Current = rep.Dna });
+            _app.OpenGallery();
+            yield return WaitState(LabState.Gallery);
+            yield return LoadDiscarding(rep.Dna.Id);
+            yield return WaitState(LabState.Editing);
+            _app.TestConfig.Mode = LabModes.Reality;
+            _app.GoToTestSetup();
+            yield return WaitState(LabState.ConfiguringTest);
+            int want = _app.PlanOptions.FindIndex(c => c.Plan.Scenario == ExperimentCatalog.StepOver);
+            if (want > 0) { _app.SelectPlan(want); yield return null; }
+            float tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
+            _app.StartExperiment();
+            yield return WaitState(LabState.RunningTest);
+            yield return WaitState(LabState.ReviewingResult, 60f);
+            var fixes = _app.FixesFor(_app.LastResult);
+            Check(_app.LastResult?.Passed == false && fixes.Count > 0 && fixes[0].PassesAll, $"fix: the failed step experiment offers a fix ({fixes.FirstOrDefault()?.Title} / {fixes.FirstOrDefault()?.Detail})");
+            yield return null;
+            int buttons = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t => t.gameObject.activeInHierarchy && t.text == "この案で再実験");
+            Check(buttons >= 1, $"fix: the result screen shows the fix button ({buttons} buttons)");
+            yield return Shot("S05_result_fix");
+            yield return Shot("S05_result_fix_face", facePanel: "MainConsole");
+            int rev = _app.Current.Current.Revision;
+            _app.ApplyFixAndRetest(0);
+            yield return WaitState(LabState.RunningTest);
+            yield return WaitState(LabState.ReviewingResult, 60f);
+            Check(_app.Current.Current.Revision == rev + 1 && _app.LastResult != null && _app.LastResult.Revision == rev + 1 && _app.LastResult.Passed == true,
+                $"fix: Rev.{rev + 1} passes the same experiment ({_app.LastResult?.Criteria}, passed={_app.LastResult?.Passed})");
+            Check(_app.BaselineResult != null && _app.BaselineResult.Revision == rev, "fix: the result is compared with the previous revision");
+            yield return Shot("S05_result_fix_after");
+            yield return Shot("S05_result_fix_after_face", facePanel: "MainConsole");
+            _app.Save();
+            yield return WaitState(LabState.Saved, 20f);
+        }
+
+        /// <summary>見本の JSON の "id" の値（"..."）。</summary>
+        static string JsonId(string file)
+        {
+            var o = JObject.Parse(Resources.Load<TextAsset>("ImpossibleLabSamples/" + file).text);
+            return $"\"{(string)o["id"]}\"";
+        }
+
         IEnumerator PlanLabFlow(string tag, string dnaJson, string scenario, string metric, string addModule, string stepModule, string stepKey)
         {
             var rep = DnaJson.Parse(dnaJson);
@@ -1252,9 +1476,9 @@ namespace ImpossibleLab
             _app.Repo.Save(new SavedInvention { Current = rep.Dna });
             _app.OpenGallery();
             yield return WaitState(LabState.Gallery);
-            _app.LoadFromGallery(rep.Dna.Id);
+            yield return LoadDiscarding(rep.Dna.Id);
             yield return WaitState(LabState.Editing);
-            _app.TestConfig.Mode = LabModes.Dream;
+            _app.TestConfig.Mode = LabModes.Reality;
             _app.GoToTestSetup();
             yield return WaitState(LabState.ConfiguringTest);
             // 先頭が別の候補（例：運搬の分類なら障害物コース）のときは、目的のシナリオの候補を選ぶ
@@ -1269,12 +1493,15 @@ namespace ImpossibleLab
                 yield return null;
                 Check(_app.EditPlan.Has(addModule), $"plan-{tag}: module {addModule} added");
             }
-            float v0 = _app.EditPlan.Get(stepModule, stepKey);
-            _app.StepPlanParam(stepModule, stepKey, +1);
-            yield return null;
-            float v1 = _app.EditPlan.Get(stepModule, stepKey);
-            Check(v1 > v0, $"plan-{tag}: {stepModule}.{stepKey} {v0} -> {v1}");
-            yield return Shot($"S04_plan_{tag}_edited");
+            if (stepModule != null) // 条件のない実験（身に付けて歩く・安全）は値を変えない
+            {
+                float v0 = _app.EditPlan.Get(stepModule, stepKey);
+                _app.StepPlanParam(stepModule, stepKey, +1);
+                yield return null;
+                float v1 = _app.EditPlan.Get(stepModule, stepKey);
+                Check(v1 > v0, $"plan-{tag}: {stepModule}.{stepKey} {v0} -> {v1}");
+                yield return Shot($"S04_plan_{tag}_edited");
+            }
             string key = PlanCandidates.ConditionKey(_app.ActivePlan());
             // 前の流れの画面移動（フェード）が終わるまで待つ（その間の「実験開始」は受け付けない仕様）
             float tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
@@ -1308,7 +1535,7 @@ namespace ImpossibleLab
             yield return Shot($"S05_result_plan_{tag}", rainLab: true);
             // 判定は左の板、要望の確認は右の板の2つ目の切り替えにある
             var texts = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Select(t => t.text).ToList();
-            bool verdicts = texts.Any(t => t == "達成" || t == "未達");
+            bool verdicts = texts.Any(t => t == "✓ 達成" || t == "× 未達");
             var resultUi = FindFirstObjectByType<LabUI>();
             resultUi.SetConsoleTabs(0, 1);
             yield return null;
@@ -1320,16 +1547,11 @@ namespace ImpossibleLab
             resultUi.SetConsoleTabs(0, 0);
             yield return null;
             Check(verdicts && coverage, $"plan-{tag}: S05 shows per-criterion verdicts and request coverage");
-            _app.RerunOtherMode();
-            yield return WaitState(LabState.ReviewingResult, 60f);
-            var r2 = _app.LastResult;
-            Check(r2 != null && r2 != r && r2.Plan.Mode == LabModes.Reality && _app.OtherModeResult == r, $"plan-{tag}: REALITY run compared with DREAM");
-            yield return Shot($"S05_result_plan_{tag}_reality", rainLab: true);
-            _app.TestConfig.Mode = LabModes.Dream;
+            Check(r != null && r.Plan != null && r.Plan.Mode == LabModes.Reality, $"plan-{tag}: runs with weight and power");
             _app.Save();
             yield return WaitState(LabState.Saved, 20f);
             var saved = _app.Repo.Load(rep.Dna.Id, out var err);
-            Check(saved != null && saved.Experiments.Count == 2 && saved.Experiments.All(e => e.IsScenarioLab && e.Plan != null && PlanCandidates.ConditionKey(e.Plan) == key),
+            Check(saved != null && saved.Experiments.Count == 1 && saved.Experiments.All(e => e.IsScenarioLab && e.Plan != null && PlanCandidates.ConditionKey(e.Plan) == key),
                 $"plan-{tag}: saved with plans {err}");
             // 同じ発明へ戻ったときは、選んだ計画と編集した値が残る
             _app.ContinueEditing();

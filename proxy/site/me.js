@@ -1,7 +1,7 @@
 // 自分のページ。開発者：登録の内容（採用した発明の発案者にだけ伝わる）と、採用した発明・検討中の発明。
 // 発案者：公開した発明と、採用・やりとりの数。運営は運営の画面へ。
 import { $, el, date, phraseBreaks } from "./text.js";
-import { api, errLine, field, mountAccount, stamp } from "./session.js";
+import { api, errLine, failBox, field, loadError, mountAccount, OFFLINE, stamp } from "./session.js";
 
 const STATUS = { open: "公開中", considering: "検討中", adopted: "採用", withdrawn: "取り下げ" };
 const welcome = new URLSearchParams(location.search).has("welcome");
@@ -9,14 +9,19 @@ if (welcome) history.replaceState(null, "", "/me");
 
 const s = await mountAccount();
 if (!s.live) {
-  $("lead").textContent = "ライブラリーにつながりません。PC の中継のプログラムが動いているか確かめてください。";
+  $("lead").textContent = OFFLINE;
   for (const k of ["main", "side"]) $(k).remove();
 } else if (s.user?.kind === "operator") {
   location.replace("/admin");
 } else {
-  const me = await api("/api/me");
-  if (me.kind === "account") drawAccount(me);
-  else drawCreator(me);
+  try {
+    const me = await api("/api/me");
+    if (me.kind === "account") drawAccount(me);
+    else drawCreator(me);
+  } catch (x) {
+    $("side").remove();
+    $("main").append(failBox(loadError("自分のページ", x), () => location.reload()));
+  }
 }
 phraseBreaks(document.querySelector("main"));
 
@@ -34,7 +39,7 @@ function drawAccount(me) {
 function drawVerify(me) {
   const box = $("verify");
   box.hidden = false;
-  const p = el("p", null, `${me.email} にお送りしたメールのリンクを開くと、メールアドレスの確認が終わります。`);
+  const p = el("p", null, `${me.email} に送ったメールのリンクを開くと、確認が終わります。`);
   const acts = el("div", "acts");
   const b = el("button", "btn s sm", "確認のメールを送り直す");
   b.type = "button";
@@ -56,15 +61,16 @@ function drawProfile(pane, me) {
   const form = el("form", "form");
   form.noValidate = true;
   form.append(
-    field("名前", "name", { max: 40, hint: "必須", auto: "name", value: me.name, required: true }),
+    // 必須の印は field が付ける
+    field("名前", "name", { max: 40, auto: "name", value: me.name, required: true }),
     field("所属", "affiliation", { max: 60, auto: "organization", value: me.affiliation }),
     field("専門の分野", "field", { max: 60, value: me.field }),
     field("ひとことの紹介", "intro", { max: 200, area: true, hint: "200 字まで", value: me.intro }),
-    el("p", "note", "名前・所属・専門・紹介は、あなたが採用した発明の発案者にだけ伝わります。"),
+    el("p", "note", "名前・所属・専門・紹介は、あなたが採用した発明の発案者にだけ伝わります。メールアドレスは、ほかの人には見せません。"),
   );
   const kv = el("dl", "kv");
   const row = (k, v) => { const d = el("div"); d.append(el("dt", null, k), el("dd", null, v)); kv.append(d); };
-  row("メールアドレス", `${me.email}（ほかの人には見せません）`);
+  row("メールアドレス", me.email);
   const err = errLine();
   const ok = el("button", "btn p sm", "保存する");
   ok.type = "submit";
@@ -80,7 +86,7 @@ function drawProfile(pane, me) {
     const body = {
       name: String(d.get("name")).trim(), affiliation: String(d.get("affiliation")).trim(), field: String(d.get("field")).trim(), intro: String(d.get("intro")).trim(),
     };
-    if (!body.name) { err.textContent = "名前を書いてください。"; form.elements.name.focus(); return; }
+    if (!body.name) { err.textContent = "名前を入れてください。"; form.elements.name.focus(); return; }
     ok.disabled = true; err.textContent = "";
     try {
       const r = await api("/api/me", { method: "POST", body });
@@ -142,12 +148,13 @@ function drawCreator(me) {
     else { const a = el("a", null, p.name); a.href = `/inventions/${p.id}`; b.append(a); }
     name.append(b, el("span", "sub", `Rev.${p.revision}・${date(p.publishedAt)}に公開${p.sample ? "・見本" : ""}`));
     const st = el("td");
-    st.append(el("span", p.status === "adopted" ? "now nw" : "nw", p.status === "withdrawn" && p.withdrawnBy === "admin" ? "運営が取り下げ" : STATUS[p.status] ?? p.status));
-    const w = el("td", "num", String(p.wants.vr + p.wants.site)), n = el("td", "num", String(p.adoptions.length));
+    st.append(el("span", p.status === "adopted" ? "is-adopted nw" : "nw", p.status === "withdrawn" && p.withdrawnBy === "admin" ? "運営が取り下げ" : STATUS[p.status] ?? p.status));
+    // ほしいは、サイトと VR の合計だけを出す（Quest と同じ入口なので、ライブラリーは分けて返す）
+    const w = el("td", "num", String(p.wants.total ?? p.wants.vr + p.wants.site)), n = el("td", "num", String(p.adoptions.length));
     const th = el("td");
     if (p.adoptions.length === 0) th.append(el("span", "note", "まだありません"));
     for (const a of p.adoptions) {
-      const l = el("a", "th-link", `${a.adopter.name}${a.messageCount ? `（${a.messageCount} 通・${stamp(a.lastAt ?? a.at)}）` : ""}`);
+      const l = el("a", "th-link", `${a.adopter.name}${a.messageCount ? `　${a.messageCount} 通・${stamp(a.lastAt ?? a.at)}` : ""}`);
       l.href = `/messages/${a.threadId}`;
       th.append(l);
     }

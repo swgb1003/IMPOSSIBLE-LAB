@@ -19,7 +19,7 @@ namespace ImpossibleLab.Tests
         {
             var r = DnaJson.Parse(Resources.Load<TextAsset>("ImpossibleLabSamples/handsfree_rain").text);
             var inv = new SavedInvention { Current = r.Dna, RequestText = "手を使わず雨を防ぐ装置を作って" };
-            inv.Experiments.Add(new RainSimulator(r.Dna, new RainExperimentConfig { Mode = LabModes.Dream, Seed = 2026, DurationSec = 5 }).RunToEnd());
+            inv.Experiments.Add(new RainSimulator(r.Dna, new RainExperimentConfig { Mode = LabModes.Reality, Seed = 2026, DurationSec = 5 }).RunToEnd());
             return inv;
         }
 
@@ -54,7 +54,7 @@ namespace ImpossibleLab.Tests
             var inv = Tested();
             Assert.IsNull(LibraryProtocol.PublishProblem(inv, true));
             Assert.IsNull(LibraryProtocol.PublishProblem(inv, null), "まだ確かめていないときは押せる（送って失敗すれば理由を出す）");
-            StringAssert.Contains("PC", LibraryProtocol.PublishProblem(inv, false));
+            StringAssert.Contains("オフライン", LibraryProtocol.PublishProblem(inv, false));
             inv.Experiments.Clear();
             StringAssert.Contains("実験", LibraryProtocol.PublishProblem(inv, true));
             Assert.IsNotNull(LibraryProtocol.PublishProblem(null, true));
@@ -96,7 +96,9 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual(2, mine.Count);
             var m = mine[0];
             Assert.AreEqual("採用", m.StatusJa);
-            Assert.AreEqual(7, m.WantsVr + m.WantsSite);
+            Assert.AreEqual(7, m.WantsTotal, "total の無い古い PC では足し算");
+            var both = LibraryProtocol.ParseMine("{\"items\":[{\"id\":\"p-3\",\"inventionId\":\"y\",\"wants\":{\"vr\":1,\"site\":1,\"total\":1},\"adoptions\":[]}]}");
+            Assert.AreEqual(1, both[0].WantsTotal, "VR とサイトの両方で押した同じ人は1人");
             Assert.AreEqual(4, m.Tried);
             Assert.AreEqual("高瀬 真央", m.Adoptions[0].AdopterName);
             Assert.AreEqual("北辰工科大学", m.Adoptions[0].AdopterAffiliation);

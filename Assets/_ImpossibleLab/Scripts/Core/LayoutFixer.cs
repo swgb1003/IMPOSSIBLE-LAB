@@ -8,7 +8,7 @@ namespace ImpossibleLab.Core
     /// AI が数字だけで決めた部品の配置を整える（部品の位置だけを動かす。大きさ・素材・機能は変えない）。
     /// 1. 左右の対になる部品をきっちり対称にする。
     /// 2. 箱どうしで半分以上めり込んだ部品を、3割だけ食い込む位置まで押し出す（中に完全に入った部品は内蔵部品として残す）。
-    /// 3. どこにも触れていない部品（のまとまり）を、いちばん近い部品の面に付ける。
+    /// 3. どこにも触れていない部品（のまとまり）を、いちばん近い部品の面に付ける。触れているかは部品の形（球・円柱など）で見る。
     /// 4. 地面を走る製品（車輪あり）で、車輪が床に着く高さより下に出た部品を、床から浮く高さまで持ち上げる。
     /// 部品の位置は実験の計算に使っていない（質量・寸法・機能だけ）ので、実験の結果は変わらない。
     /// キャノピー（頭上に浮かぶ覆いは設計どおり）と、関節で動く部品・その親は動かさない。
@@ -39,6 +39,23 @@ namespace ImpossibleLab.Core
             float g = float.MinValue;
             for (int k = 0; k < 3; k++) g = Mathf.Max(g, Mathf.Abs(d[k]) - ha[k] - hb[k]);
             return g;
+        }
+
+        /// <summary>
+        /// 2つの部品の形の隙間（m）。箱どうしは箱の隙間（重なりは負）。丸い形を含むときは形の距離（ShapeDistance）で、重なっていれば 0 以下。
+        /// 箱が Touch より離れていれば、形はさらに離れているので箱の隙間を返す（形の隙間の下限）。
+        /// </summary>
+        public static float SurfaceGap(PartSpec a, PartSpec b)
+        {
+            float box = Gap(a, b);
+            if (box > Touch || (IsBox(a) && IsBox(b))) return box;
+            var r = ShapeDistance.Between(a, b);
+            return r.Overlap ? Mathf.Min(0f, box) : r.Distance;
+        }
+
+        static bool IsBox(PartSpec p)
+        {
+            switch (p.ShapeOrDefault) { case "sphere": case "capsule": case "cylinder": case "ring": case "dome": case "cone": return false; default: return true; }
         }
 
         static float Volume(PartSpec p) { var h = Half(p); return h.x * h.y * h.z; }
@@ -194,6 +211,31 @@ namespace ImpossibleLab.Core
                 }
                 if (bestGroup == null || bestLen > MaxMove) return;
                 foreach (var g in bestGroup) g.Position += bestMove;
+                Settle(bestGroup, anchored);
+            }
+        }
+
+        /// <summary>
+        /// 箱の面に付けたあと、丸い形（楕円の本体の側面・球のセンサーなど）では離れたままのことがあるので、
+        /// 形のいちばん近い点どうしの向きへ、Embed だけ食い込むまで寄せる。
+        /// </summary>
+        static void Settle(List<PartSpec> group, HashSet<PartSpec> anchored)
+        {
+            float moved = 0f;
+            for (int k = 0; k < 4; k++)
+            {
+                float best = float.MaxValue; var hit = default(ShapeDistance.Result);
+                foreach (var a in group)
+                    foreach (var b in anchored)
+                    {
+                        if (Gap(a, b) > MaxMove) continue;
+                        var r = ShapeDistance.Between(a, b);
+                        if (r.Distance < best) { best = r.Distance; hit = r; }
+                    }
+                if (best <= Touch || best == float.MaxValue || moved + best > MaxMove) return;
+                var dir = (hit.OnB - hit.OnA).normalized;
+                foreach (var g in group) g.Position += dir * (best + Embed);
+                moved += best + Embed;
             }
         }
 
@@ -228,7 +270,7 @@ namespace ImpossibleLab.Core
             {
                 var p = queue.Dequeue();
                 foreach (var q in parts)
-                    if (!set.Contains(q) && Gap(p, q) <= Touch) { set.Add(q); queue.Enqueue(q); }
+                    if (!set.Contains(q) && SurfaceGap(p, q) <= Touch) { set.Add(q); queue.Enqueue(q); }
             }
             return set;
         }

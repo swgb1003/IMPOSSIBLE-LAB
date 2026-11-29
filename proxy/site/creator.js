@@ -29,7 +29,7 @@ try {
     nb.append(a);
     name.append(nb, el("span", "sub", p.summary));
     const st = el("td");
-    st.append(el("span", p.status === "adopted" ? "now nw" : "nw", STATUS[p.status] ?? p.status));
+    st.append(el("span", p.status === "adopted" ? "is-adopted nw" : "nw", STATUS[p.status] ?? p.status));
     const w = el("td", "num", String(p.wants)), n = el("td", "num", String(p.adoptions)), d = el("td", "num nw", date(p.publishedAt));
     st.dataset.l = "状態"; w.dataset.l = "ほしい"; n.dataset.l = "採用"; d.dataset.l = "公開";
     tr.append(name, st, w, n, d);

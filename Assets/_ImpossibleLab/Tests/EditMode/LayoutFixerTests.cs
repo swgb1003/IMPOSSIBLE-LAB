@@ -14,6 +14,59 @@ namespace ImpossibleLab.Tests
 
         static InventionDna Dna(params PartSpec[] parts) => new InventionDna { Id = "t", Name = "t", Parts = parts.ToList() };
 
+        /// <summary>見本の発明（クイック発明・ライブラリの見本）は、どの部品もほかの部品に触れている（形で見て 1 mm まで）。</summary>
+        [Test] public void Samples_HaveNoFloatingParts()
+        {
+            var samples = Resources.LoadAll<TextAsset>("ImpossibleLabSamples");
+            Assert.GreaterOrEqual(samples.Length, 11);
+            var floating = new List<string>();
+            foreach (var ta in samples)
+            {
+                var r = DnaJson.Parse(ta.text);
+                Assert.IsTrue(r.IsValid, ta.name + "：" + r.Summary);
+                foreach (var a in r.Dna.Parts)
+                {
+                    float gap = r.Dna.Parts.Where(b => b != a).Min(b => LayoutFixer.SurfaceGap(a, b));
+                    if (gap > 0.001f) floating.Add($"{ta.name}/{a.Id} {gap * 100f:0.0}cm");
+                }
+            }
+            Assert.IsEmpty(floating, string.Join(" / ", floating));
+        }
+
+        [Test] public void ShapeDistance_MatchesHandCalculation()
+        {
+            var s1 = P("a", "sensor", Vector3.zero, Vector3.one * 0.2f, "sphere");
+            var s2 = P("b", "sensor", new Vector3(0.3f, 0f, 0f), Vector3.one * 0.2f, "sphere");
+            Assert.AreEqual(0.1f, ShapeDistance.Between(s1, s2).Distance, 1e-4f, "球どうし");
+            var box = P("c", "body", Vector3.zero, Vector3.one * 0.2f, "box");
+            var ball = P("d", "sensor", new Vector3(0.2f, 0.2f, 0f), Vector3.one * 0.1f, "sphere");
+            Assert.AreEqual(Mathf.Sqrt(0.02f) - 0.05f, ShapeDistance.Between(box, ball).Distance, 1e-4f, "箱の角と球");
+            var r = ShapeDistance.Between(box, ball);
+            Assert.AreEqual(0.1f, r.OnA.x, 1e-3f); Assert.AreEqual(0.1f, r.OnA.y, 1e-3f);
+            // 楕円の円柱（直径 0.5 × 0.62）の正面と球
+            var body = P("e", "body", Vector3.zero, new Vector3(0.5f, 0.16f, 0.62f), "cylinder");
+            var eye = P("f", "sensor", new Vector3(0f, 0f, 0.4f), Vector3.one * 0.08f, "sphere");
+            Assert.AreEqual(0.4f - 0.31f - 0.04f, ShapeDistance.Between(body, eye).Distance, 1e-4f);
+            // 横倒しの車輪（軸が x）と楕円の本体の側面
+            var wheel = P("g", "wheel", new Vector3(0.3f, 0f, 0f), new Vector3(0.2f, 0.06f, 0.2f), "cylinder");
+            Assert.AreEqual(0.3f - 0.25f - 0.03f, ShapeDistance.Between(body, wheel).Distance, 1e-4f);
+            Assert.IsTrue(ShapeDistance.Between(body, P("h", "battery", Vector3.zero, Vector3.one * 0.05f, "box")).Overlap, "中に入った部品は重なり");
+        }
+
+        [Test] public void RoundBody_SensorOffTheCurvedSide_IsAttached()
+        {
+            // 箱で見ると本体の範囲に入っているが、楕円の本体の角の外側で浮いているセンサー
+            var dna = Dna(
+                P("body", "body", Vector3.zero, new Vector3(0.5f, 0.16f, 0.62f), "cylinder"),
+                P("eye", "sensor", new Vector3(0.2f, 0f, 0.3f), Vector3.one * 0.08f, "sphere"));
+            Assert.Less(LayoutFixer.Gap(dna.Parts[0], dna.Parts[1]), 0f, "箱では重なって見える");
+            Assert.Greater(LayoutFixer.SurfaceGap(dna.Parts[0], dna.Parts[1]), 0.02f, "形では離れている（約 3 cm）");
+            Assert.Greater(LayoutFixer.Apply(dna), 0);
+            Assert.LessOrEqual(LayoutFixer.SurfaceGap(dna.FindPart("eye"), dna.FindPart("body")), LayoutFixer.Touch);
+            Assert.Less((dna.FindPart("eye").Position - new Vector3(0.2f, 0f, 0.3f)).magnitude, 0.04f, "面の近くへ寄せるだけで、深く埋めない");
+            Assert.AreEqual(0, LayoutFixer.Apply(dna), "2回目は何も動かさない");
+        }
+
         [Test] public void FloatingWheels_AttachToBody_AndStaySymmetric()
         {
             var dna = Dna(

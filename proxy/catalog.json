@@ -49,7 +49,7 @@
     },
     {
       "type": "canopy",
-      "labelJa": "キャノピー（覆い）",
+      "labelJa": "キャノピー",
       "minScale": 0.02,
       "maxScale": 3.0,
       "group": "structure",
@@ -130,7 +130,7 @@
     },
     {
       "type": "motor",
-      "labelJa": "駆動部（モーター）",
+      "labelJa": "駆動部",
       "minScale": 0.008,
       "maxScale": 0.8,
       "group": "motion",
@@ -382,7 +382,7 @@
     },
     {
       "type": "capacitor",
-      "labelJa": "コンデンサ（キャパシタ）",
+      "labelJa": "コンデンサ",
       "minScale": 0.005,
       "maxScale": 0.15,
       "group": "power",
@@ -635,6 +635,14 @@
           "min": 0.15,
           "max": 0.8,
           "default": 0.35
+        },
+        {
+          "key": "windLead",
+          "labelJa": "風上への寄せ",
+          "unit": "",
+          "min": 0.0,
+          "max": 1.0,
+          "default": 0.0
         }
       ],
       "modelJa": ""
@@ -684,7 +692,7 @@
       "parameters": [
         {
           "key": "lumens",
-          "labelJa": "明るさ（光束）",
+          "labelJa": "明るさ",
           "unit": "lm",
           "min": 10.0,
           "max": 2000.0,
@@ -774,7 +782,7 @@
           "default": 0.9
         }
       ],
-      "modelJa": "平行光線と人型モデル（円柱）の影の判定（雨の実験と同じ方式）"
+      "modelJa": "平行光線で、円柱にした人型モデルの影を判定する"
     },
     {
       "type": "impact_cushion",
@@ -801,7 +809,7 @@
           "default": 20000.0
         }
       ],
-      "modelJa": "ばね・ダンパーの落下モデル（厚みを使い切ると硬くなる）"
+      "modelJa": "ばね・ダンパーの落下モデル。厚みを使い切ると硬くなる"
     },
     {
       "type": "grip",
@@ -939,7 +947,7 @@
       "parameters": [
         {
           "key": "loudnessDb",
-          "labelJa": "音の大きさ（1 m）",
+          "labelJa": "1 m 先の音の大きさ",
           "unit": "dB",
           "min": 0.0,
           "max": 110.0,
@@ -1051,7 +1059,7 @@
     },
     {
       "id": "ground",
-      "labelJa": "床（自走）"
+      "labelJa": "床"
     },
     {
       "id": "air",
@@ -7241,7 +7249,7 @@
       {
         "id": "walk_route",
         "labelJa": "ルートを歩く",
-        "description": "人型モデル（案内役）が決まったルートを歩き、装置がついていく",
+        "description": "案内役の人型モデルが決まったルートを歩き、装置がついていく",
         "allowedModules": [
           "obstacles",
           "payload"
@@ -7250,7 +7258,7 @@
       {
         "id": "fly_to_target",
         "labelJa": "目標まで飛ぶ",
-        "description": "人型モデルが装置で目標地点まで飛ぶ（観察モード）",
+        "description": "人型モデルが装置で目標地点まで飛ぶ",
         "allowedModules": [
           "target",
           "wind"
@@ -7259,7 +7267,7 @@
       {
         "id": "sit_still",
         "labelJa": "座って過ごす",
-        "description": "人型モデルが座って過ごし、装置が温める・冷やす（時間は早送りで再生）",
+        "description": "人型モデルが座って過ごし、装置が温める・冷やす",
         "allowedModules": [
           "temperature"
         ]
@@ -7267,7 +7275,7 @@
       {
         "id": "drop_test",
         "labelJa": "落とす",
-        "description": "発明品（または守る物）を落とし、床に当たるときの衝撃を測る",
+        "description": "発明品か守る物を落とし、床に当たるときの衝撃を測る",
         "allowedModules": [
           "drop"
         ]
@@ -7275,7 +7283,7 @@
       {
         "id": "lift_task",
         "labelJa": "持ち上げて置く",
-        "description": "荷物を棚の高さまで持ち上げる（装置の持ち上げ機構、またはつかみ具で人が持ち上げる）",
+        "description": "装置の持ち上げ機構か、つかみ具を使う人が、荷物を棚の高さまで持ち上げる",
         "allowedModules": [
           "payload",
           "shelf"
@@ -7284,7 +7292,7 @@
       {
         "id": "climb_slope",
         "labelJa": "坂を上る",
-        "description": "発明品が坂を上る（荷物を載せることもある）",
+        "description": "発明品が坂を上る。荷物を載せることもある",
         "allowedModules": [
           "slope",
           "payload"
@@ -7293,7 +7301,7 @@
       {
         "id": "approach_device",
         "labelJa": "近づいて離れる",
-        "description": "人型モデルが、設置した発明に近づいて留まり、離れる（回数・速さを指定）",
+        "description": "人型モデルが、設置した発明に近づいて留まり、離れる",
         "allowedModules": [
           "approach"
         ]
@@ -7301,9 +7309,70 @@
       {
         "id": "daily_use",
         "labelJa": "1日使う",
-        "description": "人型モデルが発明を身に付けて（置いて）1日を過ごし、使う時間・動く割合・日なたの時間から電池の減り方を見る（24時間を早送りで再生）",
+        "description": "人型モデルが発明を使って1日を過ごし、電池の減り方を見る",
         "allowedModules": [
           "usage"
+        ]
+      },
+      {
+        "id": "wear_walk",
+        "labelJa": "身に付けて歩く",
+        "description": "人型モデルが発明を身に付けて歩き、重さ・首にかかる力・前の見やすさを見る",
+        "allowedModules": []
+      },
+      {
+        "id": "outdoor_weather",
+        "labelJa": "雨と寒さの中で使う",
+        "description": "雨・水たまり・寒さの中で使い、電気部品が濡れないか、電池が弱らないかを見る",
+        "allowedModules": [
+          "outdoor"
+        ]
+      },
+      {
+        "id": "safety_check",
+        "labelJa": "安全を確かめる",
+        "description": "関節にはさまれる力・加熱部の表面温度・置いたときの倒れにくさ・落ちたときのエネルギーを見る",
+        "allowedModules": []
+      },
+      {
+        "id": "keep_temp",
+        "labelJa": "中身の温度を保つ",
+        "description": "格納部の中身の温度が、保ちたい時間のあいだ境目の温度を越えないかを見る",
+        "allowedModules": [
+          "keep"
+        ]
+      },
+      {
+        "id": "strength_check",
+        "labelJa": "取り付けと風",
+        "description": "取り付け具が揺れに耐えるか、風で飛ばされないか、つかむ力で物がつぶれないかを見る",
+        "allowedModules": [
+          "wind",
+          "fragile"
+        ]
+      },
+      {
+        "id": "night_road",
+        "labelJa": "夜道で車から見えるか",
+        "description": "夜、車の運転者が発明に気づく距離と、車が止まるのに要る距離を比べる",
+        "allowedModules": [
+          "car"
+        ]
+      },
+      {
+        "id": "noise_check",
+        "labelJa": "音を確かめる",
+        "description": "動く音の大きさと、周りの騒音の中で知らせる音が聞こえる距離を見る",
+        "allowedModules": [
+          "noise"
+        ]
+      },
+      {
+        "id": "step_over",
+        "labelJa": "段差を越える",
+        "description": "床を走る発明が、段差に乗り上がれるかを見る",
+        "allowedModules": [
+          "step"
         ]
       }
     ],
@@ -7372,7 +7441,7 @@
           },
           {
             "key": "sizeM",
-            "labelJa": "積荷の大きさ（幅）",
+            "labelJa": "積荷の幅",
             "unit": "m",
             "min": 0.05,
             "max": 0.8,
@@ -7615,6 +7684,122 @@
             "default": 2.0
           }
         ]
+      },
+      {
+        "id": "outdoor",
+        "labelJa": "雨の日の外",
+        "params": [
+          {
+            "key": "puddleM",
+            "labelJa": "水たまりの深さ",
+            "unit": "m",
+            "min": 0.0,
+            "max": 0.3,
+            "default": 0.03
+          },
+          {
+            "key": "ambientC",
+            "labelJa": "気温",
+            "unit": "°C",
+            "min": -20.0,
+            "max": 40.0,
+            "default": 0.0
+          }
+        ]
+      },
+      {
+        "id": "keep",
+        "labelJa": "中身の温度",
+        "params": [
+          {
+            "key": "startC",
+            "labelJa": "初めの温度",
+            "unit": "°C",
+            "min": -20.0,
+            "max": 100.0,
+            "default": 70.0
+          },
+          {
+            "key": "limitC",
+            "labelJa": "保ちたい温度の境目",
+            "unit": "°C",
+            "min": -20.0,
+            "max": 100.0,
+            "default": 55.0
+          },
+          {
+            "key": "ambientC",
+            "labelJa": "周りの気温",
+            "unit": "°C",
+            "min": -20.0,
+            "max": 45.0,
+            "default": 10.0
+          },
+          {
+            "key": "hours",
+            "labelJa": "保ちたい時間",
+            "unit": "時間",
+            "min": 0.5,
+            "max": 24.0,
+            "default": 3.0
+          }
+        ]
+      },
+      {
+        "id": "fragile",
+        "labelJa": "つかむ物",
+        "params": [
+          {
+            "key": "crushN",
+            "labelJa": "物がつぶれる力",
+            "unit": "N",
+            "min": 5.0,
+            "max": 500.0,
+            "default": 50.0
+          }
+        ]
+      },
+      {
+        "id": "car",
+        "labelJa": "車",
+        "params": [
+          {
+            "key": "speedKmh",
+            "labelJa": "車の速さ",
+            "unit": "km/h",
+            "min": 10.0,
+            "max": 80.0,
+            "default": 40.0
+          }
+        ]
+      },
+      {
+        "id": "noise",
+        "labelJa": "周りの騒音",
+        "params": [
+          {
+            "key": "ambientDb",
+            "labelJa": "騒音の大きさ",
+            "unit": "dB",
+            "min": 30.0,
+            "max": 90.0,
+            "default": 55.0
+          }
+        ]
+      },
+      {
+        "id": "step",
+        "labelJa": "段差",
+        "params": [
+          {
+            "key": "heightM",
+            "labelJa": "段差の高さ",
+            "unit": "m",
+            "min": 0.01,
+            "max": 0.3,
+            "default": 0.05
+          }
+        ]
       }
     ],
     "metrics": [
@@ -7636,7 +7821,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 1000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "coverageRatio",
@@ -7656,7 +7842,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 1.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "collisionCount",
@@ -7674,7 +7861,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "arrivalDelay",
@@ -7692,7 +7880,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 60.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "followError",
@@ -7710,7 +7899,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 20.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "averageFollowDistance",
@@ -7728,7 +7918,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 50.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "maxGap",
@@ -7746,7 +7937,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 50.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "energyWh",
@@ -7765,7 +7957,8 @@
         ],
         "min": 0.0,
         "max": 10000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "requiredPowerKW",
@@ -7783,7 +7976,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "availableFlightSec",
@@ -7801,7 +7995,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "completionTime",
@@ -7817,11 +8012,12 @@
         "standModules": [],
         "min": 0.0,
         "max": 60.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "stabilityScore",
-        "labelJa": "安定度（100点満点）",
+        "labelJa": "安定度",
         "unit": "点",
         "lowerIsBetter": false,
         "realityOnly": false,
@@ -7833,7 +8029,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "maxDeviation",
@@ -7849,7 +8046,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 20.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "landingError",
@@ -7865,7 +8063,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 50.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "maxAltitude",
@@ -7881,7 +8080,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 10.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "footIlluminance",
@@ -7901,7 +8101,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "illuminanceMin",
@@ -7921,7 +8122,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "shadeRatio",
@@ -7941,7 +8143,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 1.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "sunExposureW",
@@ -7959,7 +8162,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 10000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "detectionRate",
@@ -7979,7 +8183,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 1.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "alertRange",
@@ -7997,7 +8202,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 5000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "temperatureGain",
@@ -8018,7 +8224,8 @@
         "standModules": [],
         "min": -50.0,
         "max": 50.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "timeToTarget",
@@ -8039,7 +8246,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 999.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "peakImpactG",
@@ -8057,7 +8265,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "cushionCompression",
@@ -8077,7 +8286,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 10.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "dropCount",
@@ -8096,7 +8306,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "liftTime",
@@ -8115,7 +8326,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 60.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "liftPowerW",
@@ -8133,7 +8345,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "blockPowerW",
@@ -8152,7 +8365,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "climbedRatio",
@@ -8172,7 +8386,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 1.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "climbTime",
@@ -8192,7 +8407,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 60.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "tipAngleDeg",
@@ -8212,7 +8428,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 90.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "drivePowerW",
@@ -8232,7 +8449,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "ruleFiredCount",
@@ -8248,7 +8466,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 1000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "reactionTime",
@@ -8264,7 +8483,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 30.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "expectationRate",
@@ -8280,7 +8500,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 1.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "jointEnergyWh",
@@ -8296,11 +8517,12 @@
         "standModules": [],
         "min": 0.0,
         "max": 10000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "totalMassKg",
-        "labelJa": "総質量（推定）",
+        "labelJa": "総質量",
         "unit": "kg",
         "lowerIsBetter": true,
         "realityOnly": true,
@@ -8310,18 +8532,27 @@
           "drop_test",
           "lift_task",
           "climb_slope",
-          "daily_use"
+          "daily_use",
+          "wear_walk",
+          "outdoor_weather",
+          "safety_check",
+          "keep_temp",
+          "strength_check",
+          "night_road",
+          "noise_check",
+          "step_over"
         ],
         "anyBlocks": [],
         "modules": [],
         "standModules": [],
         "min": 0.0,
         "max": 10000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "mountLoadRatio",
-        "labelJa": "装着部位の重さの目安に対する割合",
+        "labelJa": "体に付ける重さと目安の比",
         "unit": "",
         "lowerIsBetter": true,
         "realityOnly": true,
@@ -8331,18 +8562,27 @@
           "drop_test",
           "lift_task",
           "climb_slope",
-          "daily_use"
+          "daily_use",
+          "wear_walk",
+          "outdoor_weather",
+          "safety_check",
+          "keep_temp",
+          "strength_check",
+          "night_road",
+          "noise_check",
+          "step_over"
         ],
         "anyBlocks": [],
         "modules": [],
         "standModules": [],
         "min": 0.0,
         "max": 1000.0,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "partsCostJpy",
-        "labelJa": "部品代（推定）",
+        "labelJa": "部品代",
         "unit": "円",
         "lowerIsBetter": true,
         "realityOnly": true,
@@ -8352,14 +8592,23 @@
           "drop_test",
           "lift_task",
           "climb_slope",
-          "daily_use"
+          "daily_use",
+          "wear_walk",
+          "outdoor_weather",
+          "safety_check",
+          "keep_temp",
+          "strength_check",
+          "night_road",
+          "noise_check",
+          "step_over"
         ],
         "anyBlocks": [],
         "modules": [],
         "standModules": [],
         "min": 0.0,
         "max": 1E+07,
-        "needsPower": false
+        "needsPower": false,
+        "needs": ""
       },
       {
         "key": "batteryHours",
@@ -8377,7 +8626,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 10000.0,
-        "needsPower": true
+        "needsPower": true,
+        "needs": ""
       },
       {
         "key": "chargeDays",
@@ -8395,7 +8645,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 365.0,
-        "needsPower": true
+        "needsPower": true,
+        "needs": ""
       },
       {
         "key": "usePowerW",
@@ -8413,7 +8664,8 @@
         "standModules": [],
         "min": 0.0,
         "max": 100000.0,
-        "needsPower": true
+        "needsPower": true,
+        "needs": ""
       },
       {
         "key": "dailyEnergyWh",
@@ -8431,7 +8683,425 @@
         "standModules": [],
         "min": 0.0,
         "max": 1000000.0,
-        "needsPower": true
+        "needsPower": true,
+        "needs": ""
+      },
+      {
+        "key": "walkLoadRatio",
+        "labelJa": "歩くときの重さと目安の比",
+        "unit": "",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "wear_walk"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": "worn"
+      },
+      {
+        "key": "loadArmM",
+        "labelJa": "重心のずれ",
+        "unit": "m",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "wear_walk"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 10.0,
+        "needsPower": false,
+        "needs": "worn"
+      },
+      {
+        "key": "neckMomentNm",
+        "labelJa": "首にかかる力のモーメント",
+        "unit": "N·m",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "wear_walk"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": "head"
+      },
+      {
+        "key": "viewBlockedRatio",
+        "labelJa": "前の視界をさえぎる割合",
+        "unit": "",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "wear_walk"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1.0,
+        "needsPower": false,
+        "needs": "head"
+      },
+      {
+        "key": "wetPartCount",
+        "labelJa": "濡れて壊れるおそれのある電気部品",
+        "unit": "個",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "outdoor_weather"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "outdoor"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100.0,
+        "needsPower": false,
+        "needs": "electric"
+      },
+      {
+        "key": "coldBatteryRatio",
+        "labelJa": "寒さでの電池の容量",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "outdoor_weather"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "outdoor"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1.0,
+        "needsPower": false,
+        "needs": "battery"
+      },
+      {
+        "key": "pinchForceN",
+        "labelJa": "関節にはさまれる力",
+        "unit": "N",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "safety_check"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": "joint"
+      },
+      {
+        "key": "surfaceTempC",
+        "labelJa": "加熱部の表面温度",
+        "unit": "°C",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "safety_check"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": -50.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": "heater"
+      },
+      {
+        "key": "standTipDeg",
+        "labelJa": "置いたときに倒れない傾き",
+        "unit": "°",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "safety_check"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 90.0,
+        "needsPower": false,
+        "needs": "ground"
+      },
+      {
+        "key": "fallEnergyJ",
+        "labelJa": "落ちたときのエネルギー",
+        "unit": "J",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "safety_check"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000000.0,
+        "needsPower": false,
+        "needs": "flying"
+      },
+      {
+        "key": "keepRatio",
+        "labelJa": "保てる時間と保ちたい時間の比",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "keep_temp"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "keep"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": "container"
+      },
+      {
+        "key": "holdHours",
+        "labelJa": "温度を保てる時間",
+        "unit": "時間",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "keep_temp"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "keep"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 48.0,
+        "needsPower": false,
+        "needs": "container"
+      },
+      {
+        "key": "endTempC",
+        "labelJa": "最後の中身の温度",
+        "unit": "°C",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "keep_temp"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "keep"
+        ],
+        "standModules": [],
+        "min": -100.0,
+        "max": 200.0,
+        "needsPower": false,
+        "needs": "container"
+      },
+      {
+        "key": "holdRatio",
+        "labelJa": "取り付けの力の余裕",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "strength_check"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": "attacher"
+      },
+      {
+        "key": "windRatio",
+        "labelJa": "風に耐える余裕",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "strength_check"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "wind"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": "wind_resist"
+      },
+      {
+        "key": "blowAwayMs",
+        "labelJa": "飛ばされる風速",
+        "unit": "m/s",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "strength_check"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "wind"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": "wind_resist"
+      },
+      {
+        "key": "squeezeRatio",
+        "labelJa": "つかむ力とつぶれる力の比",
+        "unit": "",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "strength_check"
+        ],
+        "anyBlocks": [
+          "grip"
+        ],
+        "modules": [
+          "fragile"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "visibleM",
+        "labelJa": "車から見える距離",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "night_road"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "car"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 5000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "visibleMarginM",
+        "labelJa": "車が止まれる距離との差",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "night_road"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "car"
+        ],
+        "standModules": [],
+        "min": -1000.0,
+        "max": 5000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "operatingNoiseDb",
+        "labelJa": "1 m 先の動く音",
+        "unit": "dB",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "noise_check"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 200.0,
+        "needsPower": false,
+        "needs": "noisy"
+      },
+      {
+        "key": "alertHeardM",
+        "labelJa": "騒音の中で知らせる音が聞こえる距離",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "noise_check"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "noise"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 5000.0,
+        "needsPower": false,
+        "needs": "speaker"
+      },
+      {
+        "key": "stepCleared",
+        "labelJa": "段差を越えられたか",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "step_over"
+        ],
+        "anyBlocks": [],
+        "modules": [
+          "step"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1.0,
+        "needsPower": false,
+        "needs": "ground"
+      },
+      {
+        "key": "maxStepM",
+        "labelJa": "越えられる段差",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "step_over"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 10.0,
+        "needsPower": false,
+        "needs": "ground"
       }
     ]
   },

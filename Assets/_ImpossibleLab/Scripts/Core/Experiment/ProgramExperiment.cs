@@ -47,10 +47,11 @@ namespace ImpossibleLab.Core
         {
             var s = ProgramCatalog.Sensor(Sensor);
             if (string.IsNullOrEmpty(Joint) && !string.IsNullOrEmpty(Behavior))
-                return $"{s?.LabelJa ?? Sensor} {Op} {Value:0.##}{s?.Unit} の間、{LabCatalog.Behavior(Behavior)?.LabelJa ?? Behavior}がオン（{MinRatio * 100f:0}% 以上の時間）";
+                return $"{s?.LabelJa ?? Sensor} {Op} {Value:0.##}{s?.Unit} の間、その {MinRatio * 100f:0}% 以上の時間で{LabCatalog.Behavior(Behavior)?.LabelJa ?? Behavior}がオン";
             var j = dna?.FindPart(Joint)?.Joint;
             string unit = j != null && !j.IsHinge ? " m" : "°";
-            return $"{s?.LabelJa ?? Sensor} {Op} {Value:0.##}{s?.Unit} の間、{Joint} が {AtLeast:0.##}{unit} 以上（{MinRatio * 100f:0}% 以上の時間）";
+            // 部品は内部の id ではなく画面と同じ名前で書く
+            return $"{s?.LabelJa ?? Sensor} {Op} {Value:0.##}{s?.Unit} の間、その {MinRatio * 100f:0}% 以上の時間で{PartNames.Label(dna, Joint)}が {AtLeast:0.##}{unit} 以上";
         }
     }
 
@@ -216,10 +217,10 @@ namespace ImpossibleLab.Core
             else if (_pending.Count > 0) { ctx.AddMetric("reactionTime", ExperimentCatalog.ReactionTimeout); r.Limits.Add("関節が目標に着く前に実験が終わった"); }
             else r.Limits.Add("関節を動かすルールが一度も起動しなかった");
             if (_expect != null && _expectTicks > 0) ctx.AddMetric("expectationRate", (float)_expectOk / _expectTicks);
-            else if (_expect != null) r.Limits.Add("期待の条件が一度も成り立たなかった（人型モデルが近づく距離を見直す）");
-            else r.Limits.Add("期待を決められなかった（距離の条件で関節を動かすルールがない）");
+            else if (_expect != null) r.Limits.Add("期待の条件が一度も成り立たなかった。人型モデルが近づく距離を見直す");
+            else r.Limits.Add("距離の条件で関節を動かすルールがなく、期待を決められなかった");
             if (ctx.Reality) ctx.AddMetric("jointEnergyWh", _movingSec * BlockCoefficients.V("jointMotorPowerW") / 3600f);
-            if (_it.Stopped) r.Limits.Add("動作プログラムを止めました（" + _it.StopReason + "）");
+            if (_it.Stopped) r.Limits.Add("動作プログラムを止めました：" + _it.StopReason);
         }
     }
 }

@@ -1,0 +1,524 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace ImpossibleLab.Core
+{
+    /// <summary>
+    /// 確かめる実験（2026-11-27）の計算。体への負担・雨と寒さ・安全・温度を保つ・取り付けと風・夜道で見えるか・音・段差。
+    /// 式と係数の出典は docs/blocks.md 14章。部品の形・大きさ・素材・品番の値だけから出す、止まった状態の簡易モデル。
+    /// ゲーム・教育向けの目安で、製品の安全や性能の保証ではない。
+    /// </summary>
+    public static class CheckModels
+    {
+        const float G = 9.81f;
+
+        // ---------------- 共通 ----------------
+
+        /// <summary>重心（発明の座標）と総質量。</summary>
+        public static Vector3 Center(InventionDna dna, out float kg)
+        {
+            Vector3 sum = Vector3.zero; kg = 0f;
+            foreach (var p in dna.Parts) { float m = MassModel.Part(p).Kg; sum += p.Position * m; kg += m; }
+            return kg > 0f ? sum / kg : Vector3.zero;
+        }
+
+        /// <summary>電気を使う・ためる部品か。</summary>
+        public static bool IsElectric(PartSpec p) =>
+            EnergyModel.Continuous.Contains(p.Type) || EnergyModel.Intermittent.Contains(p.Type) || EnergyModel.Unmodeled.Contains(p.Type)
+            || EnergyModel.Storage.Contains(p.Type) || p.Type == EnergyModel.Solar || p.Type == "switch" || p.Type == "charger";
+
+        /// <summary>体に付ける取り付け位置（頭の上に浮いてついていく物は除く）。</summary>
+        public static bool WornOnBody(InventionDna dna) => MassModel.BodyLoadLimitKg(dna).HasValue;
+
+        static string Name(PartSpec p) => p.ModelInfo?.LabelJa ?? LabCatalog.Part(p.Type)?.LabelJa ?? p.Type;
+
+        /// <summary>a の箱が b の箱の中に入っている（内蔵）。</summary>
+        static bool Inside(PartSpec a, PartSpec b)
+        {
+            Vector3 ha = LayoutFixer.Half(a), hb = LayoutFixer.Half(b), d = a.Position - b.Position;
+            for (int k = 0; k < 3; k++) if (Mathf.Abs(d[k]) + ha[k] > hb[k] + 1e-4f) return false;
+            return true;
+        }
+
+        /// <summary>原点 o から向き d の光線が部品の箱に当たる距離（当たらなければ null）。</summary>
+        static float? Ray(Vector3 o, Vector3 d, PartSpec p)
+        {
+            var h = LayoutFixer.Half(p);
+            float t0 = 0f, t1 = float.MaxValue;
+            for (int k = 0; k < 3; k++)
+            {
+                float lo = p.Position[k] - h[k], hi = p.Position[k] + h[k];
+                if (Mathf.Abs(d[k]) < 1e-8f) { if (o[k] < lo || o[k] > hi) return null; continue; }
+                float a = (lo - o[k]) / d[k], b = (hi - o[k]) / d[k];
+                if (a > b) { var t = a; a = b; b = t; }
+                t0 = Mathf.Max(t0, a); t1 = Mathf.Min(t1, b);
+                if (t0 > t1) return null;
+            }
+            return t0;
+        }
+
+        static readonly HashSet<string> Attachers = new HashSet<string> { "clip", "magnet", "suction_cup", "velcro", "hook", "latch" };
+
+        /// <summary>計測に要る発明の形がそろっていなければ、その理由（「〜だけで測れます」の形）。</summary>
+        public static string WhyNot(string needs, InventionDna dna)
+        {
+            switch (needs)
+            {
+                case "worn": return WornOnBody(dna) ? null : "体に付ける発明だけで測れます";
+                case "head": return WornOnBody(dna) && dna.Mount == "head" ? null : "頭に付ける発明だけで測れます";
+                case "electric": return dna.Parts.Any(IsElectric) ? null : "電気部品のある発明だけで測れます";
+                case "battery": return dna.Parts.Any(p => EnergyModel.Storage.Contains(p.Type)) ? null : "電池のある発明だけで測れます";
+                case "joint": return dna.Parts.Any(p => p.Joint != null) ? null : "関節のある発明だけで測れます";
+                case "heater": return dna.Parts.Any(p => p.Type == "heater") ? null : "加熱部のある発明だけで測れます";
+                case "ground": return dna.Mount == "ground" ? null : "床に置く・床を走る発明だけで測れます";
+                case "flying": return dna.Mount == "air" || MassModel.FloatsOverHead(dna) || dna.FindBehavior("hover") != null ? null : "空中に浮かぶ発明だけで測れます";
+                case "container": return dna.Parts.Any(p => p.Type == "container") ? null : "格納部のある発明だけで測れます";
+                case "attacher": return dna.Parts.Any(p => Attachers.Contains(p.Type)) ? null : "クリップ・磁石・吸盤などの取り付け具がある発明だけで測れます";
+                case "wind_resist": return dna.Parts.Any(p => Attachers.Contains(p.Type)) || dna.Mount == "ground" || dna.Mount == "fixed" ? null : "取り付け具のある発明か、床に置く発明だけで測れます";
+                case "noisy": return Noise(dna, 55f).OperatingDb.HasValue ? null : "モーター・ファンなど動く音を出す部品がある発明だけで測れます";
+                case "speaker": return Noise(dna, 55f).AlertDb.HasValue ? null : "知らせる音を出す発明だけで測れます";
+                default: return null;
+            }
+        }
+
+        // ---------------- 1. 体への負担（wear_walk） ----------------
+
+        public struct BodyResult
+        {
+            public bool Worn, Head;
+            public float Kg, LimitKg, WalkKg, WalkRatio;
+            /// <summary>重心の、取り付けた点からの横のずれ（m）と、それで体（首）を回そうとする力のモーメント（N·m）。</summary>
+            public float ArmM, MomentNm;
+            /// <summary>頭に付けたとき、前の視界のうち部品でさえぎられる割合。</summary>
+            public float ViewBlocked;
+        }
+
+        /// <summary>目の位置（頭に付ける発明の座標。原点は頭のてっぺん）。</summary>
+        public static readonly Vector3 EyeFromHeadTop = new Vector3(0f, -0.12f, 0.08f);
+        /// <summary>前の視界として見る範囲（左右 ±50°、下 35°〜上 25°）。</summary>
+        public const float ViewHalfWidthDeg = 50f, ViewDownDeg = 35f, ViewUpDeg = 25f;
+
+        public static BodyResult Body(InventionDna dna)
+        {
+            var r = new BodyResult { Worn = WornOnBody(dna), Head = dna.Mount == "head" };
+            var c = Center(dna, out r.Kg);
+            if (!r.Worn) return r;
+            r.LimitKg = MassModel.BodyLoadLimitKg(dna) ?? 0f;
+            r.WalkKg = r.Kg * BlockCoefficients.V("walkLoadFactor");
+            r.WalkRatio = r.LimitKg > 0f ? r.WalkKg / r.LimitKg : 0f;
+            r.ArmM = new Vector2(c.x, c.z).magnitude;
+            r.MomentNm = r.Kg * G * r.ArmM;
+            if (r.Head) r.ViewBlocked = ViewBlocked(dna);
+            return r;
+        }
+
+        /// <summary>目から前へ出した光線（左右 21 本 × 上下 13 本）のうち、部品に当たる割合。透明な窓・ガラスの部品は数えない。</summary>
+        public static float ViewBlocked(InventionDna dna)
+        {
+            var solid = dna.Parts.Where(p => p.Type != "window" && p.MaterialOrDefault != "glass").ToList();
+            int hit = 0, n = 0;
+            for (int i = 0; i <= 20; i++)
+                for (int j = 0; j <= 12; j++)
+                {
+                    float yaw = Mathf.Lerp(-ViewHalfWidthDeg, ViewHalfWidthDeg, i / 20f) * Mathf.Deg2Rad;
+                    float pitch = Mathf.Lerp(-ViewDownDeg, ViewUpDeg, j / 12f) * Mathf.Deg2Rad;
+                    var d = new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), Mathf.Cos(yaw) * Mathf.Cos(pitch));
+                    n++;
+                    // 目の近く（2 cm 以内）で当たる部品は、顔に付く部品の裏側とみなして数えない
+                    if (solid.Any(p => Ray(EyeFromHeadTop, d, p) is float t && t > 0.02f && t < 2f)) hit++;
+                }
+            return n > 0 ? (float)hit / n : 0f;
+        }
+
+        // ---------------- 2. 雨と寒さ（outdoor_weather） ----------------
+
+        public struct WetPart { public string Id, Name, Why; public int Need, Have; }
+
+        public struct WeatherResult
+        {
+            public int ElectricCount;
+            public readonly List<WetPart> Wet;
+            public bool HasBattery, Sealed;
+            public float ColdRatio;
+            public WeatherResult(int n) { ElectricCount = n; Wet = new List<WetPart>(); HasBattery = false; Sealed = false; ColdRatio = 1f; }
+        }
+
+        /// <summary>
+        /// 雨と水たまりで濡れて壊れるおそれのある電気部品。雨が上から直接当たる部品は IPX4、水たまりにつかる部品は IPX7 が要る。
+        /// 防水パッキンのある発明では、硬い本体・格納部の中の部品は濡れない（パッキンがなければ、すき間から雨が入る）。
+        /// </summary>
+        public static WeatherResult Weather(InventionDna dna, float puddleM, float ambientC)
+        {
+            var electric = dna.Parts.Where(IsElectric).ToList();
+            var r = new WeatherResult(electric.Count) { Sealed = dna.Parts.Any(p => p.Type == "gasket") };
+            // 床に着く発明（足・床）は、いちばん低い部品の底が床。ほかは取り付け位置の高さ
+            float baseY = dna.Mount == "foot" || dna.Mount == "ground"
+                ? -dna.Parts.Min(q => q.Position.y - LayoutFixer.Half(q).y)
+                : BodyGeometry.MountHeight(dna.Mount);
+            var housings = dna.Parts.Where(p => (p.Type == "body" || p.Type == "container") && p.MaterialOrDefault != "fabric" && p.MaterialOrDefault != "foam").ToList();
+            foreach (var p in electric)
+            {
+                bool inside = housings.Any(h => h != p && Inside(p, h));
+                if (inside && r.Sealed) continue;
+                var h = LayoutFixer.Half(p);
+                float bottom = baseY + p.Position.y - h.y;
+                int have = p.ModelInfo?.Ip ?? -1;
+                bool under = !inside && Covered(dna, p);
+                if (bottom < puddleM)
+                {
+                    if (have < 7) r.Wet.Add(new WetPart { Id = p.Id, Name = Name(p), Need = 7, Have = have, Why = "水たまりにつかる" });
+                }
+                else if (!under && have < 4)
+                    r.Wet.Add(new WetPart { Id = p.Id, Name = Name(p), Need = 4, Have = have, Why = inside ? "本体のすき間から雨が入る" : "雨が直接当たる" });
+            }
+            r.HasBattery = dna.Parts.Any(p => EnergyModel.Storage.Contains(p.Type));
+            r.ColdRatio = ColdBatteryRatio(ambientC);
+            return r;
+        }
+
+        /// <summary>部品の上に、ほかの部品（覆い・板・本体）があり、真上から落ちる雨が当たらない。部品の上の面の中央と四隅から上へ光線を出して調べる。</summary>
+        static bool Covered(InventionDna dna, PartSpec p)
+        {
+            var h = LayoutFixer.Half(p);
+            var top = p.Position + new Vector3(0f, h.y + 1e-3f, 0f);
+            var pts = new[] { top, top + new Vector3(h.x, 0, h.z) * 0.9f, top + new Vector3(-h.x, 0, h.z) * 0.9f, top + new Vector3(h.x, 0, -h.z) * 0.9f, top + new Vector3(-h.x, 0, -h.z) * 0.9f };
+            foreach (var o in pts)
+                if (!dna.Parts.Any(q => q != p && q.Type != "mesh_cover" && Ray(o, Vector3.up, q) is float t && t >= 0f)) return false;
+            return true;
+        }
+
+        /// <summary>寒さでの電池の容量の割合：20 °C 以上で 1、0 °C で coldBattery0C、−20 °C で coldBatteryMinus20C（間は直線）。</summary>
+        public static float ColdBatteryRatio(float c)
+        {
+            float a = BlockCoefficients.V("coldBattery0C"), b = BlockCoefficients.V("coldBatteryMinus20C");
+            if (c >= 20f) return 1f;
+            if (c >= 0f) return Mathf.Lerp(a, 1f, c / 20f);
+            return Mathf.Max(0f, Mathf.Lerp(a, b, -c / 20f));
+        }
+
+        // ---------------- 3. 安全（safety_check） ----------------
+
+        public struct SafetyResult
+        {
+            public float? PinchN, SurfaceC, TipDeg, FallJ;
+            public string PinchPart, HotPart;
+            public float FallHeightM;
+        }
+
+        public const float RoomC = 25f;
+        /// <summary>止められたときの力は、動いている（最大出力の）ときの約 4 倍（直流モーターの特性）。</summary>
+        public const float StallFactor = 4f;
+
+        public static SafetyResult Safety(InventionDna dna)
+        {
+            var r = new SafetyResult();
+            // 関節のはさみ込み：止められたときの力のモーメント ÷ 支点から部品の先までの長さ。
+            // 品番がなければ、直流モーターの最大出力 = 止動トルク × 無負荷の速さ ÷ 4 から、止動トルク ≈ 4 × 電力 ÷ 関節の速さ（スライドは 4 × 電力 ÷ 速さ）
+            foreach (var p in dna.Parts.Where(x => x.Joint != null))
+            {
+                var j = p.Joint;
+                float force;
+                var at = p.Position + j.Pivot;
+                if (j.IsHinge)
+                {
+                    float omega = Mathf.Max(0.1f, j.Speed * Mathf.Deg2Rad);
+                    float torque = JointTorque(dna, p) ?? StallFactor * BlockCoefficients.V("jointMotorPowerW") / omega;
+                    var h = LayoutFixer.Half(p);
+                    float reach = 0f;
+                    for (int k = 0; k < 8; k++)
+                    {
+                        var corner = p.Position + new Vector3((k & 1) == 0 ? -h.x : h.x, (k & 2) == 0 ? -h.y : h.y, (k & 4) == 0 ? -h.z : h.z);
+                        reach = Mathf.Max(reach, (corner - at).magnitude);
+                    }
+                    force = torque / Mathf.Max(0.02f, reach);
+                }
+                else force = StallFactor * BlockCoefficients.V("jointMotorPowerW") / Mathf.Max(0.01f, j.Speed);
+                if (!r.PinchN.HasValue || force > r.PinchN.Value) { r.PinchN = force; r.PinchPart = Name(p); }
+            }
+            // やけど：加熱部の表面温度 = 室温 + 電力 ÷ (熱伝達率 × 表面積)
+            foreach (var p in dna.Parts.Where(x => x.Type == "heater"))
+            {
+                float w = dna.Behaviors.Where(b => b.Type == "heat" && b.TargetPart == p.Id).Select(b => b.Parameters.TryGetValue("powerW", out var v) ? v : 0f).DefaultIfEmpty(0f).Max();
+                if (w <= 0f) w = p.ModelInfo?.Spec("powerW") ?? 0f;
+                if (w <= 0f) continue;
+                float area = Mathf.Max(1e-4f, MassModel.Part(p).AreaM2);
+                float t = RoomC + w * BlockCoefficients.V("heaterEfficiency") / (BlockCoefficients.V("convectionH") * area);
+                if (!r.SurfaceC.HasValue || t > r.SurfaceC.Value) { r.SurfaceC = t; r.HotPart = Name(p); }
+            }
+            // 倒れにくさ：床に置く発明の、前・後ろ・横のうちいちばん小さい倒れる傾き
+            if (StabilityModel.Applies(dna))
+            {
+                var st = StabilityModel.Evaluate(dna);
+                if (st.Valid) r.TipDeg = Mathf.Min(st.TipBackDeg, Mathf.Min(st.TipFrontDeg, st.TipSideDeg));
+            }
+            // 落ちたとき：空中に浮かぶ・頭上を飛ぶ発明が、使う高さから落ちたときのエネルギー m g h
+            if (dna.Mount == "air" || MassModel.FloatsOverHead(dna) || dna.FindBehavior("hover") != null)
+            {
+                Center(dna, out float kg);
+                r.FallHeightM = MassModel.FloatsOverHead(dna) ? BodyGeometry.Height + dna.GetParameter("follow_head", "heightOffset", 0.35f) : BodyGeometry.MountHeight("air");
+                r.FallJ = kg * G * r.FallHeightM;
+            }
+            return r;
+        }
+
+        /// <summary>関節の部品か、その親の部品の品番の力のモーメント（N·m）。なければ駆動部の品番の最大。</summary>
+        static float? JointTorque(InventionDna dna, PartSpec p)
+        {
+            float? t = p.ModelInfo?.Spec("torqueNm");
+            if (t.HasValue && t.Value > 0f) return t;
+            var motors = dna.Parts.Where(x => x.Type == "motor" || x.Type == "hinge").Select(x => x.ModelInfo?.Spec("torqueNm") ?? 0f).Where(v => v > 0f).ToList();
+            return motors.Count > 0 ? motors.Max() : (float?)null;
+        }
+
+        // ---------------- 4. 温度を保つ（keep_temp） ----------------
+
+        public struct KeepResult
+        {
+            public bool HasContainer, Sealed;
+            public string Container;
+            public float ContentKg, AreaM2, InsulationM, UaWPerK, TauH, HoldHours, LeakW, ActiveW, EndC;
+            public bool Holds;
+        }
+
+        public const float MaxHoldHours = 48f;
+
+        /// <summary>素材の熱伝導率（W/(m·K)）。樹脂 0.2・アルミ 200・鉄 50・ガラス 1・布 0.06・ゴム 0.15・発泡材 0.04 の目安。</summary>
+        static float WallK(string mat)
+        {
+            switch (mat)
+            {
+                case "aluminum": return 200f;
+                case "steel": return 50f;
+                case "glass": return 1f;
+                case "fabric": return 0.06f;
+                case "rubber": return 0.15f;
+                case "foam": return 0.04f;
+                default: return 0.2f;
+            }
+        }
+
+        /// <summary>
+        /// 格納部の中身（水と同じ熱容量）の温度の変わり方：T(t) = T∞ + (T0 − T∞) e^(−t/τ)、τ = 熱容量 ÷ 熱の通りやすさ（UA）。
+        /// 壁 = 外殻（厚み × 素材）＋ 断熱材（格納部に触れる断熱材・発泡材の薄い向きの厚み）＋ 外の空気の膜。加温・冷却の機能があれば T∞ が動く。
+        /// </summary>
+        public static KeepResult Keep(InventionDna dna, float startC, float ambientC, float limitC, float hours)
+        {
+            var r = new KeepResult { Sealed = dna.Parts.Any(p => p.Type == "gasket") };
+            var box = dna.Parts.Where(p => p.Type == "container").OrderByDescending(p => MassModel.Part(p).SolidM3).FirstOrDefault();
+            if (box == null) return r;
+            r.HasContainer = true; r.Container = Name(box);
+            var m = MassModel.Part(box);
+            r.AreaM2 = Mathf.Max(1e-4f, m.AreaM2);
+            r.ContentKg = m.SolidM3 * BlockCoefficients.V("contentFill") * 1000f;
+            float shell = BlockCoefficients.V("shellThicknessM");
+            float rWall = shell / WallK(box.MaterialOrDefault);
+            // 断熱材：格納部に触れている（中・外）断熱材・発泡材の、いちばん薄い向きの厚みの最大
+            foreach (var p in dna.Parts.Where(p => p != box && (p.Type == "insulation" || p.MaterialOrDefault == "foam") && LayoutFixer.SurfaceGap(p, box) <= LayoutFixer.Touch))
+            {
+                var s = p.Scale;
+                r.InsulationM = Mathf.Max(r.InsulationM, Mathf.Min(Mathf.Abs(s.x), Mathf.Min(Mathf.Abs(s.y), Mathf.Abs(s.z))));
+            }
+            float rIns = r.InsulationM / BlockCoefficients.V("insulationK");
+            float ua = r.AreaM2 / (rWall + rIns + 1f / BlockCoefficients.V("convectionH"));
+            if (!r.Sealed) ua *= 1f + BlockCoefficients.V("leakFactor");
+            r.UaWPerK = ua;
+            float cap = r.ContentKg * 4186f;
+            r.TauH = cap / Mathf.Max(1e-6f, ua) / 3600f;
+            // 加温・冷却の機能：中身へ入れる熱（冷却は奪う熱）
+            foreach (var b in dna.Behaviors)
+            {
+                if (b.Type == "heat") r.ActiveW += b.Parameters.TryGetValue("powerW", out var w) ? w * BlockCoefficients.V("heaterEfficiency") : 0f;
+                if (b.Type == "cool") r.ActiveW -= b.Parameters.TryGetValue("powerW", out var w2) ? w2 * BlockCoefficients.V("peltierCop") : 0f;
+            }
+            float tInf = ambientC + r.ActiveW / Mathf.Max(1e-6f, ua);
+            r.LeakW = ua * Mathf.Abs(startC - ambientC);
+            // 周りが境目より低ければ温かさを保つ（下がって境目を下回るまで）、高ければ冷たさを保つ
+            bool hot = ambientC < limitC;
+            float Temp(float h) => tInf + (startC - tInf) * Mathf.Exp(-h / Mathf.Max(1e-6f, r.TauH));
+            // 境目を越えるまでの時間
+            bool reachable = hot ? tInf < limitC : tInf > limitC;
+            if ((hot && startC < limitC) || (!hot && startC > limitC)) r.HoldHours = 0f; // 初めから境目の外
+            else if (!reachable) r.HoldHours = MaxHoldHours;
+            else r.HoldHours = Mathf.Min(MaxHoldHours, r.TauH * Mathf.Log((startC - tInf) / (limitC - tInf)));
+            r.EndC = Temp(hours);
+            r.Holds = r.HoldHours >= hours - 1e-4f;
+            return r;
+        }
+
+        /// <summary>再生用：その時間の中身の温度。</summary>
+        public static float KeepTempAt(KeepResult r, float startC, float ambientC, float hours)
+        {
+            float tInf = ambientC + r.ActiveW / Mathf.Max(1e-6f, r.UaWPerK);
+            return tInf + (startC - tInf) * Mathf.Exp(-hours / Mathf.Max(1e-6f, r.TauH));
+        }
+
+        // ---------------- 5. 取り付けと風（strength_check） ----------------
+
+        public struct StrengthResult
+        {
+            public float Kg, HoldN, NeedN, FrontAreaM2, DragN, ResistN, BlowAwayMs;
+            public float? HoldRatio, WindRatio, SqueezeRatio;
+            public float GripN;
+            public string HoldBy;
+        }
+
+        /// <summary>取り付け具の保持力（N）：品番の力、フックは耐荷重 × g。品番がなければ同じ種類の中央値。</summary>
+        static float HoldForce(PartSpec p)
+        {
+            var m = p.ModelInfo;
+            if (p.Type == "hook") return (m?.Spec("loadKg") ?? Median(p.Type, "loadKg") ?? 0f) * G;
+            return m?.Spec("forceN") ?? Median(p.Type, "forceN") ?? 0f;
+        }
+
+        static float? Median(string type, string spec)
+        {
+            var v = PartModels.OfType(type).Select(x => x.Spec(spec) ?? 0f).Where(x => x > 0f).OrderBy(x => x).ToList();
+            return v.Count == 0 ? (float?)null : v[v.Count / 2];
+        }
+
+        public static StrengthResult Strength(InventionDna dna, float windMs, float? crushN)
+        {
+            var r = new StrengthResult();
+            Center(dna, out r.Kg);
+            var att = dna.Parts.Where(p => Attachers.Contains(p.Type)).ToList();
+            r.HoldN = att.Sum(HoldForce);
+            r.HoldBy = string.Join("・", att.Select(Name).Distinct());
+            r.NeedN = r.Kg * G * BlockCoefficients.V("shakeFactor");
+            if (att.Count > 0 && r.NeedN > 0f) r.HoldRatio = r.HoldN / r.NeedN;
+            // 風：抗力 F = ½ ρ Cd A v²。押さえる力は取り付け具、なければ床に置く発明の摩擦（μ m g）
+            var min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue); var max = -min;
+            foreach (var p in dna.Parts) { var h = LayoutFixer.Half(p); min = Vector3.Min(min, p.Position - h); max = Vector3.Max(max, p.Position + h); }
+            var size = max - min;
+            r.FrontAreaM2 = Mathf.Max(size.x * size.y, size.z * size.y);
+            const float rho = 1.2f;
+            float cd = BlockCoefficients.V("dragCd");
+            r.DragN = 0.5f * rho * cd * r.FrontAreaM2 * windMs * windMs;
+            if (att.Count > 0) r.ResistN = r.HoldN;
+            else if (dna.Mount == "ground" || dna.Mount == "fixed") r.ResistN = BlockCoefficients.V("groundFriction") * r.Kg * G;
+            if (r.ResistN > 0f)
+            {
+                r.WindRatio = r.DragN > 1e-6f ? r.ResistN / r.DragN : 99f;
+                r.BlowAwayMs = Mathf.Sqrt(2f * r.ResistN / Mathf.Max(1e-6f, rho * cd * r.FrontAreaM2));
+            }
+            // つかむ力で物がつぶれないか
+            var grip = dna.FindBehavior("grip");
+            if (grip != null && crushN.HasValue && crushN.Value > 0f)
+            {
+                r.GripN = grip.Parameters.TryGetValue("gripForceN", out var gf) ? gf : 30f;
+                r.SqueezeRatio = r.GripN / crushN.Value;
+            }
+            return r;
+        }
+
+        // ---------------- 6. 夜道で見えるか（night_road） ----------------
+
+        public struct NightResult
+        {
+            public float VisibleM, StopM, MarginM;
+            public string By;
+        }
+
+        /// <summary>
+        /// 夜、車の運転者から見える距離：光る部品は通知の光と同じ式（点の光が気づく照度に届く距離）、反射材・明るい色・暗い色は実験の値。
+        /// 止まるのに要る距離 = 速さ × 反応時間 ＋ 速さ² ÷ (2 × 摩擦係数 × g)。
+        /// </summary>
+        public static NightResult Night(InventionDna dna, float speedKmh)
+        {
+            var r = new NightResult();
+            float lumens = 0f;
+            foreach (var p in dna.Parts.Where(p => p.Type == "light")) lumens = Mathf.Max(lumens, p.ModelInfo?.Spec("lumens") ?? 0f);
+            foreach (var b in dna.Behaviors)
+            {
+                if (b.Type == "illuminate" && b.Parameters.TryGetValue("lumens", out var lm)) lumens = Mathf.Max(lumens, lm);
+                if (b.Type == "alert" && b.Parameters.TryGetValue("lightLumens", out var al)) lumens = Mathf.Max(lumens, al);
+            }
+            float light = lumens > 0f ? AlertModel.LightRangeM(lumens, 1f) : 0f;
+            bool reflector = dna.Parts.Any(p => p.Type == "reflector");
+            bool bright = dna.Appearance == "lab_white" || dna.Appearance == "safety_orange";
+            float passive = reflector ? BlockCoefficients.V("reflectorVisibleM") : bright ? BlockCoefficients.V("brightVisibleM") : BlockCoefficients.V("darkVisibleM");
+            if (light >= passive) { r.VisibleM = light; r.By = "光る部品"; }
+            else { r.VisibleM = passive; r.By = reflector ? "反射材" : bright ? "明るい色の本体" : "暗い色の本体"; }
+            float v = speedKmh / 3.6f;
+            r.StopM = v * BlockCoefficients.V("reactionSec") + v * v / (2f * BlockCoefficients.V("brakeFriction") * G);
+            r.MarginM = r.VisibleM - r.StopM;
+            return r;
+        }
+
+        // ---------------- 7. 音（noise_check） ----------------
+
+        public struct NoiseResult
+        {
+            public float? OperatingDb, AlertDb, HeardM;
+            public string Loudest;
+            public int Sources;
+        }
+
+        /// <summary>動く音（1 m、dB）：動く部品の音の大きさを足し合わせる L = 10 log10(Σ 10^(Li/10))。知らせる音は騒音の中で聞こえる距離。</summary>
+        public static NoiseResult Noise(InventionDna dna, float ambientDb)
+        {
+            var r = new NoiseResult();
+            double sum = 0; float loud = 0f;
+            foreach (var p in dna.Parts)
+            {
+                float? db = null;
+                switch (p.Type)
+                {
+                    case "motor": case "fan":
+                        if (p.Type == "motor" && !EnergyModel.IsMoved(dna, p)) break;
+                        db = p.ModelInfo?.Spec("noiseDb") ?? Median(p.Type, "noiseDb"); break;
+                    case "thruster": db = BlockCoefficients.V("thrusterNoiseDb"); break;
+                    case "pump": db = BlockCoefficients.V("pumpNoiseDb"); break;
+                }
+                if (!db.HasValue || db.Value <= 0f) continue;
+                r.Sources++;
+                sum += System.Math.Pow(10, db.Value / 10.0);
+                if (db.Value > loud) { loud = db.Value; r.Loudest = Name(p); }
+            }
+            if (r.Sources > 0) r.OperatingDb = (float)(10.0 * System.Math.Log10(sum));
+            float alert = 0f;
+            var al = dna.FindBehavior("alert");
+            if (al != null && al.Parameters.TryGetValue("loudnessDb", out var ld)) alert = ld;
+            foreach (var p in dna.Parts.Where(p => p.Type == "speaker")) alert = Mathf.Max(alert, p.ModelInfo?.Spec("db") ?? 0f);
+            if (alert > 0f) { r.AlertDb = alert; r.HeardM = AlertModel.SoundRangeM(alert, ambientDb); }
+            return r;
+        }
+
+        // ---------------- 8. 段差（terrain_course） ----------------
+
+        public struct StepResult
+        {
+            public bool Ground;
+            public float MaxStepM, ClearanceM, WheelLimitM;
+            public string By;
+        }
+
+        /// <summary>
+        /// 越えられる段差：車輪は、段の角で滑らずに乗り上がれる高さ h = r (1 − 1/√(1+μ²))（自分で回る車輪）。
+        /// クローラーは高さ × crawlerStepRatio、脚は長さ × legStepRatio。車輪以外の部品の底が段差より低いと、底がつかえる。
+        /// </summary>
+        public static StepResult Step(InventionDna dna)
+        {
+            var r = new StepResult { Ground = dna.Mount == "ground" };
+            if (!r.Ground || dna.Parts.Count == 0) return r;
+            float mu = BlockCoefficients.V("wheelStepFriction");
+            float best = 0f;
+            foreach (var p in dna.Parts)
+            {
+                var h = LayoutFixer.Half(p);
+                float s = 0f;
+                if (p.Type == "wheel" || p.Type == "caster") s = Mathf.Min(h.y, h.z) * (1f - 1f / Mathf.Sqrt(1f + mu * mu));
+                else if (p.Type == "crawler") s = h.y * 2f * BlockCoefficients.V("crawlerStepRatio");
+                else if (p.Type == "leg") s = h.y * 2f * BlockCoefficients.V("legStepRatio");
+                if (s > best) { best = s; r.By = Name(p); }
+            }
+            r.WheelLimitM = best;
+            var movers = new HashSet<string> { "wheel", "caster", "crawler", "leg" };
+            float floor = dna.Parts.Min(p => p.Position.y - LayoutFixer.Half(p).y);
+            var others = dna.Parts.Where(p => !movers.Contains(p.Type) && p.Type != "canopy").ToList();
+            r.ClearanceM = others.Count > 0 ? others.Min(p => p.Position.y - LayoutFixer.Half(p).y) - floor : 1f;
+            r.MaxStepM = Mathf.Max(0f, Mathf.Min(best, r.ClearanceM));
+            return r;
+        }
+    }
+}

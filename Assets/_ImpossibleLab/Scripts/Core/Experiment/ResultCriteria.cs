@@ -17,6 +17,8 @@ namespace ImpossibleLab.Core
     public sealed class GaugeReading
     {
         public string Key = "", LabelJa = "", Unit = "", ValueText = "";
+        /// <summary>はい・いいえの計測（ValueText は言葉）。</summary>
+        public bool YesNo;
         /// <summary>表示用の値と、ゲージの端の値。</summary>
         public float Value, Max;
         /// <summary>合格の線（合格条件がなければ null）。</summary>
@@ -44,7 +46,7 @@ namespace ImpossibleLab.Core
                 {
                     Metric = c.Metric, Target = PlanText.Criterion(c), Reason = c.Reason ?? "",
                     Measured = v.HasValue, Passed = v.HasValue && c.Check(v.Value),
-                    Actual = v.HasValue ? v.Value.ToString(info.Format, CultureInfo.InvariantCulture) + info.Unit : "—",
+                    Actual = v.HasValue ? MetricText.Value(info, v.Value) : "—",
                 });
             }
             return list;
@@ -75,7 +77,7 @@ namespace ImpossibleLab.Core
                 }
                 if (info == null) return null;
             }
-            bool ratio = string.IsNullOrEmpty(info.Unit) && info.Max <= 1f + 1e-6f;
+            bool ratio = MetricText.IsRatio(info);
             float k = ratio ? 100f : 1f;
             var g = new GaugeReading
             {
@@ -84,7 +86,9 @@ namespace ImpossibleLab.Core
             };
             if (crit != null) { g.Pass = crit.Value * k; g.Passed = crit.Check(v.Value); }
             g.Max = ratio ? 100f : NiceMax(System.Math.Max(g.Value, g.Pass ?? 0f), info.Max);
-            g.ValueText = ratio ? g.Value.ToString("0.0", CultureInfo.InvariantCulture) : v.Value.ToString(info.Format, CultureInfo.InvariantCulture);
+            g.ValueText = info.YesNo ? MetricText.Value(info, v.Value) : ratio ? g.Value.ToString("0.0", CultureInfo.InvariantCulture) : v.Value.ToString(info.Format, CultureInfo.InvariantCulture);
+            g.YesNo = info.YesNo;
+            if (info.YesNo) g.Unit = "";
             return g;
         }
 
@@ -115,7 +119,7 @@ namespace ImpossibleLab.Core
             var plan = PlanOf(r);
             if (plan == null) return Enumerable.Empty<PlanCriterion>();
             if (r.IsScenarioLab && plan.Criteria.Count == 0)
-                return ExperimentCatalog.DefaultCriteria.Where(c => r.Metric(c.Metric) != null);
+                return ExperimentCatalog.DefaultCriteriaFor(plan).Where(c => r.Metric(c.Metric) != null);
             return plan.Criteria;
         }
 

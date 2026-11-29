@@ -132,6 +132,33 @@ namespace ImpossibleLab.Core
         {
             _dir = Path.Combine(rootDirectory, "inventions");
             Directory.CreateDirectory(_dir);
+            Recover();
+        }
+
+        /// <summary>
+        /// 書き込みの途中で止まった保存を直す。保存は「.tmp に書く → 元を .bak へ → .tmp を元の名前へ → .bak を消す」の順なので、
+        /// 本体が無く .bak か .tmp だけが残っていれば、それを本体に戻す（読めるものだけ）。本体がある場合の残りは消す。
+        /// </summary>
+        void Recover()
+        {
+            try
+            {
+                foreach (var extra in Directory.GetFiles(_dir, "*.json.bak").Concat(Directory.GetFiles(_dir, "*.json.tmp")))
+                {
+                    string path = extra.Substring(0, extra.Length - 4);
+                    if (!DnaJson.IsSafeId(Path.GetFileNameWithoutExtension(path))) continue;
+                    if (File.Exists(path)) { File.Delete(extra); continue; }
+                    if (Readable(extra)) File.Move(extra, path);
+                }
+                PurgeTrash();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        }
+
+        static bool Readable(string file)
+        {
+            try { return JObject.Parse(File.ReadAllText(file)).Value<int?>("format") == FileFormatVersion; }
+            catch (Exception e) when (e is JsonException || e is IOException) { return false; }
         }
 
         public string DirectoryPath => _dir;
@@ -162,11 +189,38 @@ namespace ImpossibleLab.Core
                 ["revisionNotes"] = new JArray(inv.RevisionNotes.Skip(Math.Max(0, inv.RevisionNotes.Count - MaxRevisionNotes)).Select(NoteToJson)),
             };
             string path = PathFor(inv.Current.Id);
-            string tmp = path + ".tmp";
-            File.WriteAllText(tmp, root.ToString(Formatting.Indented));
-            if (File.Exists(path)) File.Delete(path);
+            string tmp = path + ".tmp", bak = path + ".bak";
+            // 途中で止まっても、元のファイルか新しいファイルのどちらかが必ず残る順で置き換える（起動時に Recover が戻す）
+            var bytes = new System.Text.UTF8Encoding(false).GetBytes(root.ToString(Formatting.Indented));
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                fs.Write(bytes, 0, bytes.Length);
+                fs.Flush(true);
+            }
+            if (File.Exists(bak)) File.Delete(bak);
+            if (File.Exists(path)) File.Move(path, bak);
             File.Move(tmp, path);
+            if (File.Exists(bak)) File.Delete(bak);
             _listCache.Remove(inv.Current.Id);
+        }
+
+        /// <summary>この ID の保存があるか。</summary>
+        public bool Exists(string id) => DnaJson.IsSafeId(id) && File.Exists(Path.Combine(_dir, id + ".json"));
+
+        /// <summary>
+        /// 新しく作った発明に、保存と重ならない ID を付ける（見本の設計図は ID が固定なので、2回目からは -2, -3 … を付ける）。
+        /// まだ保存が無ければ、そのままの ID を返す。
+        /// </summary>
+        public string UniqueIdFor(string baseId)
+        {
+            if (!Exists(baseId)) return baseId;
+            string stem = baseId.Length > 38 ? baseId.Substring(0, 38) : baseId;
+            for (int i = 2; i < 10000; i++)
+            {
+                string id = $"{stem}-{i}";
+                if (!Exists(id)) return id;
+            }
+            return stem + "-" + DateTime.Now.Ticks.ToString(CultureInfo.InvariantCulture).Substring(10);
         }
 
         public SavedInvention Load(string id, out string error)
@@ -257,8 +311,25 @@ namespace ImpossibleLab.Core
             string path;
             try { path = PathFor(id); } catch (ArgumentException) { return false; }
             if (!File.Exists(path)) return false;
-            File.Delete(path);
+            // すぐには消さず、ごみ箱へ移す（TrashDays 日たったものを起動時に消す）
+            try
+            {
+                string trash = Path.Combine(_dir, "trash");
+                Directory.CreateDirectory(trash);
+                File.Move(path, Path.Combine(trash, $"{id}.{DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture)}.json"));
+            }
+            catch (IOException) { File.Delete(path); }
             return true;
+        }
+
+        public const int TrashDays = 30;
+
+        void PurgeTrash()
+        {
+            string trash = Path.Combine(_dir, "trash");
+            if (!Directory.Exists(trash)) return;
+            foreach (var f in Directory.GetFiles(trash))
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(TrashDays)) File.Delete(f);
         }
 
         /// <summary>複製用の新しい安全なIDを作る。</summary>
@@ -279,7 +350,7 @@ namespace ImpossibleLab.Core
             var c = r.Config;
             return new JObject
             {
-                ["experimentId"] = r.ExperimentId, ["inventionId"] = r.InventionId, ["revision"] = r.Revision,
+                ["experimentId"] = r.ExperimentId, ["inventionId"] = r.InventionId, ["revision"] = r.Revision, ["modelVersion"] = r.ModelVersion,
                 ["mode"] = c.Mode, ["environment"] = r.Environment, ["seed"] = c.Seed, ["startTime"] = r.StartTime,
                 ["durationSec"] = c.DurationSec,
                 ["conditions"] = new JObject
@@ -420,6 +491,7 @@ namespace ImpossibleLab.Core
                 }
                 if (o["timeline"] is JArray tl)
                     foreach (var n in tl.Take(120)) if (n.Type == JTokenType.String) res.Timeline.Add(Trunc(n.Value<string>(), 120));
+                res.ModelVersion = o.Value<int?>("modelVersion") ?? 0;
                 return res;
             }
             catch (Exception) { return null; }

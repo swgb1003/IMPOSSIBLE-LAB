@@ -40,7 +40,7 @@ namespace ImpossibleLab.Core
             _max = ctx.Plan.DurationSec;
             ctx.Run.Layout = new CourseLayout();
             ctx.Device = new Vector3(0f, BodyGeometry.MountHeight(ctx.Dna.Mount), 0f);
-            ctx.Result.Assumptions.Add($"人型モデル（身長 {BodyGeometry.Height:0.00} m）がその場に立ち、装置は{LabCatalog.Mount(ctx.Dna.Mount)?.LabelJa ?? ctx.Dna.Mount}（高さ {ctx.Device.y:0.00} m）に付く");
+            ctx.Result.Assumptions.Add($"身長 {BodyGeometry.Height:0.00} m の人型モデルがその場に立ち、装置は{LabCatalog.Mount(ctx.Dna.Mount)?.LabelJa ?? ctx.Dna.Mount}の高さ {ctx.Device.y:0.00} m に付く");
         }
         public void StepAvatar(SimContext ctx) { }
     }
@@ -54,7 +54,7 @@ namespace ImpossibleLab.Core
         {
             ctx.Run.Layout = new CourseLayout();
             ctx.Device = new Vector3(0f, 0.9f, 0f);
-            ctx.Result.Assumptions.Add($"人型モデルが座って {ctx.Plan.Get("temperature", "minutes"):0} 分過ごす（{PlaybackSec:0} 秒に早送りして再生）。気温 {ctx.Plan.Get("temperature", "ambientC"):0} °C");
+            ctx.Result.Assumptions.Add($"人型モデルが気温 {ctx.Plan.Get("temperature", "ambientC"):0} °C の中で座って {ctx.Plan.Get("temperature", "minutes"):0} 分過ごす。{PlaybackSec:0} 秒に早送りして再生");
         }
         public void StepAvatar(SimContext ctx) { }
     }
@@ -70,7 +70,7 @@ namespace ImpossibleLab.Core
             _max = Mathf.Sqrt(2f * h / RealityModel.Gravity) + 1f;
             ctx.Run.Layout = new CourseLayout();
             ctx.Device = new Vector3(0f, h, 0f);
-            ctx.Result.Assumptions.Add($"{ctx.Plan.Get("drop", "massKg"):0.0} kg の物を {h:0.00} m から硬い床へまっすぐ落とす（空気抵抗・回転は扱わない）");
+            ctx.Result.Assumptions.Add($"{ctx.Plan.Get("drop", "massKg"):0.0} kg の物を {h:0.00} m から硬い床へまっすぐ落とす。空気抵抗と回転は扱わない");
         }
         public void StepAvatar(SimContext ctx) { }
     }
@@ -83,7 +83,7 @@ namespace ImpossibleLab.Core
         {
             ctx.Run.Layout = new CourseLayout();
             ctx.Device = Vector3.zero;
-            ctx.Result.Assumptions.Add($"{ctx.Plan.Get("payload", "kg"):0.0} kg・幅 {ctx.Plan.Get("payload", "sizeM"):0.00} m の荷物を、床から棚（{ctx.Plan.Get("shelf", "heightM"):0.00} m）まで持ち上げる");
+            ctx.Result.Assumptions.Add($"{ctx.Plan.Get("payload", "kg"):0.0} kg・幅 {ctx.Plan.Get("payload", "sizeM"):0.00} m の荷物を、床から高さ {ctx.Plan.Get("shelf", "heightM"):0.00} m の棚まで持ち上げる");
         }
         public void StepAvatar(SimContext ctx) { }
     }
@@ -112,8 +112,8 @@ namespace ImpossibleLab.Core
             ctx.AddMetric("footIlluminance", r.AverageLx);
             ctx.AddMetric("illuminanceMin", r.MinLx);
             ctx.BlockPowerW += r.PowerW;
-            ctx.Result.Assumptions.Add($"照明：高さ {h:0.00} m から {lm:0} lm・広がり {beam:0}°・下向き {tilt:0}° → 光度 {r.IntensityCd:0} cd。前方 {IlluminateModel.NearM}〜{IlluminateModel.FarM} m の床の平均照度（周りの明るさ {amb:0.#} lx を含む）");
-            if (r.CoveredRatio < 1f) ctx.Result.Limits.Add($"光の円錐に入るのは前方の床の {r.CoveredRatio * 100f:0}% だけ（向き・広がりを見直す）");
+            ctx.Result.Assumptions.Add($"照明：高さ {h:0.00} m から {lm:0} lm・広がり {beam:0}°・下向き {tilt:0}° → 光度 {r.IntensityCd:0} cd。周りの明るさ {amb:0.#} lx を含めた、前方 {IlluminateModel.NearM}〜{IlluminateModel.FarM} m の床の平均照度");
+            if (r.CoveredRatio < 1f) ctx.Result.Limits.Add($"光の円錐に入るのは前方の床の {r.CoveredRatio * 100f:0}% だけ。向きか広がりを見直す");
         }
     }
 
@@ -131,7 +131,7 @@ namespace ImpossibleLab.Core
             if (has) ctx.AddMetric("shadeRatio", r.ShadeRatio);
             ctx.AddMetric("sunExposureW", irr * r.SunlitArea * (1f - r.ShadeRatio));
             ctx.Result.Assumptions.Add(has
-                ? $"日よけ：高さ {hc:0.00} m の水平な円板（半径 {radius:0.00} m・遮光率 {opacity:0.00}）。太陽の高さ {e:0}°・方位 {az:0}°の平行光線で体（円柱）の影を判定"
+                ? $"日よけ：高さ {hc:0.00} m・半径 {radius:0.00} m・遮光率 {opacity:0.00} の水平な円板。太陽の高さ {e:0}°・方位 {az:0}°の平行光線で、円柱にした体の影を判定"
                 : $"日よけの機能なし：太陽の高さ {e:0}°・方位 {az:0}°で体が受ける日射だけを測る");
             ctx.Result.Assumptions.Add($"体が受ける日射 = 日射の強さ {irr:0} W/m² × 日の当たる面積（cos つき）× (1 − 日陰率)");
         }
@@ -163,8 +163,8 @@ namespace ImpossibleLab.Core
             var res = DetectModel.Evaluate(Vector2.zero, heading, range, fov, L.Targets, L.Obstacles);
             ctx.AddMetric("detectionRate", res.Rate);
             ctx.BlockPowerW += res.PowerW;
-            ctx.Result.Assumptions.Add($"検知：{(heading == 0f ? "前" : "後ろ")}向き・検知距離 {range:0.0} m・視野角 {fov:0}°。対象 {n} 個を {TargetMinR:0}〜{TargetMaxR:0} m の周りに置く（シード固定）{(obs > 0 ? $"、障害物 {obs} 個が視線を遮る" : "")}");
-            ctx.Result.Assumptions.Add("検知は距離・視野角・遮りの幾何判定のみ（誤検知・暗さ・反射は扱わない）");
+            ctx.Result.Assumptions.Add($"検知：{(heading == 0f ? "前" : "後ろ")}向き・検知距離 {range:0.0} m・視野角 {fov:0}°。対象 {n} 個を {TargetMinR:0}〜{TargetMaxR:0} m の周りに置く{(obs > 0 ? $"。障害物 {obs} 個が視線を遮る" : "")}");
+            ctx.Result.Assumptions.Add("検知は距離・視野角・遮りの幾何判定だけ。誤検知・暗さ・反射は扱わない");
         }
     }
 
@@ -179,7 +179,7 @@ namespace ImpossibleLab.Core
             var r = AlertModel.Evaluate(db, lm, hz, amb);
             ctx.AddMetric("alertRange", r.RangeM);
             ctx.BlockPowerW += r.PowerW;
-            ctx.Result.Assumptions.Add($"通知：音 {db:0} dB（1 m）→ {r.SoundRangeM:0} m、光 {lm:0} lm（周りの明るさ {amb:0.#} lx）→ {r.LightRangeM:0} m。届く距離はその大きい方");
+            ctx.Result.Assumptions.Add($"通知：1 m 先で {db:0} dB の音 → {r.SoundRangeM:0} m、周りの明るさ {amb:0.#} lx の中の {lm:0} lm の光 → {r.LightRangeM:0} m。届く距離は大きい方");
             ctx.Result.Assumptions.Add("音は距離の逆二乗・騒音との差、光は気づく照度で判定。点滅による気づきやすさの違いは扱わない");
         }
     }
@@ -205,10 +205,10 @@ namespace ImpossibleLab.Core
             ctx.AddMetric("timeToTarget", r.TimeToTargetSec < 0f ? ExperimentCatalog.NotReached : Mathf.Min(ExperimentCatalog.NotReached, r.TimeToTargetSec / 60f));
             ctx.BlockPowerW += p;
             string verb = cooling ? "冷却" : "加温";
-            ctx.Result.Assumptions.Add($"{verb}：電力 {p:0} W → 熱 {r.HeatFlowW:+0.0;-0.0} W。装着部の熱容量 {BlockCoefficients.V("thermalCapacity"):0} J/K・熱損失 {BlockCoefficients.V("thermalLoss"):0.0} W/K（調整用の仮定）→ 定常で {r.SteadyC - amb:+0.0;-0.0} °C");
-            if (r.TimeToTargetSec < 0f) ctx.Result.Limits.Add($"目標の温度変化 {target:0.0} °C に届かない（定常でも {Mathf.Abs(r.SteadyC - amb):0.0} °C）");
-            else if (r.TimeToTargetSec > minutes * 60f) ctx.Result.Limits.Add($"目標の温度変化に届くのは {r.TimeToTargetSec / 60f:0.0} 分後（過ごす時間 {minutes:0} 分より長い）");
-            if (cooling) ctx.Result.Limits.Add("冷却部の排熱（反対側が熱くなる）は扱わない");
+            ctx.Result.Assumptions.Add($"{verb}：電力 {p:0} W → 熱 {r.HeatFlowW:+0.0;-0.0} W。装着部の熱容量 {BlockCoefficients.V("thermalCapacity"):0} J/K・熱損失 {BlockCoefficients.V("thermalLoss"):0.0} W/K → 定常で {r.SteadyC - amb:+0.0;-0.0} °C");
+            if (r.TimeToTargetSec < 0f) ctx.Result.Limits.Add($"目標の温度変化 {target:0.0} °C に届かない。定常でも {Mathf.Abs(r.SteadyC - amb):0.0} °C");
+            else if (r.TimeToTargetSec > minutes * 60f) ctx.Result.Limits.Add($"目標の温度変化に届くのは {r.TimeToTargetSec / 60f:0.0} 分後で、過ごす時間 {minutes:0} 分より長い");
+            if (cooling) ctx.Result.Limits.Add("冷却部の反対側が熱くなる排熱は扱わない");
             ctx.Aux = amb;
         }
 
@@ -233,10 +233,10 @@ namespace ImpossibleLab.Core
             ctx.AddMetric("peakImpactG", r.PeakG);
             if (has) ctx.AddMetric("cushionCompression", r.MaxCompressionM);
             ctx.Result.Assumptions.Add(has
-                ? $"衝撃吸収：厚み {thick * 1000f:0} mm・硬さ {k:0} N/m の緩衝材（減衰比 {BlockCoefficients.V("cushionDamping"):0.0}）。緩衝材なしなら約 {none.PeakG:0} G"
-                : $"衝撃吸収の機能なし：硬い床に当たる（約 {none.PeakG:0} G）");
-            ctx.Result.Assumptions.Add($"床に当たる速さ {r.ImpactSpeed:0.0} m/s、止まるまで {r.ContactMs:0.0} ms（ばね・ダンパーの落下モデル）");
-            if (r.BottomedOut) ctx.Result.Limits.Add("緩衝材の厚みを使い切った（つぶれ切って硬い床に近づいた）");
+                ? $"衝撃吸収：厚み {thick * 1000f:0} mm・硬さ {k:0} N/m・減衰比 {BlockCoefficients.V("cushionDamping"):0.0} の緩衝材。緩衝材なしなら約 {none.PeakG:0} G"
+                : $"衝撃吸収の機能なし：硬い床に約 {none.PeakG:0} G で当たる");
+            ctx.Result.Assumptions.Add($"ばね・ダンパーの落下モデル：床に当たる速さ {r.ImpactSpeed:0.0} m/s、止まるまで {r.ContactMs:0.0} ms");
+            if (r.BottomedOut) ctx.Result.Limits.Add("緩衝材がつぶれ切り、厚みを使い切った");
         }
 
         public override void Step(SimContext ctx)
@@ -272,12 +272,12 @@ namespace ImpossibleLab.Core
                 _speed = dna.GetParameter("lift_load", "speed", 0.2f);
                 if (!can) res.Limits.Add("持ち上げられない：" + lr.Reason);
                 else { power = lr.PowerW; ctx.BlockPowerW += power; }
-                res.Assumptions.Add($"持ち上げ機構：{_speed:0.00} m/s で持ち上げる（効率 {BlockCoefficients.V("liftEfficiency"):0.0}、加速・減速の時間は数えない）");
+                res.Assumptions.Add($"持ち上げ機構：効率 {BlockCoefficients.V("liftEfficiency"):0.0}、{_speed:0.00} m/s で持ち上げる。加速・減速の時間は数えない");
             }
             else
             {
                 _speed = HumanLiftSpeed;
-                res.Assumptions.Add($"持ち上げ機構なし：人がつかみ具で {HumanLiftSpeed} m/s で持ち上げる（仮定）");
+                res.Assumptions.Add($"持ち上げ機構なし：人がつかみ具を持ち、{HumanLiftSpeed} m/s で持ち上げると仮定");
             }
             bool dropped = false;
             if (hasGrip && can)
@@ -286,11 +286,11 @@ namespace ImpossibleLab.Core
                 float a = _speed / ramp;
                 var g = GripModel.Evaluate(dna.GetParameter("grip", "gripForceN", 30f), dna.GetParameter("grip", "openingM", 0.2f), kg, size, new List<float> { a, 0f, -a });
                 dropped = g.Dropped;
-                res.Assumptions.Add($"つかむ：2面ではさむ（摩擦係数 {BlockCoefficients.V("gripFriction"):0.0}）。持ち上げ始めの上向きの加速 {a:0.0} m/s² でも支えられるか");
+                res.Assumptions.Add($"つかむ：摩擦係数 {BlockCoefficients.V("gripFriction"):0.0} の2面ではさむ。持ち上げ始めの上向きの加速 {a:0.0} m/s² でも支えられるか");
                 if (!g.CanGrasp) res.Limits.Add($"荷物の幅 {size:0.00} m がつかみ具の開き幅より大きく、つかめない");
-                else if (dropped) res.Limits.Add($"つかむ力が足りず落とした（必要 {g.RequiredForceN:0} N）");
+                else if (dropped) res.Limits.Add($"つかむ力が足りず落とした。必要な力は {g.RequiredForceN:0} N");
             }
-            else if (hasLift) res.Assumptions.Add("つかみ具なし：荷台に載せて持ち上げる（落とさない）");
+            else if (hasLift) res.Assumptions.Add("つかみ具なし：荷台に載せて持ち上げるので落とさない");
             _ok = can && !dropped;
             _done = _ok ? _shelf / _speed : 0f;
             ctx.AddMetric("dropCount", dropped ? 1f : 0f);
@@ -322,7 +322,7 @@ namespace ImpossibleLab.Core
             ctx.Run.Layout = new CourseLayout();
             float a = ctx.Plan.Get("slope", "angleDeg"), L = ctx.Plan.Get("slope", "lengthM");
             ctx.Device = new Vector3(StartX(a, L), 0f, LaneZ);
-            ctx.Result.Assumptions.Add($"長さ {L:0.0} m・角度 {a:0.0}° の坂を下から上まで走る" + (ctx.Plan.Has("payload") ? $"（荷物 {ctx.Plan.Get("payload", "kg"):0.0} kg を載せる）" : ""));
+            ctx.Result.Assumptions.Add((ctx.Plan.Has("payload") ? $"荷物 {ctx.Plan.Get("payload", "kg"):0.0} kg を載せて、" : "") + $"長さ {L:0.0} m・角度 {a:0.0}° の坂を下から上まで走る");
         }
         public void StepAvatar(SimContext ctx) { }
         /// <summary>坂の下の端の x（坂の中央を x = 0 に置く）。</summary>
@@ -354,12 +354,12 @@ namespace ImpossibleLab.Core
             {
                 ctx.AddMetric("tipAngleDeg", st.TipBackDeg);
                 ctx.Run.TipPivot = st.BackPivot;
-                res.Assumptions.Add($"倒れる角度：重心（部品の位置と重さ{(payload > 0f ? "・荷物" : "")}から）が床から {(st.Center.y - st.Floor) * 100f:0} cm、後ろの接地から前へ {(st.Center.z - st.MinZ) * 100f:0} cm なので、atan(前後 ÷ 高さ) = {st.TipBackDeg:0.0}° を超える坂で後ろに倒れる（止まった状態で見る。加速・揺れは数えない）");
+                res.Assumptions.Add($"倒れる角度：部品{(payload > 0f ? "と荷物" : "")}の位置と重さから求めた重心は、床から {(st.Center.y - st.Floor) * 100f:0} cm、後ろの接地から前へ {(st.Center.z - st.MinZ) * 100f:0} cm。atan(前後 ÷ 高さ) = {st.TipBackDeg:0.0}° を超える坂で後ろに倒れる。止まった状態で見て、加速・揺れは数えない");
                 if (_angle >= st.TipBackDeg - 1e-3f)
                 {
                     res.Limits.Add(st.Center.z <= st.MinZ
-                        ? "後ろに倒れる：重心が後ろの車輪（接地）より後ろにある"
-                        : $"後ろに倒れる：坂の角度 {_angle:0.0}° が倒れる角度 {st.TipBackDeg:0.0}° を超え、重心が後ろの車輪（接地）より外に出る");
+                        ? "後ろに倒れる：重心が後ろの接地より後ろにある"
+                        : $"後ろに倒れる：坂の角度 {_angle:0.0}° が倒れる角度 {st.TipBackDeg:0.0}° を超え、重心が後ろの接地より外に出る");
                     _tipTo = st.RestBackDeg;
                     _speed = 0f; _reach = 0f; _done = FallTime;
                     ctx.AddMetric("climbedRatio", 0f);
@@ -369,7 +369,7 @@ namespace ImpossibleLab.Core
             }
             if (!has)
             {
-                res.Limits.Add("「走行」の機能がないため、坂を上れない");
+                res.Limits.Add("走行の機能がないため、坂を上れない");
                 _speed = 0f; _reach = 0f; _done = 0f;
                 ctx.AddMetric("climbedRatio", 0f);
                 ctx.AddMetric("climbTime", ExperimentCatalog.ClimbTimeout);
@@ -387,17 +387,17 @@ namespace ImpossibleLab.Core
             {
                 _reach = Mathf.Min(_len, _speed * ExperimentCatalog.ClimbTimeout);
                 _done = _reach / _speed;
-                if (_reach < _len) res.Limits.Add($"{ExperimentCatalog.ClimbTimeout:0} 秒以内に上り切れなかった（遅すぎる）");
+                if (_reach < _len) res.Limits.Add($"遅すぎて {ExperimentCatalog.ClimbTimeout:0} 秒以内に上り切れなかった");
             }
             bool full = r.CanClimb && _reach >= _len - 1e-4f;
             ctx.AddMetric("climbedRatio", _len > 0f ? _reach / _len : 0f);
             ctx.AddMetric("climbTime", full ? r.TimeSec : ExperimentCatalog.ClimbTimeout);
-            res.Assumptions.Add($"走行：{_speed:0.0} m/s の一定の速さで上る。坂の角度 ≤ 上れる角度（{dna.GetParameter("drive", "maxSlopeDeg", 10f):0}°）なら上れる（滑り・段差・加減速は扱わない）");
+            res.Assumptions.Add($"走行：{_speed:0.0} m/s の一定の速さで上る。坂の角度が上れる角度 {dna.GetParameter("drive", "maxSlopeDeg", 10f):0}° 以下なら上れる。滑り・段差・加減速は扱わない");
             if (ctx.Reality && r.CanClimb)
             {
                 ctx.AddMetric("drivePowerW", r.PowerW);
                 ctx.BlockPowerW += r.PowerW;
-                res.Assumptions.Add($"電力 P = m g (sinθ + 転がり抵抗 {BlockCoefficients.V("rollingResistance"):0.00} × cosθ) v ÷ 効率 {BlockCoefficients.V("driveEfficiency"):0.0} = 約 {r.PowerW:0} W（m = 総質量（推定）{mass - payload:0.00} kg ＋ 荷物 {payload:0.0} kg）");
+                res.Assumptions.Add($"電力 P = m g (sinθ + 転がり抵抗 {BlockCoefficients.V("rollingResistance"):0.00} × cosθ) v ÷ 効率 {BlockCoefficients.V("driveEfficiency"):0.0} = 約 {r.PowerW:0} W。m は総質量 {mass - payload:0.00} kg と荷物 {payload:0.0} kg の和");
             }
         }
 
@@ -429,7 +429,7 @@ namespace ImpossibleLab.Core
             ctx.Run.Layout = new CourseLayout();
             ctx.Device = new Vector3(0f, BodyGeometry.MountHeight(ctx.Dna.Mount), 0f);
             float hours = ctx.Plan.Get("usage", "hoursPerDay"), start = EnergyModel.UseStart(hours);
-            ctx.Result.Assumptions.Add($"満充電から 1 日を過ごす（24 時間を {PlaybackSec:0} 秒に早送りして再生）。使うのは {Clock(start)}〜{Clock(start + hours)} の {hours:0.#} 時間");
+            ctx.Result.Assumptions.Add($"満充電から 1 日を過ごし、{Clock(start)}〜{Clock(start + hours)} の {hours:0.#} 時間使う。24 時間を {PlaybackSec:0} 秒に早送りして再生");
         }
         public void StepAvatar(SimContext ctx) { }
         public static string Clock(float hour) { int m = Mathf.RoundToInt(hour * 60f); return $"{m / 60}:{m % 60:00}"; }
@@ -459,18 +459,18 @@ namespace ImpossibleLab.Core
                 .Select(c => $"{Name(c.PartId.Length > 0 ? c.PartId : c.Type)} {Watts(c.Watts)}（{EnergyModel.SourceLabel(c.From)}{(c.Continuous ? "" : c.Switched ? "・プログラムで入り切り" : "・動くときだけ")}）");
             res.Assumptions.Add($"電気を使う部品：{string.Join("、", top)}{(r.Consumers.Count > 4 ? $" ほか {r.Consumers.Count - 4} 個" : "")}");
             if (r.Idle.Count > 0) res.Assumptions.Add($"{string.Join("・", r.Idle.Select(Name).Distinct())}は、動かす機能がないので電力を数えていない");
-            string inter = r.Consumers.Any(c => c.Switched) ? "動くときだけの部品（プログラムで入り切りする部品を含む）" : "動くときだけの部品";
+            string inter = r.Consumers.Any(c => c.Switched) ? "プログラムで入り切りする部品を含む、動くときだけの部品" : "動くときだけの部品";
             res.Assumptions.Add($"使っている間の電力 = ずっと動く部品の合計 ＋ {inter}の合計 × 動く時間の割合 {r.ActiveRatio * 100f:0}% = {Watts(r.UsePowerW)}。1日に {r.HoursPerDay:0.#} 時間使うと {r.DailyWh:0.0} Wh");
             if (!r.NoBattery)
-                res.Assumptions.Add($"電池の容量 {r.NominalWh:0.0} Wh（{string.Join("・", r.Stores.Select(s => EnergyModel.SourceLabel(s.From)).Distinct())}）のうち、使えるのは {r.UsableWh:0.0} Wh（使用可能な割合をかける）。電池で動ける時間 = 使える容量 ÷ 使っている間の電力");
+                res.Assumptions.Add($"電池の容量 {r.NominalWh:0.0} Wh（{string.Join("・", r.Stores.Select(s => EnergyModel.SourceLabel(s.From)).Distinct())}）に使用可能な割合をかけ、使えるのは {r.UsableWh:0.0} Wh。電池で動ける時間 = 使える容量 ÷ 使っている間の電力");
             if (r.SolarRatedW > 0f)
                 res.Assumptions.Add($"太陽電池：定格 {r.SolarRatedW:0.#} W × 日なた {r.SunHours:0.#} 時間 × 発電の割合 {BlockCoefficients.V("solarDerate"):0.0} = 1日 {r.SolarWh:0.0} Wh をためる");
             res.Assumptions.Add("充電1回で使える日数 = 使える容量 ÷ (1日に使う電力量 − 1日の発電量)。待機中の電力・寒さによる容量の低下・電池の劣化は扱わない");
 
             if (r.UsePowerW <= 0f) res.Limits.Add("使っている間に電力を使う部品がない計算");
             if (r.NoBattery) res.Limits.Add("電池がない：コンセントや別の電源につなぐ必要がある");
-            else if (r.SelfSufficient) res.Limits.Add("太陽電池の発電で 1 日の電力をまかなえる計算（曇りや雨の日は足りない）");
-            if (r.RunsOutAfterHours.HasValue) res.Limits.Add($"使い始めて {r.RunsOutAfterHours.Value:0.0} 時間で電池が切れる（1日に使う時間 {r.HoursPerDay:0.#} 時間より短い）");
+            else if (r.SelfSufficient) res.Limits.Add("太陽電池の発電で 1 日の電力をまかなえる計算。曇りや雨の日は足りない");
+            if (r.RunsOutAfterHours.HasValue) res.Limits.Add($"使い始めて {r.RunsOutAfterHours.Value:0.0} 時間で電池が切れる。1日に使う時間 {r.HoursPerDay:0.#} 時間より短い");
             if (r.Unknown.Count > 0) res.Limits.Add($"{string.Join("・", r.Unknown.Select(Name).Distinct())}の電力は見積もれないため数えていない");
             ctx.Aux = 100f;
         }

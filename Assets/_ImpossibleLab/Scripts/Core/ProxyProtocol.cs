@@ -43,31 +43,33 @@ namespace ImpossibleLab.Core
         /// <summary>HTTPの結果を設計結果に変換する。status 0 は通信失敗（オフライン扱い）。</summary>
         public static DesignOutcome ParseDesign(long httpStatus, string body, string transportError)
         {
-            if (httpStatus == 0) return new DesignOutcome { Status = DesignStatus.Offline, Message = transportError ?? "通信できません" };
-            if (!TryParse(body, out var o)) return new DesignOutcome { Status = httpStatus >= 500 ? DesignStatus.Offline : DesignStatus.Failed, Message = $"AIプロキシの応答を読み取れません（HTTP {httpStatus}）" };
+            if (httpStatus == 0) return new DesignOutcome { Status = DesignStatus.Offline, Message = ReasonJa(0, null) };
+            if (!TryParse(body, out var o)) return new DesignOutcome { Status = httpStatus >= 500 ? DesignStatus.Offline : DesignStatus.Failed, Message = httpStatus >= 500 ? ReasonJa(httpStatus, null) : $"AI の応答を読み取れません：HTTP {httpStatus}" };
             string status = o.Value<string>("status");
             string message = Clip(o.Value<string>("message"), 200);
             if (httpStatus != 200 || status == "error")
             {
-                bool offline = IsConnectivityProblem(httpStatus, o.Value<string>("code"));
-                return new DesignOutcome { Status = offline ? DesignStatus.Offline : DesignStatus.Failed, Message = string.IsNullOrEmpty(message) ? $"AIプロキシのエラー（HTTP {httpStatus}）" : message };
+                string code = o.Value<string>("code");
+                bool offline = IsConnectivityProblem(httpStatus, code);
+                return new DesignOutcome { Status = offline ? DesignStatus.Offline : DesignStatus.Failed, Message = offline ? ReasonJa(httpStatus, code) : string.IsNullOrEmpty(message) ? $"AI の側でエラーが起きました：HTTP {httpStatus}" : message };
             }
             if (status == "unsupported")
-                return new DesignOutcome { Status = DesignStatus.Unsupported, Source = "ai", Message = string.IsNullOrEmpty(message) ? "この指示はこの版では設計できません" : message, Suggestions = Strings(o["suggestions"], 3) };
+                return new DesignOutcome { Status = DesignStatus.Unsupported, Source = "ai", Message = string.IsNullOrEmpty(message) ? "この依頼は、この版では設計できません" : message, Suggestions = Strings(o["suggestions"], 3) };
             if (status != "ok" || !(o["dna"] is JObject dna))
-                return new DesignOutcome { Status = DesignStatus.Failed, Message = "AIの応答に設計データがありません" };
+                return new DesignOutcome { Status = DesignStatus.Failed, Message = "AI の応答に設計がありません" };
             var report = DnaJson.Parse(dna.ToString());
             if (!report.IsValid)
-                return new DesignOutcome { Status = DesignStatus.Failed, Report = report, Source = "ai", Message = "AIの設計が検証に通りませんでした：" + report.Summary };
+                return new DesignOutcome { Status = DesignStatus.Failed, Report = report, Source = "ai", Message = "AI の設計が検証を通りませんでした：" + report.Summary };
             // AI は座標を数字だけで決めるので、浮いた部品・深いめり込み・左右のずれを整える（位置だけ。実験の計算には使わない）
+            // 値を補正した件数は、検証の結果（report.Summary）が画面に出す
             int moved = LayoutFixer.Apply(report.Dna);
-            var fixes = new List<string>();
-            if (report.Warnings.Count > 0) fixes.Add($"範囲外の値 {report.Warnings.Count} 件");
-            if (moved > 0) fixes.Add($"部品の位置 {moved} 個");
+            // 頭上追従の形（頭に付ける・浮かぶ）に合わない部品を外し、頭上からの高さの値を形に合わせる
+            int dropped = HeadForm.FixParts(report.Dna);
+            HeadForm.SyncHeight(report.Dna);
             var outcome = new DesignOutcome
             {
                 Status = DesignStatus.Success, Dna = report.Dna, Report = report, Source = "ai",
-                Message = "AI（Claude）が設計しました" + (fixes.Count > 0 ? $"（{string.Join("・", fixes)}を補正）" : ""),
+                Message = (moved > 0 ? $"AI が設計し、部品の位置 {moved} 個を整えました" : "AI が設計しました") + (dropped > 0 ? $"。浮かぶ形に合わないベルト {dropped} 個を外しました" : ""),
                 DesignPoints = Strings(o["designPoints"], 4),
             };
             ParsePlans(o["plans"], report.Dna, outcome.Plans, outcome.PlanErrors);
@@ -103,19 +105,20 @@ namespace ImpossibleLab.Core
 
         public static RevisionOutcome ParseRevision(long httpStatus, string body, string transportError)
         {
-            if (httpStatus == 0) return new RevisionOutcome { Status = DesignStatus.Offline, Message = transportError ?? "通信できません" };
-            if (!TryParse(body, out var o)) return new RevisionOutcome { Status = httpStatus >= 500 ? DesignStatus.Offline : DesignStatus.Failed, Message = $"AIプロキシの応答を読み取れません（HTTP {httpStatus}）" };
+            if (httpStatus == 0) return new RevisionOutcome { Status = DesignStatus.Offline, Message = ReasonJa(0, null) };
+            if (!TryParse(body, out var o)) return new RevisionOutcome { Status = httpStatus >= 500 ? DesignStatus.Offline : DesignStatus.Failed, Message = httpStatus >= 500 ? ReasonJa(httpStatus, null) : $"AI の応答を読み取れません：HTTP {httpStatus}" };
             string status = o.Value<string>("status");
             string message = Clip(o.Value<string>("message"), 200);
             if (httpStatus != 200 || status == "error")
             {
-                bool offline = IsConnectivityProblem(httpStatus, o.Value<string>("code"));
-                return new RevisionOutcome { Status = offline ? DesignStatus.Offline : DesignStatus.Failed, Message = string.IsNullOrEmpty(message) ? $"AIプロキシのエラー（HTTP {httpStatus}）" : message };
+                string code = o.Value<string>("code");
+                bool offline = IsConnectivityProblem(httpStatus, code);
+                return new RevisionOutcome { Status = offline ? DesignStatus.Offline : DesignStatus.Failed, Message = offline ? ReasonJa(httpStatus, code) : string.IsNullOrEmpty(message) ? $"AI の側でエラーが起きました：HTTP {httpStatus}" : message };
             }
-            if (status == "unsupported") return new RevisionOutcome { Status = DesignStatus.Unsupported, Message = string.IsNullOrEmpty(message) ? "この指示では改良案を作れませんでした" : message };
-            if (status != "ok" || !(o["proposal"] is JObject p)) return new RevisionOutcome { Status = DesignStatus.Failed, Message = "AIの応答に改良案がありません" };
+            if (status == "unsupported") return new RevisionOutcome { Status = DesignStatus.Unsupported, Message = string.IsNullOrEmpty(message) ? "この依頼では改良案を作れませんでした" : message };
+            if (status != "ok" || !(o["proposal"] is JObject p)) return new RevisionOutcome { Status = DesignStatus.Failed, Message = "AI の応答に改良案がありません" };
             if (!RevisionEngine.TryParseProposal(p.ToString(), out var proposal, out var err))
-                return new RevisionOutcome { Status = DesignStatus.Failed, Message = "AIの改良案が検証に通りませんでした：" + err };
+                return new RevisionOutcome { Status = DesignStatus.Failed, Message = "AI の改良案が検証を通りませんでした：" + err };
             proposal.Source = "ai";
             return new RevisionOutcome { Status = DesignStatus.Success, Proposal = proposal, Message = proposal.Summary };
         }
@@ -125,6 +128,23 @@ namespace ImpossibleLab.Core
         {
             "no_api_key", "upstream_billing", "upstream_timeout", "upstream_unreachable", "upstream_rate_limited", "rate_limited", "upstream_auth", "upstream_error", "internal",
         };
+
+        /// <summary>AI を使えなかった理由を、利用者に通じる言葉で返す（つながらない・混雑・上限・設定の問題を分ける）。</summary>
+        public static string ReasonJa(long httpStatus, string code)
+        {
+            switch (code)
+            {
+                case "rate_limited": case "upstream_rate_limited": return "AI が混み合っているか、使える回数の上限に達しました";
+                case "upstream_billing": return "AI の利用枠が残っていません";
+                case "no_api_key": case "upstream_auth": return "AI の設定に問題があります";
+                case "upstream_timeout": return "AI の応答が時間内に返りませんでした";
+                case "upstream_unreachable": return "AI のサービスにつながりません";
+                case "upstream_error": case "internal": return "AI の側で一時的なエラーが起きました";
+            }
+            if (httpStatus == 0) return "AI につながりません";
+            if (httpStatus == 504) return "AI の応答が時間内に返りませんでした";
+            return "AI の側で一時的なエラーが起きました";
+        }
 
         public static bool IsConnectivityProblem(long httpStatus, string code) =>
             httpStatus == 503 || httpStatus == 504 || (code != null && ConnectivityCodes.Contains(code));

@@ -184,7 +184,7 @@ namespace ImpossibleLab.EditorTools
             hologram = new GameObject("Hologram");
             hologram.transform.SetParent(lab, false);
             var holoCanvas = SignCanvas("HoloText", hologram.transform, new Vector3(0, 1.75f, -0.2f), Quaternion.identity, new Vector2(900, 300));
-            var ht = UiKit.Text(holoCanvas.transform, "AI INVENTOR\n<size=60%>どんな発明をしますか？</size>", 90, LabTheme.AccentLight, bold: true, align: TextAlignmentOptions.Center);
+            var ht = UiKit.Text(holoCanvas.transform, "<size=60%>どんな発明をしますか？</size>", 90, LabTheme.AccentLight, bold: true, align: TextAlignmentOptions.Center);
             UiKit.Stretch(ht.rectTransform);
 
             // ロボットアーム（演出物）。モデルがあれば肩（ARM_Upper）を関節として使う
@@ -232,7 +232,7 @@ namespace ImpossibleLab.EditorTools
             }
             // サイン（上部ナビの代わりに研究室の固定サインで案内, 仕様21.3）
             var sign = SignCanvas("Sign_Main", lab, new Vector3(-7.85f, 2.9f, 1.5f), Quaternion.Euler(0, -90, 0), new Vector2(3200, 900));
-            var st = UiKit.Text(sign.transform, "IMPOSSIBLE LAB\n<size=35%><color=#" + LabTheme.ToHex(LabTheme.TextSecondary) + ">INVENT / TEST / IMPROVE / REALIZE</color></size>", 300, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.MidlineLeft);
+            var st = UiKit.Text(sign.transform, "IMPOSSIBLE LAB", 300, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.MidlineLeft);
             UiKit.Stretch(st.rectTransform, 80, 40, 40, 40);
             SignBackground(sign);
 
@@ -247,7 +247,7 @@ namespace ImpossibleLab.EditorTools
             // 窓の柱（Z 7.76〜8.0）より手前に出す
             var gsign = SignCanvas("Sign_Gallery", lab, new Vector3(0, 3.9f, 7.6f), Quaternion.identity, new Vector2(3000, 300));
             SignBackground(gsign);
-            var gt = UiKit.Text(gsign.transform, "05  INVENTION GALLERY ｜ 発明品展示室", 140, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.Center);
+            var gt = UiKit.Text(gsign.transform, "発明品展示室", 140, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.Center);
             UiKit.Stretch(gt.rectTransform);
 
             // EXPERIMENT GATE（可動式扉）
@@ -412,7 +412,7 @@ namespace ImpossibleLab.EditorTools
             ctrl.PlayerSpot = spot; ctrl.ConsoleSpot = cspot;
             var sign = SignCanvas("Sign_RainLab", root, new Vector3(0, 2.6f, 5.85f), Quaternion.identity, new Vector2(2600, 300));
             SignBackground(sign);
-            var t = UiKit.Text(sign.transform, "TEST ZONE ｜ RainLab（雨・風の実験場）", 140, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.Center);
+            var t = UiKit.Text(sign.transform, "雨と風の実験場", 140, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.Center);
             UiKit.Stretch(t.rectTransform);
             return ctrl;
         }

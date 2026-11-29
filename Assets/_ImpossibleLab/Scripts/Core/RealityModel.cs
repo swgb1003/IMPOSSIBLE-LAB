@@ -87,7 +87,7 @@ namespace ImpossibleLab.Core
                 {
                     _loaded = true;
                     var ta = Resources.Load<TextAsset>(ResourcePath);
-                    if (ta == null) _defaultError = "REALITY モデルのデータ（" + ResourcePath + "）が見つかりません";
+                    if (ta == null) _defaultError = "計算に使う数値のデータ " + ResourcePath + " が見つかりません";
                     else _default = Parse(ta.text, out _defaultError);
                     if (_default == null) Debug.LogError("[ImpossibleLab] " + _defaultError);
                 }
@@ -133,7 +133,7 @@ namespace ImpossibleLab.Core
                 if (m.V("maxTiltDeg", RealityCase.Optimistic) >= 89f) { error = "maxTiltDeg が大きすぎます"; return null; }
                 return m;
             }
-            catch (Exception ex) { error = "REALITY モデルの読み込みに失敗：" + ex.Message; return null; }
+            catch (Exception ex) { error = "計算に使う数値を読み込めません：" + ex.Message; return null; }
         }
 
         static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);

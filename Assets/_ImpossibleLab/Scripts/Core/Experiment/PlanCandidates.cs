@@ -22,7 +22,8 @@ namespace ImpossibleLab.Core
     /// </summary>
     public static class PlanCandidates
     {
-        public const int MaxCandidates = 6;
+        /// <summary>候補の数の上限（実験の画面では 3 件ずつページを送る）。</summary>
+        public const int MaxCandidates = 12;
 
         /// <summary>雨・運搬・移動の既存の実験場で実行する計画か（画面の条件は RainExperimentConfig と同期する）。</summary>
         public static bool IsLegacy(ExperimentPlan p) => p != null &&
@@ -45,7 +46,7 @@ namespace ImpossibleLab.Core
                 if (ai?.Plan == null) continue;
                 var errors = new List<string>();
                 ExperimentPlanJson.Validate(ai.Plan, dna, errors);
-                if (errors.Count > 0) { rejected?.Add($"AI案「{Short(ai.Title, 20)}」：{errors[0]}"); continue; }
+                if (errors.Count > 0) { rejected?.Add($"{Short(ai.Title, 20)}：{errors[0]}"); continue; }
                 var plan = PlanEditor.Clone(ai.Plan);
                 FitPayload(plan, dna);
                 list.Add(new PlanCandidate { Title = string.IsNullOrWhiteSpace(ai.Title) ? ScenarioLabel(ai.Plan.Scenario) : Short(ai.Title, 24), Aim = Short(ai.Aim, 80), FromAi = true, Plan = plan });
@@ -76,10 +77,10 @@ namespace ImpossibleLab.Core
             string cat = dna.Category;
             // 動作プログラム（仕様 28.7）：近づいて離れる。動きの手順がある発明では最初の候補にする
             if (Features.MotionProgram && dna.Program != null)
-                yield return C("近づいて離れる", "人が近づいたとき、期待どおりに動くか（反応時間・期待の達成率）", ExperimentCatalog.ApproachDevice,
+                yield return C("近づいて離れる", "人が近づいたとき、期待どおりに動くか", ExperimentCatalog.ApproachDevice,
                     M("approach", ("count", 3f), ("speed", 1f), ("nearM", 0.5f), ("farM", 3f), ("dwellSec", 2f)));
             if (Has("rain_shield") || cat == "protection")
-                yield return C("雨と風の中に立つ", "頭上の雨をどれだけ防げるか（防護率）", ExperimentCatalog.Stand,
+                yield return C("雨と風の中に立つ", "頭上の雨をどれだけ防げるか", ExperimentCatalog.Stand,
                     M("rain", ("intensity", 20f)), M("wind", ("speed", 3f), ("directionDeg", 90f)));
             if (Has("follow_user") || cat == "carrier")
                 yield return C("障害物コースを歩く", "ぶつからずに、遅れずについて来られるか", ExperimentCatalog.WalkRoute,
@@ -88,7 +89,7 @@ namespace ImpossibleLab.Core
                 yield return C("目標まで飛ぶ", "横風の中で、揺れずに目標へ着地できるか", ExperimentCatalog.FlyToTarget,
                     M("target", ("distanceM", 7f)), M("wind", ("speed", 4f), ("directionDeg", 0f)));
             if (Has("illuminate"))
-                yield return C("暗い道で足元を照らす", "夜の屋外（約 2 lx）で足元が見える明るさになるか", ExperimentCatalog.Stand, M("darkness", ("lux", 2f)));
+                yield return C("暗い道で足元を照らす", "約 2 lx の夜道で、足元が見える明るさになるか", ExperimentCatalog.Stand, M("darkness", ("lux", 2f)));
             else if (Has("alert"))
                 yield return C("夜道で知らせる", "暗い中で、周りの人に気づいてもらえる距離", ExperimentCatalog.Stand, M("darkness", ("lux", 2f)));
             if (Has("sun_shade"))
@@ -113,16 +114,50 @@ namespace ImpossibleLab.Core
                 var mods = new List<PlanModule> { M("slope", ("angleDeg", ramp), ("lengthM", 5f)) };
                 // 荷物の大きさは格納部に入る大きさにする（入らない箱を上に載せて上るのは、運ぶ道具の使い方と違う）
                 if (Has("carry_load")) mods.Add(M("payload", ("kg", 5f), ("sizeM", StabilityModel.FitPayloadSize(dna, 0.3f))));
-                yield return C("スロープを上る", Has("carry_load") ? "車いす用スロープの上限の坂（約 4.8°）を、5 kg の荷物を載せて上れるか" : "車いす用スロープの上限の坂（約 4.8°）を上れるか",
+                yield return C("スロープを上る", Has("carry_load") ? "車いす用スロープの上限、約 4.8° の坂を 5 kg の荷物を載せて上れるか" : "車いす用スロープの上限、約 4.8° の坂を上れるか",
                     ExperimentCatalog.ClimbSlope, mods.ToArray());
             }
             if (Has("grip") || Has("lift_load"))
-                yield return C("荷物を棚へ上げる", "5 kg の荷物を落とさずに棚（0.8 m）へ上げられるか", ExperimentCatalog.LiftTask,
+                yield return C("荷物を棚へ上げる", "5 kg の荷物を落とさずに、高さ 0.8 m の棚へ上げられるか", ExperimentCatalog.LiftTask,
                     M("payload", ("kg", 5f), ("sizeM", 0.3f)), M("shelf", ("heightM", 0.8f)));
             // 電気を使う発明は、1日の使い方で電池がもつかを見る
             if (EnergyModel.UsesPower(dna))
                 yield return C("1日使う", "1日 4 時間使って、毎日の充電でもつか", ExperimentCatalog.DailyUse,
                     M("usage", ("hoursPerDay", 4f), ("activePercent", 20f), ("sunHours", 2f)));
+            foreach (var c in CheckCandidates(dna)) yield return c;
+        }
+
+        /// <summary>確かめる実験（2026-11-27）：発明の形に合うものだけを候補にする。</summary>
+        static IEnumerable<PlanCandidate> CheckCandidates(InventionDna dna)
+        {
+            bool Has(string b) => dna.FindBehavior(b) != null;
+            bool Part(string t) => dna.Parts.Any(p => p.Type == t);
+            bool worn = CheckModels.WornOnBody(dna), ground = dna.Mount == "ground";
+            if (worn)
+                yield return C("身に付けて歩く", dna.Mount == "head" ? "歩くときの重さ、首にかかる力、前が見えるか" : "歩くときの重さが、付ける場所の目安に収まるか", ExperimentCatalog.WearWalk);
+            if (dna.Parts.Any(CheckModels.IsElectric) && dna.Mount != "fixed")
+                yield return C("雨と寒さの中で使う", "雨・3 cm の水たまり・0 °C で、電気部品が濡れないか、電池が弱らないか", ExperimentCatalog.OutdoorWeather,
+                    M("outdoor", ("puddleM", 0.03f), ("ambientC", 0f)));
+            if (dna.Parts.Any(p => p.Joint != null) || Part("heater") || ground || CheckModels.WhyNot("flying", dna) == null)
+                yield return C("安全を確かめる", "はさみ込み・やけど・倒れにくさ・落ちたとき", ExperimentCatalog.SafetyCheck);
+            if (Part("container") && (Part("insulation") || Has("heat") || Has("cool") || dna.Parts.Any(p => p.MaterialOrDefault == "foam")))
+                yield return Has("cool")
+                    ? C("中身を冷たく保つ", "気温 30 °C で、4 °C の中身を 3 時間 10 °C 以下に保てるか", ExperimentCatalog.KeepTemp,
+                        M("keep", ("startC", 4f), ("limitC", 10f), ("ambientC", 30f), ("hours", 3f)))
+                    : C("中身を温かく保つ", "気温 10 °C で、70 °C の中身を 3 時間 55 °C 以上に保てるか", ExperimentCatalog.KeepTemp,
+                        M("keep", ("startC", 70f), ("limitC", 55f), ("ambientC", 10f), ("hours", 3f)));
+            if (CheckModels.WhyNot("attacher", dna) == null || Has("grip"))
+                yield return Has("grip")
+                    ? C("取り付けと風", "風速 8 m/s に耐えるか、50 N でつぶれる物をつぶさずにつかめるか", ExperimentCatalog.StrengthCheck,
+                        M("wind", ("speed", 8f), ("directionDeg", 90f)), M("fragile", ("crushN", 50f)))
+                    : C("取り付けと風", "揺れても外れないか、風速 8 m/s で飛ばされないか", ExperimentCatalog.StrengthCheck,
+                        M("wind", ("speed", 8f), ("directionDeg", 90f)));
+            if ((Part("light") || Part("reflector") || Has("illuminate") || Has("alert")) && (worn || ground))
+                yield return C("夜道で車から見えるか", "時速 40 km の車が止まれる距離より先から見えるか", ExperimentCatalog.NightRoad, M("car", ("speedKmh", 40f)));
+            if (CheckModels.WhyNot("noisy", dna) == null || CheckModels.WhyNot("speaker", dna) == null)
+                yield return C("音を確かめる", "動く音の大きさと、55 dB の騒音の中で知らせる音が聞こえる距離", ExperimentCatalog.NoiseCheck, M("noise", ("ambientDb", 55f)));
+            if (ground && (Part("wheel") || Part("caster") || Part("crawler") || Part("leg")))
+                yield return C("段差を越える", "歩道の 5 cm の段差に乗り上がれるか", ExperimentCatalog.StepOver, M("step", ("heightM", 0.05f)));
         }
 
         static PlanCandidate C(string title, string aim, string scenario, params PlanModule[] modules)
@@ -151,7 +186,8 @@ namespace ImpossibleLab.Core
             var ci = CultureInfo.InvariantCulture;
             var mods = p.Modules.OrderBy(m => m.Type, StringComparer.Ordinal).Select(m =>
                 m.Type + ":" + string.Join(",", m.Params.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Key + "=" + Math.Round(k.Value, 4).ToString(ci))));
-            return $"{p.Scenario}|{p.Seed}|{p.DurationSec.ToString("0.###", ci)}|{string.Join(";", mods)}";
+            string expect = p.Expect == null ? "" : $"|expect:{p.Expect.Sensor}{p.Expect.Op}{Math.Round(p.Expect.Value, 4).ToString(ci)},{p.Expect.Joint},{Math.Round(p.Expect.AtLeast, 4).ToString(ci)},{Math.Round(p.Expect.MinRatio, 4).ToString(ci)},{p.Expect.Behavior}";
+            return $"{p.Scenario}|{p.Seed}|{p.DurationSec.ToString("0.###", ci)}|{string.Join(";", mods)}{expect}";
         }
 
         /// <summary>既存の実験場で、モデルが使う機能（計測項目の AnyBlocks に出てこないものを含む）。</summary>
@@ -238,6 +274,64 @@ namespace ImpossibleLab.Core
             next = Mathf.Clamp(next, info.Min, info.Max);
             if (Mathf.Approximately(next, now)) return false;
             m.Params[key] = next;
+            return true;
+        }
+
+        /// <summary>
+        /// 動きの手順の実験（approach_device）の期待の値の行：条件の距離・関節の開き（機能のオンを見る期待にはない）・時間の割合。
+        /// 計画に期待がなければ、動作プログラムから作る既定の期待の値を出す。決められなければ空。
+        /// </summary>
+        public static List<(string Key, string Label, string Value)> ExpectRows(ExperimentPlan plan, InventionDna dna)
+        {
+            var rows = new List<(string, string, string)>();
+            if (plan == null || plan.Scenario != ExperimentCatalog.ApproachDevice) return rows;
+            var e = plan.Expect ?? ProgramExpectation.FromProgram(dna);
+            if (e == null) return rows;
+            var ci = CultureInfo.InvariantCulture;
+            var s = ProgramCatalog.Sensor(e.Sensor);
+            rows.Add(("value", s?.LabelJa ?? e.Sensor, e.Value.ToString("0.0#", ci) + " " + (s?.Unit ?? "")));
+            var j = dna?.FindPart(e.Joint)?.Joint;
+            if (j != null) rows.Add(("atLeast", j.IsHinge ? "開く角度" : "動かす長さ", j.IsHinge ? e.AtLeast.ToString("0", ci) + "°" : e.AtLeast.ToString("0.00", ci) + " m"));
+            rows.Add(("minRatio", "時間の割合", (e.MinRatio * 100f).ToString("0", ci) + "%"));
+            return rows;
+        }
+
+        /// <summary>期待の値を1段階変える（距離 0.1 m・角度 5°・長さ 1 cm・割合 5%）。範囲で止める。変わったら true。</summary>
+        public static bool StepExpect(ExperimentPlan plan, InventionDna dna, string key, int dir)
+        {
+            if (plan == null || dir == 0 || plan.Scenario != ExperimentCatalog.ApproachDevice) return false;
+            var e = plan.Expect?.Clone() ?? ProgramExpectation.FromProgram(dna);
+            if (e == null) return false;
+            float sgn = Math.Sign(dir);
+            float Step(float now, float step, float min, float max) => Mathf.Clamp((float)Math.Round(now + sgn * step, 4), min, max);
+            switch (key)
+            {
+                case "value":
+                {
+                    var s = ProgramCatalog.Sensor(e.Sensor);
+                    float max = e.Sensor == "target_distance" ? dna.GetParameter("detect", "rangeM", s?.Max ?? 30f) : s?.Max ?? 30f;
+                    float min = Mathf.Max(s?.Min ?? 0f, e.Sensor == "target_distance" ? 0.1f : float.MinValue);
+                    float next = Step(e.Value, e.Sensor == "target_distance" ? 0.1f : Mathf.Max(0.1f, (max - min) / 20f), min, max);
+                    if (Mathf.Approximately(next, e.Value)) return false;
+                    e.Value = next; break;
+                }
+                case "atLeast":
+                {
+                    var j = dna?.FindPart(e.Joint)?.Joint;
+                    if (j == null) return false;
+                    float next = Step(e.AtLeast, j.IsHinge ? 5f : 0.01f, j.Min, j.Max);
+                    if (Mathf.Approximately(next, e.AtLeast)) return false;
+                    e.AtLeast = next; break;
+                }
+                case "minRatio":
+                {
+                    float next = Step(e.MinRatio, 0.05f, 0.05f, 1f);
+                    if (Mathf.Approximately(next, e.MinRatio)) return false;
+                    e.MinRatio = next; break;
+                }
+                default: return false;
+            }
+            plan.Expect = e;
             return true;
         }
 
@@ -344,7 +438,7 @@ namespace ImpossibleLab.Core
         {
             if (p.Criteria.Count > 0) return p.Criteria;
             var expected = new HashSet<string>(ExpectedMetrics(p, dna).Select(m => m.Key));
-            return ExperimentCatalog.DefaultCriteria.Where(c => expected.Contains(c.Metric)).ToList();
+            return ExperimentCatalog.DefaultCriteriaFor(p).Where(c => expected.Contains(c.Metric)).ToList();
         }
     }
 
@@ -370,21 +464,21 @@ namespace ImpossibleLab.Core
         {
             var info = ExperimentCatalog.Metric(c.Metric);
             if (info == null) return c.Metric;
-            return $"{info.LabelJa} {(c.Op == ">=" ? "≥" : "≤")} {c.Value.ToString(info.Format, CultureInfo.InvariantCulture)}{info.Unit}";
+            return MetricText.Criterion(info, c.Op, c.Value);
         }
 
         /// <summary>例：「その場に立つ ／ 暗さ 2 lx ／ 検知対象 6 個」。</summary>
         public static string Describe(ExperimentPlan p)
         {
             if (p == null) return "";
-            var parts = new List<string> { LabModes.Label(p.Mode), PlanCandidates.ScenarioLabel(p.Scenario) };
+            var parts = new List<string> { PlanCandidates.ScenarioLabel(p.Scenario) };
             foreach (var m in p.Modules)
             {
                 var info = ExperimentCatalog.Module(m.Type);
                 if (info == null) continue;
                 parts.Add(info.LabelJa + " " + string.Join("・", info.Params.Where(x => m.Params.ContainsKey(x.Key)).Select(x => FormatParam(x, m.Params[x.Key]))));
             }
-            parts.Add("シード " + p.Seed);
+            parts.Add("条件の番号 " + p.Seed);
             return string.Join(" ／ ", parts);
         }
     }

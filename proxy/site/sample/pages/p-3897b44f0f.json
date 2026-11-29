@@ -4,13 +4,15 @@
  "sample": true,
  "detail": false,
  "publishedAt": "2026-11-25T11:14:25.792Z",
- "updatedAt": "2026-11-26T14:16:30.999Z",
+ "updatedAt": "2026-11-29T04:07:33.556Z",
  "consentVersion": "2026-11-26",
  "creator": {
   "name": "見本の発案者",
   "publicId": "c-79093c5a51eb"
  },
  "wants": 0,
+ "wantsVr": 0,
+ "wantsSite": 0,
  "adoptions": 1,
  "considering": 0,
  "images": [
@@ -28,7 +30,7 @@
   },
   {
    "kind": "experiment",
-   "caption": "Rev.3 を REALITY で測ると、覆いが風で流されて頭から外れた",
+   "caption": "Rev.3 の実験。雨の傾きに合わせて風上へ寄せ、目安の 80 % に届いた",
    "revision": 3,
    "url": "/site/sample/images/p-3897b44f0f-2.jpg"
   },
@@ -61,53 +63,56 @@
   "experiments": [
    {
     "revision": 1,
-    "title": "雨の実験場",
-    "mode": "dream",
-    "passed": false,
-    "criteria": "雨を防いだ割合 80 % 以上",
-    "metrics": [
-     {
-      "key": "coverageRatio",
-      "label": "雨を防いだ割合",
-      "value": 0.4088,
-      "unit": "%",
-      "display": "40.9",
-      "lowerIsBetter": false,
-      "primary": true
-     }
-    ]
-   },
-   {
-    "revision": 3,
-    "title": "雨の実験場",
-    "mode": "dream",
-    "passed": false,
-    "criteria": "雨を防いだ割合 80 % 以上",
-    "metrics": [
-     {
-      "key": "coverageRatio",
-      "label": "雨を防いだ割合",
-      "value": 0.6641,
-      "unit": "%",
-      "display": "66.4",
-      "lowerIsBetter": false,
-      "primary": true
-     }
-    ]
-   },
-   {
-    "revision": 3,
-    "title": "雨の実験場",
+    "title": "雨と風の実験場",
     "mode": "reality",
+    "safety": false,
     "passed": false,
     "criteria": "雨を防いだ割合 80 % 以上",
     "metrics": [
      {
       "key": "coverageRatio",
       "label": "雨を防いだ割合",
-      "value": 0.3071,
+      "value": 0.3282,
       "unit": "%",
-      "display": "30.7",
+      "display": "32.8",
+      "lowerIsBetter": false,
+      "primary": true
+     }
+    ]
+   },
+   {
+    "revision": 3,
+    "title": "雨と風の実験場",
+    "mode": "reality",
+    "safety": false,
+    "passed": true,
+    "criteria": "雨を防いだ割合 80 % 以上",
+    "metrics": [
+     {
+      "key": "coverageRatio",
+      "label": "雨を防いだ割合",
+      "value": 0.81,
+      "unit": "%",
+      "display": "81.0",
+      "lowerIsBetter": false,
+      "primary": true
+     }
+    ]
+   },
+   {
+    "revision": 3,
+    "title": "雨と風の実験場",
+    "mode": "reality",
+    "safety": false,
+    "passed": true,
+    "criteria": "雨を防いだ割合 80 % 以上",
+    "metrics": [
+     {
+      "key": "coverageRatio",
+      "label": "雨を防いだ割合",
+      "value": 0.81,
+      "unit": "%",
+      "display": "81.0",
       "lowerIsBetter": false,
       "primary": true
      }

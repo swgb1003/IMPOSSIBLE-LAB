@@ -36,6 +36,32 @@ namespace ImpossibleLab.Core
             return null;
         }
 
+        /// <summary>
+        /// 画面とサイトに出す部品の名前（日本語だけ。内部の id は出さない）。id から推測した名前か、部品の種類の名前。
+        /// 同じ名前の部品が発明の中に2つ以上あれば「骨組み 1」「骨組み 2」と番号を付ける。
+        /// </summary>
+        public static string Label(InventionDna dna, PartSpec part)
+        {
+            if (part == null) return "";
+            string Base(PartSpec p) => Guess(p.Id) ?? LabCatalog.Part(p.Type)?.LabelJa ?? p.Type;
+            string name = Base(part);
+            if (dna == null) return name;
+            int same = 0, index = 0;
+            foreach (var p in dna.Parts)
+            {
+                if (Base(p) != name) continue;
+                same++;
+                if (p == part) index = same;
+            }
+            return same > 1 && index > 0 ? $"{name} {index}" : name;
+        }
+
+        public static string Label(InventionDna dna, string id)
+        {
+            var p = dna?.FindPart(id ?? "");
+            return p == null ? Guess(id) ?? "部品" : Label(dna, p);
+        }
+
         /// <summary>「handle（持ち手）」の形。推測できなければ id だけ。</summary>
         public static string WithJa(string id)
         {

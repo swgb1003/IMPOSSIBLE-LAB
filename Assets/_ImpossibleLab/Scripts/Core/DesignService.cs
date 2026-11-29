@@ -69,8 +69,9 @@ namespace ImpossibleLab.Core
         public const int MaxRequestLength = 200;
         public static string Check(string text)
         {
-            if (string.IsNullOrWhiteSpace(text)) return "作りたい道具を入力するか、クイック発明から選んでください";
-            if (text.Trim().Length > MaxRequestLength) return $"指示が長すぎます（{MaxRequestLength}文字以内）";
+            // 発明の依頼と改良の依頼の両方に使う
+            if (string.IsNullOrWhiteSpace(text)) return "依頼を入力するか、例から選んでください";
+            if (text.Trim().Length > MaxRequestLength) return $"{MaxRequestLength} 文字以内で入力してください";
             return null;
         }
     }
@@ -91,7 +92,7 @@ namespace ImpossibleLab.Core
             _stageDelayMs = stageDelayMs;
         }
 
-        public string DisplayName => "オフライン（サンプル設計図）";
+        public string DisplayName => "見本の設計図";
 
         static readonly string[] RainWords = { "雨", "傘", "濡れ", "ぬれ", "防水", "かさ", "umbrella", "rain" };
         static readonly string[] MobilityWords = { "飛", "靴", "シューズ", "浮", "移動" };
@@ -139,9 +140,9 @@ namespace ImpossibleLab.Core
                 {
                     Status = DesignStatus.Unsupported,
                     Message = cat == null
-                        ? "オフラインでは、この指示に対応する設計図がありません。"
-                        : $"「{cat.LabelJa}」カテゴリの設計図はこの版では未対応です。",
-                    Suggestions = { "オフラインで作れる発明：クイック発明の9件（雨具・空飛ぶ靴・運搬ロボット・日よけ・足元ライト・背中ヒーター・持ち上げ機・見守りリュック・スマホケース）", "AIに接続すると、自由な依頼文から設計できます" },
+                        ? "この依頼に合う見本の設計図がありません"
+                        : $"{cat.LabelJa}の見本の設計図は、この版にはまだありません",
+                    Suggestions = { $"右の見本 {QuickInventions.All.Length} 件なら作れます", "AI につながると、自由な依頼から設計できます" },
                 };
             }
 
@@ -149,7 +150,7 @@ namespace ImpossibleLab.Core
             await Pause(ct);
             var report = DnaJson.Parse(json);
             if (!report.IsValid)
-                return new DesignOutcome { Status = DesignStatus.Failed, Report = report, Message = "サンプル設計図の検証に失敗しました: " + report.Summary };
+                return new DesignOutcome { Status = DesignStatus.Failed, Report = report, Message = "見本の設計図が検証を通りませんでした：" + report.Summary };
 
             var dna = report.Dna;
             var points = new List<string>();
@@ -161,7 +162,7 @@ namespace ImpossibleLab.Core
             return new DesignOutcome
             {
                 Status = DesignStatus.Success, Dna = dna, Report = report, Source = "offline",
-                Message = "オフラインのサンプル設計図を使用しました（AI未接続）", DesignPoints = points,
+                Message = "見本の設計図を使いました", DesignPoints = points,
             };
         }
 
@@ -172,7 +173,7 @@ namespace ImpossibleLab.Core
             await Pause(ct);
             var proposal = OfflineRevisionRules.Propose(current, requestText);
             if (proposal.Operations.Count == 0)
-                return new RevisionOutcome { Status = DesignStatus.Unsupported, Proposal = proposal, Message = "この指示はオフライン改良ルールでは対応できません。" };
+                return new RevisionOutcome { Status = DesignStatus.Unsupported, Proposal = proposal, Message = "見本の決まりでは、この依頼に対応できません" };
             return new RevisionOutcome { Status = DesignStatus.Success, Proposal = proposal, Message = proposal.Summary };
         }
 
@@ -194,6 +195,8 @@ namespace ImpossibleLab.Core
             public string Text;
             /// <summary>このカテゴリの発明にだけ使う（null なら全カテゴリ）。</summary>
             public string Category;
+            /// <summary>この言葉を含む依頼には使わない（「風上に寄せて」で姿勢安定まで強めないため）。</summary>
+            public string[] Unless;
         }
 
         static readonly Rule[] Rules =
@@ -202,6 +205,7 @@ namespace ImpossibleLab.Core
             new Rule { Category = "protection", Words = new[] { "横", "側面", "吹き込", "斜め" }, Behavior = "rain_shield", Parameter = "skirtLength", Delta = 0.25f, Text = "側面カバーを伸ばして横からの雨を防ぐ" },
             new Rule { Category = "protection", Words = new[] { "範囲", "広", "大き" }, Behavior = "rain_shield", Parameter = "radius", Delta = 0.2f, Text = "防護半径を広げる" },
             new Rule { Category = "protection", Words = new[] { "狭", "小さ", "コンパクト", "軽" }, Behavior = "rain_shield", Parameter = "radius", Delta = -0.15f, Text = "防護半径を小さくする" },
+            new Rule { Category = "protection", Words = new[] { "風上", "雨の来る", "傾け" }, Behavior = "follow_head", Parameter = "windLead", Delta = 0.5f, Text = "雨の傾きに合わせて風上へ寄る" },
             new Rule { Category = "protection", Words = new[] { "低く", "近づけ", "下げ" }, Behavior = "follow_head", Parameter = "heightOffset", Delta = -0.1f, Text = "頭上との距離を縮める" },
             new Rule { Category = "protection", Words = new[] { "高く", "上げ" }, Behavior = "follow_head", Parameter = "heightOffset", Delta = 0.1f, Text = "頭上との距離を広げる" },
             new Rule { Category = "protection", Words = new[] { "漏れ", "遮水" }, Behavior = "rain_shield", Parameter = "effectiveness", Delta = 0.05f, Text = "遮水効率を上げる" },
@@ -218,7 +222,7 @@ namespace ImpossibleLab.Core
             new Rule { Category = "mobility", Words = new[] { "速", "遅い", "時間がかか" }, Behavior = "move_forward", Parameter = "speedLimit", Delta = 0.6f, Text = "速度上限を上げる" },
             new Rule { Category = "mobility", Words = new[] { "ゆっくり", "安全" }, Behavior = "move_forward", Parameter = "speedLimit", Delta = -0.4f, Text = "速度上限を下げる" },
             // 共通
-            new Rule { Words = new[] { "風", "安定", "揺れ", "ぶれ", "流され" }, Behavior = "stabilize", Parameter = "stabilizationStrength", Delta = 0.3f, Text = "姿勢安定を強めて風で揺れにくくする" },
+            new Rule { Words = new[] { "風", "安定", "揺れ", "ぶれ", "流され" }, Unless = new[] { "風上" }, Behavior = "stabilize", Parameter = "stabilizationStrength", Delta = 0.3f, Text = "姿勢安定を強めて風で揺れにくくする" },
             // 6週目：機能ブロック（分類に関係なく、発明にその機能があれば使う）
             new Rule { Words = new[] { "明る", "照らし" }, Behavior = "illuminate", Parameter = "lumens", Delta = 150f, Text = "照明を明るくする" },
             new Rule { Words = new[] { "日陰", "日差し", "まぶし" }, Behavior = "sun_shade", Parameter = "radius", Delta = 0.2f, Text = "日よけを広げる" },
@@ -301,7 +305,7 @@ namespace ImpossibleLab.Core
 
         static readonly Dictionary<string, string[]> Suggested = new Dictionary<string, string[]>
         {
-            ["protection"] = new[] { "防ぐ範囲を広げて", "横からの雨も防いで", "風に流されないようにして", "もう少し低くして" },
+            ["protection"] = new[] { "風上に寄せて", "風に流されないようにして", "もう少し低くして", "防ぐ範囲を広げて" },
             ["carrier"] = new[] { "障害物をよけて", "もっと速くついてきて", "重い荷物も運んで", "もっと近くでついてきて" },
             ["mobility"] = new[] { "風で揺れないようにして", "もっと速く飛んで", "もっと高く飛んで", "ゆっくり安全に飛んで" },
         };
@@ -335,7 +339,7 @@ namespace ImpossibleLab.Core
                     var a = r.Do[i]; var j = dna.FindPart(a.Joint)?.Joint;
                     if (j == null) continue;
                     float now = a.Speed ?? j.Speed;
-                    if (now >= j.Speed - 1e-3f) { p.Notes.Add($"動かす速さはすでに関節の上限（{j.Speed:0.##}）です"); break; }
+                    if (now >= j.Speed - 1e-3f) { p.Notes.Add($"動かす速さは、すでに関節の上限の {j.Speed:0.##}{(j.IsHinge ? "°/秒" : " m/秒")} です"); break; }
                     p.Operations.Add(new RevisionOperation { Op = RevisionOps.UpdateRule, RuleId = r.Id, RuleField = "speed", Index = i, Value = UnityEngine.Mathf.Min(j.Speed, now * 1.5f) });
                     texts.Add("動かす速さを上げる");
                     break;
@@ -383,14 +387,15 @@ namespace ImpossibleLab.Core
             {
                 if (rule.Category != null && rule.Category != current.Category) continue;
                 if (!rule.Words.Any(text.Contains)) continue;
+                if (rule.Unless != null && rule.Unless.Any(text.Contains)) continue;
                 string key = rule.Behavior + "." + rule.Parameter;
                 if (!used.Add(key)) continue;
                 var b = current.FindBehavior(rule.Behavior);
                 var info = LabCatalog.Behavior(rule.Behavior)?.Param(rule.Parameter);
-                if (b == null || info == null) { p.Notes.Add($"「{rule.Text}」にはこの発明に無い機能が必要です"); continue; }
-                float now = b.Parameters[rule.Parameter];
+                if (b == null || info == null) { p.Notes.Add($"{rule.Text}には、この発明に無い機能が必要です"); continue; }
+                float now = b.Parameters.TryGetValue(rule.Parameter, out var cur) ? cur : info.Default; // あとから足した値（風上への寄せなど）は既定値から
                 float target = UnityEngine.Mathf.Clamp(now + rule.Delta, info.Min, info.Max);
-                if (UnityEngine.Mathf.Approximately(now, target)) { p.Notes.Add($"{info.LabelJa}はすでに許可範囲の限界です（{LabCatalog.FormatValue(info, now)}）"); continue; }
+                if (UnityEngine.Mathf.Approximately(now, target)) { p.Notes.Add($"{info.LabelJa}は、すでに範囲の端の {LabCatalog.FormatValue(info, now)} です"); continue; }
                 p.Operations.Add(new RevisionOperation { Op = RevisionOps.UpdateParameter, BehaviorType = rule.Behavior, Parameter = rule.Parameter, Value = target });
                 texts.Add(rule.Text);
             }

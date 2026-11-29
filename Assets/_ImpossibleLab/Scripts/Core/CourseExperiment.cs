@@ -191,7 +191,7 @@ namespace ImpossibleLab.Core
                 {
                     string label = ExperimentCatalog.Metric(c.Metric)?.LabelJa ?? c.Metric;
                     string req = dna != null ? OfflineRevisionRules.RequestForMetric(dna, c.Metric) : null;
-                    h.Add($"「{label}」が目標に届かない → " + (req != null ? $"「{req}」" : "編集の画面で改良を依頼"));
+                    h.Add($"{label}が目標に届かない → " + (req != null ? $"「{req}」" : "編集の画面で改良を依頼"));
                 }
                 foreach (var l in r.Limits.Where(l => !l.StartsWith("合格条件", System.StringComparison.Ordinal)).Take(3 - h.Count))
                     h.Add(l.StartsWith("後ろに倒れる", System.StringComparison.Ordinal)
@@ -210,7 +210,7 @@ namespace ImpossibleLab.Core
             else
             {
                 if (r.Limits.Exists(s => s.Contains("浮上できない"))) h.Add("浮上できません →「もっと高く飛んで」");
-                if (r.Limits.Exists(s => s.Contains("電池切れ"))) h.Add("REALITY では人を浮かせる電力が足りません（現実化の最大の課題）");
+                if (r.Limits.Exists(s => s.Contains("電池切れ"))) h.Add("人を浮かせる電力が足りません");
                 if (V("stabilityScore") < StabilityPassScore && V("maxDeviation") > 0.1f) h.Add($"横に {V("maxDeviation"):0.00} m 揺れました →「風で揺れないようにして」");
                 if (V("completionTime") > 12f) h.Add("目標まで時間がかかります →「もっと速く飛んで」");
             }

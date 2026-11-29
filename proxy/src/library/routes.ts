@@ -6,9 +6,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import { HttpError, RateLimiter, readJsonBody } from "../http-util.ts";
+import { etagOf, sendBody } from "../http-cache.ts";
 import {
-  ConfirmBody, describeIssues, EmailBody, LoginBody, MessageBody, PairBody, PasswordBody, ProfileBody, PublishBody,
-  ReasonBody, ReportBody, ResetBody, ResolveBody, SignupBody, TakedownBody, TokenBody, VerifyBody, VoteBody,
+  ConfirmBody, ConsultBody, describeIssues, EmailBody, LoginBody, MessageBody, PairBody, PasswordBody, ProfileBody, PublishBody,
+  ReasonBody, ReportBody, ResetBody, ResolveBody, SignupBody, TakedownBody, TokenBody, VerifyBody,
 } from "./schema.ts";
 import { creatorHashOf, publicCreatorId, type LibraryStore } from "./store.ts";
 import { isLoopback, originAllowed, readCookie, SESSION_COOKIE, setSessionCookie } from "./auth.ts";
@@ -80,16 +81,15 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   }));
   add("GET", "/library/mine", "quest", ({ req }) => ({ items: store.mine(creatorKey(req)) }));
   add("GET", `/library/(${ID})`, "read", ({ params }) => store.get(params[0]));
-  add("GET", `/library/(${ID})/model\\.glb`, "read", ({ res, params }) => {
+  // 3D と写真：公開し直すと中身が変わるので、使う前に毎回 ETag で確かめる（変わっていなければ 304）。3D は圧縮して送る
+  add("GET", `/library/(${ID})/model\\.glb`, "read", ({ req, res, params }) => {
     const glb = store.model(params[0]);
-    res.writeHead(200, { "content-type": "model/gltf-binary", "content-length": glb.length, "cache-control": "no-store" });
-    res.end(glb);
+    sendBody(req, res, glb, { type: "model/gltf-binary", cacheControl: "no-cache", compress: true, binary: true, etag: etagOf(glb) });
     return undefined;
   });
-  add("GET", `/library/(${ID})/images/([0-3])\\.jpg`, "read", ({ res, params }) => {
+  add("GET", `/library/(${ID})/images/([0-3])\\.jpg`, "read", ({ req, res, params }) => {
     const jpg = store.image(params[0], Number(params[1]));
-    res.writeHead(200, { "content-type": "image/jpeg", "content-length": jpg.length, "cache-control": "no-store" });
-    res.end(jpg);
+    sendBody(req, res, jpg, { type: "image/jpeg", cacheControl: "no-cache" });
     return undefined;
   });
 
@@ -106,24 +106,20 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   add("POST", `/library/(${ID})/withdraw`, "quest", ({ req, params }) => store.withdraw(params[0], creatorKey(req)));
   add("POST", `/library/(${ID})/tried`, "quest", ({ req, params }) => store.tried(params[0], creatorKey(req)));
   add("POST", "/library/pair", "quest", ({ req }) => m.pairStart(creatorHashOf(creatorKey(req))));
-  // ほしい：Quest（試したあと、端末ごと）とサイト（ブラウザごと）で別に数える
-  add("POST", `/library/(${ID})/want`, "read", async (ctx) => {
+  // ほしい：Quest（試したあと、端末ごと）。サイトのほしいはログインした人だけ（/api/library/<ID>/want）
+  add("POST", `/library/(${ID})/want`, "read", (ctx) => {
     if (ctx.req.headers["x-ilab-creator"] != null) return store.wantVr(ctx.params[0], creatorKey(ctx.req));
-    if (!isLoopback(ctx.req)) throw new HttpError(403, "site_only", "この PC のサイトからだけ使えます");
-    if (!originAllowed(ctx.req)) throw new HttpError(403, "bad_origin", "このサイトの画面から操作してください");
-    const b = parse(VoteBody, await json(ctx));
-    if (!b.voter) throw new HttpError(400, "bad_request", "voter がありません");
-    return store.wantSite(ctx.params[0], b.voter);
+    throw new HttpError(401, "no_session", "ほしいは、ログインしてから押してください");
   });
 
   // ---- Quest のやりとり（端末の鍵で読む。サイトは /api/threads） ----
   const questWho = (req: IncomingMessage): Who => ({ kind: "creator", hash: creatorHashOf(creatorKey(req)) });
   add("GET", "/threads", "quest", ({ req }) => ({ items: store.threads(questWho(req)) }));
-  add("GET", `/threads/(${ID})`, "quest", ({ req, params }) => store.thread(params[0], questWho(req)));
+  add("GET", `/threads/(${ID})`, "quest", ({ req, params }) => store.thread(params[0], questWho(req), "quest"));
   add("POST", `/threads/(${ID})/messages`, "quest", async (ctx) => {
     const b = parse(MessageBody, await json(ctx));
     ctx.res.statusCode = 201;
-    return store.postMessage(ctx.params[0], questWho(ctx.req), b.text);
+    return store.postMessage(ctx.params[0], questWho(ctx.req), b.text, "quest");
   });
 
   // ---- サイト：ログイン ----
@@ -136,7 +132,7 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   add("POST", "/api/logout-all", "api", (ctx) => { m.endAllSessions(me(ctx)); setSessionCookie(ctx.res, null); return { user: null }; }, "any");
   add("POST", "/api/signup", "api", async (ctx) => {
     const b = parse(SignupBody, await json(ctx));
-    if (!b.name.trim()) throw new HttpError(400, "bad_request", "名前を書いてください");
+    if (!b.name.trim()) throw new HttpError(400, "bad_request", "名前を入れてください");
     if (!b.agreed) throw new HttpError(400, "not_agreed", "利用規約と個人情報の扱いに同意してください");
     ctx.res.statusCode = 201;
     return signIn(ctx, store.signup(b));
@@ -178,9 +174,16 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   // ---- サイト：詳しい内容つきの1件（ログインした開発者・公開した発案者・運営。開発者が読んだ記録を残す） ----
   add("GET", `/api/library/(${ID})`, "api", (ctx) => store.detail(ctx.params[0], me(ctx)), "any");
 
-  // ---- サイト：検討中・採用・通報 ----
+  // ---- サイト：ほしい（ログインした人ごとに1回。発案者が自分の発明に押しても数えない） ----
+  add("POST", `/api/library/(${ID})/want`, "api", (ctx) => store.wantSite(ctx.params[0], me(ctx)), "member");
+
+  // ---- サイト：検討中（取り消せる）・採用（目的と 30 字以上の理由）・通報 ----
   add("POST", `/api/library/(${ID})/consider`, "api", (ctx) => store.consider(ctx.params[0], accountId(ctx)), "account");
-  add("POST", `/api/library/(${ID})/adopt`, "api", async (ctx) => store.adopt(ctx.params[0], accountId(ctx), parse(ReasonBody, await json(ctx)).reason), "account");
+  add("POST", `/api/library/(${ID})/consider/cancel`, "api", (ctx) => store.unconsider(ctx.params[0], accountId(ctx)), "account");
+  add("POST", `/api/library/(${ID})/adopt`, "api", async (ctx) => {
+    const b = parse(ReasonBody, await json(ctx));
+    return store.adopt(ctx.params[0], accountId(ctx), b.reason, b.purpose);
+  }, "account");
   add("POST", `/api/library/(${ID})/report`, "api", async (ctx) => {
     const b = parse(ReportBody, await json(ctx));
     ctx.res.statusCode = 201;
@@ -195,6 +198,12 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     ctx.res.statusCode = 201;
     return store.postMessage(ctx.params[0], me(ctx), b.text);
   }, "member");
+  // 契約の相談（運営だけが読む。相手には見せない）
+  add("POST", `/api/threads/(${ID})/consult`, "api", async (ctx) => {
+    const b = parse(ConsultBody, await json(ctx));
+    ctx.res.statusCode = 201;
+    return store.consult(ctx.params[0], me(ctx), b.text);
+  }, "member");
 
   // ---- このデモの送ったメール（メールは外へ送らない） ----
   add("GET", "/api/mail", "api", () => ({ items: m.outbox() }));
@@ -203,6 +212,7 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   add("GET", "/api/admin/library", "api", () => ({ items: store.adminList() }), "operator");
   add("GET", "/api/admin/accounts", "api", () => ({ items: store.adminAccounts() }), "operator");
   add("GET", "/api/admin/reports", "api", () => ({ items: store.reports() }), "operator");
+  add("GET", "/api/admin/consults", "api", () => ({ items: store.consults() }), "operator");
   add("POST", `/api/admin/accounts/(${ID})/verify`, "api", async (ctx) => store.verifyAccount(ctx.params[0], parse(VerifyBody, await json(ctx)).verified), "operator");
   add("POST", `/api/admin/library/(${ID})/takedown`, "api", async (ctx) => store.takedown(ctx.params[0], parse(TakedownBody, await json(ctx)).reason), "operator");
   add("POST", `/api/admin/reports/(${ID})/resolve`, "api", async (ctx) => {
@@ -215,8 +225,9 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     if (!who) throw new HttpError(401, "no_session", "ログインしてください");
     const ok = need === "any" || (need === "operator" ? who.kind === "operator" : need === "account" ? who.kind === "account" : who.kind !== "operator");
     if (!ok) {
+      // member（開発者か発案者）で断るのは、運営のアカウントだけ
       throw new HttpError(403, "forbidden", need === "operator" ? "運営だけが使えます"
-        : need === "account" ? "開発者としてログインしてください" : "採用した開発者と発案者だけが使えます");
+        : need === "account" ? "開発者としてログインしてください" : "運営のアカウントでは使えません");
     }
   };
 
@@ -229,11 +240,11 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     const route = sameMethod.find((r) => { const mm = r.pattern.exec(p); if (mm) params = mm.slice(1); return mm != null; });
     if (!route) {
       const any = routes.some((r) => r.pattern.test(p));
-      throw new HttpError(any ? 405 : 404, any ? "method_not_allowed" : "not_found", any ? "この操作はできません" : "not found");
+      throw new HttpError(any ? 405 : 404, any ? "method_not_allowed" : "not_found", any ? "この操作はできません" : "見つかりません");
     }
     let who: Who | null = null, sid: string | null = null;
     if (route.access === "api") {
-      if (!isLoopback(req)) throw new HttpError(403, "site_only", "この PC のサイトからだけ使えます");
+      if (!isLoopback(req)) throw new HttpError(403, "site_only", "このアドレスからは使えません");
       if (route.write && !originAllowed(req)) throw new HttpError(403, "bad_origin", "このサイトの画面から操作してください");
       sid = readCookie(req, SESSION_COOKIE);
       who = m.whoOf(sid);

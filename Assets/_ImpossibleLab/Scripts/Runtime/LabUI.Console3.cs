@@ -36,25 +36,28 @@ namespace ImpossibleLab
             _countText = c.T(ConsoleLayer.C.x, 716f, "", 16f, LabTheme.ConMut, anchor: 0);
 
             c.Plate(LX, 78f, PW, 264f, "作りたい道具");
-            _requestInput = c.Input(48f, 128f, 414f, 64f, "ここに入力する（200 文字まで）", RequestRules.MaxRequestLength, App.SetRequestText, strong: true);
+            // 全文が見えるよう、3 行で折り返す（入りきらない分は上下に送る）
+            // 文字数の上限は計器の中に「n / 200 文字」と出しているので、入力欄には書かない
+            _requestInput = c.Input(48f, 124f, 414f, 96f, "ここに入力する", RequestRules.MaxRequestLength, App.SetRequestText, strong: true, multiLine: true);
             _requestInput.SetTextWithoutNotify(App.RequestText);
             _requestInput.onSelect.AddListener(_ => App.CancelVoice()); // 録音中はシステムキーボードが開かないため、入力欄を選んだら録音をやめる
             _requestInput.onValueChanged.AddListener(_ => UpdateEcho());
-            c.Button(48f, 206f, 200f, 56f, rec ? "止める" : conv ? "変換中" : "話す", () => App.ToggleVoice("request"), rec ? ConKind.On : ConKind.Normal, 20f,
-                App.Voice == LabApp.VoiceState.Idle || rec);
-            c.Button(256f, 206f, 206f, 56f, "消す", () => { App.SetRequestText(""); if (_requestInput != null) _requestInput.SetTextWithoutNotify(""); UpdateEcho(); }, ConKind.Quiet);
-            if (App.InputWarning != null) ConParas(48f, 280f, 414f, 338f, new[] { (App.InputWarning, LabTheme.ConOr) });
-            else if (rec) ConParas(48f, 280f, 414f, 338f, new[] { ($"録音中（最大 {VoiceInput.MaxSeconds} 秒）。話し終えたら止めるを押す", LabTheme.ConCy) });
-            else if (conv) ConParas(48f, 280f, 414f, 338f, new[] { ("声を文字にしています（数秒）", LabTheme.ConCy) });
+            c.Button(48f, 228f, 136f, 50f, rec ? "止める" : conv ? "変換中" : "話す", () => App.ToggleVoice("request"), rec ? ConKind.On : ConKind.Normal, 20f,
+                (App.Voice == LabApp.VoiceState.Idle && App.ProxyOnline != false) || rec);
+            c.Button(190f, 228f, 130f, 50f, "消す", () => { App.SetRequestText(""); if (_requestInput != null) _requestInput.SetTextWithoutNotify(""); UpdateEcho(); }, ConKind.Quiet);
+
+            if (App.InputWarning != null) ConParas(48f, 290f, 414f, 338f, new[] { (App.InputWarning, LabTheme.ConRed) });
+            else if (rec) ConParas(48f, 290f, 414f, 338f, new[] { ($"録音中：{VoiceInput.MaxSeconds} 秒まで。話し終えたら止めるを押す", LabTheme.ConCy) });
+            else if (conv) ConParas(48f, 290f, 414f, 338f, new[] { ("声を文字にしています", LabTheme.ConCy) });
             else if (App.ProxyOnline == false)
             {
-                c.T(48f, 300f, "PC とつながっていません", 16f, LabTheme.ConMut);
-                c.T(48f, 324f, "入力した言葉から、見本の設計を選びます", 16f, LabTheme.ConMut);
+                c.T(48f, 306f, "オフラインです。声の入力は使えません", 16f, LabTheme.ConMut);
+                c.T(48f, 328f, "入力した言葉から、見本の設計を選びます", 16f, LabTheme.ConMut);
             }
             else
             {
-                c.T(48f, 300f, "声は PC の中だけで文字にします", 16f, LabTheme.ConMut);
-                c.T(48f, 324f, "声そのものは保存しません", 16f, LabTheme.ConMut);
+                c.T(48f, 306f, "声は文字にするためだけに使います", 16f, LabTheme.ConMut);
+                c.T(48f, 328f, "声そのものは保存しません", 16f, LabTheme.ConMut);
             }
 
             // 採用の知らせがあれば、今日の課題の代わりに一度だけ出す
@@ -80,7 +83,9 @@ namespace ImpossibleLab
                 c.Row(RX, 124f + i * 68f, PW, 64f, item.Title, $"{item.Kind}・{item.Experiment}", sel: App.RequestText == item.Request,
                     onClick: () => { App.PickQuickInvention(item.Request); if (_requestInput != null) _requestInput.SetTextWithoutNotify(item.Request); UpdateEcho(); }, name: "Quick" + i);
             }
-            ConFrame(new List<ConBtn> { new ConBtn("保存した発明", App.OpenGallery, ConKind.Normal, 190f) }, new ConBtn("AI に設計させる", App.SubmitRequest, ConKind.Primary, 300f));
+            ConFrame(new List<ConBtn>(), App.ProxyOnline == false
+                ? new ConBtn("見本から作る", App.SubmitRequest, ConKind.Primary, 300f)
+                : new ConBtn("AI に設計させる", App.SubmitRequest, ConKind.Primary, 300f));
             UpdateEcho();
         }
 
@@ -129,13 +134,19 @@ namespace ImpossibleLab
             {
                 var st = App.Stages[stages[i]];
                 float a0 = 150f + i * span + 1.5f, a1 = 150f + (i + 1) * span - 1.5f;
-                if (st == StageStatus.Done) c.G.GlowArc(ConsoleLayer.C, 270f, 16f, a0, a1, LabTheme.ConCy);
-                else if (st == StageStatus.Running) c.Ghost.Arc(ConsoleLayer.C, 270f, 16f, a0, a1, LabTheme.ConOr);
-                else c.G.Arc(ConsoleLayer.C, 270f, 16f, a0, a1, st == StageStatus.Failed ? LabTheme.ConOrDim : LabTheme.ConCyDeep);
+                if (st == StageStatus.Done) c.G.Arc(ConsoleLayer.C, 270f, 16f, a0, a1, LabTheme.ConCy);
+                else if (st == StageStatus.Running) c.Ghost.Arc(ConsoleLayer.C, 270f, 16f, a0, a1, LabTheme.ConCy);
+                else c.G.Arc(ConsoleLayer.C, 270f, 16f, a0, a1, st == StageStatus.Failed ? LabTheme.ConRedDim : LabTheme.ConCyDeep);
             }
             if (dna != null) ConTopView(dna, -1);
-            if (s == LabState.GeneratingDesign) c.BigWord("設計中", "AI の出力は、データとして検証してから使います", LabTheme.ConCy);
-            else if (s == LabState.AwaitingApproval) c.BigWord("確認を待っています", "承認すると、発明台の上に組み立てます", LabTheme.ConOr);
+            if (s == LabState.GeneratingDesign)
+            {
+                c.BigWord("設計中", null, LabTheme.ConCy);
+                _waitText = c.T(ConsoleLayer.C.x, 718f, "", 17f, LabTheme.ConMut, anchor: 0);
+                _waitShownSec = -1;
+                if (!App.GeneratingWithAi || App.Sm.State != LabState.GeneratingDesign) _waitLong = false;
+            }
+            else if (s == LabState.AwaitingApproval) c.BigWord("確認を待っています", "承認すると、発明台の上に組み立てます", LabTheme.ConInk);
             else c.BigWord("組み立て中", null, LabTheme.ConCy);
 
             // 左上：部品（設計ができるまでは依頼の内容）
@@ -146,7 +157,8 @@ namespace ImpossibleLab
                 for (int i = 0; i < show; i++)
                 {
                     var p = dna.Parts[i];
-                    c.Row(LX, 124f + i * 70f, PW, 66f, LabCatalog.Part(p.Type)?.LabelJa ?? p.Type, PartNames.WithJa(p.Id) + (p.Joint != null ? "（関節つき）" : ""),
+                    string type = PartTypeIfDifferent(dna, p);
+                    c.Row(LX, 124f + i * 70f, PW, 66f, PartNames.Label(dna, p), p.Joint == null ? type : type != null ? type + "・関節つき" : "関節つき",
                         $"{LabCatalog.Shape(p.ShapeOrDefault)?.LabelJa ?? p.ShapeOrDefault}・{LabCatalog.Material(p.MaterialOrDefault)?.LabelJa ?? p.MaterialOrDefault}");
                 }
                 if (show < dna.Parts.Count) c.T(52f, 124f + show * 70f + 34f, $"ほか {dna.Parts.Count - show} 点", 16f, LabTheme.ConMut);
@@ -172,9 +184,9 @@ namespace ImpossibleLab
                 float y = 624f + i * 27f;
                 bool done = st == StageStatus.Done, now = st == StageStatus.Running, failed = st == StageStatus.Failed;
                 if (done) c.G.Rect(50f, y - 13f, 14f, 14f, LabTheme.ConCy);
-                c.G.PolyLine(2f, now || failed ? LabTheme.ConOr : done ? LabTheme.ConCy : LabTheme.ConCyDim, true,
+                c.G.PolyLine(2f, failed ? LabTheme.ConRed : now || done ? LabTheme.ConCy : LabTheme.ConCyDim, true,
                     new Vector2(50f, y - 13f), new Vector2(64f, y - 13f), new Vector2(64f, y + 1f), new Vector2(50f, y + 1f));
-                c.T(76f, y, DesignStageText.Label(stages[i]), 17f, now || failed ? LabTheme.ConOr : done ? LabTheme.ConInk : LabTheme.ConMut, bold: now);
+                c.T(76f, y, DesignStageText.Label(stages[i]), 17f, failed ? LabTheme.ConRed : now ? LabTheme.ConCy : done ? LabTheme.ConInk : LabTheme.ConMut, bold: now);
                 c.T(462f, y, done ? "済み" : now ? "処理中" : failed ? "失敗" : "", 16f, LabTheme.ConMut, anchor: 1);
             }
 
@@ -182,19 +194,19 @@ namespace ImpossibleLab
             c.Plate(RX, 78f, PW, 468f);
             if (dna == null)
             {
-                c.T(RX + 20f, 112f, "要望をどう確かめるか", 20f, bold: true);
+                c.T(RX + 20f, 112f, "要望の確かめ方", 20f, bold: true);
                 c.T(RX + 20f, 160f, "設計ができると、ここに出ます", 17f, LabTheme.ConMut);
             }
             else
             {
                 bool hasProgram = dna.Program != null;
                 if (hasProgram) ConTabs(RX, 78f, new[] { "要望の確かめ方", "動きの手順" }, _tabR, i => { _tabR = i; Refresh(); }, "TabR");
-                else c.T(RX + 20f, 112f, "要望をどう確かめるか", 20f, bold: true);
+                else c.T(RX + 20f, 112f, "要望の確かめ方", 20f, bold: true);
                 if (hasProgram && _tabR == 1)
                 {
                     // 動きの手順：文は AI ではなく、プログラムからアプリが定型文で作る（仕様 28.9）
                     var items = ProgramText.Rules(dna).Select(t => (t, LabTheme.ConInk)).ToList();
-                    foreach (var w in (App.LastOutcome?.Report?.Warnings ?? new List<string>()).Where(w => w.Contains("ルール") || w.Contains("フラグ")).Take(2)) items.Add(("注意：" + w, LabTheme.ConOr));
+                    foreach (var w in (App.LastOutcome?.Report?.Warnings ?? new List<string>()).Where(w => w.Contains("ルール") || w.Contains("フラグ")).Take(2)) items.Add(("注意：" + w, LabTheme.ConRed));
                     ConParas(RX + 20f, 136f, 414f, 540f, items);
                 }
                 else ConNeeds(dna);
@@ -206,23 +218,29 @@ namespace ImpossibleLab
             if (s == LabState.GeneratingDesign) lines.Add(("設計の完了を待っています", LabTheme.ConMut));
             else if (App.LastOutcome != null)
             {
-                lines.Add((App.LastOutcome.Source == "ai" ? "AI が設計しました" : "見本の設計図を使いました（AI は使っていません）", LabTheme.ConInk));
+                // 1行目は設計元（AI か見本か。つながらずに見本へ切り替えたときは、その理由も）。同じことを2行に書かない
+                string madeBy = App.LastOutcome.Message;
+                if (string.IsNullOrEmpty(madeBy)) madeBy = App.LastOutcome.Source == "ai" ? "AI が設計しました" : "見本の設計図を使いました";
+                lines.Add((madeBy, LabTheme.ConInk));
                 if (App.LastOutcome.Report != null) lines.Add((App.LastOutcome.Report.Summary, LabTheme.ConCy));
-                lines.Add((App.LastOutcome.Message, LabTheme.ConMut));
                 foreach (var pnt in (App.LastOutcome.DesignPoints ?? new List<string>()).Take(2)) lines.Add((pnt, LabTheme.ConInk));
             }
             ConParas(RX + 20f, 606f, 414f, 742f, lines);
 
             var left = new List<ConBtn>(); ConBtn? primary = null;
-            if (s == LabState.GeneratingDesign) left.Add(new ConBtn("キャンセル", App.CancelGeneration, ConKind.Normal, 170f));
+            if (s == LabState.GeneratingDesign)
+            {
+                left.Add(new ConBtn("キャンセル", App.CancelGeneration, ConKind.Normal, 170f));
+                // 60 秒を過ぎたら、待つか、見本の設計図に切り替えるかを選べる
+                if (_waitLong) left.Add(new ConBtn("見本の設計図にする", App.UseOfflineInstead, ConKind.Normal, 230f));
+            }
             else if (s == LabState.AwaitingApproval)
             {
-                left.Add(new ConBtn("指示に戻る", App.BackToDraft, ConKind.Quiet, 150f));
-                left.Add(new ConBtn("製品の説明", () => ShowExplain(true), ConKind.Quiet, 160f));
-                left.Add(new ConBtn("作り直す", App.Regenerate));
+                left.Add(new ConBtn("指示に戻る", App.BackToDraft, ConKind.Quiet, 170f));
+                left.Add(new ConBtn("作り直す", AskRegenerate, ConKind.Normal, 150f));
                 primary = new ConBtn("承認して組み立てる", App.ApprovePreview, ConKind.Primary, 330f);
             }
-            ConFrame(left, primary);
+            ConFrame(left, primary, right: s == LabState.AwaitingApproval ? new List<ConBtn> { new ConBtn("製品の説明", () => ShowExplain(true), ConKind.Quiet, 170f) } : null);
         }
 
         /// <summary>
@@ -247,8 +265,7 @@ namespace ImpossibleLab
             var ov = ProductExplain.Overview(dna);
             bool howDerived = needs.Any(nd => ProductExplain.How(dna, nd).Derived);
             c.Plate(LX, 78f, PW, 214f, "製品の概要");
-            ConParas(48f, 128f, 414f, howDerived ? 258f : 280f, new[] { (ov.Derived ? "（説明がありません）" : ov.Value, LabTheme.ConInk) }, 18f);
-            if (howDerived) c.T(48f, 280f, "説明がないため、しくみは部品と機能から作った文です", 15f, LabTheme.ConMut);
+            ConParas(48f, 128f, 414f, howDerived ? 258f : 280f, new[] { (ov.Derived ? "説明がありません" : ov.Value, ov.Derived ? LabTheme.ConMut : LabTheme.ConInk) }, 18f);
 
             // 左下：しくみ
             int pages = Mathf.Max(1, (needs.Count + ExplainNeedsPerPage - 1) / ExplainNeedsPerPage);
@@ -279,7 +296,7 @@ namespace ImpossibleLab
             for (int i = start; i < Mathf.Min(n, start + ExplainPartWindow); i++)
             {
                 var p = dna.Parts[i]; int idx = i;
-                c.Row(RX, 128f + (i - start) * 58f, PW, 56f, LabCatalog.Part(p.Type)?.LabelJa ?? p.Type, PartNames.WithJa(p.Id),
+                c.Row(RX, 128f + (i - start) * 58f, PW, 56f, PartNames.Label(dna, p), PartTypeIfDifferent(dna, p),
                     null, sel: i == _explainPart, onClick: () => SelectExplainPart(idx), name: "ExplainPart");
             }
             if (n > 0)
@@ -293,18 +310,19 @@ namespace ImpossibleLab
                 var mat = LabCatalog.Material(sel.MaterialOrDefault);
                 var facts = new List<(string, Color)>
                 {
-                    ("受け持つ機能：" + (blocks.Count > 0 ? string.Join("・", blocks) : "なし（形を支える・まとめる部品）"), LabTheme.ConMut),
+                    ("受け持つ機能：" + (blocks.Count > 0 ? string.Join("・", blocks) : "なし。形を支え、まとめる部品"), LabTheme.ConMut),
                     ($"{LabCatalog.Shape(sel.ShapeOrDefault)?.LabelJa ?? sel.ShapeOrDefault}・{mat?.LabelJa ?? sel.MaterialOrDefault}　{sel.Scale.x:0.00}×{sel.Scale.y:0.00}×{sel.Scale.z:0.00} m　{MassModel.Part(sel).Kg:0.00} kg", LabTheme.ConMut),
                 };
-                if (sel.Joint != null) facts.Add(("関節で動く（動作プログラムで動かす）", LabTheme.ConMut));
-                if (role.Derived) facts.Add(("説明がないため、部品の種類から作った文です", LabTheme.ConMut));
+                if (sel.Joint != null) facts.Add(("動作プログラムが関節を動かす", LabTheme.ConMut));
                 ConParas(RX + 24f, Mathf.Max(ey + 4f, ry + 100f), 406f, 740f, facts, 16f);
             }
 
             var st = App.Sm.State;
+            // 承認は説明のページからもできる（設計の確認のページは、くわしく見たい人だけ開く）
             if (st == LabState.AwaitingApproval)
-                ConFrame(new List<ConBtn> { new ConBtn("指示に戻る", App.BackToDraft, ConKind.Quiet, 150f), new ConBtn("作り直す", App.Regenerate) },
-                    new ConBtn("次へ　設計の確認", () => ShowExplain(false), ConKind.Primary, 330f));
+                ConFrame(new List<ConBtn> { new ConBtn("指示に戻る", App.BackToDraft, ConKind.Quiet, 170f), new ConBtn("作り直す", AskRegenerate, ConKind.Normal, 150f) },
+                    new ConBtn("承認して組み立てる", App.ApprovePreview, ConKind.Primary, 330f),
+                    right: new List<ConBtn> { new ConBtn("設計の確認", () => ShowExplain(false), ConKind.Quiet, 170f) });
             else
                 ConFrame(new List<ConBtn>(), new ConBtn(st == LabState.Editing ? "編集に戻る" : st == LabState.ReviewingResult ? "結果に戻る" : "保存の画面に戻る",
                     () => ShowExplain(false), ConKind.Primary, 330f));
@@ -321,7 +339,6 @@ namespace ImpossibleLab
             _needPage = Mathf.Clamp(_needPage, 0, pages - 1);
             ConPager(RX, _needPage, pages, () => StepNeedPage(-1), () => StepNeedPage(+1));
             float y = 132f;
-            if (derived) { c.TLine(RX + 20f, 150f, 414f, "AI の対応表がないため、機能ごとに出しています", 16f, LabTheme.ConMut); y = 164f; }
             if (rows.Count == 0) { c.T(RX + 20f, y + 30f, "機能がありません", 17f, LabTheme.ConMut); return; }
             foreach (var r in rows.Skip(_needPage * NeedsPerPage).Take(NeedsPerPage))
             {
@@ -339,6 +356,15 @@ namespace ImpossibleLab
             }
         }
 
+        string _galleryDnaFor;
+        InventionDna _galleryDna;
+        InventionDna GalleryDna(string id)
+        {
+            if (id == null) return null;
+            if (id != _galleryDnaFor) { _galleryDnaFor = id; _galleryDna = App.Repo.Load(id, out _)?.Current; }
+            return _galleryDna;
+        }
+
         // ---------------- エラー ----------------
         void BuildCError()
         {
@@ -346,19 +372,26 @@ namespace ImpossibleLab
             const float LX = ConsoleLayer.LX, PW = ConsoleLayer.PW, RX = ConsoleLayer.RX;
             c.Dial(rings: false, dirs: false, orbit: false);
             c.Gauge(null, 100f);
-            c.BigWord("設計できませんでした", null, LabTheme.ConOr);
+            bool offline = App.ProxyOnline == false || App.ErrorKind == DesignStatus.Offline;
+            string head = App.ErrorKind == DesignStatus.Unsupported ? "今の部品では作れません" : offline ? "AI につながりません" : "設計できませんでした";
+            // 失敗は赤と × で示す（色だけに頼らない）
+            c.BigWord("× " + head, null, LabTheme.ConRed);
             c.Plate(LX, 78f, PW, 670f, "起きたこと");
-            var items = new List<(string, Color)> { (App.ErrorMessage ?? "不明なエラー", LabTheme.ConOr) };
-            foreach (var s in App.ErrorSuggestions) items.Add((s, LabTheme.ConInk));
+            var items = new List<(string, Color)> { (App.ErrorMessage ?? "原因が分かりません", LabTheme.ConInk) };
+            foreach (var s in App.ErrorSuggestions) items.Add((s, LabTheme.ConMut));
             ConParas(48f, 130f, 414f, 740f, items, 18f);
-            c.Plate(RX, 78f, PW, 670f, "通信や AI が使えないとき");
-            ConParas(RX + 20f, 130f, 414f, 740f, new[]
+            // 見本から選ぶ（AI が使えなくても、検証済みの見本の設計図で続けられる）
+            c.Plate(RX, 78f, PW, 670f, "見本から選ぶ", "AI を使わずに作る");
+            for (int i = 0; i < Mathf.Min(9, QuickInventions.All.Length); i++)
             {
-                ("AI やネットワークが使えなくても、検証済みの見本の設計図でデモを続けられます。", LabTheme.ConInk),
-                ("この版で実験できる機能：雨よけ・運搬・飛行（専用の実験場）、照明・日よけ・検知・通知・加温と冷却・衝撃吸収・つかむ・持ち上げ（組み立て式の実験）", LabTheme.ConMut),
-            }, 18f);
-            ConFrame(new List<ConBtn> { new ConBtn("指示に戻る", App.DismissError, ConKind.Quiet, 150f), new ConBtn("もう一度", App.SubmitRequest) },
-                new ConBtn("見本の設計図（雨具）を使う", App.UseOfflineSample, ConKind.Primary, 380f, true, 21f));
+                var item = QuickInventions.All[i];
+                c.Row(RX, 124f + i * 68f, PW, 64f, item.Title, $"{item.Kind}・{item.Experiment}",
+                    onClick: () => App.BuildQuickOffline(item.Request), name: "ErrQuick" + i);
+            }
+            var left = new List<ConBtn> { new ConBtn("指示に戻る", App.DismissError, ConKind.Quiet, 170f) };
+            // つながらないときと、今の部品では作れないときは、同じ依頼でもう一度試しても変わらないので出さない
+            if (!offline && App.ErrorKind != DesignStatus.Unsupported) left.Add(new ConBtn("もう一度", App.SubmitRequest, ConKind.Normal, 150f));
+            ConFrame(left, null);
         }
 
         // ---------------- S06 保存 ----------------
@@ -368,8 +401,8 @@ namespace ImpossibleLab
             const float LX = ConsoleLayer.LX, PW = ConsoleLayer.PW, RX = ConsoleLayer.RX;
             var dataNote = new[]
             {
-                ("発明の設計（部品・機能・値）", LabTheme.ConInk), ("改良の履歴（30 版まで）", LabTheme.ConInk),
-                ("実験の記録（条件・シード・計測値）", LabTheme.ConInk), ("依頼の言葉（声そのものは保存しません）", LabTheme.ConInk),
+                ("発明の設計：部品・機能・値", LabTheme.ConInk), ("改良の履歴：30 版まで", LabTheme.ConInk),
+                ("実験の記録：条件・計測値", LabTheme.ConInk), ("依頼の言葉：声そのものは保存しません", LabTheme.ConInk),
             };
             if (App.Sm.State == LabState.Saved)
             {
@@ -381,78 +414,68 @@ namespace ImpossibleLab
                 ConParasJa(48f, 130f, 414f, 540f, new[]
                 {
                     ($"{dna?.Name} Rev.{dna?.Revision}", LabTheme.ConCy),
-                    ($"実験の記録 {inv?.Experiments.Count ?? 0} 件も一緒に保存しています", LabTheme.ConInk),
-                    ("保存先（端末の中）：" + App.LastSavedPath, LabTheme.ConMut),
+                    ($"実験の記録 {inv?.Experiments.Count ?? 0} 件も含みます", LabTheme.ConInk),
+                    ("保存先はこの端末です", LabTheme.ConMut),
                 }, 18f);
                 c.Plate(LX, 558f, PW, 190f, "保存される内容");
                 ConParas(48f, 606f, 414f, 742f, dataNote);
                 c.Plate(RX, 78f, PW, 468f, "次にすること");
-                c.Button(RX + 20f, 130f, 414f, 56f, "編集を続ける", App.ContinueEditing);
-                c.Button(RX + 20f, 198f, 414f, 56f, "保存した発明を見る", App.OpenGallery);
+                // 編集を続けるは下の帯にあるので、ここには置かない
+                c.Button(RX + 20f, 130f, 414f, 56f, "保存した発明を見る", App.OpenGallery);
                 ConLibrarySection(inv);
                 ConPairSection();
-                ConFrame(new List<ConBtn> { new ConBtn("製品の説明", OpenExplain, ConKind.Quiet, 160f, dna != null) }, new ConBtn("新しい発明を始める", App.NewInvention, ConKind.Primary, 320f),
-                    new Dictionary<int, UnityAction> { { 0, App.NewInvention }, { 2, App.ContinueEditing } });
+                ConFrame(new List<ConBtn> { new ConBtn("編集を続ける", App.ContinueEditing, ConKind.Normal, 180f) }, new ConBtn("新しい発明を始める", App.NewInvention, ConKind.Primary, 320f),
+                    right: new List<ConBtn> { new ConBtn("製品の説明", OpenExplain, ConKind.Quiet, 170f, dna != null) });
                 return;
             }
 
             // 一覧（新しい順に 6 件ずつ）
-            if (_galleryShownFor != App.GalleryOpenCount) { _galleryShownFor = App.GalleryOpenCount; _galleryPage = 0; _galleryTag = null; }
+            if (_galleryShownFor != App.GalleryOpenCount) { _galleryShownFor = App.GalleryOpenCount; _galleryPage = 0; _galleryTag = null; _galleryDnaFor = null; }
             if (_galleryTag != null && !App.GalleryEntries.Any(x => x.Tags.Contains(_galleryTag))) _galleryTag = null;
             var entries = GalleryFilter.Apply(App.GalleryEntries, _galleryTag);
             int gPages = GalleryPages(entries.Count);
             _galleryPage = Mathf.Clamp(_galleryPage, 0, gPages - 1);
             var page = entries.Skip(_galleryPage * GalleryPerPage).Take(GalleryPerPage).ToList();
             var pick = page.FirstOrDefault(e => e.Id == _galleryPick) ?? page.FirstOrDefault();
-            int pickIndex = pick != null ? entries.IndexOf(pick) : -1;
 
-            c.Dial(rings: false, dirs: false);
-            // 目盛りの上に、保存した発明の数だけ印を置く
-            for (int i = 0; i < entries.Count; i++)
-            {
-                var p = ConsoleLayer.Pol(247f, 270f + 360f / entries.Count * i);
-                if (i == pickIndex) { c.G.Disc(p, 13f, VecGraphic.Soft(LabTheme.ConOr, 0.16f)); c.G.Disc(p, 8f, LabTheme.ConOr); }
-                else c.G.Disc(p, 5f, LabTheme.ConCyDim);
-            }
-            c.Gauge(null, 100f);
+            // 真ん中：選んだ発明の立体（見分けやすいように）と、最後の実験
+            var pickDna = GalleryDna(pick?.Id);
+            if (pickDna != null) ConProduct(pickDna, -1);
+            else { c.Dial(rings: false, dirs: false); c.Gauge(null, 100f); }
             if (pick != null)
             {
-                var name = c.TBox(660f, 322f, 280f, 100f, pick.Name, 24f, LabTheme.ConInk, bold: true);
-                name.alignment = TextAlignmentOptions.Center;
+                c.T(ConsoleLayer.C.x, 650f, ConsoleLayer.Fit(pick.Name, 22), 24f, LabTheme.ConInk, bold: true, anchor: 0, halo: true);
                 c.BigWord(pick.Tested ? "実験済み" : "未実験", pick.Tested ? "開くと、最後の実験の結果が見られます" : "開いて、実験で確かめましょう", pick.Tested ? LabTheme.ConCy : LabTheme.ConMut);
             }
             else c.BigWord("まだありません", "発明して保存すると、ここに並びます");
 
-            c.Plate(LX, 78f, PW, 468f, "分類で絞り込む");
+            c.Plate(LX, 78f, PW, 670f, "分類で絞り込む");
             var counts = GalleryFilter.Counts(App.GalleryEntries);
             c.Row(LX, 124f, PW, 54f, "すべて", right: $"{App.GalleryEntries.Count} 件", sel: _galleryTag == null, onClick: _galleryTag == null ? (UnityAction)null : () => SetGalleryTag(null), name: "TagAll");
             int ti = 1;
-            foreach (var (tag, n) in counts.Take(6))
+            foreach (var (tag, n) in counts.Take(9))
             {
                 string id = tag.Id; bool on = _galleryTag == id;
                 c.Row(LX, 124f + ti++ * 58f, PW, 54f, tag.LabelJa, right: $"{n} 件", sel: on, onClick: on ? (UnityAction)null : () => SetGalleryTag(id), name: "Tag");
             }
-            c.Plate(LX, 558f, PW, 190f, "保存される内容");
-            ConParas(48f, 606f, 414f, 742f, dataNote);
-
             c.Plate(RX, 78f, PW, 468f, "保存した発明");
             ConPager(RX, _galleryPage, gPages, () => StepGalleryPage(-1), () => StepGalleryPage(+1));
             for (int i = 0; i < page.Count; i++)
             {
                 var e = page[i]; string id = e.Id; bool on = e == pick;
-                c.Row(RX, 124f + i * 68f, PW, 64f, ConsoleLayer.Fit(e.Name, 16), $"{(e.HasProgram ? "動きつき・" : "")}{ConsoleLayer.Fit(e.TagsJa, 10)}・{(e.Tested ? "実験済み" : "未実験")}{GalleryPublishState(e.Id)}", $"Rev.{e.Revision}",
+                c.Row(RX, 124f + i * 68f, PW, 64f, ConsoleLayer.Fit(e.Name, 20), $"{(e.HasProgram ? "動きつき・" : "")}{ConsoleLayer.Fit(e.TagsJa, 10)}・{(e.Tested ? "実験済み" : "未実験")}{GalleryPublishState(e.Id)}", $"Rev.{e.Revision}",
                     sel: on, onClick: on ? (UnityAction)null : () => { _galleryPick = id; Refresh(); }, name: "Card_" + e.Id);
             }
-            if (entries.Count == 0) ConParas(RX + 20f, 130f, 414f, 540f, new[] { ("保存した発明はまだありません。発明して保存すると、ここに並びます。", LabTheme.ConMut) }, 17f);
+            if (entries.Count == 0) ConParas(RX + 20f, 130f, 414f, 540f, new[] { ("保存した発明はまだありません", LabTheme.ConMut) }, 17f);
 
             if (App.PendingDeleteId != null)
             {
                 // 削除の確認（元に戻せない操作なので、同じ板の中で確かめる）
                 var del = App.GalleryEntries.FirstOrDefault(x => x.Id == App.PendingDeleteId);
                 c.Plate(RX, 558f, PW, 190f, "削除しますか");
-                ConParas(RX + 20f, 606f, 414f, 690f, new[] { (del?.Name ?? App.PendingDeleteId, LabTheme.ConInk), ("改良の履歴と実験の記録も消え、元に戻せません", LabTheme.ConOr) });
+                ConParas(RX + 20f, 606f, 414f, 690f, new[] { (del?.Name ?? App.PendingDeleteId, LabTheme.ConInk), ("改良の履歴と実験の記録も消え、元に戻せません", LabTheme.ConRed) });
                 c.Button(RX + 20f, 696f, 200f, 46f, "やめる", App.CancelDelete, ConKind.Normal, 18f);
-                c.Button(RX + 228f, 696f, 206f, 46f, "削除する", App.ConfirmDelete, ConKind.Warm, 18f);
+                c.Button(RX + 228f, 696f, 206f, 46f, "削除する", App.ConfirmDelete, ConKind.Danger, 18f);
             }
             else
             {
@@ -468,8 +491,8 @@ namespace ImpossibleLab
                 }
             }
             string openId = pick?.Id;
-            ConFrame(new List<ConBtn> { new ConBtn("戻る", App.CloseGallery, ConKind.Quiet, 120f) },
-                new ConBtn("開く", () => { if (openId != null) App.LoadFromGallery(openId); }, ConKind.Primary, 220f, openId != null));
+            ConFrame(new List<ConBtn> { new ConBtn("戻る", App.CloseGallery, ConKind.Quiet, 140f), new ConBtn("新しい発明", App.NewInvention, ConKind.Normal, 170f) },
+                new ConBtn("開く", () => { if (openId != null) App.LoadFromGallery(openId); }, ConKind.Primary, 240f, openId != null));
         }
     }
 }

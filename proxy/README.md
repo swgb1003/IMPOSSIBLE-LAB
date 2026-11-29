@@ -33,6 +33,8 @@ adb reverse tcp:8787 tcp:8787   # Quest を USB 接続した状態で。Quest �
 | POST | `/v1/design` | `{request}`（200文字以内） | `{status:"ok", dna(v2), designPoints, plans, fixes, usage}` / `{status:"unsupported", message, suggestions}` |
 | POST | `/v1/plan` | `{dna, wish?}` | `{status:"ok", plans, usage}` / `{status:"unsupported", message}` |
 | POST | `/v1/revise` | `{dna, instruction, lastResult?}` | `{status:"ok", proposal, usage}` / `{status:"unsupported", message}` |
+| POST | `/v1/speak` | `{text}`（120文字まで） | `audio/wav`（読み上げ。Windows の日本語の声） |
+| POST | `/v1/transcribe` | `audio/wav`（2MB・30 秒まで） | `{status:"ok", text}`（PC の Whisper で文字にする。声は保存しない） |
 
 - `dna` は発明DNA v3（タグ・取り付け位置・形・素材・機能対応表。必要なときだけ動作プログラム `program` と部品の関節 `joint`、仕様 28章）。実験計画の `approach_device` には期待 `expect` が付く。`plans` は実験計画 1〜3 案（`{title, aim, plan}`、plan はアプリの ExperimentPlan と同じ形）。どちらもアプリ側の検証器を必ず通す。
 - `fixes`：プロキシで直した小さな食い違い（機能対応表に設計に無い機能が書かれていた、など）。評価で数える。
@@ -60,7 +62,7 @@ Quest で公開した発明を PC の中のサイトに載せ、開発者が採�
 | メソッド | パス | 内容 |
 |---|---|---|
 | POST | `/library` | 公開・更新（`{publication, glbBase64, images?}`、4MB まで。写真は JPEG 4 枚・1 枚 300KB まで）。同じ端末の同じ発明はページを更新 |
-| GET | `/library/mine` | 自分の公開の状態・ほしい・試した数・採用の知らせ（採用した人の名前・所属・紹介）・やりとりの数 |
+| GET | `/library/mine` | 自分の公開の状態・ほしい（`{vr, site, total}`。total は VR とサイトの両方で押した同じ人を1人と数えた数）・試した数・採用の知らせ（採用した人の名前・所属・紹介）・やりとりの数 |
 | POST | `/library/:id/withdraw`・`/tried`・`/want` | 取り下げ（公開した端末だけ）・VR で試した・ほしい（試した端末だけ） |
 | POST | `/library/pair` | サイトに入る6桁の番号（10 分有効、1回だけ使える） |
 | GET・POST | `/threads`・`/threads/:id`・`/threads/:id/messages` | 採用した人とのやりとり |
@@ -72,16 +74,17 @@ Quest で公開した発明を PC の中のサイトに載せ、開発者が採�
 |---|---|---|---|
 | GET | `/api/session` | だれでも | ログインしている人と、新しい知らせの数 |
 | POST | `/api/signup`・`/api/login`・`/api/logout`・`/api/pair` | だれでも | 新規登録（開発者）・ログイン・ログアウト・Quest の番号で入る（発案者） |
-| POST | `/api/verify-email`・`/api/password/forgot`・`/api/password/reset` | だれでも | メールアドレスの確認、パスワードの再設定 |
+| POST | `/api/verify-email`・`/api/verify-email/resend`・`/api/password/forgot`・`/api/password/reset` | だれでも | メールアドレスの確認と確認メールの再送、パスワードの再設定 |
 | GET・POST | `/api/me`・`/api/me/password`・`/api/me/delete`・`/api/logout-all` | ログインした人 | 自分の登録と見せる項目・パスワードの変更・退会・すべての端末でログアウト |
 | GET・POST | `/api/notifications`・`/api/notifications/read` | ログインした人 | 知らせ（採用・検討中・返事・所属の確認・取り下げ） |
 | GET | `/api/creators/:publicId` | だれでも | 表示名で公開した発案者のページ |
 | GET | `/api/library/:id` | ログインした人 | 詳しい内容つきの1件（開発者・公開した発案者・運営。ほかの発案者にはだれでも見られる形）。開発者が読んだ記録を残す |
-| POST | `/api/library/:id/consider`・`/adopt` | 開発者 | 検討中・採用（`{reason}`。理由は必須） |
+| POST | `/api/library/:id/want` | ログインした人 | ほしい（1人1回。運営は押せない。発案者が自分の発明に押しても数えない） |
+| POST | `/api/library/:id/consider`・`/consider/cancel`・`/adopt` | 開発者 | 検討中・検討中の取り消し・採用（`{purpose, reason}`。目的は research か product、理由は 30 字以上） |
 | POST | `/api/library/:id/report` | だれでも | 運営に知らせる（通報） |
-| GET・POST | `/api/threads`・`/api/threads/:id`・`/messages` | 当事者の2人 | やりとり |
+| GET・POST | `/api/threads`・`/api/threads/:id`・`/messages`・`/consult` | 当事者の2人 | やりとり・運営への契約の相談（`{text}`） |
 | GET | `/api/mail` | だれでも | このデモで送ったメール（外へは送らない） |
-| GET・POST | `/api/admin/library`・`/accounts`・`/reports`、`…/verify`・`…/takedown`・`…/resolve` | 運営 | 通報・取り下げ・確認済みの印 |
+| GET・POST | `/api/admin/library`・`/accounts`・`/reports`・`/consults`、`…/verify`・`…/takedown`・`…/resolve` | 運営 | 通報・取り下げ・確認済みの印・契約の相談 |
 
 - **ログイン**：パスワードは scrypt で元に戻せない形にして保存する。ログインの記録は cookie（`HttpOnly`・`SameSite=Strict`、14 日）で、サーバーには札のハッシュだけを残す。ログインの失敗が 15 分に 5 回続くと待たせる。
 - **見せる範囲**：発明のだれでも見られる形は、名前・何をするものか・3D と写真・実験の結果の要点（主な計測と合否）・ほしいと採用の数だけ。依頼の原文・部品としくみ・実験の条件とほかの計測・改良の履歴は、ログインした開発者（と公開した発案者・運営）だけに返し、開発者が読んだ記録（開発者ごとに最初と最後の時刻）を運営の画面に出す。開発者の一覧と個人のページは無く、名前・所属・専門・紹介は、採用した発明の発案者と運営にだけ見せる。検討中の知らせには、だれかを書かない。メールアドレスは本人と運営にだけ見せる。やりとりは当事者の2人だけ（ほかの人には、あるかどうかも見せない）。
@@ -124,6 +127,10 @@ node eval/run-eval.ts --only r01,r15        # 一部だけ
 
 集計は Unity の `IMPOSSIBLE LAB/5. AI評価セットを集計`（`AiEvalReport.Run`、API は呼ばない）。最新の結果を、アプリと同じ検証器で数えて
 `docs/eval/<同じ名前>.md`（①設計が通る割合 ②実験計画が通る割合 ③「検証できない」の割合 ④時間・費用）と、人の5段階評価を記入する `-rating.csv` を作る。
+
+## 読み上げ（2026-11-27）
+
+`POST /v1/speak`（`{text}`、120 文字まで）で、PC の Windows に入っている日本語の声（System.Speech、例：Microsoft Haruka）で WAV（22.05 kHz・16 bit・モノラル）を作って返す。Quest は設計ができた・実験の結果・保存したときに短い文を読み上げる。文は外部へ送らず、記録にも残さない（同じ文は起動中だけ覚えて使い回す）。AI の回数制限とは別に 10 分 200 回まで。Windows 以外と、日本語の声がない PC では 503 を返し、アプリは文字だけで進む。
 
 ## 音声入力（文字起こし、2026-11-18）
 

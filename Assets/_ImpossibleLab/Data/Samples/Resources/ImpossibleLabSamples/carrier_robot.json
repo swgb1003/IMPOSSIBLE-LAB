@@ -9,16 +9,17 @@
   "parts": [
     { "id": "chassis", "type": "body", "position": [0, 0.22, 0], "scale": [0.5, 0.16, 0.62], "role": "車輪と荷台を支える車体" },
     { "id": "cargo", "type": "container", "position": [0, 0.42, -0.04], "scale": [0.44, 0.24, 0.48], "role": "荷物を載せる荷台" },
-    { "id": "wheel-fl", "type": "wheel", "position": [-0.29, 0.1, 0.2], "scale": [0.2, 0.06, 0.2], "role": "床の上を走る前左の車輪" },
-    { "id": "wheel-fr", "type": "wheel", "position": [0.29, 0.1, 0.2], "scale": [0.2, 0.06, 0.2], "role": "床の上を走る前右の車輪" },
-    { "id": "wheel-rl", "type": "wheel", "position": [-0.29, 0.1, -0.2], "scale": [0.2, 0.06, 0.2], "role": "床の上を走る後左の車輪" },
-    { "id": "wheel-rr", "type": "wheel", "position": [0.29, 0.1, -0.2], "scale": [0.2, 0.06, 0.2], "role": "床の上を走る後右の車輪" },
-    { "id": "eye", "type": "sensor", "position": [0, 0.36, 0.32], "scale": [0.08, 0.06, 0.08], "role": "持ち主と前の障害物の位置を見る" }
+    { "id": "wheel-fl", "type": "wheel", "position": [-0.211, 0.1, 0.2], "scale": [0.2, 0.06, 0.2], "role": "床の上を走る前左の車輪" },
+    { "id": "wheel-fr", "type": "wheel", "position": [0.211, 0.1, 0.2], "scale": [0.2, 0.06, 0.2], "role": "床の上を走る前右の車輪" },
+    { "id": "wheel-rl", "type": "wheel", "position": [-0.211, 0.1, -0.2], "scale": [0.2, 0.06, 0.2], "role": "床の上を走る後左の車輪" },
+    { "id": "wheel-rr", "type": "wheel", "position": [0.211, 0.1, -0.2], "scale": [0.2, 0.06, 0.2], "role": "床の上を走る後右の車輪" },
+    { "id": "eye", "type": "sensor", "position": [0, 0.22, 0.338], "scale": [0.08, 0.06, 0.08], "role": "持ち主と前の障害物の位置を見る" }
   ],
   "behaviors": [
     { "type": "follow_user", "parameters": { "speed": 1.0, "followDistance": 1.2 } },
     { "type": "avoid_obstacle", "parameters": { "detectionRange": 0.2 } },
-    { "type": "carry_load", "parameters": { "capacity": 10 } }
+    { "type": "carry_load", "parameters": { "capacity": 10 } },
+    { "type": "drive", "targetPart": "chassis", "parameters": { "speedLimit": 1.0, "maxSlopeDeg": 10 } }
   ],
   "constraints": { "maxParts": 12, "maxSpeed": 3.0 },
   "revision": 1,

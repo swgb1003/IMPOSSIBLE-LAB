@@ -1,10 +1,14 @@
 // IMPOSSIBLE LIBRARY の入口。
 // 最初の画面で試作品が部品キットの部品から組み上がり、スクロールすると画面に残ったまま
 // 分かれて部品の名前を見せ（分解）、戻って回りながら実験の記録の横に立つ（実験）。
-// その下は公開中の発明品の行（選んだ行の試作品が左に立つ）と、採用するまでの案内。
+// 最初の画面のすぐ下に、新しく公開された発明を3件。その下は公開中の発明品の行（選んだ行の試作品が左に立つ）と、
+// 採用するまで・自分の発明を公開するまでの案内。
 // 3D が使えないときは研究所で撮った写真を出す（文とリンクは 3D がなくても読める）。
-import { $, el, phrases, phraseBreaks } from "./text.js";
-import { mountAccount } from "./session.js";
+// 一覧が読めないときは見本へ切り替えず、その場所に理由と「もう一度読む」を出す。見本は、公開が本当に 0 件のときだけ見本と書いて出す。
+// しくみの紹介（分解と実験の場面）は、運営が作った見本1件（showcase.json）で見せる。
+// 実験の結果は REALITY（重さと電力を入れた計算）だけを出す。見本のファイルに残る DREAM の記録は出さない。
+import { $, el, isShownRun, NO_RESULT, phrases, phraseBreaks, runName, shownImages, shownResult, VALUE_NOTE } from "./text.js";
+import { api, failBox, loadError, mountAccount } from "./session.js";
 
 mountAccount();
 
@@ -32,66 +36,99 @@ const ease = (t) => 1 - Math.pow(1 - clamp(t), 3);
 const smooth = (v, a, b) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 
-// ---------------- データ（ライブラリー → 見本） ----------------
-// 入口の紹介（プロンプト・部品・実験・改良の依頼）は、運営が作った見本1件の詳しい内容（showcase.json）で見せる。
+// ---------------- データ ----------------
+// 入口の紹介（依頼文・部品・実験・改良の依頼）は、運営が作った見本1件の詳しい内容（showcase.json）で見せる。
 // 公開された発明の依頼の原文と設計は、ログインした開発者だけが読めるため、入口には出さない。
-async function load() {
-  let items = null, live = false;
-  if (!new URLSearchParams(location.search).has("sample")) {
-    try {
-      const r = await fetch("/library?sort=new");
-      if (r.ok) {
-        const d = await r.json();
-        if (d.items?.length) {
-          live = true;
-          items = d.items.map((x) => ({ ...x, model: `/library/${enc(x.id)}/model.glb`, key: null, page: `/inventions/${enc(x.id)}` }));
-        }
-      }
-    } catch { /* ライブラリーにつながらない → 見本 */ }
-  }
-  if (!items) items = (await (await fetch("/site/sample/list.json")).json()).items.map((x) => ({ ...x, model: `/site/sample/models/${enc(x.id)}.glb`, key: x.id }));
-  let page = null;
+async function loadShowcase() {
   try {
     const r = await fetch("/site/sample/showcase.json");
-    if (r.ok) page = await r.json();
-  } catch { /* 紹介の見本が読めなくても、最初の画面と行は出す */ }
-  const feat = items.find((x) => x.id === page?.id) ?? items.find((x) => FEATURED.test(x.name)) ?? items[0];
-  if (page && page.id !== feat.id) page = null; // 立てる試作品と紹介の記録は同じ発明に限る
-  return { items, feat, page, sample: !live };
+    if (!r.ok) return null;
+    const page = await r.json();
+    // 見本のファイルに残る DREAM の実験と、その版だけの写真は出さない
+    const inv = page.invention ?? {};
+    inv.experiments = (inv.experiments ?? []).filter(isShownRun);
+    page.images = shownImages(page.images, inv.experiments);
+    return page;
+  } catch { return null; }
+}
+
+/** 公開中の発明（新しい順）。0 件のときだけ見本。読めなければ Error を投げる。 */
+async function loadItems() {
+  const d = await api("/library?sort=new");
+  if (d.items?.length) return { sample: false, items: d.items.map((x) => ({ ...x, model: `/library/${enc(x.id)}/model.glb`, key: null, page: `/inventions/${enc(x.id)}` })) };
+  const r = await fetch("/site/sample/list.json").catch(() => null);
+  if (!r?.ok) return { sample: false, items: [] };
+  return { sample: true, items: (await r.json()).items.map((x) => ({ ...x, model: `/site/sample/models/${enc(x.id)}.glb`, key: x.id })) };
+}
+
+/** 最初の画面に立てる試作品：紹介の見本と同じ発明（無ければ一覧の最初）。一覧が読めないときは紹介の見本そのもの。 */
+function pickFeature(items, page) {
+  const feat = items?.find((x) => x.id === page?.id) ?? items?.find((x) => FEATURED.test(x.name)) ?? items?.[0] ?? null;
+  if (feat) return feat;
+  if (!page) return null;
+  // 一覧が読めないときの代わり（結果の欄は無いので、見本とだけ書く）
+  return { id: page.id, name: page.invention.name, revision: page.invention.revision, mount: page.invention.mount, sample: true, fallback: true,
+    model: `/site/sample/models/${enc(page.id)}.glb`, key: null, page: `/inventions/${enc(page.id)}` };
 }
 
 // 区切りは全角の空白でなく余白で取る（行末の全角空白が枠の外へはみ出さないように）
 const sub = (x) => { const s = el("span", "shelf-sub"); s.append(el("span", "sep", x.name), el("span", "sep", `Rev.${x.revision}`), resultText(x)); return s; };
+/** 結果の短い言い方：「持ち上げて置く実験で目安を満たした」。合格・不合格とは言わない。安全に関わる計測は合否を出さない。 */
 const resultText = (x) => {
-  const r = x.result;
-  if (!r) return "実験の記録なし";
-  const name = r.title.replace(/（.*?）/g, ""), pass = r.after.passed ? "合格" : "不合格";
-  return /実験(場)?$/.test(name) ? `${name}で${pass}` : `${name}実験に${pass}`;
+  const r = shownResult(x);
+  if (!r) return NO_RESULT;
+  const what = runName(r.title);
+  if (r.safety) return `${what}は安全に関わるため合否なし`;
+  return `${what}で${r.after.passed === true ? "目安を満たした" : r.after.passed === false ? "目安に届かない" : "合否なし"}`;
 };
 const metricNodes = (e) => e.metrics.filter((m) => m.primary).flatMap((m, i) => [...(i ? ["・"] : []), el("span", "nw", `${m.label} ${m.display} ${m.unit}`)]);
 
-function fill({ items, feat, page, sample }) {
+/** 最初の画面の札と、分解・実験の場面の文（紹介の見本から）。 */
+function fillStory(feat, page) {
   const cap = $("cap");
   cap.href = feat.page;
   $("cap-name").textContent = feat.name;
-  $("cap-meta").replaceChildren(el("span", "sep", `Rev.${feat.revision}`), resultText(feat));
+  $("cap-meta").replaceChildren(el("span", "sep", `Rev.${feat.revision}`), feat.fallback ? "見本" : resultText(feat));
 
   const inv = page?.invention;
   if (inv) {
-    if (inv.designSource !== "ai") $("parts-h").textContent = "プロンプトを元に部品を組み立てる";
+    if (inv.designSource !== "ai") $("parts-h").textContent = "依頼文から部品を組み立てる";
     if (inv.request) quoteLines($("request"), `「${inv.request}」`);
     if (inv.parts) $("part-list").textContent = `使った部品は${[...new Set(inv.parts.map((p) => p.label))].join("・")}です。`;
     facts(inv);
-    const img = page.images?.[0];
-    if (img) {
-      $("adopt-img").src = img.url;
-      $("adopt-img").alt = `IMPOSSIBLE LAB の発明台に置いた、${feat.name}`;
-      $("adopt-cap").textContent = img.caption;
-    }
   }
 
-  // 公開中の発明品の行
-  $("others-count").textContent = `${items.length} 件${sample ? "（すべて見本）" : ""}`;
+  phraseBreaks(document.querySelector("main"));
+}
+
+/** 新しく公開された発明（3件）。 */
+function fillNewest(items, sample) {
+  const ul = $("newest");
+  ul.removeAttribute("aria-busy");
+  $("newest-meta").textContent = items.length === 0 ? "まだ公開された発明はありません。"
+    : sample ? "まだ公開された発明がないため、見本を出しています。" : `公開中 ${items.length} 件のうち新しい ${Math.min(3, items.length)} 件`;
+  ul.replaceChildren(...[...items].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 3).map((x) => {
+    const li = el("li", "newest-row");
+    const a = el("a");
+    a.href = x.page;
+    if (x.thumb) {
+      const img = el("img");
+      Object.assign(img, { src: x.thumb, alt: `IMPOSSIBLE LAB の発明台に置いた、${x.name}`, width: 160, height: 120, loading: "lazy", decoding: "async" });
+      a.append(img);
+    } else a.append(el("span", "n-pic"));
+    const meta = el("span", "n-meta");
+    if (x.sample) meta.append(el("span", "sample", "見本"));
+    meta.append(el("span", "sep", `Rev.${x.revision}`), resultText(x));
+    a.append(el("span", "n-name", x.name), el("span", "n-sum", x.summary), meta);
+    li.append(a);
+    return li;
+  }));
+  phraseBreaks(ul);
+}
+
+/** 公開中の発明品の行。 */
+function fillShelf(items, sample) {
+  $("others-count").textContent = `${items.length} 件${sample ? "・すべて見本" : ""}`;
   $("rows").replaceChildren(...items.map((x, i) => {
     const li = el("li", x.thumb ? "shelf-row" : "shelf-row nopic");
     li.dataset.i = i;
@@ -106,9 +143,26 @@ function fill({ items, feat, page, sample }) {
     li.append(a);
     return li;
   }));
-  $("sample-note").textContent = sample ? "載っている発明品は見本です。IMPOSSIBLE LAB の通し確認で作った記録です。" : "";
-  phraseBreaks(document.querySelector("main"));
+  $("sample-note").textContent = sample ? "載っている発明は見本です。IMPOSSIBLE LAB の動作確認で作った記録で、実在の発案者はいません。" : "";
+  phraseBreaks($("rows").parentElement);
   phraseBreaks(document.querySelector("footer"));
+}
+
+/** 一覧が読めなかったとき：新しい発明と公開中の発明品の場所に、理由と「もう一度読む」を出す。 */
+function fillFailed(x, retry) {
+  const msg = loadError("発明", x);
+  const ul = $("newest");
+  ul.removeAttribute("aria-busy");
+  $("newest-meta").textContent = "読み込めませんでした";
+  const li = el("li");
+  li.append(failBox(msg, retry));
+  ul.replaceChildren(li);
+  $("others-count").textContent = "読み込めませんでした";
+  const li2 = el("li");
+  li2.append(failBox(msg, retry));
+  $("rows").replaceChildren(li2);
+  phraseBreaks(ul);
+  phraseBreaks($("rows"));
 }
 
 // 依頼の原文：2行に分かれるとき、助詞や読点の後のうち真ん中に近い所で分ける（スマホでは自然に折り返す）
@@ -127,25 +181,38 @@ function quoteLines(node, text) {
 // 実験の場面：最初の実験、改良の依頼と変えた値、その後の実験を順に（多いときは最後の5つ）
 function facts(inv) {
   const ex = [...(inv.experiments ?? [])].sort((a, b) => a.revision - b.revision);
+  const revs = (inv.revisions ?? []).filter((r) => r.parent != null);
   const first = ex[0];
-  if (!first) return;
-  $("test-title").replaceChildren(el("span", "sep", `${first.title}の実験`), `${first.conditions.map((c) => `${c.label} ${c.value}`).join("、")}`);
+  // 実験の結果がまだ無ければ、そう書いて改良の依頼だけを並べる。数値を出したときだけ、その下に数値の注記を1つ置く
+  $("test-note").hidden = !first;
+  $("test-note").textContent = first ? VALUE_NOTE : "";
+  if (!first) {
+    $("test-title").textContent = NO_RESULT;
+    $("facts").replaceChildren(...revs.slice(-5).map(revisionFact));
+    return;
+  }
+  $("test-title").replaceChildren(el("span", "sep", runName(first.title)), `${first.conditions.map((c) => `${c.label} ${c.value}`).join("、")}`);
   const events = [];
   for (const e of ex) {
-    const rev = (inv.revisions ?? []).find((r) => r.revision === e.revision && r.parent != null);
+    const rev = revs.find((r) => r.revision === e.revision);
     if (rev) events.push({ rev });
     events.push({ e });
   }
   $("facts").replaceChildren(...events.slice(-5).map(({ e, rev }) => {
+    if (!e) return revisionFact(rev);
     const li = el("li");
-    if (e) {
-      li.append(el("span", "who-said", `Rev.${e.revision} の実験`), el("span", e.passed ? "pass sep" : "sep", e.passed ? "合格" : "不合格"), ...metricNodes(e));
-    } else {
-      const change = rev.changes.map((c) => `${c.label.split("：").pop()} ${c.before} → ${c.after}`).join("、");
-      li.append(el("span", "who-said", `Rev.${rev.revision} への改良の依頼`), document.createTextNode(`「${rev.request}」`), el("span", "change", change));
-    }
+    li.append(el("span", "who-said", `Rev.${e.revision} の実験`),
+      el("span", e.passed && !e.safety ? "pass sep" : "sep", e.safety ? "安全に関わる計測" : e.passed ? "目安を満たした" : "目安に届かない"), ...metricNodes(e));
     return li;
   }));
+}
+
+/** 改良の依頼の1行：依頼の言葉と、変えた値。 */
+function revisionFact(rev) {
+  const li = el("li");
+  const change = rev.changes.map((c) => `${c.label.split("：").pop()} ${c.before} → ${c.after}`).join("、");
+  li.append(el("span", "who-said", `Rev.${rev.revision} への改良の依頼`), document.createTextNode(`「${rev.request}」`), el("span", "change", change));
+  return li;
 }
 
 // ---------------- 最初の画面から実験まで残る試作品 ----------------
@@ -482,26 +549,40 @@ function rowsControl(items, onPick) {
 }
 
 // ---------------- はじめる ----------------
-const data = await load().catch(() => null);
-if (data) {
-  fill(data);
+const page = await loadShowcase();
+
+/** 一覧を読み、新しい発明と公開中の発明品の行を出す。読めなければ、その場所に理由と「もう一度読む」。 */
+async function loadLists() {
+  let got;
+  try { got = await loadItems(); } catch (x) { fillFailed(x, () => loadLists()); return null; }
+  fillNewest(got.items, got.sample);
+  fillShelf(got.items, got.sample);
+  if (got.items.length === 0) { document.querySelector(".others")?.remove(); return got; }
+  // 3D が使えないときは、行の写真をそのまま左に出す
+  let picker = null;
+  try { picker = await shelf(got.items); } catch { picker = null; }
+  const stageBox = document.querySelector(".others-stage");
+  rowsControl(got.items, (i) => {
+    if (picker) { picker.show(i); return; }
+    const x = got.items[i];
+    if (!x.thumb) return;
+    let img = stageBox.querySelector("img");
+    if (!img) { img = el("img"); img.alt = ""; stageBox.append(img); stageBox.classList.add("photo"); }
+    img.src = x.thumb;
+  });
+  return got;
+}
+
+const got = await loadLists();
+const feat = pickFeature(got?.items, page);
+if (feat) {
+  const shown = page && page.id === feat.id ? page : null; // 立てる試作品と紹介の記録は同じ発明に限る
+  fillStory(feat, shown);
   try {
-    await storyStage(data.feat, data.page?.invention);
+    await storyStage(feat, shown?.invention);
   } catch {
     story.classList.add("no3d");
   }
-  // 3D が使えないときは、行の写真をそのまま左に出す
-  let picker = null;
-  try { picker = await shelf(data.items); } catch { picker = null; }
-  const stage = document.querySelector(".others-stage");
-  rowsControl(data.items, (i) => {
-    if (picker) { picker.show(i); return; }
-    const x = data.items[i];
-    if (!x.thumb) return;
-    let img = stage.querySelector("img");
-    if (!img) { img = el("img"); img.alt = ""; stage.append(img); stage.classList.add("photo"); }
-    img.src = x.thumb;
-  });
 } else {
   story.classList.add("no3d");
 }

@@ -24,7 +24,7 @@ namespace ImpossibleLab.Core
         /// <summary>直近の呼び出しでオフラインに切り替えたか。</summary>
         public bool LastUsedFallback { get; private set; }
 
-        public string DisplayName => LastUsedFallback ? _offline.DisplayName + "（AIに接続できず切替）" : _primary.DisplayName;
+        public string DisplayName => LastUsedFallback ? "AI 未接続のため" + _offline.DisplayName : _primary.DisplayName;
 
         public async Task<DesignOutcome> GenerateAsync(string requestText, IProgress<DesignStage> progress, CancellationToken ct)
         {
@@ -33,7 +33,8 @@ namespace ImpossibleLab.Core
             if (!LastUsedFallback) return outcome;
             ct.ThrowIfCancellationRequested();
             var off = await _offline.GenerateAsync(requestText, progress, ct);
-            off.Message = "AIに接続できなかったため（" + outcome.Message + "）、" + off.Message;
+            // 見本でも作れなかったときは、見本を使ったとは書かない
+            off.Message = outcome.Message + "。" + (off.Status == DesignStatus.Success ? "見本の設計図を使いました" : off.Message);
             return off;
         }
 
@@ -43,7 +44,7 @@ namespace ImpossibleLab.Core
             LastUsedFallback = outcome.Status == DesignStatus.Offline;
             if (!LastUsedFallback) return outcome;
             var off = await _offline.ReviseAsync(current, lastExperiment, requestText, ct);
-            off.Message = "AIに接続できなかったため、オフライン改良ルールを使用しました。" + (string.IsNullOrEmpty(off.Message) ? "" : off.Message);
+            off.Message = outcome.Message + "。" + (off.Status == DesignStatus.Success ? "見本の決まりで案を作りました" : off.Message);
             return off;
         }
     }

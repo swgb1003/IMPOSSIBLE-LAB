@@ -23,7 +23,7 @@ namespace ImpossibleLab
 
         public async Task<(long code, string body, string transportError)> SendAsync(string method, string path, string json, int timeoutSec)
         {
-            if (_cfg == null || !_cfg.Enabled) return (0, null, "PC との接続が無効に設定されています");
+            if (_cfg == null || !_cfg.Enabled) return (0, null, "サーバーとの接続が無効になっています");
             using (var req = new UnityWebRequest(_cfg.Url + path, method))
             {
                 if (json != null)
@@ -39,7 +39,7 @@ namespace ImpossibleLab
                 req.SendWebRequest().completed += _ => tcs.TrySetResult(true);
                 await tcs.Task;
                 if (req.result == UnityWebRequest.Result.ConnectionError)
-                    return (0, null, req.error != null && req.error.Contains("timed out") ? "PC の応答がありませんでした（時間切れ）" : "PC とつながっていません（中継のプログラムが動いているか確かめてください）");
+                    return (0, null, req.error != null && req.error.Contains("timed out") ? "時間内にサーバーの応答がありませんでした" : "発明ライブラリーにつながりません。時間をおいて試してください");
                 return (req.responseCode, req.downloadHandler?.text, null);
             }
         }

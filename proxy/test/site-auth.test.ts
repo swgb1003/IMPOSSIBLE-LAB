@@ -30,7 +30,9 @@ async function withServer(fn: (base: string, store: LibraryStore) => Promise<voi
   const dir = mkdtempSync(path.join(tmpdir(), "ilab-auth-"));
   const store = new LibraryStore({ dir });
   const handle = createLibraryRoutes(store);
-  const site = createSite(path.join(here, "..", "site"), path.join(here, "..", "node_modules", "three"), sessionReader(store));
+  const site = createSite(path.join(here, "..", "site"), path.join(here, "..", "node_modules", "three"), sessionReader(store), {
+    inventionState: (id) => store.pubState(id), inventionMeta: (id) => store.pageMeta(id), sitemap: () => store.sitemap(),
+  });
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     (async () => {
@@ -53,6 +55,8 @@ const post = (base: string, p: string, body: unknown, headers: Record<string, st
   fetch(base + p, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
 const get = (base: string, p: string, cookie = "") => fetch(base + p, { headers: cookie ? { cookie } : {}, redirect: "manual" });
 const SIGNUP = { name: "山田 花", affiliation: "北の大学", field: "流体", intro: "雨の研究", email: "hana@example.jp", password: "rain-research", agreed: true };
+/** 採用の本文（目的と 30 字以上の理由）。 */
+const ADOPT = { purpose: "research", reason: "雨粒の当たり方の研究に使えると考えました。横風の条件で試作を比べたいです。" };
 
 async function publishOne(base: string) {
   const r = await post(base, "/library", { publication: publication(), glbBase64: tinyGlb().toString("base64") }, { "x-ilab-creator": KEY_A });
@@ -108,7 +112,7 @@ test("privacy: developers are shown only to the creator they adopted from and to
     assert.equal((await get(base, "/api/accounts")).status, 404);
     assert.equal((await get(base, "/people")).status, 404);
     const pubId = await publishOne(base);
-    const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, { reason: "研究に使える" }, { cookie })).json() as { threadId: string };
+    const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, ADOPT, { cookie })).json() as { threadId: string };
     const open = JSON.stringify([store.get(pubId), store.list()]) + await (await get(base, `/library/${pubId}`)).text();
     assert.ok(!open.includes("山田") && !open.includes("北の大学") && !open.includes("hana@example.jp"), "だれでも見られる所に、採用した人は出ない");
     // 発案者には、やりとりの相手として名前・所属・紹介が見える（メールアドレスとパスワードは見えない）
@@ -160,7 +164,7 @@ test("notices: adoption and replies reach the other side; reading the thread cle
     const pubId = await publishOne(base);
     const adopter = sid(await post(base, "/api/signup", SIGNUP));
     const creator = await creatorCookie(base);
-    const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, { reason: "研究に使える" }, { cookie: adopter })).json() as { threadId: string };
+    const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, ADOPT, { cookie: adopter })).json() as { threadId: string };
     let n = await (await get(base, "/api/notifications", creator)).json() as { unread: number; items: { kind: string; fromName: string }[] };
     assert.equal(n.unread, 1);
     assert.deepEqual([n.items[0].kind, n.items[0].fromName], ["adopted", "山田 花"]);
@@ -199,7 +203,7 @@ test("delete account: needs the password; adoptions stay as a left member and th
   await withServer(async (base, store) => {
     const pubId = await publishOne(base);
     const cookie = sid(await post(base, "/api/signup", SIGNUP));
-    const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, { reason: "研究に使える" }, { cookie })).json() as { threadId: string };
+    const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, ADOPT, { cookie })).json() as { threadId: string };
     assert.equal((await post(base, "/api/me/delete", { password: "wrong-pass" }, { cookie })).status, 403);
     assert.equal((await post(base, "/api/me/delete", { password: SIGNUP.password }, { cookie })).status, 200);
     assert.equal((await get(base, "/api/me", cookie)).status, 401);
@@ -250,5 +254,98 @@ test("pages: clean addresses, login gates, old addresses move, unknown pages say
     r = await fetch(base + "/no-such-page", { headers: { accept: "text/html" } });
     assert.equal(r.status, 404);
     assert.match(r.headers.get("content-type") ?? "", /text\/html/);
+  });
+});
+
+test("invention pages: missing is 404, withdrawn is 410, a live page carries its title, summary and share card in the HTML", async () => {
+  await withServer(async (base) => {
+    const pubId = await publishOne(base);
+    const r = await get(base, `/inventions/${pubId}`);
+    assert.equal(r.status, 200);
+    const html = await r.text();
+    const name = publication().invention.name as string;
+    assert.match(html, new RegExp(`<title>${name} \| IMPOSSIBLE LIBRARY</title>`));
+    assert.match(html, new RegExp(`<h1 id="inv-name" data-slot="name">${name}</h1>`), "見出しは HTML に入っている");
+    assert.match(html, new RegExp(`<meta property="og:title" content="${name}">`));
+    assert.match(html, new RegExp(`<meta property="og:image" content="${base}/`), "共有の写真は完全なアドレス");
+    assert.match(html, new RegExp(`<link rel="canonical" href="${base}/inventions/${pubId}">`));
+    const missing = await get(base, "/inventions/p-nothing-here");
+    assert.equal(missing.status, 404);
+    assert.match(await missing.text(), /見つかりません/);
+    await post(base, `/library/${pubId}/withdraw`, {}, { "x-ilab-creator": KEY_A });
+    const gone = await get(base, `/inventions/${pubId}`);
+    assert.equal(gone.status, 410);
+    assert.match(await gone.text(), /取り下げ/);
+    assert.doesNotMatch(await (await get(base, "/sitemap.xml")).text(), new RegExp(pubId), "取り下げた発明はサイトマップに載せない");
+  });
+});
+
+test("loading: pages and parts are compressed, carry an ETag (304 when unchanged), and versioned parts are kept long", async () => {
+  await withServer(async (base) => {
+    const page = await get(base, "/inventions");
+    const html = await page.text();
+    assert.ok(page.headers.get("etag"));
+    // 画面は部品に中身の版を付ける。three.js は圧縮した版を、版の入ったアドレスで読む
+    const css = /href="(\/site\/site\.css\?v=[A-Za-z0-9_-]+)"/.exec(html)?.[1];
+    assert.ok(css, "CSS に版が付く");
+    assert.match(html, /"three": "\/vendor\/three@[\d.]+\/build\/three\.module\.min\.js"/);
+    const r = await fetch(base + css, { headers: { "accept-encoding": "br, gzip" } });
+    assert.equal(r.headers.get("content-encoding"), "br");
+    assert.match(r.headers.get("cache-control") ?? "", /immutable/);
+    const etag = r.headers.get("etag")!;
+    assert.equal((await fetch(base + "/site/site.css", { headers: { "if-none-match": etag } })).status, 304);
+    assert.equal((await fetch(base + "/site/site.css")).headers.get("cache-control"), "no-cache", "版の無いアドレスは毎回確かめる");
+    const three = /"three": "([^"]+)"/.exec(html)![1];
+    const t = await fetch(base + three, { headers: { "accept-encoding": "gzip" } });
+    assert.equal(t.status, 200);
+    assert.equal(t.headers.get("content-encoding"), "gzip");
+    assert.match(t.headers.get("cache-control") ?? "", /immutable/);
+    // 3D は圧縮し、ETag で読み直しを省く
+    const pubId = await publishOne(base);
+    const m = await fetch(`${base}/library/${pubId}/model.glb`, { headers: { "accept-encoding": "gzip" } });
+    assert.equal(m.headers.get("cache-control"), "no-cache");
+    assert.equal((await fetch(`${base}/library/${pubId}/model.glb`, { headers: { "if-none-match": m.headers.get("etag")! } })).status, 304);
+  });
+});
+
+test("search engines: robots.txt keeps private pages out, the sitemap lists live inventions", async () => {
+  await withServer(async (base) => {
+    const pubId = await publishOne(base);
+    const robots = await (await get(base, "/robots.txt")).text();
+    assert.match(robots, /Disallow: \/api\//);
+    assert.match(robots, /Disallow: \/me/);
+    assert.match(robots, new RegExp(`Sitemap: ${base}/sitemap.xml`));
+    const map = await (await get(base, "/sitemap.xml")).text();
+    assert.match(map, new RegExp(`<loc>${base}/inventions/${pubId}</loc>`));
+    assert.match(map, new RegExp(`<loc>${base}/inventions</loc>`));
+  });
+});
+
+test("wants and contract questions: only signed-in people press want; the creator's own press is not counted; operators see questions", async () => {
+  await withServer(async (base, store) => {
+    const pubId = await publishOne(base);
+    const creator = await creatorCookie(base);
+    let r = await post(base, `/api/library/${pubId}/want`, {}, { cookie: creator });
+    assert.deepEqual(await r.json(), { added: false, own: true, wants: 0, wantsVr: 0, wantsSite: 0 }, "自分の発明は数えない");
+    const dev = sid(await post(base, "/api/signup", SIGNUP));
+    r = await post(base, `/api/library/${pubId}/want`, {}, { cookie: dev });
+    assert.equal((await r.json() as { wantsSite: number }).wantsSite, 1);
+    assert.equal(((await (await get(base, `/library/${pubId}`)).json()) as { wantsSite: number }).wantsSite, 1);
+    // 検討中は取り消せる
+    await post(base, `/api/library/${pubId}/consider`, {}, { cookie: dev });
+    r = await post(base, `/api/library/${pubId}/consider/cancel`, {}, { cookie: dev });
+    assert.deepEqual(await r.json(), { status: "open", considering: false });
+    // 契約の相談：当事者だけが送れ、運営が読む
+    const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, ADOPT, { cookie: dev })).json() as { threadId: string };
+    assert.equal((await post(base, `/api/threads/${threadId}/consult`, { text: "" }, { cookie: dev })).status, 400);
+    assert.equal((await post(base, `/api/threads/${threadId}/consult`, { text: "製品化の条件を相談したい" }, { cookie: dev })).status, 201);
+    store.members.createOperator({ name: "運営", email: "ops@example.jp", password: "operator-pass" });
+    const op = sid(await post(base, "/api/login", { email: "ops@example.jp", password: "operator-pass" }));
+    const c = await (await get(base, "/api/admin/consults", op)).json() as { items: { fromName: string; text: string }[] };
+    assert.deepEqual([c.items[0].fromName, c.items[0].text], ["山田 花", "製品化の条件を相談したい"]);
+    assert.equal((await get(base, "/api/admin/consults", dev)).status, 403);
+    // やりとりの相手から見た「返事待ち」
+    const t = await (await get(base, `/api/threads/${threadId}`, dev)).json() as { turn: string; purpose: string };
+    assert.deepEqual([t.turn, t.purpose], ["partner", "research"]);
   });
 });

@@ -46,7 +46,7 @@ namespace ImpossibleLab
         readonly ProxyConfig _cfg;
         public ProxyDesignService(ProxyConfig cfg) { _cfg = cfg; }
 
-        public string DisplayName => "AI（Claude・プロキシ経由）";
+        public string DisplayName => "AI（Claude）";
 
         public async Task<DesignOutcome> GenerateAsync(string requestText, IProgress<DesignStage> progress, CancellationToken ct)
         {
@@ -86,7 +86,7 @@ namespace ImpossibleLab
         /// <summary>音声（WAV）を文字にする（/v1/transcribe）。成功なら text、失敗なら error。</summary>
         public async Task<(string text, string error)> TranscribeAsync(byte[] wav, CancellationToken ct)
         {
-            if (!_cfg.Enabled) return (null, "AI接続が無効のため、音声入力は使えません");
+            if (!_cfg.Enabled) return (null, "AI 接続が無効のため、声の入力は使えません");
             using (var req = new UnityWebRequest(_cfg.Url + "/v1/transcribe", UnityWebRequest.kHttpVerbPOST))
             {
                 req.uploadHandler = new UploadHandlerRaw(wav) { contentType = "audio/wav" };
@@ -98,14 +98,14 @@ namespace ImpossibleLab
                 req.SendWebRequest().completed += _ => tcs.TrySetResult(true);
                 using (ct.Register(() => { req.Abort(); tcs.TrySetCanceled(); }))
                     await tcs.Task;
-                if (req.result == UnityWebRequest.Result.ConnectionError) return (null, "音声入力は PC とつないでいるときだけ使えます（プロキシに接続できません）");
+                if (req.result == UnityWebRequest.Result.ConnectionError) return (null, "声の入力はオンラインのときだけ使えます");
                 try
                 {
                     var o = JObject.Parse(req.downloadHandler?.text ?? "");
                     if (req.responseCode == 200 && o.Value<string>("status") == "ok") return (o.Value<string>("text") ?? "", null);
-                    return (null, o.Value<string>("message") ?? $"音声を文字にできませんでした（{req.responseCode}）");
+                    return (null, o.Value<string>("message") ?? $"声を文字にできませんでした：HTTP {req.responseCode}");
                 }
-                catch (Newtonsoft.Json.JsonException) { return (null, $"音声を文字にできませんでした（{req.responseCode}）"); }
+                catch (Newtonsoft.Json.JsonException) { return (null, $"声を文字にできませんでした：HTTP {req.responseCode}"); }
             }
         }
 

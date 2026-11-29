@@ -18,6 +18,7 @@ import { LibraryStore } from "./library/store.ts";
 import { createLibraryRoutes, sessionReader } from "./library/routes.ts";
 import { hostAllowed } from "./library/auth.ts";
 import { createSite } from "./site.ts";
+import { cleanSpeech, synthesize, TtsError } from "./tts.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HOST = process.env.ILAB_HOST ?? "127.0.0.1";
@@ -79,13 +80,33 @@ async function handleTranscribe(req: IncomingMessage) {
 }
 
 const limiter = new RateLimiter(Number(process.env.ILAB_RATE_PER_10MIN ?? 40), 10 * 60 * 1000);
+// 読み上げは AI を呼ばないので、AI の回数制限とは別に数える
+const speechLimiter = new RateLimiter(200, 10 * 60 * 1000);
+
+/** 読み上げ（/v1/speak、{ "text": "…" } → audio/wav）。文は記録に残さない。 */
+async function handleSpeak(req: IncomingMessage, res: ServerResponse) {
+  const body = (await readJsonBody(req, 4 * 1024)) as { text?: unknown };
+  const text = cleanSpeech(body?.text);
+  if (!text) throw new HttpError(400, "bad_text", "読み上げる文がありません");
+  let wav: Buffer;
+  try { wav = await synthesize(text); }
+  catch (e) { if (e instanceof TtsError) throw new HttpError(503, e.code, e.message); throw e; }
+  res.writeHead(200, { "content-type": "audio/wav", "content-length": wav.length, "cache-control": "no-store" });
+  res.end(wav);
+}
 
 // 発明ライブラリ（IMPOSSIBLE LIBRARY）：公開データは proxy/library/ に保存する（git に入れない。PC の外へは出さない）
 const LIBRARY_DIR = process.env.ILAB_LIBRARY_DIR ?? path.join(here, "..", "library");
 const libraryStore = new LibraryStore({ dir: LIBRARY_DIR });
 const library = createLibraryRoutes(libraryStore, { token: TOKEN });
-// サイトの画面（http://127.0.0.1:8787/ を PC のブラウザで開く）。ログインが要る画面は、ログインの記録を確かめてから出す
-const site = createSite(path.join(here, "..", "site"), path.join(here, "..", "node_modules", "three"), sessionReader(libraryStore));
+// サイトの画面（http://127.0.0.1:8787/ を PC のブラウザで開く）。ログインが要る画面は、ログインの記録を確かめてから出す。
+// 発明のページは、見つからなければ 404、取り下げなら 410。共有の札（OGP）のアドレスの元は ILAB_PUBLIC_URL（無ければ開いたアドレス）
+const site = createSite(path.join(here, "..", "site"), path.join(here, "..", "node_modules", "three"), sessionReader(libraryStore), {
+  inventionState: (id) => libraryStore.pubState(id),
+  inventionMeta: (id) => libraryStore.pageMeta(id),
+  sitemap: () => libraryStore.sitemap(),
+  publicUrl: process.env.ILAB_PUBLIC_URL,
+});
 
 const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 // 1回あたり120秒、SDK既定の再試行2回（429/5xx/接続エラー）
@@ -193,9 +214,13 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (await library(req, res, url)) return;
   if (site(req, res, url)) return;
   const handler = ROUTES[url.pathname];
-  const isStt = url.pathname === "/v1/transcribe";
-  if (req.method !== "POST" || (!handler && !isStt)) throw new HttpError(404, "not_found", "not found");
+  const isStt = url.pathname === "/v1/transcribe", isSpeak = url.pathname === "/v1/speak";
+  if (req.method !== "POST" || (!handler && !isStt && !isSpeak)) throw new HttpError(404, "not_found", "not found");
   if (TOKEN && req.headers["x-ilab-token"] !== TOKEN) throw new HttpError(401, "unauthorized", "認証に失敗しました");
+  if (isSpeak) {
+    if (!speechLimiter.take()) throw new HttpError(429, "rate_limited", "読み上げが多すぎます。少し待ってから試してください");
+    return handleSpeak(req, res);
+  }
   if (!limiter.take()) throw new HttpError(429, "rate_limited", "リクエストが多すぎます。少し待ってから試してください");
   if (isStt) return send(res, 200, await handleTranscribe(req));
   const body = await readJsonBody(req, 32 * 1024);

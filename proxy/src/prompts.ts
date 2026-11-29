@@ -58,6 +58,7 @@ export function experimentText(c: Catalog): string {
         m.standModules?.length ? `in scenario stand also needs module ${m.standModules.join(" + ")}` : "",
         m.realityOnly ? "reality mode only" : "",
         m.needsPower ? "needs a part that uses electricity (light, display, sensor, radio, motor, speaker, heater, cooler, fan, pump and so on)" : "",
+        m.needs ? NEEDS[m.needs] ?? `needs ${m.needs}` : "",
       ].filter(Boolean).join("; ");
       return `- ${m.key} (${m.labelJa}${m.unit ? ", " + m.unit : ""}, ${m.lowerIsBetter ? "lower is better" : "higher is better"}, range ${m.min}..${m.max}): ${req}`;
     })
@@ -81,6 +82,7 @@ Plan rules:
 - approach_device (a person-sized model walks up to the invention, stays, and walks away) is the basic experiment for "when someone comes near" programs. Give expect as JSON text (what should happen while the condition holds: {"when":{"sensor","op","value"},"joint":partId,"atLeast":value,"minRatio":0..1} or {"when":…,"behavior":type,"minRatio":…}) with metrics ruleFiredCount, reactionTime and expectationRate. Use expect "" in every other scenario.
 - daily_use (one day of use, fast-forwarded) checks battery life from the part models: the power of every electric part, the battery capacity and the solar panels. Give the usage module (hoursPerDay; activePercent, the share of that time that parts used only when needed are running: motors and speakers, and any part whose behavior the motion program switches on and off, such as a light that turns on when someone comes near; sunHours, only matters with solar parts) and metrics batteryHours and chargeDays (pass when chargeDays >= 1: one charge lasts a day). Without a battery part both are 0.
 - partsCostJpy (reality mode) is the sum of the part models' prices; parts without a model use the typical price of their type, and body, frame and similar parts are not counted.
+- Check experiments compute from the parts' shapes, sizes, materials and part models, without a long simulation: wear_walk (weight while walking against the limit for the mount; for head devices also the neck moment and how much of the forward view parts block), outdoor_weather (module outdoor: electric parts that rain hits need IPX4 and parts in the puddle need IPX7 from their part model, unless they sit inside a hard body or container and the design has a gasket; battery capacity in the cold), safety_check (pinch force of joints, surface temperature of heaters, tipping angle of ground products, fall energy of flying products), keep_temp (module keep: how long a container keeps its contents above or below a limit, with insulation parts and a gasket), strength_check (holding force of clips, magnets, suction cups, velcro and hooks against the weight; with module wind, the wind force; with module fragile and the grip behavior, whether gripping crushes the object), night_road (module car: the distance at which a driver at night notices the device, from lights, reflector parts or the body color, against the car's stopping distance), noise_check (module noise: the sound of running motors, fans, thrusters and pumps at 1 m, and how far an alert sound is heard over the background noise), step_over (module step: whether wheels, crawlers or legs climb a step).
 - Existing demo experiments: rain protection uses stand + rain + wind (metrics wetnessScore, coverageRatio); a following carrier robot uses walk_route + obstacles + payload (collisionCount, arrivalDelay, followError); flying shoes use fly_to_target + target + wind (completionTime, stabilityScore, landingError).`;
 }
 
@@ -144,16 +146,34 @@ with expect {"when":{"sensor":"target_distance","op":"<","value":1.5},"behavior"
 - In the function map, a need that the program shows moving but no metric checks is "demonstrated"; a need whose expectation is measured in approach_device is "simulated". Mechanisms that are not in the catalog (legs that climb stairs, folding fabric) stay "unverifiable".`;
 }
 
+/** 確かめる実験の計測に要る発明の形（catalog.json の metrics[].needs）。 */
+const NEEDS: Record<string, string> = {
+  worn: "needs a body mount (head, back, waist, wrist, hand, foot), not a device floating over the head",
+  head: "needs mount head (worn, not floating over the head)",
+  electric: "needs an electric part",
+  battery: "needs a battery part",
+  joint: "needs a part with a joint",
+  heater: "needs a heater part",
+  ground: "needs mount ground",
+  flying: "needs mount air, the hover behavior or the floating form of follow_head (mount air)",
+  container: "needs a container part",
+  attacher: "needs a clip, magnet, suction_cup, velcro, hook or latch part",
+  wind_resist: "needs a clip, magnet, suction_cup, velcro, hook or latch part, or mount ground or fixed",
+  noisy: "needs a running motor, fan, thruster or pump",
+  speaker: "needs a speaker part or an alert behavior with loudnessDb",
+};
+
 const HONESTY = `## Honesty about what can be tested
-- functionMap lists each need in the user's request (a few words each) and how the app checks it: "simulated" (a block's simple model tests it), "simplified" (tested only in a heavily simplified way; say how in note), or "unverifiable" (the app cannot test it, e.g. waterproofing, comfort, durability, legality, social effects; give the reason in note). blocks must list behaviors that exist in your design.
-- blocks may also list metric keys, only for needs that no behavior covers but a metric checks: a need about battery life or how long it runs ("一日もつ", "長く使える") is "simulated" with blocks ["batteryHours", "chargeDays"] and a daily_use plan; a need about a low price ("安く作れる") is "simplified" with blocks ["partsCostJpy"] (note: only parts with a known price are counted) and a reality-mode plan. No other metric keys go in blocks.
+- functionMap lists each need in the user's request (a few words each) and how the app checks it: "simulated" (a block's simple model tests it), "simplified" (tested only in a heavily simplified way; say how in note), or "unverifiable" (the app cannot test it, e.g. durability over years, how it feels, legality, social effects; give the reason in note). blocks must list behaviors that exist in your design.
+- blocks may also list metric keys, only for needs that no behavior covers but a metric checks: a need about battery life or how long it runs ("一日もつ", "長く使える") is "simulated" with blocks ["batteryHours", "chargeDays"] and a daily_use plan; a need about a low price ("安く作れる") is "simplified" with blocks ["partsCostJpy"] (note: only parts with a known price are counted) and a reality-mode plan.
+- These needs are "simplified" with these metric keys and plans (say in note what is simplified): light and not tiring to wear ("軽い", "首が疲れない") ["walkLoadRatio"], plus "neckMomentNm" for head devices (wear_walk); usable in rain ("雨でも使える", "防水") ["wetPartCount"] (outdoor_weather; only the part models' IP ratings and covers are checked); safe ("安全", "やけどしない", "指をはさまない", "倒れない") the keys that fit among ["pinchForceN", "surfaceTempC", "standTipDeg"] (safety_check); keeps food or drinks warm or cold ("保温", "保冷") ["keepRatio"] (keep_temp); stays attached or is not blown away ("外れない", "風で飛ばない") ["holdRatio"] or ["windRatio"] (strength_check); seen at night ("夜でも目立つ", "車から見える") ["visibleMarginM"] (night_road); quiet ("静か") ["operatingNoiseDb"] (noise_check); climbs steps ("段差も越える") ["stepCleared"] (step_over). No other metric keys go in blocks.
 - Never pretend: if a need has no fitting block, mark it unverifiable instead of attaching an unrelated block.
 - Do not claim the device is safe or works in reality; the simulation is a simple reference model.`;
 
 /** 部品の配置の決まり（AI は座標を数字だけで決めるので、浮き・深いめり込み・引き伸ばしが出やすい。アプリ側でも LayoutFixer で整える）。 */
 export const LAYOUT = `- Build one product, not a pile of shapes. Start from the main body (the largest part) and attach every other part to the body or to a part already attached: neighbouring parts touch or overlap by about 5 mm. Compute positions from the half sizes, for example a wheel (tire width t) beside a body of width w sits at x = ±(w/2 + t/2), and a part on top of a body of height h sits at y = h/2 + its own height/2.
 - A product that drives on the ground (mount ground, with wheels) rests on its wheels: the bottom of the wheels is the floor, and every other part stays at least 1 cm above it. A drive motor sits inside the body or between the wheels near the axle height, never sticking out below.
-- Nothing floats. The only exception is the canopy of a head-mounted protector; even then, a frame or connector part should link it to the body when it is more than 1 cm away.
+- Nothing floats. The only exception is the floating form of follow_head (mount air), which flies as one piece above the head. In the worn form (mount head), the pole (connector) links the canopy to the band.
 - A part may sink into another by at most half of its own thickness. Only internal parts (battery, motor) may sit completely inside the body.
 - Proportions: the longest side of a part is at most 4 times its shortest side, except canopy, panel, frame, strap and solar parts and the dome and ring shapes, which are thin by nature.
 - Paired parts (wheels, thrusters, arms, lights on both sides) are mirror images: positions x and -x with the same y and z, same scale.
@@ -183,12 +203,12 @@ ${HONESTY}
 ${LAYOUT}
 ${EXPLAIN}
 - Tags: if the invention is a rain protector, a following carrier robot or a flying mobility device, put ${legacy} (whichever fits) first, because the current screens choose the demo experiment from it. Otherwise use the tags that fit.
-- Protection: the canopy with rain_shield blocks rain; make the canopy scale x and z about 2 × radius. Use a dome canopy (y 0.1-0.25, how high the middle rises) for an umbrella look, or a flat cylinder canopy (y 0.02-0.05). follow_head keeps the device above the head (mount head). skirtLength adds a side cover for windy rain.
+- Protection: the canopy with rain_shield blocks rain; make the canopy scale x and z about 2 × radius. Use a dome canopy (y 0.1-0.25, how high the middle rises) for an umbrella look, or a flat cylinder canopy (y 0.02-0.05). follow_head carries the canopy over the head in one of two forms. Decide the form and keep the parts, the mount, the overview and the function map consistent with it. Worn (mount head): a band or hat (body part, bottom at y 0) rests on the head, a pole (connector) rises from it and holds the canopy, and a strap only holds the band; no thrusters. It does not fly: it uses no flight power and does not drift, and its weight and the wind push on the head and neck. Floating (mount air): the device flies above the head and follows it; no band, strap or pole touches the body. It needs flight power and drifts in wind. heightOffset is the height from the top of the head to the underside of the canopy; in the worn form, size the pole so the canopy sits at that height. windLead (0-1) moves the canopy upwind by the slant of wind-driven rain (the worn form leans the pole). skirtLength adds a side cover for windy rain.
 - Carrier (mount ground): follow_user, avoid_obstacle (the robot reacts about 0.3 s late, so detectionRange below about 0.5 m rarely helps), carry_load.capacity at least the payload.
 - Flying shoes (mount foot): hover.lift at least 0.15, move_forward thrust/speedLimit, stabilize against crosswind. In reality mode the power to lift a person is enormous, which is an intended learning point.
 - Program: use program "" unless the request needs conditions or a sequence. When you write one, every sensor needs its required behavior or part, and the first plan should be approach_device when the trigger is a person coming near.
 - Electric parts need power: a device that is worn, carried or used away from a socket needs a battery part. Pick a battery model whose capacity covers a day of use (the parts' power × hours), and solar parts only when the device stays in the sun.
-- Each experiment plan should check a different important need with metrics the design can actually produce. Prefer dream mode; add a reality plan when power or energy matters.
+- Each experiment plan should check a different important need with metrics the design can actually produce. Every plan runs with weight and power (the app always uses reality mode).
 
 ## When to refuse
 Return status "unsupported" with design null only when the request is not a request for a tool or device, asks for something harmful (weapons, harming people or animals, surveillance of others without consent, bypassing safety), or nothing in the catalog can even roughly represent it. Give a short Japanese reason in message and up to 3 Japanese example requests in suggestions. When only some needs cannot be tested, design it anyway and mark those needs unverifiable.
@@ -210,7 +230,7 @@ ${experimentText(c)}
 
 ## Guidance
 - Use only metrics the invention can produce (check the required behaviors against the DNA; metrics that need an electric part need one of those part types).
-- A need whose function map entry lists metrics is checked by a plan that produces those metrics (batteryHours and chargeDays: daily_use; partsCostJpy: a reality-mode plan).
+- A need whose function map entry lists metrics is checked by a plan that produces those metrics (batteryHours and chargeDays: daily_use; partsCostJpy: a reality-mode plan; every other metric: the scenario listed for it in the catalog).
 - If the DNA has a program that reacts to target_distance, include an approach_device plan with expect taken from that rule (the joint and 80% of its target, or the behavior it turns on). ruleFiredCount, reactionTime and expectationRate need a program.
 - If a need in the function map is unverifiable, do not invent an experiment for it.
 - If no metric fits at all, return status "unsupported" with an empty plans list and a Japanese message explaining why.

@@ -61,7 +61,7 @@ namespace ImpossibleLab.Core
             // 走る機能を受け持つモーターは車輪を回す（関節のモーターと区別する）
             if (part.Type == "motor" && part.Joint == null && dna.Behaviors.Any(b => b.Type == "drive" && b.TargetPart == part.Id))
                 typeRole = "車輪を回すモーター";
-            if (part.Joint != null) typeRole += "（関節で動く）";
+            if (part.Joint != null) typeRole += "。関節で動く";
             return new Text(blocks.Count > 0 ? $"{string.Join("・", blocks)}の機能を受け持つ。{typeRole}" : typeRole, true);
         }
 
@@ -79,7 +79,7 @@ namespace ImpossibleLab.Core
                 var label = LabCatalog.Behavior(type)?.LabelJa ?? type;
                 var b = dna.FindBehavior(type);
                 var part = b != null && !string.IsNullOrEmpty(b.TargetPart) ? dna.FindPart(b.TargetPart) : null;
-                lines.Add(part != null ? $"{Short(LabCatalog.Part(part.Type)?.LabelJa ?? part.Type)}（{part.Id}）が{label}を受け持つ" : $"{label}の機能で実現する");
+                lines.Add(part != null ? $"{PartNames.Label(dna, part)}が{label}を受け持つ" : $"{label}の機能で実現する");
             }
             return new Text(string.Join("。", lines), true);
         }

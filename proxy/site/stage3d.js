@@ -120,9 +120,9 @@ function finish(src, mesh) {
 
 /**
  * 試作品の GLB を読む。共有ページでは GLB を配れないので、文字にした GLB（window.ILAB_GLBS[key]）があればそれを使う。
- * 半透明の部品（覆いなど）は、中の部品が見えるように透かす。
+ * 半透明の部品（覆いなど）は、中の部品が見えるように透かす。onProgress(0〜1) で読み込みの進み具合を知らせる。
  */
-export function loadModel(url, key) {
+export function loadModel(url, key, onProgress) {
   return new Promise((resolve, reject) => {
     const done = (gltf) => {
       gltf.scene.updateMatrixWorld(true);
@@ -138,7 +138,11 @@ export function loadModel(url, key) {
     if (b64) {
       const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
       new GLTFLoader().parse(bin.buffer, "", done, reject);
-    } else new GLTFLoader().load(url, done, undefined, reject);
+    } else {
+      // 圧縮して届くときも、サーバーが元の大きさ（X-File-Size）を送るので割合を出せる
+      const progress = onProgress ? (e) => { if (e.lengthComputable && e.total > 0) onProgress(Math.min(1, e.loaded / e.total)); } : undefined;
+      new GLTFLoader().load(url, done, progress, reject);
+    }
   });
 }
 
@@ -230,8 +234,9 @@ const SUN = new THREE.Vector3(-1.1, 2.6, 1.5);
  * 試作品を撮影台に置く：奥ほど明るい灰色の床、部品どうしと床に落ちる柔らかい影、大きな面の光。
  * floating（頭の上に付けるもの）は床を置かない（部品どうしの影は落とす）。
  * 返す light(yaw) を描く前に呼ぶと、見る向きに合わせて光を回す（いつも見ている人の左前の上から照らす）。
+ * lite（スマホ）は影の細かさを半分にして、描く手間を減らす。
  */
-export async function dress(scene, root, m, { floating = false } = {}) {
+export async function dress(scene, root, m, { floating = false, lite = false } = {}) {
   await areaLights();
   const c = m.center, r = m.radius;
   root.traverse((o) => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
@@ -240,11 +245,11 @@ export async function dress(scene, root, m, { floating = false } = {}) {
   const sun = scene.children.find((o) => o.isDirectionalLight);
   sun.intensity = 0.9;
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048);
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = r * 0.004;
-  sun.shadow.radius = 10;
-  sun.shadow.blurSamples = 16;
+  sun.shadow.radius = lite ? 6 : 10;
+  sun.shadow.blurSamples = lite ? 8 : 16;
   Object.assign(sun.shadow.camera, { left: -r * 1.8, right: r * 1.8, top: r * 1.8, bottom: -r * 1.8, near: r * 0.05, far: r * 10 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.target.position.copy(c);

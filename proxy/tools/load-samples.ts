@@ -83,11 +83,13 @@ const SHOWCASE = /アゲルくん/;
 /**
  * ライブラリにつながらないときにサイトが読む見本のファイル（一覧・1件・3D・写真）を書き出す。URL はサイトからの相対に直す。
  * 1件のページは、だれでも見られる形だけ。入口の紹介に使う見本1件だけは、詳しい内容つきで showcase.json に書く。
+ * 書き出すのは見本だけ（Quest から試しに公開した発明などは、リポジトリに入るこのファイルに入れない）。
  */
 export function writeStatic(store: LibraryStore, out: string) {
   rmSync(out, { recursive: true, force: true });
   for (const d of ["pages", "models", "images"]) mkdirSync(path.join(out, d), { recursive: true });
-  const list = store.list({ sort: "new" });
+  const all = store.list({ sort: "new" });
+  const list = { ...all, items: all.items.filter((x) => x.sample) };
   const rel = (url: string) => url.replace(/^\/library\/([a-z0-9-]+)\/images\/(\d)\.jpg$/, "/site/sample/images/$1-$2.jpg");
   for (const item of list.items) {
     const page = store.get(item.id);

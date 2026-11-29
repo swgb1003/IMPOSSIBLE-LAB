@@ -4,13 +4,15 @@
  "sample": true,
  "detail": false,
  "publishedAt": "2026-11-25T11:14:25.731Z",
- "updatedAt": "2026-11-26T14:16:30.947Z",
+ "updatedAt": "2026-11-29T04:07:33.449Z",
  "consentVersion": "2026-11-26",
  "creator": {
   "name": "見本の発案者",
   "publicId": "c-79093c5a51eb"
  },
  "wants": 0,
+ "wantsVr": 0,
+ "wantsSite": 0,
  "adoptions": 0,
  "considering": 0,
  "images": [
@@ -19,6 +21,24 @@
    "caption": "IMPOSSIBLE LAB の発明台に置いた Rev.2",
    "revision": 2,
    "url": "/site/sample/images/p-e164511db6-0.jpg"
+  },
+  {
+   "kind": "experiment",
+   "caption": "Rev.1 の実験。後方検知テスト",
+   "revision": 1,
+   "url": "/site/sample/images/p-e164511db6-1.jpg"
+  },
+  {
+   "kind": "experiment",
+   "caption": "Rev.2 の実験。依頼：もっと遠く広く気づいて",
+   "revision": 2,
+   "url": "/site/sample/images/p-e164511db6-2.jpg"
+  },
+  {
+   "kind": "result",
+   "caption": "IMPOSSIBLE LAB の操作パネルで見た Rev.1 の結果",
+   "revision": 1,
+   "url": "/site/sample/images/p-e164511db6-3.jpg"
   }
  ],
  "invention": {
@@ -52,9 +72,10 @@
    {
     "revision": 1,
     "title": "その場に立つ（検知対象）",
-    "mode": "dream",
+    "mode": "reality",
+    "safety": false,
     "passed": false,
-    "criteria": "検知率 ≥ 80 %・通知の届く距離≥1m",
+    "criteria": "検知率 ≥ 80 %・通知の届く距離 ≥ 1 m",
     "metrics": [
      {
       "key": "detectionRate",
@@ -79,9 +100,10 @@
    {
     "revision": 2,
     "title": "その場に立つ（検知対象）",
-    "mode": "dream",
+    "mode": "reality",
+    "safety": false,
     "passed": false,
-    "criteria": "検知率 ≥ 80 %・通知の届く距離≥1m",
+    "criteria": "検知率 ≥ 80 %・通知の届く距離 ≥ 1 m",
     "metrics": [
      {
       "key": "detectionRate",

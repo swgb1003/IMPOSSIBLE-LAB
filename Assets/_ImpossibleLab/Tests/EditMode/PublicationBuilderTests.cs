@@ -34,12 +34,12 @@ namespace ImpossibleLab.Tests
         {
             var dna = Rain();
             var inv = new SavedInvention { Current = dna, RequestText = "手を使わず雨を防ぐ装置を作って", DesignSource = "offline" };
-            inv.Experiments.Add(new RainSimulator(dna, Cfg(LabModes.Dream)).RunToEnd());
+            inv.Experiments.Add(new RainSimulator(dna, Cfg(LabModes.Reality)).RunToEnd());
             var (r2, p2) = Widen(dna, "skirtLength", 0.25f);
             inv.History.Add(inv.Current); inv.Current = r2.NewDna; inv.RecordRevision(r2, p2, "横からの雨も防いで", "2026-11-25T18:01:47");
             var (r3, p3) = Widen(r2.NewDna, "radius", 0.8f);
             inv.History.Add(inv.Current); inv.Current = r3.NewDna; inv.RecordRevision(r3, p3, "防ぐ範囲を広げて", "2026-11-25T18:01:48");
-            inv.Experiments.Add(new RainSimulator(r3.NewDna, Cfg(LabModes.Dream)).RunToEnd());
+            inv.Experiments.Add(new RainSimulator(r3.NewDna, Cfg(LabModes.Reality)).RunToEnd());
             inv.Experiments.Add(new RainSimulator(r3.NewDna, Cfg(LabModes.Reality)).RunToEnd());
             return inv;
         }
@@ -73,8 +73,8 @@ namespace ImpossibleLab.Tests
             var exps = (JArray)inv["experiments"];
             Assert.AreEqual(3, exps.Count);
             var first = exps[0];
-            Assert.AreEqual("雨の実験場", (string)first["title"]);
-            Assert.AreEqual("dream", (string)first["mode"]);
+            Assert.AreEqual("雨と風の実験場", (string)first["title"], "アプリと同じ実験場の名前");
+            Assert.AreEqual("reality", (string)first["mode"], "公開するのは重さと電力を入れた計算の記録だけ");
             var cov = first["metrics"].First(m => (string)m["key"] == "coverageRatio");
             Assert.AreEqual("%", (string)cov["unit"]);
             Assert.AreEqual(true, (bool)cov["primary"]);
@@ -84,7 +84,7 @@ namespace ImpossibleLab.Tests
             var cond = first["conditions"].ToDictionary(c => (string)c["label"], c => (string)c["value"]);
             Assert.AreEqual("30 mm/h", cond["雨量"]);
             Assert.AreEqual("4.0 m/s", cond["風速"]);
-            Assert.IsFalse(cond.Keys.Any(k => k.StartsWith("シード") || k.Contains("MODE")), "モードとシードは別の欄");
+            Assert.IsFalse(cond.Keys.Any(k => k.StartsWith("シード") || k.StartsWith("条件の番号") || k.Contains("MODE") || k.StartsWith("DREAM") || k.StartsWith("REALITY")), "モードとシードは別の欄");
             Assert.AreEqual(2026, (int)first["seed"]);
             var reality = exps[2];
             Assert.AreEqual("reality", (string)reality["mode"]);
@@ -99,7 +99,7 @@ namespace ImpossibleLab.Tests
             Assert.IsTrue(inv["research"]["assumptions"].Any(a => ((string)a).Contains("電力")), string.Join(" / ", inv["research"]["assumptions"]));
             // 部品：種類の名前・役割・寸法
             var shield = inv["parts"].First(p => (string)p["id"] == "shield");
-            Assert.AreEqual("キャノピー（覆い）", (string)shield["label"]);
+            Assert.AreEqual("キャノピー", (string)shield["label"]);
             Assert.AreEqual(3, ((JArray)shield["sizeM"]).Count);
             Assert.IsNotEmpty((string)shield["role"]);
             // 機能対応表が無い設計でも、機能ごとの要望の行を作る
@@ -176,7 +176,7 @@ namespace ImpossibleLab.Tests
             var outcome = ProxyProtocol.ParseDesign(200, File.ReadAllText(path), null);
             Assert.AreEqual(DesignStatus.Success, outcome.Status, outcome.Message);
             var dna = outcome.Dna;
-            var plan = PlanEditor.Effective(PlanCandidates.Build(dna, outcome.Plans)[0].Plan, LabModes.Dream, 2026, dna);
+            var plan = PlanEditor.Effective(PlanCandidates.Build(dna, outcome.Plans)[0].Plan, LabModes.Reality, 2026, dna);
             var run = ScenarioRunner.RunPlan(dna, plan);
             var inv = new SavedInvention { Current = dna, RequestText = "夏の通学路で日差しがきついので、頭の上で日陰を作ってくれる道具", DesignSource = "ai" };
             inv.Experiments.Add(run.Result);

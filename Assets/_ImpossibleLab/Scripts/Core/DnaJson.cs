@@ -16,7 +16,7 @@ namespace ImpossibleLab.Core
         public readonly List<string> Warnings = new List<string>();
         public bool IsValid => Errors.Count == 0 && Dna != null;
         public string Summary => IsValid
-            ? (Warnings.Count == 0 ? "検証OK" : $"検証OK（補正 {Warnings.Count} 件）")
+            ? (Warnings.Count == 0 ? "検証OK" : $"検証OK・{Warnings.Count} 件を補正")
             : string.Join(" / ", Errors.Take(3));
     }
 
@@ -94,7 +94,7 @@ namespace ImpossibleLab.Core
                 else if (mount != null) dna.Mount = mount;
             }
             var mode = Str(root, "mode", r, false, 16);
-            if (mode != null && !LabModes.IsValid(mode)) r.Errors.Add($"未対応のモード: {mode}");
+            if (mode != null && !LabModes.IsValid(mode)) r.Errors.Add($"mode の値が未対応です: {mode}");
             dna.Mode = mode != null && LabModes.IsValid(mode) ? mode : LabModes.Dream;
             var look = Str(root, "appearance", r, false, 32);
             if (look != null && LabCatalog.Appearance(look) == null) r.Errors.Add($"未対応の外観: {look}");
@@ -133,7 +133,7 @@ namespace ImpossibleLab.Core
                 if (r.Errors.Count == 0 && root.TryGetValue("program", out var prog)) dna.Program = MotionProgramJson.ParseProgram(prog, dna, r);
             }
             dna.SchemaVersion = InventionDna.CurrentSchemaVersion; // v1・v2 は読み込み時に v3 へ変換する（追加の項目は空）
-            if (r.Errors.Count == 0) r.Dna = dna;
+            if (r.Errors.Count == 0) { HeadForm.SyncHeight(dna); r.Dna = dna; }
             return r;
         }
 
@@ -419,7 +419,8 @@ namespace ImpossibleLab.Core
                 return null;
             }
             if (t.Type != JTokenType.String) { r.Errors.Add($"{label} は文字列です"); return null; }
-            var s = t.Value<string>().Trim();
+            // 名前や説明は画面に出すので、書式のタグとして読まれる山かっこと制御文字を普通の文字にする
+            var s = PlainText.Of(t.Value<string>().Trim());
             if (required && s.Length == 0) { r.Errors.Add($"{label} が空です"); return null; }
             if (s.Length > maxLen) { r.Errors.Add($"{label} が長すぎます（最大{maxLen}文字）"); return null; }
             return s;

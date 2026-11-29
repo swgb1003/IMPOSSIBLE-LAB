@@ -54,7 +54,7 @@ namespace ImpossibleLab
             _props.SetParent(transform, false);
             if (run.Result.IsScenarioLab) { BeginScenarioLab(run, mount); return; }
             bool carrier = run.Result.Environment == LabEnvironments.ObstacleCourse;
-            if (_sign != null) _sign.text = carrier ? "TEST ZONE ｜ 障害物コース" : "TEST ZONE ｜ 飛行デッキ（観察）";
+            if (_sign != null) _sign.text = carrier ? "障害物コース" : "飛行デッキ";
             var L = run.Layout;
             Pad("StartPad", L.Start, _assets != null ? _assets.AccentBlue : null);
             Pad("GoalPad", L.Goal, _assets != null ? _assets.AccentOrange : null);
@@ -103,12 +103,13 @@ namespace ImpossibleLab
         {
             var plan = run.Result.Plan;
             string scenario = plan?.Scenario ?? run.Result.Scenario;
-            if (_sign != null) _sign.text = "TEST ZONE ｜ " + PlanCandidates.ScenarioLabel(scenario);
+            if (_sign != null) _sign.text = PlanCandidates.ScenarioLabel(scenario);
             // 人型モデル（雨の判定用マネキン）は、物を落とす実験以外では立たせておく。近づいて離れる実験では、動く人型モデルを別に置く
-            SetMannequin(scenario != ExperimentCatalog.DropTest && scenario != ExperimentCatalog.ApproachDevice);
+            SetMannequin(scenario != ExperimentCatalog.DropTest && scenario != ExperimentCatalog.ApproachDevice && scenario != ExperimentCatalog.StepOver);
             if (scenario == ExperimentCatalog.ApproachDevice) _leader = Figure("Approacher", _assets != null ? _assets.Mannequin : null);
             _mountOffset = Vector3.zero;
-            if (scenario == ExperimentCatalog.Stand || scenario == ExperimentCatalog.SitStill || scenario == ExperimentCatalog.DailyUse)
+            bool check = System.Array.IndexOf(ExperimentCatalog.CheckScenarioIds, scenario) >= 0 && scenario != ExperimentCatalog.StepOver;
+            if (scenario == ExperimentCatalog.Stand || scenario == ExperimentCatalog.SitStill || scenario == ExperimentCatalog.DailyUse || check)
                 _mountOffset = mount == "back" ? new Vector3(0f, 0f, -0.22f) : mount == "head" || mount == "air" ? Vector3.zero : new Vector3(0f, 0f, 0.28f);
             else if (scenario == ExperimentCatalog.LiftTask) _mountOffset = new Vector3(0.35f, 0f, 0.35f); // 荷物と一緒に動く
             var L = run.Layout;
@@ -141,6 +142,17 @@ namespace ImpossibleLab
                     float size = plan.Get("payload", "sizeM");
                     _payload = Prim(PrimitiveType.Cube, "Payload", Vector3.zero, Vector3.one * size, _assets != null ? _assets.AccentOrange : null).transform;
                 }
+            }
+            // 確かめる実験：水たまり（深さは計算と同じ）と段差の箱
+            if (scenario == ExperimentCatalog.OutdoorWeather && plan != null && plan.Get("outdoor", "puddleM") > 0f)
+            {
+                float d = plan.Get("outdoor", "puddleM");
+                Prim(PrimitiveType.Cylinder, "Puddle", new Vector3(0f, d * 0.5f, 0.15f), new Vector3(1.4f, d * 0.5f, 1.1f), _assets != null ? _assets.AccentBlue : null);
+            }
+            if (scenario == ExperimentCatalog.StepOver && plan != null)
+            {
+                float h = plan.Get("step", "heightM");
+                Prim(PrimitiveType.Cube, "Step", new Vector3(0f, h * 0.5f, CheckScenario.StepEdgeZ + 0.6f), new Vector3(1.2f, h, 1.2f), _assets != null ? _assets.DarkMetal : null);
             }
             if (scenario == ExperimentCatalog.DropTest)
                 Prim(PrimitiveType.Cylinder, "DropPad", new Vector3(0f, 0.005f, 0f), new Vector3(0.9f, 0.005f, 0.9f), _assets != null ? _assets.AccentOrange : null);
@@ -203,7 +215,7 @@ namespace ImpossibleLab
                 bool slope = _run.Result.Scenario == ExperimentCatalog.ClimbSlope;
                 var tilt = slope ? SlopeTilt(_run.Result.Plan) : Quaternion.identity;
                 // 坂は +x へ上るので、前（+Z：車輪の転がる向き）を坂の上へ向け、坂の傾きに合わせる
-                var face = slope ? tilt * Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+                var face = slope ? tilt * Quaternion.Euler(0f, 90f, 0f) : Quaternion.Euler(0f, f.YawDeg, 0f); // 確かめる実験は回して全体を見せる
                 var origin = f.Device + _mountOffset + tilt * Vector3.up * _floorLift; // 発明の原点
                 var rot = face;
                 if (slope && f.TipDeg > 0f)

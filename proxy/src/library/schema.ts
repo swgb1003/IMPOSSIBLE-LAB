@@ -146,7 +146,8 @@ export const PublishBody = z.object({
 
 /** 開発者の登録の内容。名前・所属・専門・紹介は、採用した発明の発案者と運営にだけ見せる。 */
 export const AccountInput = z.object({
-  name: line(40).refine((s) => s.trim().length > 0, "名前が空です"),
+  // 画面には「名前：入れてください」と出る（describeIssues が欄の名前を前に付ける）
+  name: line(40).refine((s) => s.trim().length > 0, "入れてください"),
   affiliation: line(60),
   field: line(60),
   intro: text(200),
@@ -169,9 +170,17 @@ export const TokenBody = z.object({ token: mailToken });
 export const ResetBody = z.object({ token: mailToken, password: z.string().max(128) });
 export const PairBody = z.object({ code: z.string().regex(/^\d{6}$/, "6 桁の数字を入れてください") });
 
+/** 採用の理由の短さの下限（1字の理由で採用できないように）。 */
+export const MIN_REASON = 30;
+
+/** 採用：目的（研究のテーマ・製品化の検討）と、30〜200 字の理由。 */
 export const ReasonBody = z.object({
-  reason: text(200).refine((s) => s.trim().length > 0, "理由を書いてください"),
+  purpose: z.enum(["research", "product"], { error: "選んでください" }),
+  reason: text(200).refine((s) => [...s.trim()].length >= MIN_REASON, `${MIN_REASON} 字以上で書いてください`),
 });
+
+/** やりとりから運営に送る契約の相談。 */
+export const ConsultBody = z.object({ text: text(500).refine((s) => s.trim().length > 0, "書いてください") });
 
 export const ReportBody = z.object({ reason: z.enum(["rights", "personal", "danger", "other"]), detail: text(400) });
 export const ResolveBody = z.object({ action: z.enum(["dismiss", "takedown"]), note: text(200) });
@@ -181,13 +190,32 @@ export const VoteBody = z.object({
   voter: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
 });
 
-export const MessageBody = z.object({ text: text(500).refine((s) => s.trim().length > 0, "本文が空です") });
+export const MessageBody = z.object({ text: text(500).refine((s) => s.trim().length > 0, "書いてください") });
 
 export const VerifyBody = z.object({ verified: z.boolean() });
 
 export const TakedownBody = z.object({ reason: text(200) });
 
-/** zod の検証の失敗を、画面に出せる短い文にする。 */
+/** 画面に出す欄の名前（英語の欄の名前を出さない）。公開データの深い欄は、いちばん近い知っている名前で言う。 */
+const FIELD_NAMES: Record<string, string> = {
+  name: "名前", affiliation: "所属", field: "専門の分野", intro: "紹介", email: "メールアドレス", password: "パスワード",
+  current: "今のパスワード", next: "新しいパスワード", agreed: "同意", code: "番号", token: "リンク", reason: "理由", purpose: "目的",
+  detail: "くわしく", text: "本文", note: "メモ", verified: "確認の印", action: "操作", voter: "ほしい",
+  invention: "発明", creator: "発案者", consent: "同意", displayName: "表示名", glbBase64: "3D", jpgBase64: "写真",
+  images: "写真", parts: "部品", experiments: "実験", revisions: "改良の履歴", needs: "要望", metrics: "計測", summary: "説明",
+  request: "依頼の文", id: "ID", label: "名前", tags: "分類", sceneTags: "使う場面", mount: "付ける所",
+  conditions: "条件", criteria: "目安", notes: "注記", caption: "写真の説明", kind: "種類", revision: "版", version: "版",
+};
+
+/**
+ * zod の検証の失敗を、画面に出せる短い文にする。欄の名前は日本語で言う（例：くわしく：…・発明の依頼の文：…）。
+ * 知らない欄が混じるときだけ、欄の道筋（invention.parts.0.shape）をそのまま出す。
+ */
 export function describeIssues(e: z.ZodError): string {
-  return e.issues.slice(0, 3).map((i) => `${i.path.join(".") || "本文"}：${i.message}`).join(" / ");
+  return e.issues.slice(0, 3).map((i) => {
+    const keys = i.path.filter((k): k is string => typeof k === "string" && k !== "publication");
+    const names = keys.map((k) => FIELD_NAMES[k]);
+    const where = keys.length && names.every(Boolean) ? names.join("の") : i.path.length ? i.path.join(".") : "本文";
+    return `${where}：${i.message}`;
+  }).join(" / ");
 }

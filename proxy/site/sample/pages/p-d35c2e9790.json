@@ -4,13 +4,15 @@
  "sample": true,
  "detail": false,
  "publishedAt": "2026-11-25T11:14:25.711Z",
- "updatedAt": "2026-11-26T14:16:30.931Z",
+ "updatedAt": "2026-11-29T04:07:33.415Z",
  "consentVersion": "2026-11-26",
  "creator": {
   "name": "見本の発案者",
   "publicId": "c-79093c5a51eb"
  },
  "wants": 0,
+ "wantsVr": 0,
+ "wantsSite": 0,
  "adoptions": 0,
  "considering": 0,
  "images": [
@@ -19,6 +21,24 @@
    "caption": "IMPOSSIBLE LAB の発明台に置いた Rev.2",
    "revision": 2,
    "url": "/site/sample/images/p-d35c2e9790-0.jpg"
+  },
+  {
+   "kind": "experiment",
+   "caption": "Rev.1 の実験。バス停待ちの温まり実験",
+   "revision": 1,
+   "url": "/site/sample/images/p-d35c2e9790-1.jpg"
+  },
+  {
+   "kind": "experiment",
+   "caption": "Rev.2 の実験。依頼：もっと温かくして",
+   "revision": 2,
+   "url": "/site/sample/images/p-d35c2e9790-2.jpg"
+  },
+  {
+   "kind": "result",
+   "caption": "IMPOSSIBLE LAB の操作パネルで見た Rev.1 の結果",
+   "revision": 1,
+   "url": "/site/sample/images/p-d35c2e9790-3.jpg"
   }
  ],
  "invention": {
@@ -52,9 +72,10 @@
    {
     "revision": 1,
     "title": "座って過ごす（気温）",
-    "mode": "dream",
+    "mode": "reality",
+    "safety": false,
     "passed": true,
-    "criteria": "狙った向きの温度変化≥8.0°C・目標の温度に届くまで≤10.0分",
+    "criteria": "狙った向きの温度変化 ≥ 8.0 °C・目標の温度に届くまで ≤ 10.0 分",
     "metrics": [
      {
       "key": "temperatureGain",
@@ -79,9 +100,10 @@
    {
     "revision": 2,
     "title": "座って過ごす（気温）",
-    "mode": "dream",
+    "mode": "reality",
+    "safety": false,
     "passed": true,
-    "criteria": "狙った向きの温度変化≥8.0°C・目標の温度に届くまで≤10.0分",
+    "criteria": "狙った向きの温度変化 ≥ 8.0 °C・目標の温度に届くまで ≤ 10.0 分",
     "metrics": [
      {
       "key": "temperatureGain",

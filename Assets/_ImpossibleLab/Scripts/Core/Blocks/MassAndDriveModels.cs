@@ -65,8 +65,8 @@ namespace ImpossibleLab.Core
             return MountLimitKg(dna.Mount);
         }
 
-        /// <summary>頭の上に浮いてついていく（頭上追従の機能がある）。</summary>
-        public static bool FloatsOverHead(InventionDna dna) => dna != null && dna.FindBehavior("follow_head") != null;
+        /// <summary>頭の上に浮いてついていく（頭上追従の浮かぶ形）。頭に付ける形は体に載る（HeadForm）。</summary>
+        public static bool FloatsOverHead(InventionDna dna) => HeadForm.Floats(dna);
 
         /// <summary>装着部位ごとの重さの目安（kg）。体に付けないもの（床・空中・設置）は null。</summary>
         public static float? MountLimitKg(string mount)

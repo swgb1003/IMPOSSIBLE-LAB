@@ -1,8 +1,8 @@
-// 知らせ：採用・検討中・やりとりの返事・所属の確認・取り下げ。開くと、すべて読んだことにする（この画面では新しいものに印を残す）。
+// お知らせ：採用・検討中・やりとりの返事・所属の確認・取り下げ。開くと、すべて読んだことにする（この画面では、まだ読んでいなかったものを太字にする）。
 import { $, el, phraseBreaks } from "./text.js";
-import { api, mountAccount, stamp } from "./session.js";
+import { api, failBox, loadError, mountAccount, OFFLINE, stamp } from "./session.js";
 
-/** 知らせの文と行き先。 */
+/** お知らせの文と行き先。 */
 function say(n) {
   switch (n.kind) {
     case "adopted": return [`${n.fromName}が${n.pubName}を採用しました。採用の理由への返事を書けます。`, `/messages/${n.threadId}`];
@@ -10,25 +10,29 @@ function say(n) {
     case "message": return [`${n.fromName}から、${n.pubName}のやりとりに返事が届きました。`, `/messages/${n.threadId}`];
     case "verified": return ["運営があなたの所属を確かめました。名前の横に確認済みの印が付きます。", "/me"];
     case "takedown": return [`運営が${n.pubName}の公開を取り下げました。${n.note ? `理由：${n.note}` : ""}`, "/me"];
-    default: return ["知らせが届きました。", "/me"];
+    default: return ["お知らせが届きました。", "/me"];
   }
 }
 
 const s = await mountAccount();
 if (!s.live) {
-  $("lead").textContent = "ライブラリーにつながりません。PC の中継のプログラムが動いているか確かめてください。";
+  $("lead").textContent = OFFLINE;
 } else {
-  const { items, unread } = await api("/api/notifications");
-  $("lead").textContent = unread ? `新しい知らせが ${unread} 件あります。` : "新しい知らせはありません。";
+  let got = null;
+  try { got = await api("/api/notifications"); } catch (x) { $("list").append(failBox(loadError("お知らせ", x), () => location.reload())); }
+  const { items = [], unread = 0 } = got ?? {};
+  $("lead").textContent = !got ? "" : unread ? `新しいお知らせが ${unread} 件あります。` : "新しいお知らせはありません。";
   $("count").textContent = `${items.length} 件`;
   const ul = $("list");
-  if (items.length === 0) ul.append(el("li", "note", "知らせはまだありません。採用されたときや返事が届いたときに、ここに出ます。"));
+  if (got && items.length === 0) ul.append(el("li", "note", "お知らせはまだありません。採用や返事があると、ここに出ます。"));
   for (const n of items) {
     const [text, href] = say(n);
     const a = el("a", "th-item" + (n.read ? "" : " fresh"));
     a.href = href;
-    a.append(el("b", null, text), el("span", "when", stamp(n.at)));
-    if (!n.read) a.append(el("span", "state mark-wait", "新しい"));
+    // まだ読んでいなかったものは太字だけで示す（読み上げでは「未読」と言う）
+    const b = el("b", null, text);
+    if (!n.read) b.prepend(el("span", "vh", "未読："));
+    a.append(b, el("span", "when", stamp(n.at)));
     const li = el("li");
     li.append(a);
     ul.append(li);

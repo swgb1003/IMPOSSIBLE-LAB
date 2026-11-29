@@ -54,7 +54,7 @@ export class Members {
   }
   checkNewPassword(pw: string) {
     if ([...pw].length < 8) throw new HttpError(400, "weak_password", "パスワードは 8 文字以上にしてください");
-    if ([...pw].length > 128) throw new HttpError(400, "bad_password", "パスワードが長すぎます（128 文字まで）");
+    if ([...pw].length > 128) throw new HttpError(400, "bad_password", "パスワードは 128 文字までにしてください");
   }
   emailTaken(email: string, except?: Who) {
     const e = normEmail(email);
@@ -163,7 +163,9 @@ export class Members {
     const h = tokenHash(String(token));
     const t = (this.db.mailTokens ?? []).find((x) => x.tokenHash === h && x.kind === kind);
     if (!t || t.used || t.expiresAt <= this.c.now() || !this.exists(t.who)) {
-      throw new HttpError(400, "bad_token", kind === "verify" ? "このリンクは使えません。期限が切れたか、すでに使われています" : "このリンクは使えません。もう一度、再設定のメールを送ってください");
+      throw new HttpError(400, "bad_token", kind === "verify"
+        ? "このリンクは期限が切れたか、使用済みです。自分のページから確認のメールを送り直してください"
+        : "このリンクは使えません。もう一度、再設定のメールを送ってください");
     }
     t.used = true;
     return t;
@@ -174,7 +176,7 @@ export class Members {
     if (!a.email) return;
     const token = this.issue("verify", { kind: "account", id: a.id }, a.email, 24 * 60);
     this.mail(a.email, "メールアドレスの確認",
-      `${a.name} 様\n\nIMPOSSIBLE LIBRARY への登録を受け付けました。\n次のリンクを開くと、メールアドレスの確認が終わります。リンクは 24 時間有効です。`,
+      `${a.name} 様\n\nIMPOSSIBLE LIBRARY への登録を受け付けました。\n次のリンクを開くと、メールアドレスの確認が終わります。リンクは 24 時間使えます。`,
       `/verify#token=${token}`,
       "心当たりがない場合は、このメールを破棄してください。");
     this.c.save();
@@ -200,7 +202,7 @@ export class Members {
     if (who) {
       const token = this.issue("reset", who, email, 30);
       this.mail(email, "パスワードの再設定",
-        "IMPOSSIBLE LIBRARY のパスワードの再設定を受け付けました。\n次のリンクを開いて、新しいパスワードを決めてください。リンクは 30 分有効です。",
+        "IMPOSSIBLE LIBRARY のパスワードの再設定を受け付けました。\n次のリンクを開いて、新しいパスワードを決めてください。リンクは 30 分間使えます。",
         `/reset#token=${token}`,
         "心当たりがない場合は、このメールを破棄してください。パスワードは変わりません。");
       this.c.save();

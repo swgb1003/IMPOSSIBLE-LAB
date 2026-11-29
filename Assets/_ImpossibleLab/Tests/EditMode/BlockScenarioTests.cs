@@ -291,7 +291,7 @@ namespace ImpossibleLab.Tests
         [TestCase("{ \"type\": \"darkness\", \"lux\": 2 }", "{ \"type\": \"darkness\", \"lux\": 5000 }", "範囲外")]
         [TestCase("{ \"type\": \"darkness\", \"lux\": 2 }", "{ \"type\": \"darkness\", \"lux\": 2 }, { \"type\": \"rain\", \"intensity\": 20 }", "組み合わせられません")]
         [TestCase("{ \"type\": \"darkness\", \"lux\": 2 }", "{ \"type\": \"sunlight\", \"elevationDeg\": 60 }", "環境モジュール darkness が必要")]
-        [TestCase("\"mode\": \"reality\"", "\"mode\": \"dream\"", "REALITY")]
+        [TestCase("\"mode\": \"reality\"", "\"mode\": \"dream\"", "重さと電力")]
         [TestCase("\"footIlluminance\", \"alertRange\"", "\"footIlluminance\", \"peakImpactG\"", "シナリオ stand では測れません")]
         [TestCase("\"value\": 10", "\"value\": 200000", "範囲外")]
         [TestCase("\"blockPowerW\" ]", "\"energyWh\" ]", "stand で測るには環境モジュール rain が必要")]

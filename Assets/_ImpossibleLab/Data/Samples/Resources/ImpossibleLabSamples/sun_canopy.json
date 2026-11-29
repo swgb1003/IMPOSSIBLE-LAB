@@ -20,7 +20,7 @@
       "material": "plastic",
       "position": [
         0,
-        0,
+        0.027,
         0
       ],
       "scale": [
@@ -87,9 +87,9 @@
       "shape": "cylinder",
       "material": "plastic",
       "position": [
-        0.18,
-        -0.02,
-        0.18
+        0.25,
+        0.037,
+        0
       ],
       "scale": [
         0.1,
@@ -104,9 +104,9 @@
       "shape": "cylinder",
       "material": "plastic",
       "position": [
-        -0.18,
-        -0.02,
-        0.18
+        -0.25,
+        0.037,
+        0
       ],
       "scale": [
         0.1,
@@ -121,9 +121,9 @@
       "shape": "cylinder",
       "material": "plastic",
       "position": [
-        0.18,
-        -0.02,
-        -0.18
+        0,
+        0.037,
+        0.25
       ],
       "scale": [
         0.1,
@@ -138,9 +138,9 @@
       "shape": "cylinder",
       "material": "plastic",
       "position": [
-        -0.18,
-        -0.02,
-        -0.18
+        0,
+        0.037,
+        -0.25
       ],
       "scale": [
         0.1,
@@ -156,7 +156,7 @@
       "material": "plastic",
       "position": [
         0,
-        -0.05,
+        -0.023,
         0
       ],
       "scale": [
@@ -173,7 +173,7 @@
       "material": "plastic",
       "position": [
         0,
-        -0.03,
+        -0.003,
         -0.04
       ],
       "scale": [
@@ -190,7 +190,7 @@
       "material": "glass",
       "position": [
         0,
-        -0.05,
+        -0.016,
         0.07
       ],
       "scale": [

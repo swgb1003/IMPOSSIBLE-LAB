@@ -1,0 +1,182 @@
+{
+ "schemaVersion": 3,
+ "id": "ai-mx1bn39k-zyj",
+ "name": "ハンズフリー頭上傘",
+ "purpose": "頭に付けたバンドから支柱で傘を頭上に保ち、両手を空けたまま雨を防ぐ。",
+ "tags": [
+  "protection",
+  "outdoor",
+  "daily"
+ ],
+ "mount": "head",
+ "appearance": "graphite",
+ "mode": "dream",
+ "parts": [
+  {
+   "id": "band",
+   "type": "body",
+   "shape": "cylinder",
+   "material": "rubber",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    0.2,
+    0.05,
+    0.2
+   ],
+   "role": "頭に巻いて装置全体を支える"
+  },
+  {
+   "id": "steady",
+   "type": "stabilizer",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    0.0,
+    0.045,
+    0.0
+   ],
+   "scale": [
+    0.08,
+    0.04,
+    0.08
+   ],
+   "role": "揺れを抑えて傘を水平に保つ"
+  },
+  {
+   "id": "pole",
+   "type": "connector",
+   "shape": "cylinder",
+   "material": "aluminum",
+   "position": [
+    0.0,
+    0.215,
+    0.0
+   ],
+   "scale": [
+    0.03,
+    0.3,
+    0.03
+   ],
+   "role": "バンドと傘をつなぎ高さを作る"
+  },
+  {
+   "id": "umbrella",
+   "type": "canopy",
+   "shape": "dome",
+   "material": "fabric",
+   "position": [
+    0.0,
+    0.45,
+    0.0
+   ],
+   "scale": [
+    1.1,
+    0.2,
+    1.1
+   ],
+   "role": "頭と肩の上を覆って雨を受け止める"
+  },
+  {
+   "id": "cell",
+   "type": "battery",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    0.034,
+    0.008,
+    0.05
+   ],
+   "role": "揺れを抑える部品に電気を送る",
+   "model": "bat-lipo1000"
+  },
+  {
+   "id": "chin",
+   "type": "strap",
+   "shape": "box",
+   "material": "fabric",
+   "position": [
+    0.0,
+    -0.06,
+    0.0
+   ],
+   "scale": [
+    0.18,
+    0.08,
+    0.02
+   ],
+   "role": "あごで留めてずれを防ぐ"
+  }
+ ],
+ "behaviors": [
+  {
+   "type": "follow_head",
+   "targetPart": "umbrella",
+   "parameters": {
+    "heightOffset": 0.4,
+    "windLead": 0.9
+   }
+  },
+  {
+   "type": "rain_shield",
+   "targetPart": "umbrella",
+   "parameters": {
+    "effectiveness": 0.9,
+    "radius": 0.55,
+    "skirtLength": 0.15
+   }
+  },
+  {
+   "type": "stabilize",
+   "targetPart": "steady",
+   "parameters": {
+    "stabilizationStrength": 0.8
+   }
+  }
+ ],
+ "functionMap": [
+  {
+   "need": "雨を防ぐ",
+   "blocks": [
+    "rain_shield"
+   ],
+   "status": "simulated",
+   "how": "頭上の傘が広く覆い、雨粒をさえぎる判定で濡れを減らす"
+  },
+  {
+   "need": "手を使わない",
+   "blocks": [
+    "follow_head"
+   ],
+   "status": "simplified",
+   "note": "頭の上に傘を保つ動きを単純なモデルで再現し、実際の付け心地は確かめない",
+   "how": "バンドと支柱で傘が頭の真上についていくので手を使わない"
+  },
+  {
+   "need": "風のある雨でも濡れにくい",
+   "blocks": [
+    "rain_shield",
+    "follow_head",
+    "stabilize"
+   ],
+   "status": "simplified",
+   "note": "風上への寄せと側面カバーを簡単な雨粒モデルで判定する",
+   "how": "傘を風上へ少し寄せ、側面カバーと揺れ止めで横からの雨を減らす"
+  }
+ ],
+ "constraints": {
+  "maxParts": 24,
+  "maxSpeed": 3.0
+ },
+ "revision": 10,
+ "parentRevision": 9,
+ "overview": "雨の日に両手がふさがる人が、頭にかぶるだけで頭上の傘に雨を防いでもらう道具。"
+}

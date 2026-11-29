@@ -27,6 +27,8 @@ namespace ImpossibleLab
         Transform _stage;
         InventionView _copy;
         InventionDna _dna;
+        /// <summary>写したときの外観（外観の切り替えは版を増やさず同じ設計を書き換えるので、ここで気づいて組み直す）。</summary>
+        string _appearance;
         int _focus = -1;
         GameObject _frame;
         readonly Dictionary<Renderer, string> _owner = new Dictionary<Renderer, string>();
@@ -43,6 +45,8 @@ namespace ImpossibleLab
         /// <summary>寄っている部品の番号（-1＝全体）。</summary>
         public int Focus => _focus;
         public bool Shown => _shown;
+        /// <summary>今写している試作品の外観（写していなければ null）。</summary>
+        public string ShownAppearance => _copy != null ? _appearance : null;
         /// <summary>手で回したあとか（自動で回るのを止めている）。</summary>
         public bool Manual => _dna != null && _manualFor == _dna.Id;
         public float Yaw => _yaw;
@@ -95,12 +99,12 @@ namespace ImpossibleLab
             foreach (var c in Camera.allCameras) if (c != _cam) c.cullingMask &= ~(1 << Layer);
         }
 
-        /// <summary>この設計を写し、focus 番の部品に寄る（-1＝全体）。同じ設計なら組み直さない。</summary>
+        /// <summary>この設計を写し、focus 番の部品に寄る（-1＝全体）。同じ設計で外観も同じなら組み直さない。</summary>
         public void Show(InventionDna dna, int focus)
         {
             _shown = dna != null;
             if (dna == null) return;
-            if (!ReferenceEquals(dna, _dna) || _copy == null) Rebuild(dna);
+            if (!ReferenceEquals(dna, _dna) || _copy == null || dna.Appearance != _appearance) Rebuild(dna);
             if (_copy == null) { _shown = false; return; }
             focus = focus >= 0 && focus < dna.Parts.Count ? focus : -1;
             if (focus != _focus) SetFocus(focus);
@@ -113,6 +117,7 @@ namespace ImpossibleLab
             if (_copy != null) { _builder.Clear(_copy); _copy = null; }
             _owner.Clear(); _orig.Clear(); _frame = null; _focus = -1;
             _dna = dna;
+            _appearance = dna.Appearance;
             var r = _builder.Build(dna, _stage);
             if (r.View == null) return;
             _copy = r.View;

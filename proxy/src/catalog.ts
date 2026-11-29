@@ -30,6 +30,8 @@ export interface MetricInfo {
   standModules?: string[];
   /** 電気を使う部品か機能が必要（1日使う。古い catalog.json には無い）。 */
   needsPower?: boolean;
+  /** 確かめる実験の計測に要る発明の形（worn・head・electric など。古い catalog.json には無い）。 */
+  needs?: string;
 }
 /** 動作プログラム（仕様 28章）のセンサー・動作・上限。 */
 export interface SensorInfo { id: string; labelJa: string; unit: string; min: number; max: number; isBool: boolean; requires: string }

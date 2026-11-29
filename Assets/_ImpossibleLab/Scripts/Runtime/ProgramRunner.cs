@@ -41,6 +41,7 @@ namespace ImpossibleLab
         public void Configure(BehaviorSpec spec, InventionView view)
         {
             _view = view;
+            _glows.Clear(); // 別の発明・作り直した試作品では探し直す
         }
 
         public void Activate()
@@ -59,6 +60,8 @@ namespace ImpossibleLab
             ShowBehaviors(null);
         }
 
+        readonly Dictionary<string, List<Renderer>> _glows = new Dictionary<string, List<Renderer>>();
+
         /// <summary>機能のオン・オフ（照明など）を、その部品の光る飾りの表示で見せる。null なら全部オン（初期状態）に戻す。</summary>
         void ShowBehaviors(Dictionary<string, bool> on)
         {
@@ -67,8 +70,15 @@ namespace ImpossibleLab
             {
                 if (string.IsNullOrEmpty(b.TargetPart) || !_view.Parts.TryGetValue(b.TargetPart, out var part)) continue;
                 bool show = on == null || !on.TryGetValue(b.Type, out var v) || v;
-                foreach (var r in part.GetComponentsInChildren<Renderer>(true))
-                    if (r.gameObject != part.gameObject && (r.name == "ACC" || r.name == "LensGlow")) r.enabled = show;
+                // 部品の光る飾りは組み立てたあと変わらないので、最初の1回だけ探して覚えておく（毎フレーム探すと割り当てが出る）
+                if (!_glows.TryGetValue(b.TargetPart, out var glows))
+                {
+                    glows = new List<Renderer>();
+                    foreach (var r in part.GetComponentsInChildren<Renderer>(true))
+                        if (r.gameObject != part.gameObject && (r.name == "ACC" || r.name == "LensGlow")) glows.Add(r);
+                    _glows[b.TargetPart] = glows;
+                }
+                foreach (var r in glows) if (r != null && r.enabled != show) r.enabled = show;
             }
         }
 
@@ -115,8 +125,16 @@ namespace ImpossibleLab
                 var e = _it.Events[_shownEvents];
                 if (e.Kind == "start" || e.Kind == "stopped") Fired?.Invoke(e);
             }
+            // 試用は止めるまで続くので、知らせ終わった古い記録は捨てる（長く試用してもメモリが増え続けないように）
+            if (_shownEvents > MaxKeptEvents)
+            {
+                _it.Events.RemoveRange(0, _shownEvents);
+                _shownEvents = 0;
+            }
             if (_it.Stopped) Running = false;
         }
+
+        const int MaxKeptEvents = 400;
 
         /// <summary>研究室内の簡易なセンサー。</summary>
         sealed class LabSensors : IProgramSensors

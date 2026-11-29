@@ -27,7 +27,7 @@ namespace ImpossibleLab.Tests
 
         [Test] public void KatakanaWordsAndAddresses_StayWhole()
         {
-            var lines = Lines("開発者　高瀬 真央（北辰工科大学 人間支援ロボティクス研究室）　所属は運営が確かめています", 23.7f);
+            var lines = Lines("開発者　北辰工科大学 人間支援ロボティクス研究室の高瀬 真央　所属は運営が確かめています", 23.7f);
             Assert.IsTrue(lines.Any(l => l.Contains("ロボティクス")), string.Join(" / ", lines));
             lines = Lines("PC のブラウザで http://127.0.0.1:8787/ を開くと見られます", 23.7f);
             Assert.IsTrue(lines.Any(l => l.Contains("http://127.0.0.1:8787/")), string.Join(" / ", lines));

@@ -5,19 +5,47 @@ import { api, mountAccount, stamp } from "./session.js";
 const STATUS = { open: "公開中", considering: "検討中", adopted: "採用", withdrawn: "取り下げ" };
 
 async function load() {
-  const [pubs, accounts, reports] = await Promise.all([
+  const [pubs, accounts, reports, consults] = await Promise.all([
     api("/api/admin/library").then((r) => r.items), api("/api/admin/accounts").then((r) => r.items), api("/api/admin/reports").then((r) => r.items),
+    api("/api/admin/consults").then((r) => r.items),
   ]);
   const live = pubs.filter((p) => p.status !== "withdrawn").length;
   const unverified = accounts.filter((a) => !a.verified).length;
   const open = reports.filter((r) => r.status === "open").length;
   $("lead").textContent = `まだ見ていない通報 ${open} 件。公開中 ${live} 件、取り下げ ${pubs.length - live} 件。所属をまだ確かめていない人が ${unverified} 人います。`;
   drawReports(reports);
+  drawConsults(consults);
   $("pubs-count").textContent = `${pubs.length} 件`;
   $("acc-count").textContent = `${accounts.length} 人`;
   drawPubs(pubs);
   drawAccounts(accounts);
   phraseBreaks(document.querySelector("main"));
+}
+
+/** 契約の相談（読むだけ。返事はこの画面の外で行う）。 */
+function drawConsults(items) {
+  const tb = $("consults");
+  tb.replaceChildren();
+  $("con-count").textContent = `${items.length} 件`;
+  if (items.length === 0) {
+    const tr = el("tr");
+    const td = el("td", "note empty", "まだ相談はありません。");
+    td.colSpan = 3;
+    tr.append(td);
+    tb.append(tr);
+    return;
+  }
+  for (const c of items) {
+    const tr = el("tr");
+    const who = el("td");
+    who.append(el("b", null, c.pubName), el("span", "sub", `${c.from === "creator" ? "発案者" : "採用した開発者"}　${c.fromName}から。相手は${c.toName}`));
+    const text = el("td");
+    text.append(el("p", "pre", c.text));
+    const at = el("td", "num nw", stamp(c.at));
+    text.dataset.l = "相談"; at.dataset.l = "送った日時";
+    tr.append(who, text, at);
+    tb.append(tr);
+  }
 }
 
 function drawPubs(pubs) {
@@ -36,7 +64,7 @@ function drawPubs(pubs) {
     } else st.append(el("span", "nw", STATUS[p.status] ?? p.status));
     const act = el("td");
     if (p.status !== "withdrawn") {
-      const b = el("button", "txt", "取り下げる");
+      const b = el("button", "txt nw", "取り下げる");
       b.type = "button";
       b.setAttribute("aria-label", `${p.name}を取り下げる`);
       b.addEventListener("click", () => confirmTakedown(tr, p));
@@ -47,7 +75,13 @@ function drawPubs(pubs) {
     const v = el("td");
     v.append(el("span", "num", `${p.viewers.length} 人`));
     const recent = [...p.viewers].sort((a, b) => b.last.localeCompare(a.last));
-    if (recent.length) v.append(el("span", "sub", recent.slice(0, 3).map((x) => x.name).join("・") + (recent.length > 3 ? ` ほか ${recent.length - 3} 人` : "")));
+    // 名前の途中（姓と名の間）では折り返さない
+    if (recent.length) {
+      const names = el("span", "sub");
+      recent.slice(0, 3).forEach((x, i) => names.append(...(i ? ["・"] : []), el("span", "nw", x.name)));
+      if (recent.length > 3) names.append(` ほか ${recent.length - 3} 人`);
+      v.append(names);
+    }
     st.dataset.l = "状態"; n.dataset.l = "採用"; v.dataset.l = "詳しく見た"; d.dataset.l = "公開"; // 電話では列の見出しの代わりに出す
     tr.append(name, st, n, v, d, act);
     tb.append(tr);
@@ -66,7 +100,9 @@ function confirmTakedown(row, p) {
   const label = el("label", "field");
   const input = el("input");
   input.type = "text"; input.maxLength = 200; input.name = "reason";
-  label.append(el("span", null, "理由（発案者に見えます）"), input);
+  const s = el("span", null, "理由");
+  s.append(el("small", null, "発案者に見えます"));
+  label.append(s, input);
   const err = el("p", "err");
   const acts = el("div", "acts");
   const ok = el("button", "btn neg sm", "取り下げる");
@@ -93,7 +129,7 @@ function drawAccounts(accounts) {
     const tr = el("tr");
     const name = el("td");
     name.append(el("b", null, a.name), el("span", "sub", [a.affiliation, a.sample ? "見本" : ""].filter(Boolean).join("・")),
-      el("span", "sub", `${a.email || "メールアドレスなし"}${a.email && !a.emailVerified ? "（未確認）" : ""}`),
+      el("span", "sub", `${a.email || "メールアドレスなし"}${a.email && !a.emailVerified ? "・メール未確認" : ""}`),
       el("span", "sub", `詳しく見た発明 ${a.viewed} 件・採用 ${a.adoptions} 件`));
     const act = el("td");
     const b = el("button", a.verified ? "btn s sm" : "btn p sm", a.verified ? "印を外す" : "印を付ける");
@@ -137,11 +173,11 @@ function drawReports(reports) {
     if (r.note) st.append(el("span", "sub", r.note));
     const act = el("td");
     if (r.status === "open") {
-      const keep = el("button", "txt", "問題なし");
+      const keep = el("button", "txt nw", "問題なし");
       keep.type = "button";
       keep.setAttribute("aria-label", `${r.pubName}の通報を問題なしで閉じる`);
       keep.addEventListener("click", async () => { keep.disabled = true; try { await api(`/api/admin/reports/${r.id}/resolve`, { method: "POST", body: { action: "dismiss", note: "" } }); await load(); } catch { keep.disabled = false; } });
-      const down = el("button", "txt", "取り下げる");
+      const down = el("button", "txt nw", "取り下げる");
       down.type = "button";
       down.setAttribute("aria-label", `${r.pubName}を取り下げる`);
       down.addEventListener("click", async () => { down.disabled = true; try { await api(`/api/admin/reports/${r.id}/resolve`, { method: "POST", body: { action: "takedown", note: r.reason } }); await load(); } catch { down.disabled = false; } });

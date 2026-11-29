@@ -4,13 +4,15 @@
  "sample": true,
  "detail": false,
  "publishedAt": "2026-11-25T11:14:25.751Z",
- "updatedAt": "2026-11-26T14:16:30.964Z",
+ "updatedAt": "2026-11-29T04:07:33.485Z",
  "consentVersion": "2026-11-26",
  "creator": {
   "name": "見本の発案者",
   "publicId": "c-79093c5a51eb"
  },
  "wants": 0,
+ "wantsVr": 0,
+ "wantsSite": 0,
  "adoptions": 0,
  "considering": 0,
  "images": [
@@ -19,6 +21,24 @@
    "caption": "IMPOSSIBLE LAB の発明台に置いた Rev.2",
    "revision": 2,
    "url": "/site/sample/images/p-9099caee0c-0.jpg"
+  },
+  {
+   "kind": "experiment",
+   "caption": "Rev.1 の実験。夜道の足元照度テスト",
+   "revision": 1,
+   "url": "/site/sample/images/p-9099caee0c-1.jpg"
+  },
+  {
+   "kind": "experiment",
+   "caption": "Rev.2 の実験。依頼：もっと明るくして",
+   "revision": 2,
+   "url": "/site/sample/images/p-9099caee0c-2.jpg"
+  },
+  {
+   "kind": "result",
+   "caption": "IMPOSSIBLE LAB の操作パネルで見た Rev.1 の結果",
+   "revision": 1,
+   "url": "/site/sample/images/p-9099caee0c-3.jpg"
   }
  ],
  "invention": {
@@ -52,9 +72,10 @@
    {
     "revision": 1,
     "title": "その場に立つ（暗さ）",
-    "mode": "dream",
+    "mode": "reality",
+    "safety": false,
     "passed": true,
-    "criteria": "足元の照度≥10.0lx・照度の最小≥3.0lx",
+    "criteria": "足元の照度 ≥ 10.0 lx・照度の最小 ≥ 3.0 lx",
     "metrics": [
      {
       "key": "footIlluminance",
@@ -70,9 +91,10 @@
    {
     "revision": 2,
     "title": "その場に立つ（暗さ）",
-    "mode": "dream",
+    "mode": "reality",
+    "safety": false,
     "passed": true,
-    "criteria": "足元の照度≥10.0lx・照度の最小≥3.0lx",
+    "criteria": "足元の照度 ≥ 10.0 lx・照度の最小 ≥ 3.0 lx",
     "metrics": [
      {
       "key": "footIlluminance",

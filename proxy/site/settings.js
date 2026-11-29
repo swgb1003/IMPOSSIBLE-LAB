@@ -1,10 +1,10 @@
 // 設定：パスワードの変更、ログアウト（この端末・すべての端末）、退会（開発者だけ）。
 import { $, el, phraseBreaks } from "./text.js";
-import { api, errLine, field, mountAccount } from "./session.js";
+import { api, errLine, field, mountAccount, OFFLINE } from "./session.js";
 
 const s = await mountAccount();
 if (!s.live || !s.user) {
-  $("lead").textContent = "ライブラリーにつながりません。PC の中継のプログラムが動いているか確かめてください。";
+  $("lead").textContent = OFFLINE;
   for (const k of ["password", "sessions"]) $(k).remove();
 } else {
   const u = s.user;
@@ -33,7 +33,7 @@ function drawPassword(pane, u) {
   form.append(
     field("今のパスワード", "current", { type: "password", max: 128, auto: "current-password", required: true }),
     field("新しいパスワード", "next", { type: "password", max: 128, hint: "8 文字以上", auto: "new-password", required: true }),
-    el("p", "note", "変えると、この端末のほかは、すべてログアウトします。"),
+    el("p", "note", "変えると、この端末のほかはすべてログアウトします。"),
     err, acts,
   );
   form.addEventListener("submit", async (e) => {
@@ -62,7 +62,7 @@ function drawSessions(pane) {
   all.type = "button";
   all.addEventListener("click", async () => { all.disabled = true; await api("/api/logout-all", { method: "POST", body: {} }).catch(() => {}); location.href = "/login"; });
   acts.append(here, all);
-  pane.append(el("p", "note gap-t", "ほかの PC やブラウザで入ったままのときは、すべての端末でログアウトできます。"), acts);
+  pane.append(el("p", "note gap-t", "ほかのパソコンやスマホで入ったままのときは、すべての端末でログアウトできます。"), acts);
 }
 
 function drawLeave(pane) {

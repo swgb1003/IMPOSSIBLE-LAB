@@ -47,6 +47,8 @@ namespace ImpossibleLab.Core
         public string Material;
         /// <summary>品番（update_part）。"" は品番を外す、null は変えない。</summary>
         public string Model;
+        /// <summary>update_part：新しい大きさ・位置（null なら変えない）。失敗したときの改良の案（FixSuggestions）だけが使う。</summary>
+        public Vector3? Scale, Position;
         /// <summary>update_rule：ルール id・変える項目（enabled / when / target / seconds）・条件や動作の番号。値は Value（enabled は 0/1）。</summary>
         public string RuleId;
         public string RuleField;
@@ -90,7 +92,7 @@ namespace ImpossibleLab.Core
         {
             var result = new RevisionResult();
             if (proposal == null || proposal.Operations.Count == 0) { result.Errors.Add("変更操作がありません"); return result; }
-            if (proposal.Operations.Count > MaxOperations) { result.Errors.Add($"変更操作が多すぎます（最大{MaxOperations}）"); return result; }
+            if (proposal.Operations.Count > MaxOperations) { result.Errors.Add($"変更操作は {MaxOperations} 個までです"); return result; }
 
             var next = current.Clone();
             foreach (var op in proposal.Operations)
@@ -122,7 +124,7 @@ namespace ImpossibleLab.Core
             var report = DnaJson.Parse(DnaJson.ToJson(next));
             if (!report.IsValid) { result.Errors.AddRange(report.Errors); return result; }
             result.Warnings.AddRange(report.Warnings);
-            if (result.Changes.Count == 0) result.Errors.Add("設計に変化がありません（すでに上限/下限の可能性）");
+            if (result.Changes.Count == 0) result.Errors.Add("設計に変化がありません。上限か下限かもしれません");
             result.NewDna = report.Dna;
             return result;
         }
@@ -140,6 +142,8 @@ namespace ImpossibleLab.Core
                 r.Warnings.Add($"{pinfo.LabelJa} は許可範囲 {LabCatalog.FormatValue(pinfo, pinfo.Min)}〜{LabCatalog.FormatValue(pinfo, pinfo.Max)} に制限しました");
             if (Mathf.Approximately(before, after)) return;
             b.Parameters[pinfo.Key] = after;
+            // 頭に付ける形は、頭上からの高さを形（覆いと支柱）で持つので、形も動かす
+            if (op.BehaviorType == "follow_head" && pinfo.Key == "heightOffset") HeadForm.ShiftCanopy(dna, after - before);
             r.Changes.Add(new ChangeLine { Label = $"{info.LabelJa}：{pinfo.LabelJa}", Before = LabCatalog.FormatValue(pinfo, before), After = LabCatalog.FormatValue(pinfo, after) });
         }
 
@@ -151,7 +155,7 @@ namespace ImpossibleLab.Core
             var info = LabCatalog.Part(op.Part.Type ?? "");
             if (info == null) { r.Errors.Add($"未対応の部品タイプ: {op.Part.Type}"); return; }
             dna.Parts.Add(op.Part.Clone());
-            r.Changes.Add(new ChangeLine { Label = "部品追加", Before = "—", After = $"{info.LabelJa}（{op.Part.Id}）" });
+            r.Changes.Add(new ChangeLine { Label = "部品追加", Before = "—", After = PartNames.Guess(op.Part.Id) ?? info.LabelJa });
         }
 
         static void ApplyRemove(InventionDna dna, RevisionOperation op, RevisionResult r)
@@ -162,7 +166,7 @@ namespace ImpossibleLab.Core
             var user = dna.Behaviors.FirstOrDefault(b => b.TargetPart == part.Id);
             if (user != null) { r.Errors.Add($"{part.Id} は機能 {user.Type} が使用中のため削除できません"); return; }
             dna.Parts.Remove(part);
-            r.Changes.Add(new ChangeLine { Label = "部品削除", Before = $"{LabCatalog.Part(part.Type)?.LabelJa}（{part.Id}）", After = "—" });
+            r.Changes.Add(new ChangeLine { Label = "部品削除", Before = PartNames.Label(dna, part), After = "—" });
         }
 
         static void ApplyAddBehavior(InventionDna dna, RevisionOperation op, RevisionResult r)
@@ -175,7 +179,7 @@ namespace ImpossibleLab.Core
             if (info.RequiresTargetPart)
             {
                 var part = !string.IsNullOrEmpty(op.TargetPart) ? dna.FindPart(op.TargetPart) : dna.Parts.FirstOrDefault(p => info.AllowedTargetTypes.Contains(p.Type));
-                if (part == null) { r.Errors.Add($"{info.LabelJa} には {string.Join("/", info.AllowedTargetTypes)} 部品が必要です（先に部品を追加してください）"); return; }
+                if (part == null) { r.Errors.Add($"{info.LabelJa} には {string.Join("/", info.AllowedTargetTypes)} 部品が必要です。先に部品を追加してください"); return; }
                 if (!info.AllowedTargetTypes.Contains(part.Type)) { r.Errors.Add($"{info.LabelJa} は {part.Type} 部品に付けられません"); return; }
                 target = part.Id;
             }
@@ -209,7 +213,7 @@ namespace ImpossibleLab.Core
                 if (n.Blocks.Count == 0 && n.Metrics.Count == 0 && n.Status != "unverifiable")
                 {
                     n.Status = "unverifiable";
-                    n.Note = $"改良で機能「{info?.LabelJa ?? b.Type}」を外したため検証しない";
+                    n.Note = $"改良で{info?.LabelJa ?? b.Type}の機能を外したため検証しない";
                 }
             }
             r.Changes.Add(new ChangeLine { Label = "機能削除", Before = info?.LabelJa ?? b.Type, After = "—" });
@@ -382,8 +386,8 @@ namespace ImpossibleLab.Core
                     float min = j.IsHinge ? ProgramCatalog.HingeSpeedMin : ProgramCatalog.SliderSpeedMin;
                     float before = a.Speed ?? j.Speed;
                     float v = Clamp(op.Value, min, j.Speed, "動かす速さ");
-                    if (Mathf.Approximately(v, before)) { r.Warnings.Add($"動かす速さはすでに関節の上限（{j.Speed:0.##}）です"); return; }
                     string unit = j.IsHinge ? "°/秒" : " m/秒";
+                    if (Mathf.Approximately(v, before)) { r.Warnings.Add($"動かす速さは、すでに関節の上限の {j.Speed:0.##}{unit} です"); return; }
                     r.Changes.Add(new ChangeLine { Label = name + "：動かす速さ", Before = $"{before:0.##}{unit}", After = $"{v:0.##}{unit}" });
                     a.Speed = v;
                     return;
@@ -408,7 +412,7 @@ namespace ImpossibleLab.Core
             if (part == null) { r.Errors.Add($"変更する部品がありません: {op.PartId}"); return; }
             if (op.Shape != null && LabCatalog.Shape(op.Shape) == null) { r.Errors.Add($"未対応の形: {op.Shape}"); return; }
             if (op.Material != null && LabCatalog.Material(op.Material) == null) { r.Errors.Add($"未対応の素材: {op.Material}"); return; }
-            string name = $"{LabCatalog.Part(part.Type)?.LabelJa ?? part.Type}（{part.Id}）";
+            string name = PartNames.Label(dna, part);
             if (op.Shape != null && op.Shape != part.ShapeOrDefault)
             {
                 r.Changes.Add(new ChangeLine { Label = name + "：形", Before = LabCatalog.Shape(part.ShapeOrDefault)?.LabelJa ?? part.ShapeOrDefault, After = LabCatalog.Shape(op.Shape).LabelJa });
@@ -418,6 +422,23 @@ namespace ImpossibleLab.Core
             {
                 r.Changes.Add(new ChangeLine { Label = name + "：素材", Before = LabCatalog.Material(part.MaterialOrDefault)?.LabelJa ?? part.MaterialOrDefault, After = LabCatalog.Material(op.Material).LabelJa });
                 part.Material = op.Material;
+            }
+            if (op.Scale.HasValue)
+            {
+                var info = LabCatalog.Part(part.Type);
+                var v = op.Scale.Value;
+                var clamped = info != null ? new Vector3(Mathf.Clamp(v.x, info.MinScale, info.MaxScale), Mathf.Clamp(v.y, info.MinScale, info.MaxScale), Mathf.Clamp(v.z, info.MinScale, info.MaxScale)) : v;
+                if (clamped != v) r.Warnings.Add($"{name}の大きさは {info.MinScale}〜{info.MaxScale} m に制限しました");
+                if ((clamped - part.Scale).sqrMagnitude > 1e-10f)
+                {
+                    r.Changes.Add(new ChangeLine { Label = name + "：大きさ", Before = Cm(part.Scale), After = Cm(clamped) });
+                    part.Scale = clamped;
+                }
+            }
+            if (op.Position.HasValue && (op.Position.Value - part.Position).sqrMagnitude > 1e-10f)
+            {
+                r.Changes.Add(new ChangeLine { Label = name + "：位置", Before = At(part.Position), After = At(op.Position.Value) });
+                part.Position = op.Position.Value;
             }
             // 形を変えて品番の形と合わなくなったら、品番を外す
             var had = part.ModelInfo;
@@ -439,6 +460,9 @@ namespace ImpossibleLab.Core
                 }
             }
         }
+
+        static string At(Vector3 v) => string.Format(CultureInfo.InvariantCulture, "({0:0.#}, {1:0.#}, {2:0.#}) cm", v.x * 100f, v.y * 100f, v.z * 100f);
+        static string Cm(Vector3 v) => string.Format(CultureInfo.InvariantCulture, "{0:0.#}×{1:0.#}×{2:0.#} cm", v.x * 100f, v.y * 100f, v.z * 100f);
 
         /// <summary>AIプロキシが返す改良提案JSONを検証して読み込む（データとしてのみ扱う）。</summary>
         public static bool TryParseProposal(string json, out RevisionProposal proposal, out string error)

@@ -230,7 +230,7 @@ namespace ImpossibleLab.Tests
             StringAssert.StartsWith("①", t);
             StringAssert.Contains("対象までの距離が 1m より小さい", t);
             StringAssert.Contains("状態「opened」が偽", t);
-            StringAssert.Contains("板（lid）を 100°へ", t);
+            StringAssert.Contains("ふたを 100°へ", t);
             StringAssert.Contains("3秒待つ", t);
             StringAssert.Contains("▶ 人が近づいたらフタを開ける", ProgramText.TimelineLine("2.02 open_lid start", dna));
         }

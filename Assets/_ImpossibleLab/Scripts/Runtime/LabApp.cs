@@ -45,6 +45,8 @@ namespace ImpossibleLab
         public ProxyConfig Proxy { get; private set; }
         bool _forceOfflineOnce;
         public InventionRepository Repo { get; private set; }
+        /// <summary>保存した発明と発案者の鍵を置くフォルダ。通し検証（-ilabVerify）では専用のフォルダを毎回空にして使う。</summary>
+        public string DataRoot { get; private set; }
         InventionBuilder _builder;
 
         // ---- 画面が参照するデータ（実行時状態。Unityのシリアライズで null が "" に化けないよう NonSerialized） ----
@@ -60,10 +62,10 @@ namespace ImpossibleLab
         [NonSerialized] public string RevisionText = "";
         [NonSerialized] public bool RevisionBusy;
         [NonSerialized] public string RevisionMessage;
-        [NonSerialized] public RainExperimentConfig TestConfig = new RainExperimentConfig();
+        /// <summary>実験の条件。実験はいつも重さと電力を入れて計算する（2026-11-28 に空想の条件をなくした。DECISIONS D-55）。</summary>
+        [NonSerialized] public RainExperimentConfig TestConfig = new RainExperimentConfig { Mode = LabModes.Reality };
         [NonSerialized] public RainExperimentResult LastResult;
         [NonSerialized] public RainExperimentResult BaselineResult;   // 同一条件の前回（改良前）結果
-        [NonSerialized] public RainExperimentResult OtherModeResult;  // 同一版・同一条件・別モード
         [NonSerialized] public string ErrorMessage;
         [NonSerialized] public List<string> ErrorSuggestions = new List<string>();
         [NonSerialized] public string Toast;
@@ -85,8 +87,22 @@ namespace ImpossibleLab
 
         public static readonly string DefaultRainRequest = "手を使わず雨を防ぐ装置を作って";
 
+        /// <summary>前の版の道具で作ったシーンに残る英字・番号のサインを、日本語だけにする（シーンを作り直さなくても直るように）。</summary>
+        static void FixSigns()
+        {
+            foreach (var t in FindObjectsByType<TMPro.TMP_Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                string s = t.text ?? "";
+                if (s.Contains("INVENTION GALLERY")) t.text = "発明品展示室";
+                else if (s.StartsWith("IMPOSSIBLE LAB") && s.Contains("INVENT /")) t.text = "IMPOSSIBLE LAB";
+                else if (s.StartsWith("TEST ZONE ｜ ")) t.text = s.Contains("RainLab") ? "雨と風の実験場" : s.Substring("TEST ZONE ｜ ".Length);
+                else if (s.StartsWith("AI INVENTOR")) t.text = "<size=60%>どんな発明をしますか？</size>";
+            }
+        }
+
         void Awake()
         {
+            FixSigns();
             if (Assets != null) { LabTheme.Font = Assets.Font; LabTheme.FontBold = Assets.FontBold; }
             _builder = new InventionBuilder(Assets);
             var samples = new Dictionary<string, string>();
@@ -106,11 +122,20 @@ namespace ImpossibleLab
             bool verify = Array.IndexOf(Environment.GetCommandLineArgs(), "-ilabVerify") >= 0;
             Design = Proxy.Enabled && !verify ? new FallbackDesignService(new ProxyDesignService(Proxy), OfflineDesign) : OfflineDesign;
             Debug.Log($"[ILAB] design service = {Design.DisplayName} url={Proxy.Url}");
-            Repo = new InventionRepository(Application.persistentDataPath);
+            DataRoot = Application.persistentDataPath;
+            if (verify)
+            {
+                DataRoot = System.IO.Path.Combine(Application.persistentDataPath, "verify");
+                try { if (System.IO.Directory.Exists(DataRoot)) System.IO.Directory.Delete(DataRoot, true); }
+                catch (Exception e) { Debug.LogWarning("[ILAB] verify data reset failed: " + e.Message); }
+            }
+            Repo = new InventionRepository(DataRoot);
             InitLibrary();
+            InitSpeech();
             // 保存した発明の一覧を起動中（読み込みの間）に一度読んでおく。初めて一覧を開いたときに 0.17 秒止まらないように
             try { Repo.List(); } catch (Exception e) { Debug.LogWarning("[ILAB] gallery warmup failed: " + e.Message); }
-            Sm.Changed += (a, b) => Notify();
+            Sm.Changed += (a, b) => { GuideOnState(b); Notify(); };
+            InitGuide(verify);
             ResetStages();
             if (RainLab != null)
             {
@@ -122,6 +147,7 @@ namespace ImpossibleLab
             if (GetComponent<PerfMonitor>() == null) gameObject.AddComponent<PerfMonitor>();
             Fx = gameObject.AddComponent<LabFx>();
             Fx.Init(this);
+            InitSettings();
             if (Course != null) Course.Collided += Fx.Bump;
             if (HandMenuEnabled) gameObject.AddComponent<HandMenu>().Init(this);
         }
@@ -134,7 +160,7 @@ namespace ImpossibleLab
 
         void Start()
         {
-            RecenterConsole(WorkshopConsoleSpot);
+            RecenterConsole(WorkshopPlayerSpot);
             StartCoroutine(AlignViewOnStartup());
             var subsystems = new List<UnityEngine.XR.XRInputSubsystem>();
             SubsystemManager.GetSubsystems(subsystems);
@@ -180,8 +206,8 @@ namespace ImpossibleLab
         void AlignToCurrentArea()
         {
             if (_transitioning) return;
-            TeleportRig(InRainLab ? RainLab.PlayerSpot : WorkshopPlayerSpot);
-            RecenterConsole(InRainLab ? RainLab.ConsoleSpot : WorkshopConsoleSpot);
+            TeleportRig(InRainLab ? RainLab.PlayerSpot : WorkshopPlayerSpot, matchHead: true);
+            RecenterConsole(CurrentPlayerSpot);
             if (Origin != null && Origin.Camera != null)
                 Debug.Log($"[ILAB] align mode={Origin.CurrentTrackingOriginMode} eye={Origin.Camera.transform.position:F2} camLocal={Origin.Camera.transform.localPosition:F2} offset={Origin.CameraYOffset:F2} console={(ConsoleRoot != null ? ConsoleRoot.position : Vector3.zero):F2}");
         }
@@ -197,12 +223,48 @@ namespace ImpossibleLab
         [NonSerialized] public string VoiceTarget;
         readonly VoiceInput _voice = new VoiceInput();
 
+        // ---------------- 読み上げ（音声フィードバック） ----------------
+        [NonSerialized] public VoiceFeedback Speech;
+        /// <summary>読み上げるか（指示の画面のボタンで切り替え。既定はオン）。</summary>
+        public bool SpeechOn { get; private set; } = true;
+        /// <summary>最後に読み上げようとした文（PC とつながっていなくても入る。確かめ用）。</summary>
+        [NonSerialized] public string SpeechWanted;
+
+        void InitSpeech()
+        {
+            Speech = gameObject.AddComponent<VoiceFeedback>();
+            Speech.Init(Proxy);
+            try { SpeechOn = PlayerPrefs.GetInt("ilab_speech", 1) == 1; } catch (Exception) { SpeechOn = true; }
+            Sm.Changed += (from, to) =>
+            {
+                if (to == LabState.AwaitingApproval) Say(SpeechLines.Design(Preview));
+                else if (to == LabState.ReviewingResult) Say(SpeechLines.Result(LastResult));
+                else if (to == LabState.Saved) Say(SpeechLines.Saved(Current?.Current));
+            };
+        }
+
+        public void ToggleSpeech()
+        {
+            SpeechOn = !SpeechOn;
+            try { PlayerPrefs.SetInt("ilab_speech", SpeechOn ? 1 : 0); PlayerPrefs.Save(); } catch (Exception) { }
+            if (!SpeechOn) Speech?.Stop();
+            ShowToast(SpeechOn ? "読み上げをオンにしました。オンラインのときに読み上げます" : "読み上げをオフにしました");
+            Notify();
+        }
+
+        void Say(string text)
+        {
+            if (!SpeechOn || string.IsNullOrEmpty(text)) return;
+            SpeechWanted = text;
+            if (ProxyOnline == true && !VerifyHoldsPc) Speech?.Say(text);
+        }
+
         /// <summary>「話す」→ 録音開始、もう一度押すと止めて文字にする。</summary>
         public void ToggleVoice(string target)
         {
             if (Voice == VoiceState.Transcribing) return;
             if (Voice == VoiceState.Recording) { StopVoice(); return; }
-            if (!Proxy.Enabled) { ShowToast("AI接続が無効のため、音声入力は使えません"); return; }
+            if (!Proxy.Enabled) { ShowToast("AI 接続が無効のため、声の入力は使えません"); return; }
             if (!VoiceInput.HasPermission())
             {
                 VoiceInput.RequestPermission();
@@ -256,6 +318,7 @@ namespace ImpossibleLab
         public void PickQuickInvention(string text)
         {
             SetRequestText(text);
+            GuideOnPick();
             Notify();
         }
 
@@ -267,11 +330,27 @@ namespace ImpossibleLab
             if (Sm.State == LabState.Idle) Sm.Transition(LabState.Drafting);
             if (Sm.State == LabState.Error || Sm.State == LabState.Cancelled) Sm.Transition(LabState.Drafting);
             if (!Sm.Transition(LabState.GeneratingDesign)) return;
+            GuideOnSubmit();
             _ = GenerateAsync(RequestText);
+        }
+
+        /// <summary>設計を頼んだ時刻（待ち時間の表示用）。</summary>
+        [NonSerialized] public float GenerationStartedAt;
+        /// <summary>今の設計を AI に頼んでいるか（見本の設計図なら false）。</summary>
+        [NonSerialized] public bool GeneratingWithAi;
+        bool _offlineAfterCancel;
+
+        /// <summary>AI の設計を待たずに、同じ依頼から見本の設計図で作る（時間がかかっているとき）。</summary>
+        public void UseOfflineInstead()
+        {
+            if (Sm.State != LabState.GeneratingDesign) return;
+            _offlineAfterCancel = true;
+            _cts?.Cancel();
         }
 
         async Task GenerateAsync(string text)
         {
+            GenerationStartedAt = Time.realtimeSinceStartup;
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
             ResetStages();
@@ -285,7 +364,7 @@ namespace ImpossibleLab
                     if (s == stage) { Stages[s] = StageStatus.Running; break; }
                     Stages[s] = StageStatus.Done;
                 }
-                SetHologram(true, "AIが設計を行っています…\n" + DesignStageText.Label(stage));
+                SetHologram(true, "AI が設計しています…\n" + DesignStageText.Label(stage));
                 Notify();
             });
             DesignOutcome outcome;
@@ -293,13 +372,14 @@ namespace ImpossibleLab
             {
                 var service = _forceOfflineOnce ? OfflineDesign : Design;
                 _forceOfflineOnce = false;
+                GeneratingWithAi = service != OfflineDesign && ProxyOnline != false;
                 var task = service.GenerateAsync(text, progress, _cts.Token);
                 // AI は1回あたり最大約100秒（プロキシ側の再試行込み）。全体の上限はその少し上
                 var timeout = Task.Delay(TimeSpan.FromSeconds(service == OfflineDesign ? 20 : 130));
                 if (await Task.WhenAny(task, timeout) == timeout)
                 {
                     _cts.Cancel();
-                    outcome = new DesignOutcome { Status = DesignStatus.Offline, Message = "設計サービスが応答しません（タイムアウト）" };
+                    outcome = new DesignOutcome { Status = DesignStatus.Offline, Message = "設計サービスが時間内に応答しませんでした" };
                 }
                 else outcome = await task;
             }
@@ -307,15 +387,23 @@ namespace ImpossibleLab
             catch (Exception e)
             {
                 Debug.LogWarning("[ImpossibleLab] design failed: " + e.Message);
-                outcome = new DesignOutcome { Status = DesignStatus.Failed, Message = "設計処理でエラーが発生しました" };
+                outcome = new DesignOutcome { Status = DesignStatus.Failed, Message = "設計中にエラーが起きました" };
             }
             if (this == null) return;
             LastOutcome = outcome;
-            if (outcome.Status == DesignStatus.Cancelled) { Sm.Transition(LabState.Cancelled); Sm.Transition(LabState.Drafting); SetHologram(true, null); return; }
+            GeneratingWithAi = false;
+            if (outcome.Status == DesignStatus.Cancelled)
+            {
+                Sm.Transition(LabState.Cancelled); Sm.Transition(LabState.Drafting); SetHologram(true, null);
+                if (_offlineAfterCancel) { _offlineAfterCancel = false; _forceOfflineOnce = true; SubmitRequest(); }
+                return;
+            }
             if (outcome.Status != DesignStatus.Success)
             {
                 foreach (var s in DesignStageText.All) if (Stages[s] == StageStatus.Running) Stages[s] = StageStatus.Failed;
-                ShowError(outcome.Message, outcome.Suggestions.Count > 0 ? outcome.Suggestions : new List<string> { "再試行するか、サンプル設計図を使ってください" });
+                ShowError(outcome.Message, outcome.Suggestions.Count > 0 ? outcome.Suggestions
+                    : outcome.Status == DesignStatus.Unsupported ? new List<string> { "言い方を変えるか、右の見本から選んでください" }
+                    : new List<string> { "もう一度試すか、右の見本から選んでください" }, outcome.Status);
                 SetHologram(true, null);
                 return;
             }
@@ -333,6 +421,16 @@ namespace ImpossibleLab
         string _previewRequest, _previewSource;
 
         public void CancelGeneration() { if (Sm.State == LabState.GeneratingDesign) _cts?.Cancel(); }
+
+        /// <summary>見本の設計図から作る（AI は使わない）。エラーの画面の「見本から選ぶ」。</summary>
+        public void BuildQuickOffline(string request)
+        {
+            if (string.IsNullOrEmpty(request)) return;
+            RequestText = request;
+            if (Sm.State != LabState.Drafting) Sm.Transition(LabState.Drafting);
+            _forceOfflineOnce = true;
+            SubmitRequest();
+        }
 
         public void UseOfflineSample()
         {
@@ -372,7 +470,7 @@ namespace ImpossibleLab
             var result = _builder.Build(dna, DisplayPoint);
             if (result.View == null)
             {
-                ShowError("組み立てに失敗しました: " + string.Join(" / ", result.Warnings.Take(2)), new List<string> { "サンプル設計図を使う" });
+                ShowError("組み立てに失敗しました：" + string.Join(" / ", result.Warnings.Take(2)), new List<string> { "右の見本から選んでください" });
                 yield break;
             }
             View = result.View;
@@ -395,11 +493,13 @@ namespace ImpossibleLab
             View.SetVisiblePartCount(int.MaxValue);
             Stages[DesignStage.Assembly] = StageStatus.Done;
             Stages[DesignStage.Complete] = StageStatus.Done;
+            dna.Id = Repo.UniqueIdFor(dna.Id);
             Current = new SavedInvention { Current = dna, RequestText = _previewRequest ?? "", DesignSource = _previewSource == "ai" || _previewSource == "offline" ? _previewSource : "" };
+            _savedSig = null; // まだ保存していない
             _planKey = null; // 新しい発明では実験計画の候補を作り直す
             Preview = null;
-            LastResult = BaselineResult = OtherModeResult = null;
-            TestConfig.Mode = dna.Mode;
+            LastResult = BaselineResult = null;
+            TestConfig.Mode = LabModes.Reality;
             Sm.Transition(LabState.Editing);
             if (result.Warnings.Count > 0) ShowToast(string.Join(" / ", result.Warnings.Take(2)));
         }
@@ -494,6 +594,7 @@ namespace ImpossibleLab
             _pinging = true;
             bool ok = await new ProxyDesignService(Proxy).PingAsync();
             _pinging = false;
+            if (this == null || VerifyHoldsPc) return; // 確かめている間に自動の確認が始まっていたら、その答えは使わない
             if (ProxyOnline != ok) { ProxyOnline = ok; Debug.Log("[ILAB] proxy online=" + ok); Notify(); }
             if (ok && !MineLoaded) RefreshMine(); // PC とつながったら、公開の状態と採用の知らせを一度読む
         }
@@ -528,8 +629,15 @@ namespace ImpossibleLab
                 _turnAction.Enable();
             }
             float x = _turnAction.ReadValue<Vector2>().x;
-            if (Mathf.Abs(x) > 0.35f && CanTurnDisplay) TurnDisplay(-x * StickTurnDegPerSec * Time.deltaTime);
+            bool canTurn = CanTurnDisplay;
+            // 右スティックの左右は、試作品を回せる間は試作品だけに使う（体のスナップターンと同時に効かないように）
+            if (_snapTurn == null && !_snapTurnLooked) { _snapTurnLooked = true; _snapTurn = FindFirstObjectByType<UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning.SnapTurnProvider>(FindObjectsInactive.Include); }
+            if (_snapTurn != null && _snapTurn.enabled == canTurn) _snapTurn.enabled = !canTurn;
+            if (Mathf.Abs(x) > 0.35f && canTurn) TurnDisplay(-x * StickTurnDegPerSec * Time.deltaTime);
         }
+
+        UnityEngine.XR.Interaction.Toolkit.Locomotion.Turning.SnapTurnProvider _snapTurn;
+        bool _snapTurnLooked;
 
         void SetupGrab(InventionView view)
         {
@@ -579,8 +687,8 @@ namespace ImpossibleLab
             if (on && program != null) { TrialPersonDistance = TrialPersonMax; PlaceTrialPerson(); }
             if (!on) ClearTrialPerson();
             string what = follow != null ? "頭上に追従します" : followUser != null ? "床に降りて、あなたの後ろをついてきます" : View.Get<HoverBehavior>() != null ? "その場で浮き上がります"
-                : program != null ? "動きの手順を試せます（「人を近づける」か、あなたが歩いて近づくと反応します）" : "動作します";
-            ShowToast(on ? $"起動しました：{what}（試用）" : "停止して発明台に戻しました");
+                : program != null ? "「人を近づける」か、歩いて近づくと動きます" : "動作します";
+            ShowToast(on ? $"試用を始めました：{what}" : "停止して発明台に戻しました");
         }
 
         // ---- S03：動作プログラムの手順の編集（版の履歴に残す）と「動かしてみる」 ----
@@ -637,14 +745,14 @@ namespace ImpossibleLab
             if (View == null || Sm.State != LabState.Editing) return;
             var runner = View.Get<ProgramRunner>();
             if (runner == null) return;
-            if (View.Active) { ShowToast("試用中は「動かしてみる」を使えません（停止してから）"); return; }
+            if (View.Active) { ShowToast("「動かしてみる」は、試用を停止してから使えます"); return; }
             if (runner.Preview(ruleId)) ShowToast("動かしてみる：条件に関係なく、この手順を1回動かします");
         }
 
         /// <summary>試用中に動作プログラムのルールが動いたら知らせる。</summary>
         void OnProgramFired(ProgramEvent e)
         {
-            if (e.Kind == "stopped") { ShowToast("動作プログラムを止めました（" + e.Detail + "）"); return; }
+            if (e.Kind == "stopped") { ShowToast("動作プログラムを止めました：" + e.Detail); return; }
             var rule = Current?.Current.Program?.Rules.Find(r => r.Id == e.RuleId);
             ShowToast("動きの手順：" + (rule != null && !string.IsNullOrEmpty(rule.Label) ? rule.Label : e.RuleId));
         }
@@ -674,7 +782,7 @@ namespace ImpossibleLab
 
         async Task ReviseAsync(string text)
         {
-            RevisionBusy = true; RevisionMessage = "改良案を作成中…"; PendingProposal = null; PendingRevision = null;
+            RevisionBusy = true; RevisionMessage = "改良案を作っています…"; PendingProposal = null; PendingRevision = null;
             Notify();
             RevisionOutcome outcome;
             try { outcome = await Design.ReviseAsync(Current.Current, LastResult, text, CancellationToken.None); }
@@ -688,7 +796,7 @@ namespace ImpossibleLab
                 return;
             }
             var res = RevisionEngine.Apply(Current.Current, outcome.Proposal);
-            if (!res.Success) { RevisionMessage = "改良案を適用できません: " + string.Join(" / ", res.Errors.Take(2)); Notify(); return; }
+            if (!res.Success) { RevisionMessage = "改良案を使えません：" + string.Join(" / ", res.Errors.Take(2)); Notify(); return; }
             PendingProposal = outcome.Proposal;
             PendingRevision = res;
             _pendingRevisionRequest = text;
@@ -704,10 +812,10 @@ namespace ImpossibleLab
             var request = _pendingRevisionRequest;
             PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null; RevisionText = "";
             Commit(res, proposal, request);
-            ShowToast("改良を適用しました（Rev." + res.NewDna.Revision + "）：" + proposal?.Summary);
+            ShowToast("Rev." + res.NewDna.Revision + " に改良しました：" + proposal?.Summary);
         }
 
-        public void RejectRevision() { PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null; RevisionMessage = "改良案を却下しました"; Notify(); }
+        public void RejectRevision() { PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null; RevisionMessage = "改良案をやめました"; Notify(); }
 
         /// <summary>承認待ちの改良案を頼んだ文（承認したら版の記録に残す）。</summary>
         string _pendingRevisionRequest;
@@ -731,7 +839,7 @@ namespace ImpossibleLab
             var next = list[((i < 0 ? 0 : i) + dir + list.Length) % list.Length];
             Current.Current.Appearance = next.Id;
             RebuildView(Current.Current);
-            ShowToast($"外観：{next.LabelJa}（性能には影響しません）");
+            ShowToast($"外観：{next.LabelJa}。性能は変わりません");
         }
 
         // ---- 部品の形・素材の切り替え（S03 の左パネル）。素材は REALITY の総質量を変えるので、改良の版（Rev.）として記録する ----
@@ -830,7 +938,7 @@ namespace ImpossibleLab
             Current.Current = prev;
             PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null;
             RebuildView(prev);
-            ShowToast("元に戻しました（Rev." + prev.Revision + "）");
+            ShowToast("Rev." + prev.Revision + " に戻しました");
         }
 
         // ================= S04 実験設定 =================
@@ -972,6 +1080,13 @@ namespace ImpossibleLab
             if (PlanEditor.StepParam(EditPlan, module, key, dir)) Notify();
         }
 
+        /// <summary>動きの手順の実験の期待の値を1段階変える（key は value・atLeast・minRatio）。</summary>
+        public void StepExpect(string key, int dir)
+        {
+            if (Sm.State != LabState.ConfiguringTest || PlanIsLegacy) return;
+            if (PlanEditor.StepExpect(EditPlan, Current?.Current, key, dir)) Notify();
+        }
+
         public void AddPlanModule(string module)
         {
             if (Sm.State != LabState.ConfiguringTest || PlanIsLegacy || EditPlan == null) return;
@@ -992,7 +1107,6 @@ namespace ImpossibleLab
             ShowToast("候補の初期値に戻しました");
         }
 
-        public void SetMode(string mode) { if (LabModes.IsValid(mode)) { TestConfig.Mode = mode; if (mode != LabModes.Reality) CoefficientPage = -1; Notify(); } }
 
         public void StepCondition(string key, int dir)
         {
@@ -1050,7 +1164,6 @@ namespace ImpossibleLab
                     && e.Plan.Mode == custom.Mode && PlanCandidates.ConditionKey(e.Plan) == key);
             }
             else BaselineResult = FindComparable(snapshot, dna.Revision, sameRevision: false);
-            OtherModeResult = null;
             if (!InRainLab) StartCoroutine(MoveArea(toRainLab: true, then: () => BeginRun(dna, snapshot, custom)));
             else BeginRun(dna, snapshot, custom);
         }
@@ -1096,12 +1209,14 @@ namespace ImpossibleLab
                 return;
             }
             var sim = new RainSimulator(dna, plan.ToConfig(), expId, LabClock.NowIso());
-            // 発明品を判定用マネキンの頭上へ（REALITY は風で流された位置）
+            // 発明品を判定用マネキンの頭上へ（風で流された位置と、風上への寄せを足す）
             View.SetActive(false);
             var follow = View.Get<FollowHeadBehavior>();
-            View.ExtraOffset = new Vector3(sim.Device.Drift.x, 0, sim.Device.Drift.y);
+            View.ExtraOffset = new Vector3(sim.Device.Center.x, 0, sim.Device.Center.y); // 風で流された分と、風上への寄せ
             if (follow != null) { follow.Target = RainLab.MannequinHeadTop; follow.TargetHeadTop = 0f; }
-            View.transform.position = RainLab.MannequinHeadTop.position + Vector3.up * dna.GetParameter("follow_head", "heightOffset", 0.35f) + View.ExtraOffset;
+            // 浮かぶ形は頭上の高さに浮かせて流された分と寄せた分を足す。頭に付ける形は本体を頭に載せ、寄せた分は傾きで見せる
+            View.transform.position = RainLab.MannequinHeadTop.position + Vector3.up * (follow != null ? follow.RootAboveHead : dna.GetParameter("follow_head", "heightOffset", 0.35f)) + (follow != null && follow.Worn ? Vector3.zero : View.ExtraOffset);
+            if (follow != null && follow.Worn) View.transform.rotation = follow.Lean * View.transform.rotation;
             View.SetActive(true);
             LastResult = null;
             RainLab.Begin(sim, cfg);
@@ -1117,7 +1232,7 @@ namespace ImpossibleLab
             ResetDeviceInRainLab();
             Sm.Transition(LabState.Cancelled);
             Sm.Transition(LabState.ConfiguringTest);
-            ShowToast("実験を停止し、初期状態に戻しました（記録なし）");
+            ShowToast("記録せずに実験を停止しました");
         }
 
         void OnExperimentCompleted(RainExperimentResult r)
@@ -1125,11 +1240,13 @@ namespace ImpossibleLab
             if (Sm.State != LabState.RunningTest) return;
             LastResult = r;
             Current.Experiments.Add(r);
-            OtherModeResult = Current.Experiments.LastOrDefault(e => e != r && e.Revision == r.Revision && e.Config.Mode != r.Config.Mode && e.SameConditionsAs(r, compareMode: false));
-            try { Repo.Save(Current); LastSavedPath = Repo.DirectoryPath; }
+            try { SaveCurrent(); }
             catch (Exception e) { Debug.LogWarning("[ImpossibleLab] auto save failed: " + e.Message); ShowToast("実験記録の自動保存に失敗しました"); }
             Sm.Transition(LabState.ReviewingResult);
         }
+
+        /// <summary>重さと電力を入れた計算の記録か（前の版で残っている空想の条件の記録は除く）。</summary>
+        public static bool IsRealityResult(RainExperimentResult e) => e != null && e.IsReality;
 
         RainExperimentResult FindComparable(RainExperimentConfig cfg, int revision, bool sameRevision) =>
             Current.Experiments.LastOrDefault(e => cfg.SameConditions(e.Config) && (sameRevision ? e.Revision == revision : e.Revision != revision));
@@ -1137,18 +1254,27 @@ namespace ImpossibleLab
 
         public void RerunSameConditions() { if (Sm.State == LabState.ReviewingResult) StartExperiment(); }
 
-        public void RerunOtherMode()
-        {
-            if (Sm.State != LabState.ReviewingResult) return;
-            TestConfig.Mode = TestConfig.Mode == LabModes.Dream ? LabModes.Reality : LabModes.Dream;
-            StartExperiment();
-        }
-
         public void ImproveAndRetest()
         {
             if (Sm.State != LabState.ReviewingResult) return;
             ResetDeviceInRainLab();
             StartCoroutine(MoveArea(toRainLab: false, then: () => Sm.Transition(LabState.Editing)));
+        }
+
+        /// <summary>結果の画面の改善案を押したとき：編集の画面に戻り、その依頼文を AI への改良の欄に入れる。</summary>
+        public void ImproveWithRequest(string request)
+        {
+            if (Sm.State != LabState.ReviewingResult) return;
+            ResetDeviceInRainLab();
+            StartCoroutine(MoveArea(toRainLab: false, then: () => { Sm.Transition(LabState.Editing); PickRevision(request ?? ""); }));
+        }
+
+        /// <summary>結果の画面から、実験の条件を変える画面へ（いったん研究室に戻ってから）。</summary>
+        public void ChangeConditions()
+        {
+            if (Sm.State != LabState.ReviewingResult) return;
+            ResetDeviceInRainLab();
+            StartCoroutine(MoveArea(toRainLab: false, then: () => { Sm.Transition(LabState.Editing); GoToTestSetup(); }));
         }
 
         void ResetDeviceInRainLab()
@@ -1162,16 +1288,57 @@ namespace ImpossibleLab
         }
 
         /// <summary>実験からの改善案（実測値に基づく単純な規則。AIではない）。</summary>
+        // ---------------- 失敗したときの改良の案（D-53） ----------------
+        List<FixSuggestion> _fixes = new List<FixSuggestion>();
+        RainExperimentResult _fixesFor;
+        int _fixesRev = -1;
+
+        /// <summary>結果に合わせた改良の案（計算し直して合格すると確かめた案。結果と版が同じあいだは覚えておく）。</summary>
+        public List<FixSuggestion> FixesFor(RainExperimentResult r)
+        {
+            var dna = Current?.Current;
+            if (r == null || dna == null || r.Revision != dna.Revision) return new List<FixSuggestion>();
+            if (!ReferenceEquals(r, _fixesFor) || _fixesRev != dna.Revision)
+            {
+                _fixesFor = r; _fixesRev = dna.Revision;
+                try { _fixes = FixSuggestions.For(dna, r); }
+                catch (Exception e) { Debug.LogWarning("[ILAB] fix suggestions failed: " + e.Message); _fixes = new List<FixSuggestion>(); }
+            }
+            return _fixes;
+        }
+
+        /// <summary>改良の案を新しい版にして、同じ条件でもう一度実験する。</summary>
+        public void ApplyFixAndRetest(int index)
+        {
+            if (Sm.State != LabState.ReviewingResult) return;
+            var list = FixesFor(LastResult);
+            if (index < 0 || index >= list.Count) return;
+            var fix = list[index];
+            var res = RevisionEngine.Apply(Current.Current, fix.Proposal);
+            if (!res.Success) { ShowToast("改良できません：" + string.Join(" / ", res.Errors.Take(1))); return; }
+            Commit(res, fix.Proposal, fix.Title);
+            ShowToast($"Rev.{res.NewDna.Revision} に改良しました：{fix.Title}");
+            StartExperiment();
+        }
+
         public List<string> ImprovementHints(RainExperimentResult r)
         {
             var hints = new List<string>();
             if (r == null) return hints;
             if (!r.IsRain) return CourseSimulator.Hints(r, Current?.Current);
             int total = Mathf.Max(1, r.DeviceHits);
-            if (r.HeadHits > total * 0.3f) hints.Add("頭部に雨が当たっています →「防ぐ範囲を広げて」");
-            if (r.LowerHits + r.UpperHits > total * 0.5f && r.Config.WindSpeed > 1f) hints.Add("横からの雨が多い →「横からの雨も防いで」");
-            if (r.DriftM > 0.15f) hints.Add($"風で装置が {r.DriftM:0.00} m 流されています →「風に流されないようにして」");
-            if (r.Limits.Count > 0) hints.Add("REALITYの制約で性能が制限されています（制限内容を確認）");
+            // 浮かぶ形は、覆いを広げたり側面を足したりすると重くなって風で流され、かえって濡れる。形ごとに効く依頼だけを出す
+            if (r.DriftM > 0.05f) hints.Add($"風で {r.DriftM:0.00} m 流されています →「風に流されないようにして」");
+            if (r.HeadHits > total * 0.3f) hints.Add("頭に雨が当たっています →「もう少し低くして」");
+            float lead = Current?.Current != null ? Current.Current.GetParameter("follow_head", "windLead", 0f) : 1f;
+            // 横からの雨には、覆いを雨の傾きの分だけ風上へ寄せるのが効く（大きくする・側面を足すと重くなって流される）
+            if (r.LowerHits + r.UpperHits > total * 0.5f && r.Config.WindSpeed > 1f && lead < 0.99f) hints.Insert(0, "横からの雨が多い →「風上に寄せて」");
+            // 頭に付ける形は風で流されないので、覆いを広げると効く（浮かぶ形は重くなって流される）
+            var dnaNow = Current?.Current;
+            var radiusInfo = LabCatalog.Behavior("rain_shield")?.Param("radius");
+            if (dnaNow != null && HeadForm.Worn(dnaNow) && radiusInfo?.RealityMax != null && dnaNow.GetParameter("rain_shield", "radius", 0f) < radiusInfo.RealityMax.Value - 0.01f && !r.Success)
+                hints.Add("頭に付ける形は流されないので、広げると効きます →「防ぐ範囲を広げて」");
+            if (r.Limits.Count > 0) hints.Add("重さや電力の制約で、性能が下がっています");
             if (hints.Count == 0) hints.Add("大きな問題は見つかりませんでした。風速や雨量を上げて試してください");
             return hints;
         }
@@ -1184,14 +1351,13 @@ namespace ImpossibleLab
             // 承認待ちの改良案があるまま保存すると、改良が反映されていないことに気づきにくい（実機で発生）
             if (PendingRevision != null)
             {
-                ShowToast("未適用の改良案があります。「承認して適用」か「却下」を選んでから保存してください");
+                ShowToast("未適用の改良案があります。使うかやめるかを選んでから保存してください");
                 Notify();
                 return;
             }
             try
             {
-                Repo.Save(Current);
-                LastSavedPath = Repo.DirectoryPath;
+                SaveCurrent();
                 if (InRainLab) StartCoroutine(MoveArea(false, () => Sm.Transition(LabState.Saved)));
                 else Sm.Transition(LabState.Saved);
             }
@@ -1221,22 +1387,29 @@ namespace ImpossibleLab
             {
                 GalleryEntries = Repo.List(skipped);
                 // 検証を通らない記録は出さずに理由を知らせる（AT-14：アプリは止めない）
-                if (skipped.Count > 0) ShowToast($"読み込めない記録が {skipped.Count} 件あります（一覧に出しません）：" + skipped[0]);
+                if (skipped.Count > 0) ShowToast($"読み込めない記録 {skipped.Count} 件は一覧に出していません：" + skipped[0]);
             }
-            catch (Exception e) { GalleryEntries = new List<GalleryEntry>(); ShowToast("保存データの一覧を取得できません: " + e.Message); }
+            catch (Exception e) { GalleryEntries = new List<GalleryEntry>(); ShowToast("保存した発明の一覧を読み込めません：" + e.Message); }
             Notify();
         }
 
         public void LoadFromGallery(string id)
+        {
+            if (GuardLeave("別の発明を開く", () => LoadFromGalleryNow(id))) return;
+            LoadFromGalleryNow(id);
+        }
+
+        void LoadFromGalleryNow(string id)
         {
             var inv = Repo.Load(id, out var err);
             if (inv == null) { ShowToast("読み込めません：" + err); return; }
             // 前に保存した設計にも、床に当たる部品を持ち上げる補正を当てる（次に保存したときに残る）
             int lifted = LayoutFixer.LiftAboveFloor(inv.Current);
             Current = inv;
+            _savedSig = lifted > 0 ? null : SigOf(inv);
             _planKey = null;
-            LastResult = inv.Experiments.LastOrDefault();
-            BaselineResult = OtherModeResult = null;
+            LastResult = inv.Experiments.LastOrDefault(IsRealityResult);
+            BaselineResult = null;
             PendingRevision = null; PendingProposal = null;
             ClearView();
             DisplayYaw = 0f;
@@ -1245,7 +1418,7 @@ namespace ImpossibleLab
             if (View != null) SetupGrab(View);
             SetHologram(false, null);
             Sm.Transition(LabState.Editing);
-            ShowToast($"「{inv.Current.Name}」Rev.{inv.Current.Revision} を読み込みました" + (lifted > 0 ? $"。床に当たる部品 {lifted} 個を持ち上げました" : ""));
+            ShowToast($"{inv.Current.Name} Rev.{inv.Current.Revision} を読み込みました" + (lifted > 0 ? $"。床に当たる部品 {lifted} 個を持ち上げました" : ""));
         }
 
         public void Duplicate(string id)
@@ -1259,6 +1432,79 @@ namespace ImpossibleLab
             RefreshGallery();
             ShowToast("複製しました");
         }
+
+        // ---- 保存していない変更 ----
+        string _savedSig;
+        static string SigOf(SavedInvention inv) =>
+            inv == null ? null : DnaJson.ToJObject(inv.Current).ToString(Newtonsoft.Json.Formatting.None) + "|" + inv.Experiments.Count + "|" + inv.RevisionNotes.Count;
+        /// <summary>今の発明に、保存していない変更があるか（作ったばかりで一度も保存していない発明を含む）。</summary>
+        public bool HasUnsavedChanges => Current != null && SigOf(Current) != _savedSig;
+
+        /// <summary>今の発明を保存する（画面は動かさない）。</summary>
+        void SaveCurrent()
+        {
+            Repo.Save(Current);
+            LastSavedPath = Repo.DirectoryPath;
+            _savedSig = SigOf(Current);
+        }
+
+        /// <summary>保存していない変更があるときの確認（「新しい発明を始める」など、何をしようとしたか）。null なら出していない。</summary>
+        [NonSerialized] public string LeavePrompt;
+        Action _leaveThen;
+
+        /// <summary>保存していない変更があれば確認を出して true を返す（then は選んだあとに実行する）。</summary>
+        bool GuardLeave(string what, Action then)
+        {
+            if (!HasUnsavedChanges) return false;
+            LeavePrompt = what; _leaveThen = then;
+            Notify();
+            return true;
+        }
+
+        /// <summary>確認：保存してから進む。</summary>
+        public void LeaveSaveAndGo()
+        {
+            var then = _leaveThen;
+            if (then == null) return;
+            try { SaveCurrent(); }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[ImpossibleLab] save failed: " + e.Message);
+                ShowToast("保存に失敗しました。ストレージの空き容量を確認してください");
+                return;
+            }
+            LeavePrompt = null; _leaveThen = null;
+            then();
+        }
+
+        /// <summary>確認：保存せずに進む（今の変更は消える）。</summary>
+        public void LeaveDiscardAndGo()
+        {
+            var then = _leaveThen;
+            if (then == null) return;
+            LeavePrompt = null; _leaveThen = null;
+            then();
+        }
+
+        /// <summary>確認：やめる（今の発明のまま）。</summary>
+        public void LeaveCancel() { LeavePrompt = null; _leaveThen = null; Notify(); }
+
+        // ---- 取り返しのつかない操作の確認（作り直すなど） ----
+        [NonSerialized] public string ConfirmTitle, ConfirmBody, ConfirmOk;
+        Action _confirmThen;
+        public void AskConfirm(string title, string body, string okLabel, Action then)
+        {
+            ConfirmTitle = title; ConfirmBody = body; ConfirmOk = okLabel; _confirmThen = then;
+            Notify();
+        }
+        public void ConfirmYes()
+        {
+            var then = _confirmThen;
+            ConfirmTitle = ConfirmBody = ConfirmOk = null; _confirmThen = null;
+            then?.Invoke();
+            Notify();
+        }
+        public void ConfirmNo() { ConfirmTitle = ConfirmBody = ConfirmOk = null; _confirmThen = null; Notify(); }
 
         public void AskDelete(string id) { PendingDeleteId = id; Notify(); }
         public void CancelDelete() { PendingDeleteId = null; Notify(); }
@@ -1286,6 +1532,14 @@ namespace ImpossibleLab
         {
             if (Sm.Busy) return;
             if (Sm.State != LabState.Saved && Sm.State != LabState.Editing && Sm.State != LabState.Gallery) return;
+            if (GuardLeave("新しい発明を始める", NewInventionNow)) return;
+            NewInventionNow();
+        }
+
+        void NewInventionNow()
+        {
+            if (Sm.Busy) return;
+            if (Sm.State != LabState.Saved && Sm.State != LabState.Editing && Sm.State != LabState.Gallery) return;
             ClearView();
             Current = null; LastResult = null; RequestText = "";
             ResetStages();
@@ -1294,8 +1548,12 @@ namespace ImpossibleLab
         }
 
         // ================= エラー =================
-        void ShowError(string message, List<string> suggestions)
+        /// <summary>エラーの種類（今の部品では作れない・AI の出力が使えない・つながらない）。画面の見出しを分ける。</summary>
+        [NonSerialized] public DesignStatus ErrorKind = DesignStatus.Failed;
+
+        void ShowError(string message, List<string> suggestions, DesignStatus kind = DesignStatus.Failed)
         {
+            ErrorKind = kind;
             ErrorMessage = message;
             ErrorSuggestions = suggestions ?? new List<string>();
             Sm.Transition(LabState.Error);
@@ -1307,7 +1565,17 @@ namespace ImpossibleLab
             Sm.Transition(Current != null ? LabState.Editing : LabState.Drafting);
         }
 
-        public void ShowToast(string msg) { Toast = msg; _toastUntil = Time.time + 4f; Notify(); }
+        /// <summary>下の帯の上に出す知らせ。長い文ほど長く出す。失敗の知らせは赤にする。</summary>
+        public void ShowToast(string msg)
+        {
+            Toast = msg;
+            ToastIsError = msg != null && (msg.Contains("失敗") || msg.Contains("できません") || msg.Contains("読み込めません"));
+            _toastUntil = Time.time + Mathf.Clamp(3f + (msg?.Length ?? 0) * 0.12f, 4f, 10f);
+            Notify();
+        }
+
+        /// <summary>今の知らせが失敗を伝えるものか（赤で出す）。</summary>
+        [NonSerialized] public bool ToastIsError;
         float _toastUntil;
 
         // ================= 空間・演出 =================
@@ -1325,7 +1593,7 @@ namespace ImpossibleLab
                 View.transform.SetPositionAndRotation(DisplayPoint.position, DisplayRotation);
             }
             InRainLab = toRainLab;
-            RecenterConsole(toRainLab ? RainLab.ConsoleSpot : WorkshopConsoleSpot);
+            RecenterConsole(toRainLab ? RainLab.PlayerSpot : WorkshopPlayerSpot);
             then?.Invoke();
             if (Fader != null) yield return Fader.FadeTo(0f);
             if (!toRainLab) yield return AnimateGate(0f);
@@ -1349,10 +1617,17 @@ namespace ImpossibleLab
             }
         }
 
-        void TeleportRig(Transform spot)
+        /// <param name="matchHead">true：今の頭の向きを場所の正面に合わせる（利用者が正面を向き直したとき）。
+        /// false：体の正面（追跡の正面）を合わせる。パネルを見ながら押すと頭が右を向いているので、頭に合わせると移るたびに部屋が右へずれていた（2026-11-28 実機）</param>
+        void TeleportRig(Transform spot, bool matchHead = false)
         {
             if (Origin == null || spot == null) return;
-            Origin.MatchOriginUpCameraForward(Vector3.up, spot.forward);
+            if (matchHead) Origin.MatchOriginUpCameraForward(Vector3.up, spot.forward);
+            else
+            {
+                var fwd = Vector3.ProjectOnPlane(spot.forward, Vector3.up);
+                if (fwd.sqrMagnitude > 1e-4f) Origin.transform.rotation = Quaternion.LookRotation(fwd.normalized, Vector3.up);
+            }
             var cam = Origin.Camera.transform.position;
             Origin.MoveCameraToWorldLocation(new Vector3(spot.position.x, cam.y, spot.position.z));
         }
@@ -1373,6 +1648,8 @@ namespace ImpossibleLab
         }
 
         float ConsoleYForEye(float eyeY) => eyeY - ConsoleBelowEye + ConsoleHeightOffset;
+
+
 
         /// <summary>フッターの「下げる／上げる」、右コントローラーの A／B。</summary>
         public void NudgeConsoleHeight(int dir)
@@ -1405,14 +1682,29 @@ namespace ImpossibleLab
             Debug.Log($"[ILAB] console height saved eye={eyeY:F2} console={ConsoleRoot.position.y:F2} offset={ConsoleHeightOffset:F2}");
         }
 
-        void RecenterConsole(Transform spot)
+        /// <summary>パネルまでの距離（m）。</summary>
+        public const float ConsoleDistance = 1.2f;
+
+        /// <summary>
+        /// パネルを置く向き：正面から右へこの角度（度）。正面の発明台と実験場を、パネルで隠さないようにする。
+        /// パネルの左の端が正面より 12° 右に来る角度（表示を大きくしたら、そのぶん右へ）。
+        /// </summary>
+        public float ConsoleSideYaw => Mathf.Atan2(0.8f * PanelScale, ConsoleDistance) * Mathf.Rad2Deg + 12f;
+
+        /// <summary>立ち位置の右前にパネルを置き、利用者の方へ向ける。</summary>
+        void RecenterConsole(Transform playerSpot)
         {
-            if (ConsoleRoot == null || spot == null) return;
-            var pos = spot.position;
+            if (ConsoleRoot == null || playerSpot == null) return;
+            var fwd = Vector3.ProjectOnPlane(playerSpot.forward, Vector3.up).normalized;
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+            var dir = Quaternion.Euler(0f, ConsoleSideYaw, 0f) * fwd;
+            var pos = playerSpot.position + dir * ConsoleDistance;
             if (HeadTracked(out float eyeY)) pos.y = ConsoleYForEye(eyeY);
-            else if (Seated) pos += Vector3.down * 0.35f;
-            ConsoleRoot.SetPositionAndRotation(pos, spot.rotation);
+            else pos.y = playerSpot.position.y + (Seated ? 0.65f : 1.0f);
+            ConsoleRoot.SetPositionAndRotation(pos, Quaternion.LookRotation(dir));
         }
+
+        Transform CurrentPlayerSpot => InRainLab && RainLab != null ? RainLab.PlayerSpot : WorkshopPlayerSpot;
 
         // ---- 高さの見張り：起動直後・ヘッドセットを付け直した直後・座る/立つで目の高さが変わったとき、画面の高さを目に合わせ直す ----
         bool _consolePlaced;
@@ -1447,7 +1739,21 @@ namespace ImpossibleLab
         }
 
         // ヘッドセットを外して付け直したとき（アプリが一時停止→再開）も、もう一度合わせる
-        void OnApplicationPause(bool paused) { if (!paused) _settleUntil = Time.realtimeSinceStartup + 5f; }
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused) { _settleUntil = Time.realtimeSinceStartup + 5f; return; }
+            SaveOnSuspend();
+        }
+
+        void OnApplicationQuit() => SaveOnSuspend();
+
+        /// <summary>アプリが止まる前に、保存していない発明を残す（ヘッドセットを外したまま終了されても、作った設計が消えないように）。</summary>
+        void SaveOnSuspend()
+        {
+            if (Repo == null || !HasUnsavedChanges) return;
+            try { SaveCurrent(); Debug.Log("[ILAB] saved on suspend " + Current.Current.Id); }
+            catch (Exception e) { Debug.LogWarning("[ILAB] save on suspend failed: " + e.Message); }
+        }
         void OnApplicationFocus(bool focus) { if (focus) _settleUntil = Time.realtimeSinceStartup + 5f; }
 
         // [ILAB] ログを persistentDataPath/ilab_log.txt にも残す（logcat が流れても後から確認できるように）
@@ -1487,11 +1793,12 @@ namespace ImpossibleLab
             var head = Origin.Camera.transform;
             var fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
             if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
-            var pos = head.position + fwd * 1.2f;
+            var dir = Quaternion.Euler(0f, ConsoleSideYaw, 0f) * fwd;
+            var pos = head.position + dir * ConsoleDistance;
             pos.y = ConsoleYForEye(head.position.y);
-            ConsoleRoot.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd));
+            ConsoleRoot.SetPositionAndRotation(pos, Quaternion.LookRotation(dir));
             Debug.Log($"[ILAB] recenter to head eye={head.position:F2} console={pos:F2}");
-            ShowToast("パネルを正面に合わせました");
+            ShowToast("パネルを右前に戻しました");
         }
 
         public void ToggleSeated()
@@ -1502,8 +1809,8 @@ namespace ImpossibleLab
                 var t = Origin.CameraFloorOffsetObject.transform;
                 t.localPosition += Vector3.up * (Seated ? 0.4f : -0.4f);
             }
-            RecenterConsole(InRainLab ? RainLab.ConsoleSpot : WorkshopConsoleSpot);
-            ShowToast(Seated ? "座位モード：視点を40cm上げました" : "立位モード");
+            RecenterConsole(CurrentPlayerSpot);
+            ShowToast(Seated ? "座って使う：視点を 40 cm 上げました" : "立って使う：視点を元の高さに戻しました");
         }
 
         void SetHologram(bool on, string text)
@@ -1511,7 +1818,7 @@ namespace ImpossibleLab
             if (Hologram == null) return;
             Hologram.SetActive(on);
             var t = Hologram.GetComponentInChildren<TMPro.TMP_Text>();
-            if (t != null) t.text = text ?? "AI INVENTOR\n<size=60%>どんな発明をしますか？</size>";
+            if (t != null) t.text = text ?? "<size=60%>どんな発明をしますか？</size>";
         }
 
         void PulseArms(int i)
@@ -1519,6 +1826,8 @@ namespace ImpossibleLab
             if (RobotArmJoints == null) return;
             foreach (var j in RobotArmJoints) if (j != null) j.localRotation = Quaternion.Euler(-25f + 12f * (i % 3), 0, 0);
         }
+
+        MaterialPropertyBlock _ringMpb; // 毎フレーム作らずに使い回す
 
         void Update()
         {
@@ -1534,9 +1843,9 @@ namespace ImpossibleLab
             _ringPulse = Mathf.MoveTowards(_ringPulse, evt ? 1f : 0f, Time.deltaTime * 1.5f);
             if (RingLight != null && RingLight.sharedMaterial != null)
             {
-                var mpb = new MaterialPropertyBlock();
-                mpb.SetColor("_EmissionColor", LabTheme.AccentPrimary * Mathf.Lerp(0.25f, 2.2f, _ringPulse));
-                RingLight.SetPropertyBlock(mpb);
+                if (_ringMpb == null) _ringMpb = new MaterialPropertyBlock();
+                _ringMpb.SetColor("_EmissionColor", LabTheme.AccentPrimary * Mathf.Lerp(0.25f, 2.2f, _ringPulse));
+                RingLight.SetPropertyBlock(_ringMpb);
             }
             if (RobotArmJoints != null && !evt)
                 foreach (var j in RobotArmJoints) if (j != null) j.localRotation = Quaternion.Slerp(j.localRotation, Quaternion.identity, Time.deltaTime * 2f);

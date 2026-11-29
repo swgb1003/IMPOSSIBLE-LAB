@@ -1,16 +1,19 @@
 // ログインまわりの画面（ログイン・新規登録・Quest の番号で入る・パスワードの再設定・新しいパスワード・メールアドレスの確認）。
 // 確認と再設定のリンクの札は # の後ろにあり、サーバーのアドレスの記録には残らない。読んだら札をアドレスから消す。
+// 誤りは、その欄に印（aria-invalid）を付けて理由の文と結びつけ、欄に戻る。パスワードの欄には、文字を見せるボタンを付ける。
 import { $, phraseBreaks } from "./text.js";
-import { api, mountAccount, safeNext } from "./session.js";
+import { api, idOf, markInvalid, mountAccount, passwordToggle, safeNext } from "./session.js";
 
 const page = document.body.dataset.page;
 const q = new URLSearchParams(location.search);
 const next = safeNext(q.get("next"), "/me");
 const form = $("form"), err = $("err");
 const btn = form?.querySelector('button[type="submit"]');
+if (err) idOf(err, "err");
+for (const input of document.querySelectorAll('input[type="password"]')) passwordToggle(input);
 
-/** 送る間はボタンを止め、失敗したら理由を出す（入れ直す欄に移る）。 */
-function onSubmit(run, focusOnError) {
+/** 送る間はボタンを止め、失敗したら理由を出す（入れ直す欄に印を付けて移る）。 */
+function onSubmit(run, fieldOf) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     err.textContent = "";
@@ -18,7 +21,9 @@ function onSubmit(run, focusOnError) {
     try { await run(new FormData(form)); } catch (x) {
       err.textContent = x.message;
       btn.disabled = false;
-      (focusOnError?.(x) ?? form.querySelector("input"))?.focus();
+      const input = fieldOf?.(x) ?? form.querySelector("input");
+      markInvalid(input, err);
+      input?.focus();
     }
   });
 }
@@ -31,15 +36,17 @@ function takeToken() {
 }
 
 const go = (user) => { location.href = user?.kind === "operator" && next === "/me" ? "/admin" : next; };
+const fail = (message, field) => Object.assign(new Error(message), { field });
 
 if (page === "login") {
   if (q.has("next")) $("why").hidden = false;
   onSubmit(async (d) => {
     const email = String(d.get("email")).trim(), password = String(d.get("password"));
-    if (!email || !password) throw new Error("メールアドレスとパスワードを入れてください。");
+    if (!email) throw fail("メールアドレスを入れてください。", "email");
+    if (!password) throw fail("パスワードを入れてください。", "password");
     const r = await api("/api/login", { method: "POST", body: { email, password } });
     go(r.user);
-  }, () => form.elements.password);
+  }, (x) => form.elements[x.field ?? "password"]);
   form.elements.email.focus();
 }
 
@@ -51,10 +58,10 @@ if (page === "signup") {
       email: String(d.get("email")).trim(), password: String(d.get("password")),
       agreed: d.has("agreed"),
     };
-    if (!body.name) throw Object.assign(new Error("名前を書いてください。"), { field: "name" });
-    if (!body.email) throw Object.assign(new Error("メールアドレスを書いてください。"), { field: "email" });
-    if ([...body.password].length < 8) throw Object.assign(new Error("パスワードは 8 文字以上にしてください。"), { field: "password" });
-    if (!body.agreed) throw Object.assign(new Error("利用規約と個人情報の扱いに同意してください。"), { field: "agreed" });
+    if (!body.name) throw fail("名前を入れてください。", "name");
+    if (!body.email) throw fail("メールアドレスを入れてください。", "email");
+    if ([...body.password].length < 8) throw fail("パスワードは 8 文字以上にしてください。", "password");
+    if (!body.agreed) throw fail("利用規約と個人情報の扱いに同意してください。", "agreed");
     await api("/api/signup", { method: "POST", body });
     location.href = q.has("next") ? next : "/me?welcome";
   }, (x) => form.elements[x.field ?? (x.code === "email_taken" || x.code === "bad_email" ? "email" : x.code === "weak_password" ? "password" : "name")]);

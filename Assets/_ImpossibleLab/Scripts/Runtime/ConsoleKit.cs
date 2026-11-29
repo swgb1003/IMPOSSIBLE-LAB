@@ -8,7 +8,8 @@ using UnityEngine.UI;
 namespace ImpossibleLab
 {
     /// <summary>ボタンの種類。Primary は画面に1つ（右下の主役）、Warm は改良案の採用だけ。</summary>
-    public enum ConKind { Normal, Primary, Warm, On, Quiet }
+    /// <summary>Danger：取り消せない操作（赤い枠）。</summary>
+    public enum ConKind { Normal, Primary, Warm, On, Quiet, Danger }
 
     /// <summary>
     /// 輪の計器コンソールの部品（docs/design/console6.js の Unity 版）。
@@ -83,6 +84,7 @@ namespace ImpossibleLab
             {
                 var g = NewGraphic("Btn", tr, raycast: true);
                 var b = g.gameObject.AddComponent<Button>();
+                g.gameObject.AddComponent<UiFeedback>();
                 var t = UiKit.Text(g.transform, "", LabTheme.ConMinFont, LabTheme.ConInk, bold: true, align: TextAlignmentOptions.Center, name: "Label");
                 t.textWrappingMode = TextWrappingModes.NoWrap;
                 UiKit.Stretch(t.rectTransform, 12f, 12f, 0f, 0f);
@@ -91,18 +93,21 @@ namespace ImpossibleLab
             _triPool = new Pool<BtnSlot>(tris, tr =>
             {
                 var g = NewGraphic("Tri", tr, raycast: true);
+                g.gameObject.AddComponent<UiFeedback>();
                 return new BtnSlot { G = g, B = g.gameObject.AddComponent<Button>() };
             }, x => x.G.gameObject);
             _hitPool = new Pool<HitSlot>(rows, tr =>
             {
                 var img = UiKit.Image("Hit", tr, LabTheme.ConCy, raycast: true);
                 var btn = img.gameObject.AddComponent<Button>();
+                img.gameObject.AddComponent<UiFeedback>();
                 btn.targetGraphic = img;
                 var cb = btn.colors;
+                // 行：レイを当てると水色の地がはっきり出る。押すとさらに濃く
                 cb.normalColor = new Color(1f, 1f, 1f, 0f);
-                cb.highlightedColor = VecGraphic.Soft(Color.white, 0.09f);
+                cb.highlightedColor = VecGraphic.Soft(Color.white, 0.16f);
                 cb.selectedColor = cb.normalColor;
-                cb.pressedColor = VecGraphic.Soft(Color.white, 0.18f);
+                cb.pressedColor = VecGraphic.Soft(Color.white, 0.3f);
                 cb.disabledColor = cb.normalColor;
                 cb.colorMultiplier = 1f; cb.fadeDuration = 0.08f;
                 btn.colors = cb;
@@ -232,6 +237,8 @@ namespace ImpossibleLab
         public TextMeshProUGUI TBox(float x, float y, float w, float h, string text, float size = 17f, Color? fill = null, bool bold = false)
         {
             size = Mathf.Max(size, LabTheme.ConMinFont);
+            // 語の途中で折り返さないよう、語の切れ目に改行を入れる（TextMeshPro は漢字・かなのどこでも折り返すため）
+            text = ImpossibleLab.Core.JaWrap.Wrap(text, w / size - 0.6f);
             var t = NewText(text, size, fill ?? LabTheme.ConInk, bold, TextAlignmentOptions.TopLeft, false);
             t.textWrappingMode = TextWrappingModes.Normal;
             t.overflowMode = TextOverflowModes.Ellipsis;
@@ -264,12 +271,12 @@ namespace ImpossibleLab
         {
             b.targetGraphic = g;
             var cb = b.colors;
-            cb.normalColor = new Color(0.88f, 0.88f, 0.88f, 1f);
+            cb.normalColor = new Color(0.7f, 0.7f, 0.7f, 1f);
             cb.highlightedColor = Color.white;
-            cb.selectedColor = Color.white;
-            cb.pressedColor = new Color(0.62f, 0.62f, 0.62f, 1f);
-            cb.disabledColor = new Color(1f, 1f, 1f, 0.35f);
-            cb.colorMultiplier = 1f; cb.fadeDuration = 0.08f;
+            cb.selectedColor = cb.normalColor;
+            cb.pressedColor = new Color(0.45f, 0.45f, 0.45f, 1f);
+            cb.disabledColor = new Color(0.7f, 0.7f, 0.7f, 0.3f);
+            cb.colorMultiplier = 1.45f; cb.fadeDuration = 0.06f;
             b.colors = cb;
             b.interactable = enabled;
             b.onClick.RemoveAllListeners();
@@ -284,13 +291,12 @@ namespace ImpossibleLab
             g.name = "Btn_" + UiKit.Sanitize(label);
             Place(g.rectTransform, x, y, w, h);
             Color fill = kind == ConKind.Primary ? LabTheme.ConCy : kind == ConKind.Warm ? LabTheme.ConOr : kind == ConKind.On ? LabTheme.ConCyDeep : LabTheme.ConPlate2;
-            Color stroke = kind == ConKind.Primary || kind == ConKind.On ? LabTheme.ConCy : kind == ConKind.Warm ? LabTheme.ConOr : kind == ConKind.Quiet ? LabTheme.ConEdgeHi : LabTheme.ConCyDim;
+            Color stroke = kind == ConKind.Primary || kind == ConKind.On ? LabTheme.ConCy : kind == ConKind.Warm ? LabTheme.ConOr : kind == ConKind.Danger ? LabTheme.ConRed : kind == ConKind.Quiet ? LabTheme.ConEdgeHi : LabTheme.ConCyDim;
             var pts = VecGraphic.Slant(1f, 1f, w - 2f, h - 2f, 12f);
             g.BeginShapes();
             g.Poly(fill, pts);
             g.PolyLine(2f, stroke, true, pts);
             g.EndShapes();
-            if (kind == ConKind.Primary && enabled) G.Glow(LabTheme.ConCy, VecGraphic.Slant(x + 1f, y + 1f, w - 2f, h - 2f, 12f));
             var btn = slot.B;
             Tint(btn, g, enabled);
             if (onClick != null) btn.onClick.AddListener(onClick);
@@ -338,10 +344,20 @@ namespace ImpossibleLab
         }
 
         /// <summary>入力欄（黒いくぼみ）。</summary>
-        public TMP_InputField Input(float x, float y, float w, float h, string placeholder, int limit, System.Action<string> onChanged, bool strong = false)
+        /// <summary>入力欄。multiLine なら折り返して全文を見せる（Enter は改行せず確定。入りきらない分は上下に送る）。</summary>
+        public TMP_InputField Input(float x, float y, float w, float h, string placeholder, int limit, System.Action<string> onChanged, bool strong = false, bool multiLine = false)
         {
             var input = _inputPool.Take();
             Place((RectTransform)input.transform, x, y, w, h);
+            // 使い回す欄なので、1 行・複数行の設定を毎回決め直す
+            input.lineType = multiLine ? TMP_InputField.LineType.MultiLineSubmit : TMP_InputField.LineType.SingleLine;
+            var wrap = multiLine ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            var align = multiLine ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.MidlineLeft;
+            float size = multiLine ? 18f : 20f;
+            input.pointSize = size;
+            input.textComponent.fontSize = size; input.textComponent.textWrappingMode = wrap; input.textComponent.alignment = align;
+            if (input.placeholder is TMP_Text phText) { phText.fontSize = size - 1f; phText.textWrappingMode = wrap; phText.alignment = align; }
+            if (input.textViewport != null) UiKit.Stretch(input.textViewport, 14f, 14f, multiLine ? 8f : 4f, multiLine ? 8f : 4f);
             input.characterLimit = limit;
             input.onValueChanged.RemoveAllListeners();
             if (onChanged != null) input.onValueChanged.AddListener(v => onChanged(v));
@@ -435,7 +451,8 @@ namespace ImpossibleLab
         public void Gauge(float? v, float max, float? pass = null, string passLabel = null, float? prev = null, string prevLabel = null, Color? col = null)
         {
             G.Arc(C, 270f, 16f, 150f, 390f, LabTheme.ConCyDeep);
-            if (v.HasValue && v.Value > 0f && max > 0f) G.GlowArc(C, 270f, 16f, 150f, Ang(v.Value / max), col ?? LabTheme.ConCy);
+            // 止まっている値なので光らせない（光るのは動いているデータと選んでいる所だけ）
+            if (v.HasValue && v.Value > 0f && max > 0f) G.Arc(C, 270f, 16f, 150f, Ang(v.Value / max), col ?? LabTheme.ConCy);
             for (int k = 0; k <= 10; k++) G.Line(Pol(282f, Ang(k / 10f)), Pol(290f, Ang(k / 10f)), 1.5f, LabTheme.ConMut);
             if (pass.HasValue && max > 0f)
             {
@@ -494,7 +511,7 @@ namespace ImpossibleLab
         {
             G.Disc(C, radiusPx, A(LabTheme.ConCy, 0.08f));
             if (dashed) G.DashedCircle(C, radiusPx, 3f, LabTheme.ConCy, 10f / radiusPx * Mathf.Rad2Deg, 8f / radiusPx * Mathf.Rad2Deg);
-            else G.GlowArc(C, radiusPx, 3f, 0f, 360f, LabTheme.ConCy);
+            else G.Arc(C, radiusPx, 3f, 0f, 360f, LabTheme.ConCy);
         }
     }
 

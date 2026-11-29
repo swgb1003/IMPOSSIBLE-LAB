@@ -17,7 +17,7 @@ namespace ImpossibleLab.Core
         public static string ForCategory(string category) =>
             category == "carrier" ? ObstacleCourse : category == "mobility" ? FlightDeck : RainLab;
         public static string LabelJa(string e) =>
-            e == ObstacleCourse ? "ObstacleCourse（障害物コース）" : e == FlightDeck ? "FlightDeck（飛行デッキ）" : "RainLab（雨・風）";
+            e == ObstacleCourse ? "障害物コース" : e == FlightDeck ? "飛行デッキ" : "雨と風の実験場";
     }
 
     /// <summary>実験条件（設定スナップショットとして結果に保存）。環境ごとに使う項目が異なる。</summary>
@@ -75,19 +75,27 @@ namespace ImpossibleLab.Core
         {
             var ci = CultureInfo.InvariantCulture;
             if (Environment == LabEnvironments.ObstacleCourse)
-                return string.Format(ci, "{0} / 障害物 {1} 個 / 積荷 {2:0} kg / シード {3}", LabModes.Label(Mode), ObstacleCount, PayloadKg, Seed);
+                return string.Format(ci, "障害物 {0} 個 / 積荷 {1:0} kg", ObstacleCount, PayloadKg);
             if (Environment == LabEnvironments.FlightDeck)
-                return string.Format(ci, "{0} / 距離 {1:0} m / 風速 {2:0.0} m/s / 風向 {3:0}° / シード {4}", LabModes.Label(Mode), TargetDistance, WindSpeed, WindDirectionDeg, Seed);
-            return string.Format(ci, "{0} / 雨量 {1:0} mm/h / 風速 {2:0.0} m/s / 風向 {3:0}° / {4:0} 秒 / シード {5}",
-                LabModes.Label(Mode), RainIntensity, WindSpeed, WindDirectionDeg, DurationSec, Seed);
+                return string.Format(ci, "距離 {0:0} m / 風速 {1:0.0} m/s / 風向 {2:0}°", TargetDistance, WindSpeed, WindDirectionDeg);
+            return string.Format(ci, "雨量 {0:0} mm/h / 風速 {1:0.0} m/s / 風向 {2:0}° / {3:0} 秒",
+                RainIntensity, WindSpeed, WindDirectionDeg, DurationSec);
         }
     }
 
     /// <summary>モードごとに適用した実効パラメータと前提（仕様8章）。</summary>
     public sealed class EffectiveDevice
     {
-        public float Radius, Effectiveness, SkirtLength, HeightOffset, Stabilization;
+        public float Radius, Effectiveness, SkirtLength, HeightOffset, Stabilization, WindLead;
         public Vector2 Drift;
+        /// <summary>頭に付ける形（HeadForm）：飛ばない・流されない。重さと風の力は頭にかかる。</summary>
+        public bool Worn;
+        public float WornMassKg, WornWindForceN;
+        /// <summary>頭に付ける形で、支柱を風上へ傾ける角度（度）。覆いは頭のてっぺんを支点に傾き、雨の来る向きに面を向ける。</summary>
+        public float TiltDeg;
+        /// <summary>風上への寄せ（雨の傾きを打ち消す向き）。覆いの中心 = Drift + Lead。</summary>
+        public Vector2 Lead;
+        public Vector2 Center => Drift + Lead;
         /// <summary>REALITY の推定（中央値・楽観・悲観）。DREAM またはモデル読込失敗時は null。</summary>
         public RealityEstimate? Nominal, Optimistic, Pessimistic;
         public float PowerW => Nominal?.PowerW ?? 0f;
@@ -106,7 +114,10 @@ namespace ImpossibleLab.Core
                 SkirtLength = dna.GetParameter("rain_shield", "skirtLength", 0f),
                 HeightOffset = dna.GetParameter("follow_head", "heightOffset", 0.35f),
                 Stabilization = dna.GetParameter("stabilize", "stabilizationStrength", 0f),
+                WindLead = dna.FindBehavior("follow_head") != null ? Mathf.Clamp01(dna.GetParameter("follow_head", "windLead", 0f)) : 0f,
+                Worn = HeadForm.Worn(dna),
             };
+            if (e.Worn) e.HeightOffset = HeadForm.CanopyHeight(dna); // 頭に付ける形は、覆いの高さを形から取る
             var info = LabCatalog.Behavior("rain_shield");
             if (cfg.Mode == LabModes.Reality)
             {
@@ -116,12 +127,23 @@ namespace ImpossibleLab.Core
                     float v = key == "radius" ? e.Radius : e.Effectiveness;
                     if (p.RealityMax.HasValue && v > p.RealityMax.Value)
                     {
-                        e.Limits.Add($"{p.LabelJa}を {LabCatalog.FormatValue(p, v)} → {LabCatalog.FormatValue(p, p.RealityMax.Value)} に制限（{p.RealityReason}）");
+                        e.Limits.Add($"{p.LabelJa}を {LabCatalog.FormatValue(p, v)} → {LabCatalog.FormatValue(p, p.RealityMax.Value)} に制限：{p.RealityReason}");
                         if (key == "radius") e.Radius = p.RealityMax.Value; else e.Effectiveness = p.RealityMax.Value;
                     }
                 }
                 var model = RealityModel.Default;
-                if (model == null)
+                if (e.Worn)
+                {
+                    // 頭に付ける形：支柱で頭に固定されるので、飛ぶ電力はかからず、風で流されない。重さと風の力は頭と首にかかる
+                    e.Drift = Vector2.zero;
+                    e.WornMassKg = MassModel.TotalKg(dna);
+                    e.WornWindForceN = model != null ? model.Estimate(e.Radius, e.SkirtLength, e.Stabilization, cfg.WindSpeed, RealityCase.Nominal).WindForceN : 0f;
+                    e.Assumptions.Add($"頭に付ける形：バンドを頭に載せ、支柱で覆いを支える。飛ばないので電力はかからず、風で流されない");
+                    var limit = MassModel.MountLimitKg("head");
+                    e.Assumptions.Add($"全体の重さ 約 {e.WornMassKg:0.00} kg が頭に載る" + (limit.HasValue ? $"（頭に付ける重さの目安 {limit.Value:0.00} kg）" : ""));
+                    e.Assumptions.Add($"風の力 F = ½ρ Cd A v² = {e.WornWindForceN:0.0} N が覆いにかかり、首を約 {e.WornWindForceN * (e.HeightOffset + 0.1f):0.0} N·m の力で横に倒そうとする");
+                }
+                else if (model == null)
                 {
                     e.Drift = Vector2.zero;
                     e.Limits.Add(RealityModel.DefaultError + "。重量・電力は計算していません");
@@ -134,20 +156,39 @@ namespace ImpossibleLab.Core
                     e.Pessimistic = model.Estimate(e.Radius, e.SkirtLength, e.Stabilization, cfg.WindSpeed, RealityCase.Pessimistic);
                     e.Drift = WindDir(cfg) * n.DriftM;
                     if (!n.CanHoldPosition)
-                        e.Limits.Add($"風荷重 {n.WindForceN:0.0} N に対し必要な傾き {n.TiltDeg:0}° が上限 {model.Get("maxTiltDeg").Value:0}° を超え、位置を保てない（推定）");
-                    e.Assumptions.Add($"総重量 約 {n.MassKg:0.00} kg（本体・キャノピー・側面カバー・電池の面積比例モデル）");
+                        e.Limits.Add($"風荷重 {n.WindForceN:0.0} N に対し必要な傾き {n.TiltDeg:0}° が上限 {model.Get("maxTiltDeg").Value:0}° を超え、位置を保てない");
+                    e.Assumptions.Add($"総重量 約 {n.MassKg:0.00} kg：本体・キャノピー・側面カバー・電池の重さを面積に比例させて計算");
                     e.Assumptions.Add($"ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 {n.PowerW:0} W");
-                    e.Assumptions.Add($"風荷重 F = ½ρ Cd A v² = {n.WindForceN:0.0} N。位置ずれ = F ÷ 位置保持の強さ（調整用の仮定）");
+                    e.Assumptions.Add($"風荷重 F = ½ρ Cd A v² = {n.WindForceN:0.0} N。位置ずれ = F ÷ 位置保持の強さ");
                     e.Assumptions.Add($"電池 {model.Get("batteryMassKg").Value:0.00} kg × エネルギー密度 × 使用可能割合 = 約 {n.BatteryWh:0} Wh");
-                    e.Assumptions.Add($"係数 {model.Coefficients.Count} 件のうち「要調査」{model.CountStatus("estimate")} 件・調整用 {model.CountStatus("tuning")} 件。幅は各係数の上下限で計算");
+                    e.Assumptions.Add($"係数 {model.Coefficients.Count} 件のうち、要調査 {model.CountStatus("estimate")} 件・調整用 {model.CountStatus("tuning")} 件。幅は各係数の上下限で計算");
                 }
                 e.Assumptions.Add("簡易モデルによる参考値。現実の性能・安全性は保証しない");
             }
             else
             {
                 e.Drift = Vector2.zero;
-                e.Assumptions.Add("空想シミュレーション：装置は風の影響を受けず、電力・重量の制約なし");
-                e.Assumptions.Add("雨粒の衝突判定のみで評価（実際の流体解析ではない）");
+                e.Assumptions.Add("装置は風の影響を受けず、電力・重量の制約なし");
+                e.Assumptions.Add("雨粒の衝突判定だけで評価する。流体解析ではない");
+            }
+            if (e.WindLead > 0f && cfg.WindSpeed > 0f)
+            {
+                // 雨粒は風で斜めに落ちる。胴の中ほどの高さで覆いの影が真上に来るよう、その分だけ風上へ寄る
+                float slant = cfg.WindSpeed * RainSimulator.WindFactor / RainSimulator.FallSpeed;
+                if (e.Worn)
+                {
+                    // 頭に付ける形：支柱ごと風上へ傾け、覆いの面を雨の来る向きに向ける（寄せ 1 で雨の傾きと同じ角度）
+                    float theta = e.WindLead * Mathf.Atan(slant);
+                    e.TiltDeg = theta * Mathf.Rad2Deg;
+                    e.Lead = -WindDir(cfg) * (e.HeightOffset * Mathf.Sin(theta));
+                    e.Assumptions.Add($"風上への寄せ：支柱を風上へ {e.TiltDeg:0}° 傾け、覆いを雨の来る向きに向ける（風の向きと強さを測れる前提）");
+                }
+                else
+                {
+                    float drop = RainSimulator.BodyHeight + e.HeightOffset - RainSimulator.BodyHeight * 0.5f;
+                    e.Lead = -WindDir(cfg) * (e.WindLead * slant * drop);
+                    e.Assumptions.Add($"風上への寄せ：雨の傾きに合わせて風上へ {e.Lead.magnitude:0.00} m 寄る（風の向きと強さを測れる前提）");
+                }
             }
             return e;
         }
@@ -161,6 +202,14 @@ namespace ImpossibleLab.Core
 
     public sealed class RainExperimentResult
     {
+        /// <summary>
+        /// 計算モデルと係数の版。係数や式を変えたら 1 つ上げる。版が違う結果どうしを比べるときは、画面で知らせる
+        /// （同じ発明の改良前後の比較が、違う計算どうしの比較にならないように）。0 は版を記録する前の記録。
+        /// </summary>
+        public const int CurrentModelVersion = 1;
+        /// <summary>重さと電力を入れた計算の記録か（前の版で残っている空想の条件の記録は false）。</summary>
+        public bool IsReality => (Plan?.Mode ?? Config?.Mode) == LabModes.Reality;
+        public int ModelVersion = CurrentModelVersion;
         public string ExperimentId;
         public string InventionId;
         public int Revision;
@@ -222,7 +271,8 @@ namespace ImpossibleLab.Core
         public bool LowerIsBetter;
         /// <summary>比較・改善案の対象にするか（参考値は false）。</summary>
         public bool Primary = true;
-        public string Display => Value.ToString(Format, CultureInfo.InvariantCulture) + Unit;
+        /// <summary>画面に出す値（割合は %、はい・いいえは言葉）。</summary>
+        public string Display => MetricText.Value(Key, Value, Format, Unit);
     }
 
     /// <summary>
@@ -233,6 +283,8 @@ namespace ImpossibleLab.Core
     {
         public const float BodyRadius = 0.22f, BodyHeight = 1.75f, HeadZone = 1.5f, UpperZone = 0.9f;
         public const float FallSpeed = 6f, SpawnHeight = 3.6f, DropsPerM2PerSecPerMmH = 3f;
+        /// <summary>雨粒の横の速さ = 風速 × この割合。</summary>
+        public const float WindFactor = 0.8f;
 
         readonly RainExperimentConfig _cfg;
         readonly EffectiveDevice _dev;
@@ -241,6 +293,7 @@ namespace ImpossibleLab.Core
         readonly float _side;
         readonly Vector2 _spawnCenter;
         readonly float _canopyY;
+        readonly Vector3 _shieldNormal;
         readonly int _total;
         int _emitted;
 
@@ -250,16 +303,20 @@ namespace ImpossibleLab.Core
         public bool Finished => _emitted >= _total;
         public float Progress => _total == 0 ? 1f : (float)_emitted / _total;
         public Vector3 DropVelocity => _vel;
-        public Vector3 CanopyCenter => new Vector3(_dev.Drift.x, _canopyY, _dev.Drift.y);
+        public Vector3 CanopyCenter => new Vector3(_dev.Center.x, _canopyY, _dev.Center.y);
 
         public RainSimulator(InventionDna dna, RainExperimentConfig config, string experimentId = null, string startTime = null)
         {
             _cfg = config.Clamped();
             _dev = ModeRules.Evaluate(dna, _cfg);
             _rng = new XorShift(_cfg.Seed);
-            var w = ModeRules.WindDir(_cfg) * (_cfg.WindSpeed * 0.8f);
+            var w = ModeRules.WindDir(_cfg) * (_cfg.WindSpeed * WindFactor);
             _vel = new Vector3(w.x, -FallSpeed, w.y);
-            _canopyY = BodyHeight + _dev.HeightOffset;
+            _canopyY = BodyHeight + _dev.HeightOffset * Mathf.Cos(_dev.TiltDeg * Mathf.Deg2Rad);
+            // 覆いの面の向き：浮かぶ形と傾けない形は水平。頭に付ける形で傾けたときは、風上へ傾いた面
+            var leadDir = _dev.Lead.sqrMagnitude > 1e-8f ? new Vector3(_dev.Lead.x, 0f, _dev.Lead.y).normalized : Vector3.zero;
+            float th = _dev.TiltDeg * Mathf.Deg2Rad;
+            _shieldNormal = (Vector3.up * Mathf.Cos(th) + leadDir * Mathf.Sin(th)).normalized;
             float fallTime = (SpawnHeight - BodyHeight * 0.5f) / FallSpeed;
             _spawnCenter = -new Vector2(w.x, w.y) * fallTime;
             float slant = new Vector2(w.x, w.y).magnitude * (BodyHeight / FallSpeed);
@@ -291,6 +348,12 @@ namespace ImpossibleLab.Core
                 Result.MassKg = n.MassKg;
                 Result.WindForceN = n.WindForceN;
                 Result.CanHoldPosition = n.CanHoldPosition;
+            }
+            else if (_cfg.Mode == LabModes.Reality && _dev.Worn)
+            {
+                Result.MassKg = _dev.WornMassKg;
+                Result.WindForceN = _dev.WornWindForceN;
+                Result.CanHoldPosition = true;
             }
         }
 
@@ -372,14 +435,16 @@ namespace ImpossibleLab.Core
         float IntersectShield(Vector3 p, Vector3 v)
         {
             if (_dev.Radius <= 0f) return float.PositiveInfinity;
-            var c = _dev.Drift;
+            var c = _dev.Center;
             float best = float.PositiveInfinity;
-            float tDisc = (_canopyY - p.y) / v.y;
+            // 覆いの円板（中心 c3、面の向き _shieldNormal）との交差
+            var c3 = new Vector3(c.x, _canopyY, c.y);
+            float vn = Vector3.Dot(v, _shieldNormal);
+            float tDisc = Mathf.Abs(vn) > 1e-6f ? Vector3.Dot(c3 - p, _shieldNormal) / vn : -1f;
             if (tDisc > 0)
             {
                 var q = p + v * tDisc;
-                float dx = q.x - c.x, dz = q.z - c.y;
-                if (dx * dx + dz * dz <= _dev.Radius * _dev.Radius) best = tDisc;
+                if ((q - c3).sqrMagnitude <= _dev.Radius * _dev.Radius) best = tDisc;
             }
             if (_dev.SkirtLength > 0f)
                 best = Mathf.Min(best, CylinderSide(p, v, c, _dev.Radius, _canopyY - _dev.SkirtLength, _canopyY));
@@ -437,7 +502,7 @@ namespace ImpossibleLab.Core
                 }
                 return list;
             }
-            list.Add(Row("被濡れスコア（雨粒/秒）", before.WetnessScore, after.WetnessScore, "0.0", lowerIsBetter: true));
+            list.Add(Row("被濡れスコア", before.WetnessScore, after.WetnessScore, "0.0", lowerIsBetter: true));
             list.Add(Row("防護率", before.CoverageRatio * 100f, after.CoverageRatio * 100f, "0.0", lowerIsBetter: false, unit: "%"));
             list.Add(Row("頭部への命中", before.HeadHits, after.HeadHits, "0", true));
             list.Add(Row("上半身への命中", before.UpperHits, after.UpperHits, "0", true));

@@ -69,7 +69,9 @@ namespace ImpossibleLab.Tests
         [Test]
         public void NoMeasurableFunction_NoCandidates()
         {
-            Assert.IsEmpty(PlanCandidates.Build(Dna("hand", "", ""), null));
+            Assert.IsEmpty(PlanCandidates.Build(Dna("fixed", "", ""), null));
+            // 体に付ける発明は、機能がなくても重さ（身に付けて歩く）を確かめられる（2026-11-27）
+            CollectionAssert.AreEqual(new[] { ExperimentCatalog.WearWalk }, PlanCandidates.Build(Dna("hand", "", ""), null).Select(c => c.Plan.Scenario).ToArray());
         }
 
         [Test]
@@ -171,7 +173,7 @@ namespace ImpossibleLab.Tests
             CollectionAssert.AreEqual(new[] { "footIlluminance" }, eff.Metrics);
             Assert.IsEmpty(eff.Criteria);
             Assert.AreEqual(1, removed.Count, string.Join(" / ", removed));
-            StringAssert.Contains("REALITY", removed[0]);
+            StringAssert.Contains("重さと電力", removed[0]);
             Assert.IsEmpty(Errors(eff, dna));
             Assert.AreEqual(2, p.Metrics.Count, "元の計画は変えない");
 

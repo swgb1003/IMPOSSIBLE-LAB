@@ -163,14 +163,14 @@ namespace ImpossibleLab.Tests
         }
 
         [TestCase("\"walk_route\"", "\"moonwalk\"", "シナリオ")]
-        [TestCase("\"reality\"", "\"nightmare\"", "モード")]
+        [TestCase("\"reality\"", "\"nightmare\"", "mode の値")]
         [TestCase("\"count\": 6", "\"count\": 60", "範囲外")]
         [TestCase("\"count\": 6", "\"radius\": 1", "未対応の値")]
         [TestCase("{ \"type\": \"payload\", \"kg\": 8 }", "{ \"type\": \"lava\", \"kg\": 8 }", "未対応の環境モジュール")]
         [TestCase("{ \"type\": \"payload\", \"kg\": 8 }", "{ \"type\": \"obstacles\", \"count\": 2 }", "重複")]
         [TestCase("\"energyWh\" ]", "\"teleportTime\" ]", "未対応の計測項目")]
         [TestCase("\"energyWh\" ]", "\"stabilityScore\" ]", "シナリオ")]
-        [TestCase("\"mode\": \"reality\"", "\"mode\": \"dream\"", "REALITY")]
+        [TestCase("\"mode\": \"reality\"", "\"mode\": \"dream\"", "重さと電力")]
         [TestCase("\"op\": \"<=\"", "\"op\": \"==\"", "比較")]
         [TestCase("\"value\": 0,", "\"value\": 1000,", "範囲外")]
         [TestCase("\"metric\": \"collisionCount\"", "\"metric\": \"maxGap\"", "計測項目にありません")]

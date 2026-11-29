@@ -4,7 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IMPOSSIBLE LIBRARY</title>
-<meta name="description" content="誰もが開発に携われる未来へ。IMPOSSIBLE LAB で、だれかのひと言から生まれた発明品のライブラリー。開発者が読んで採用できる">
+<meta name="description" content="誰もが開発に携われる未来へ。Meta Quest の VR アプリ IMPOSSIBLE LAB で、だれかのひと言から生まれて試された発明のライブラリー。開発者が読んで採用できる">
+<link rel="canonical" href="{{url}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="IMPOSSIBLE LIBRARY">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="IMPOSSIBLE LIBRARY">
+<meta property="og:description" content="Meta Quest の VR アプリで、だれかのひと言から生まれて試された発明のライブラリー。開発者が読んで採用できる">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="{{origin}}/site/sample/images/p-7a2e6c0086-0.jpg">
+<meta property="og:image:alt" content="IMPOSSIBLE LAB の発明台に置いた、だんボール持ち上げリフト アゲルくん">
+<meta name="twitter:card" content="summary_large_image">
 <script>document.documentElement.classList.add("js")</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
@@ -13,7 +23,7 @@
 <link rel="stylesheet" href="/site/title.css">
 <script type="importmap">
 { "imports": {
-  "three": "/vendor/three/build/three.module.js",
+  "three": "/vendor/three/build/three.module.min.js",
   "three/addons/": "/vendor/three/examples/jsm/"
 } }
 </script>
@@ -49,58 +59,86 @@
         alt="IMPOSSIBLE LAB の発明台に置いた、だんボール持ち上げリフト アゲルくん">
       <div class="hero-text">
         <h1 id="hero-h"><span>誰もが開発に</span><span>携われる未来へ</span></h1>
-        <p class="hero-lead">IMPOSSIBLE LAB で、だれかのひと言から生まれた発明品のライブラリーです。開発者が読んで、採用できます。</p>
+        <p class="hero-lead">Meta Quest の VR アプリ <span class="nw">IMPOSSIBLE LAB</span> で、だれかのひと言から生まれて試された発明です。開発者が読んで採用できます。</p>
         <a class="btn go" href="/inventions">発明品一覧を見る</a>
       </div>
       <a class="hero-cap" data-slot="cap" href="/inventions/p-7a2e6c0086">
         <b data-slot="cap-name">だんボール持ち上げリフト「アゲルくん」</b>
-        <span data-slot="cap-meta"><span class="sep">Rev.2</span>持ち上げて置く実験に合格</span>
+        <span data-slot="cap-meta"><span class="sep">Rev.2</span>実験の結果はまだありません</span>
       </a>
+    </section>
+
+    <!-- 最初の2画面のうちに、新しく公開された発明を3件。試作品の 3D の上に重ねて流す -->
+    <section class="newest" aria-labelledby="newest-h">
+      <div class="newest-head" data-enter>
+        <h2 id="newest-h">新しく公開された発明</h2>
+        <p class="meta" data-slot="newest-meta">読み込んでいます</p>
+        <a class="btn s sm" href="/inventions">発明品一覧を見る</a>
+      </div>
+      <ul class="newest-rows" data-slot="newest" aria-busy="true">
+        <li class="newest-row skel" aria-hidden="true"><span class="n-pic"></span><span class="skel-line"></span><span class="skel-line"></span></li>
+        <li class="newest-row skel" aria-hidden="true"><span class="n-pic"></span><span class="skel-line"></span><span class="skel-line"></span></li>
+        <li class="newest-row skel" aria-hidden="true"><span class="n-pic"></span><span class="skel-line"></span><span class="skel-line"></span></li>
+      </ul>
     </section>
 
     <section class="chapter s-parts" data-slot="parts" aria-labelledby="parts-h">
       <div class="chapter-text" data-slot="parts-text" data-enter>
-        <h2 id="parts-h" data-slot="parts-h">AI がプロンプトを元に部品を組み立てる</h2>
+        <h2 id="parts-h" data-slot="parts-h">AI が依頼文から部品を組み立てる</h2>
         <p class="quote" data-slot="request">「床に置いた段ボールを棚の上まで持ち上げてくれる道具」</p>
-        <p class="note" data-slot="request-note">運営が作った見本の発明のプロンプトです。公開された発明のプロンプトは、ログインした開発者だけが読めます。</p>
+        <p class="note" data-slot="request-note">運営が作った見本の依頼文です。公開された発明の依頼文は、ログインした開発者だけが読めます。</p>
         <p class="note narrow-only" data-slot="part-list"></p>
       </div>
     </section>
 
     <section class="chapter s-test" data-slot="test" aria-labelledby="test-h">
       <div class="chapter-text" data-enter>
-        <h2 id="test-h"><span class="line">実験結果を元に</span><span class="line">改良を申請</span></h2>
-        <p class="f-title" data-slot="test-title">持ち上げて置く（積荷）の実験</p>
+        <h2 id="test-h"><span class="line">実験結果を元に</span><span class="line">改良を頼む</span></h2>
+        <p class="f-title" data-slot="test-title"></p>
         <ol class="facts" data-slot="facts"></ol>
+        <p class="note" data-slot="test-note" hidden></p>
       </div>
     </section>
   </div>
 
   <section class="others" aria-labelledby="others-h">
+    <!-- 見出しは試作品の帯より前に置く（スマホで上に止まる帯の下に隠れないように） -->
+    <div class="others-head" data-enter>
+      <h2 id="others-h">公開中の発明</h2>
+      <p class="meta" data-slot="others-count">読み込んでいます</p>
+    </div>
     <div class="others-stage" aria-hidden="true">
       <canvas class="shelf-3d" data-slot="shelf"></canvas>
     </div>
     <div class="others-list" data-enter>
-      <h2 id="others-h">公開中の発明品</h2>
-      <p class="meta" data-slot="others-count"></p>
       <ul class="shelf-rows" data-slot="rows"></ul>
     </div>
   </section>
 
   <section class="adopt" aria-labelledby="adopt-h">
     <figure class="adopt-pic">
-      <img data-slot="adopt-img" src="/site/sample/images/p-7a2e6c0086-0.jpg" width="720" height="504" loading="lazy"
-        alt="IMPOSSIBLE LAB の発明台に置いた、だんボール持ち上げリフト アゲルくん">
-      <figcaption data-slot="adopt-cap">IMPOSSIBLE LAB の発明台に置いた Rev.2</figcaption>
+      <img src="/site/adopt-lift-960.jpg" srcset="/site/adopt-lift-960.jpg 960w, /site/adopt-lift-1920.jpg 1920w"
+        sizes="(max-width: 760px) 100vw, 55vw" width="1920" height="2400" loading="lazy"
+        alt="IMPOSSIBLE LAB で作った、だんボール持ち上げリフト アゲルくん">
+      <figcaption>だんボール持ち上げリフト アゲルくん</figcaption>
     </figure>
     <div class="adopt-text" data-enter>
       <h2 id="adopt-h">採用するには</h2>
       <ol class="steps">
         <li><a href="/inventions">発明品一覧で探す</a><p>名前と試作品、実験の結果をだれでも見られます。</p></li>
-        <li><a href="/signup">開発者として登録する</a><p>ログインすると、依頼の原文と設計の詳しい内容を読み、採用できます。</p></li>
-        <li><a href="/messages">採用した相手とやりとりする</a><p>採用すると、発案者との連絡の場ができます。</p></li>
+        <li><a href="/signup">開発者として登録する</a><p>ログインすると、依頼文と設計の詳しい内容を読み、採用できます。</p></li>
+        <li><a href="/messages">採用した相手とやりとりする</a><p>採用は、発案者との連絡を始める宣言です。製品にする条件は、そのあと話し合って決めます。</p></li>
       </ol>
       <p class="terms-line">公開と採用の約束は<a href="/terms">利用規約</a>にあります。</p>
+    </div>
+    <div class="publish-text" data-enter>
+      <h2 id="publish-h">自分の発明を公開するには</h2>
+      <ol class="steps">
+        <li><b class="step-t">Meta Quest 3S に IMPOSSIBLE LAB を入れる</b><p>IMPOSSIBLE LAB は Meta Quest 3S で動く VR アプリです。ストアでの配布はまだしていません。</p></li>
+        <li><b class="step-t">研究所で発明して、実験する</b><p>ひと言で頼むと、AI が部品から試作品を組み立て、仮想の実験場で試せます。</p></li>
+        <li><b class="step-t">保存の画面から公開する</b><p>同意の画面を読んで公開すると、このライブラリーに載ります。公開はいつでも取り下げられます。</p></li>
+      </ol>
+      <p class="terms-line">公開した人は、Quest に出る番号で<a href="/pair">このサイトに入れます</a>。</p>
     </div>
   </section>
 </main>
@@ -110,7 +148,7 @@
     <p class="big" lang="en">IMPOSSIBLE LIBRARY</p>
     <div class="end-row">
       <div class="end-text">
-        <p>IMPOSSIBLE LAB で試して直した発明を、研究と製品化につなぐライブラリーです。この&nbsp;PC の中だけで動いています。</p>
+        <p>IMPOSSIBLE LAB で試して直した発明を、研究と製品化につなぐライブラリーです。</p>
         <p data-slot="sample-note"></p>
       </div>
       <nav aria-label="サイトの終わりのリンク">

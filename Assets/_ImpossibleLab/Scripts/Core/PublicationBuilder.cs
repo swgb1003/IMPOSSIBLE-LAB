@@ -48,7 +48,9 @@ namespace ImpossibleLab.Core
         {
             var dna = inv.Current;
             var needs = Needs(dna);
-            var experiments = inv.Experiments.Skip(Math.Max(0, inv.Experiments.Count - 40)).ToList();
+            // 公開するのは重さと電力を入れた計算の記録だけ（前の版で残っている空想の条件の記録は出さない）
+            var real = inv.Experiments.Where(e => e.IsReality).ToList();
+            var experiments = real.Skip(Math.Max(0, real.Count - 40)).ToList();
             return new JObject
             {
                 ["id"] = dna.Id,
@@ -144,7 +146,7 @@ namespace ImpossibleLab.Core
                 var main = r.Plan.Modules.Select(m => ExperimentCatalog.Module(m.Type)?.LabelJa).FirstOrDefault(x => !string.IsNullOrEmpty(x));
                 return main != null ? $"{scene}（{main}）" : scene;
             }
-            return r.Environment == LabEnvironments.ObstacleCourse ? "障害物コース" : r.Environment == LabEnvironments.FlightDeck ? "飛行デッキ" : "雨の実験場";
+            return LabEnvironments.LabelJa(r.Environment);
         }
 
         /// <summary>条件：アプリの条件の説明（「雨量 30 mm/h / 風速 4.0 m/s」など）を項目と値に分ける。モード・場面・シードは別の欄にあるので除く。</summary>
@@ -157,7 +159,7 @@ namespace ImpossibleLab.Core
             string sceneLabel = r.IsScenarioLab && r.Plan != null ? PlanCandidates.ScenarioLabel(r.Plan.Scenario) : null;
             foreach (var p in pieces)
             {
-                if (p == modeLabel || p == sceneLabel || p.StartsWith("シード", StringComparison.Ordinal)) continue;
+                if (p == modeLabel || p == sceneLabel || (p.StartsWith("シード", StringComparison.Ordinal) || p.StartsWith("条件の番号", StringComparison.Ordinal))) continue;
                 // 「10 秒」のように数字で始まる項目は、長さの指定（時間）
                 if (char.IsDigit(p[0])) { list.Add((p.EndsWith("秒", StringComparison.Ordinal) ? "時間" : "条件", p)); continue; }
                 int sp = p.IndexOf(' ');
@@ -240,7 +242,7 @@ namespace ImpossibleLab.Core
                     ["request"] = Text(note?.Request, 400),
                     ["summary"] = Text(note?.Summary, 120),
                     ["changes"] = new JArray(changes.Take(12).Select(c => new JObject { ["label"] = Line(c.Item1, 80), ["before"] = Line(c.Item2, 80), ["after"] = Line(c.Item3, 80) })),
-                    ["resultChanged"] = ResultChanged(inv.Experiments, cur.Revision),
+                    ["resultChanged"] = ResultChanged(inv.Experiments.Where(e => e.IsReality).ToList(), cur.Revision),
                 };
             }
         }
@@ -280,17 +282,18 @@ namespace ImpossibleLab.Core
             }
             foreach (var ab in a.Behaviors.Where(x => b.FindBehavior(x.Type) == null))
                 list.Add(("機能", LabCatalog.Behavior(ab.Type)?.LabelJa ?? ab.Type, "なし"));
+            // 部品の名前は画面と同じ日本語の名前（内部の id は出さない）
             foreach (var bp in b.Parts)
             {
                 var ap = a.FindPart(bp.Id);
-                string name = LabCatalog.Part(bp.Type)?.LabelJa ?? bp.Type;
-                if (ap == null) { list.Add(("部品", "なし", $"{name}（{bp.Id}）")); continue; }
-                if (ap.ShapeOrDefault != bp.ShapeOrDefault) list.Add(($"{name}（{bp.Id}）の形", LabCatalog.Shape(ap.ShapeOrDefault)?.LabelJa ?? ap.ShapeOrDefault, LabCatalog.Shape(bp.ShapeOrDefault)?.LabelJa ?? bp.ShapeOrDefault));
-                if (ap.MaterialOrDefault != bp.MaterialOrDefault) list.Add(($"{name}（{bp.Id}）の素材", LabCatalog.Material(ap.MaterialOrDefault)?.LabelJa ?? ap.MaterialOrDefault, LabCatalog.Material(bp.MaterialOrDefault)?.LabelJa ?? bp.MaterialOrDefault));
-                if ((ap.Scale - bp.Scale).sqrMagnitude > 1e-8f) list.Add(($"{name}（{bp.Id}）の大きさ", Dim(ap.Scale), Dim(bp.Scale)));
+                string name = PartNames.Label(b, bp);
+                if (ap == null) { list.Add(("部品", "なし", name)); continue; }
+                if (ap.ShapeOrDefault != bp.ShapeOrDefault) list.Add(($"{name}の形", LabCatalog.Shape(ap.ShapeOrDefault)?.LabelJa ?? ap.ShapeOrDefault, LabCatalog.Shape(bp.ShapeOrDefault)?.LabelJa ?? bp.ShapeOrDefault));
+                if (ap.MaterialOrDefault != bp.MaterialOrDefault) list.Add(($"{name}の素材", LabCatalog.Material(ap.MaterialOrDefault)?.LabelJa ?? ap.MaterialOrDefault, LabCatalog.Material(bp.MaterialOrDefault)?.LabelJa ?? bp.MaterialOrDefault));
+                if ((ap.Scale - bp.Scale).sqrMagnitude > 1e-8f) list.Add(($"{name}の大きさ", Dim(ap.Scale), Dim(bp.Scale)));
             }
             foreach (var ap in a.Parts.Where(x => b.FindPart(x.Id) == null))
-                list.Add(("部品", $"{LabCatalog.Part(ap.Type)?.LabelJa ?? ap.Type}（{ap.Id}）", "なし"));
+                list.Add(("部品", PartNames.Label(a, ap), "なし"));
             return list;
         }
 
@@ -329,7 +332,7 @@ namespace ImpossibleLab.Core
                 if (m != null)
                 {
                     string unit = m.Value<string>("unit");
-                    challenges.Add($"REALITY では{m.Value<string>("label")}が {m.Value<string>("display")}{(string.IsNullOrEmpty(unit) ? "" : " " + unit)} で、合格の目安に届かない");
+                    challenges.Add($"{m.Value<string>("label")}が {m.Value<string>("display")}{(string.IsNullOrEmpty(unit) ? "" : " " + unit)} で、目安に届かない");
                 }
             }
             return new JObject

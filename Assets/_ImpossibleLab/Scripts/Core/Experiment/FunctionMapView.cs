@@ -66,7 +66,7 @@ namespace ImpossibleLab.Core
                     BlocksJa = info?.LabelJa ?? b.Type,
                     Blocks = new List<string> { b.Type },
                     Status = plan != null ? "simulated" : "unverifiable",
-                    Note = plan != null ? "" : "この版の実験では動かない（試用で動きを見るだけ）",
+                    Note = plan != null ? "" : "この版の実験では動かず、試用で見るだけ",
                     PlanTitle = plan,
                 });
             }

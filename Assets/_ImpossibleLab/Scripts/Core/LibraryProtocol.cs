@@ -75,6 +75,8 @@ namespace ImpossibleLab.Core
     {
         public string Id, InventionId, Name, Status, WithdrawnBy;
         public int Revision, WantsVr, WantsSite, Tried, Considering;
+        /// <summary>ほしい人の数（VR とサイトの両方で押した同じ人は1人）。古い PC は total を返さないので、そのときは足し算。</summary>
+        public int WantsTotal;
         public List<MineAdoption> Adoptions = new List<MineAdoption>();
         public bool Live => Status != "withdrawn";
         public string StatusJa => LibraryProtocol.StatusJa(Status);
@@ -100,8 +102,8 @@ namespace ImpossibleLab.Core
         public static string PublishProblem(SavedInvention inv, bool? pcOnline)
         {
             if (inv?.Current == null) return "保存した発明がありません";
-            if (inv.Experiments == null || inv.Experiments.Count == 0) return "実験を1回してから公開できます";
-            if (pcOnline == false) return "PC とつながっていないので公開できません";
+            if (inv.Experiments == null || !inv.Experiments.Exists(e => e.IsReality)) return "実験を1回してから公開できます";
+            if (pcOnline == false) return "オフラインのため公開できません";
             return null;
         }
 
@@ -132,7 +134,7 @@ namespace ImpossibleLab.Core
             {
                 string id = o.Value<string>("id");
                 if (!string.IsNullOrEmpty(id) && Regex.IsMatch(id, "^[a-z0-9-]{3,40}$")) return (id, null);
-                return (null, "PC から公開 ID が返ってきませんでした");
+                return (null, "サーバーから公開 ID が返ってきませんでした");
             }
             return (null, ErrorMessage(code, o));
         }
@@ -148,9 +150,10 @@ namespace ImpossibleLab.Core
                 if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(inv)) continue;
                 var m = new MinePublication
                 {
-                    Id = id, InventionId = inv, Name = t.Value<string>("name") ?? "", Status = t.Value<string>("status") ?? "open",
+                    Id = id, InventionId = inv, Name = PlainText.Of(t.Value<string>("name") ?? ""), Status = t.Value<string>("status") ?? "open",
                     WithdrawnBy = t.Value<string>("withdrawnBy"), Revision = t.Value<int?>("revision") ?? 0,
                     WantsVr = t["wants"]?.Value<int?>("vr") ?? 0, WantsSite = t["wants"]?.Value<int?>("site") ?? 0,
+                    WantsTotal = t["wants"]?.Value<int?>("total") ?? ((t["wants"]?.Value<int?>("vr") ?? 0) + (t["wants"]?.Value<int?>("site") ?? 0)),
                     Tried = t.Value<int?>("tried") ?? 0, Considering = t.Value<int?>("considering") ?? 0,
                 };
                 if (t["adoptions"] is JArray ads)
@@ -161,8 +164,8 @@ namespace ImpossibleLab.Core
                         var who = a["adopter"] as JObject;
                         m.Adoptions.Add(new MineAdoption
                         {
-                            Id = aid, At = a.Value<string>("at") ?? "", Reason = a.Value<string>("reason") ?? "", ThreadId = a.Value<string>("threadId"),
-                            AdopterName = who?.Value<string>("name") ?? "", AdopterAffiliation = who?.Value<string>("affiliation") ?? "",
+                            Id = aid, At = a.Value<string>("at") ?? "", Reason = PlainText.Of(a.Value<string>("reason") ?? ""), ThreadId = a.Value<string>("threadId"),
+                            AdopterName = PlainText.Of(who?.Value<string>("name") ?? ""), AdopterAffiliation = PlainText.Of(who?.Value<string>("affiliation") ?? ""),
                             AdopterVerified = who?.Value<bool?>("verified") ?? false,
                             MessageCount = a.Value<int?>("messageCount") ?? 0, LastFrom = a.Value<string>("lastFrom"),
                         });
@@ -185,7 +188,7 @@ namespace ImpossibleLab.Core
             bool ok = t?.Type == JTokenType.Date ? (at = t.Value<DateTime>().ToUniversalTime()) != default
                 : DateTime.TryParse(t?.Value<string>(), System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out at);
-            if (pair == null || !Regex.IsMatch(pair, @"^\d{6}$") || !ok) return (null, default, "PC の答えを読めませんでした");
+            if (pair == null || !Regex.IsMatch(pair, @"^\d{6}$") || !ok) return (null, default, "サーバーの答えを読めませんでした");
             return (pair, at, null);
         }
 
@@ -197,8 +200,8 @@ namespace ImpossibleLab.Core
         {
             string msg = o?.Value<string>("message");
             if (!string.IsNullOrWhiteSpace(msg)) return msg;
-            if (code == 404) return "PC のプログラムが古く、発明ライブラリーに対応していません";
-            return $"PC が受け付けませんでした（{code}）";
+            if (code == 404) return "サーバーの版が古く、発明ライブラリーに対応していません";
+            return $"サーバーが受け付けませんでした：HTTP {code}";
         }
 
         static JObject TryParse(string body)

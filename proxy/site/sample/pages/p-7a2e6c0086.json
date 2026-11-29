@@ -4,13 +4,15 @@
  "sample": true,
  "detail": false,
  "publishedAt": "2026-11-25T11:14:25.690Z",
- "updatedAt": "2026-11-26T14:16:30.910Z",
+ "updatedAt": "2026-11-29T04:07:33.383Z",
  "consentVersion": "2026-11-26",
  "creator": {
   "name": "見本の発案者",
   "publicId": "c-79093c5a51eb"
  },
  "wants": 0,
+ "wantsVr": 0,
+ "wantsSite": 0,
  "adoptions": 0,
  "considering": 0,
  "images": [
@@ -19,6 +21,24 @@
    "caption": "IMPOSSIBLE LAB の発明台に置いた Rev.2",
    "revision": 2,
    "url": "/site/sample/images/p-7a2e6c0086-0.jpg"
+  },
+  {
+   "kind": "experiment",
+   "caption": "Rev.1 の実験。段ボール持ち上げテスト",
+   "revision": 1,
+   "url": "/site/sample/images/p-7a2e6c0086-1.jpg"
+  },
+  {
+   "kind": "experiment",
+   "caption": "Rev.2 の実験。依頼：落とさないようにしっかりつかんで",
+   "revision": 2,
+   "url": "/site/sample/images/p-7a2e6c0086-2.jpg"
+  },
+  {
+   "kind": "result",
+   "caption": "IMPOSSIBLE LAB の操作パネルで見た Rev.1 の結果",
+   "revision": 1,
+   "url": "/site/sample/images/p-7a2e6c0086-3.jpg"
   }
  ],
  "invention": {
@@ -44,7 +64,7 @@
   "sceneTags": [],
   "mount": {
    "id": "ground",
-   "label": "床（自走）"
+   "label": "床"
   },
   "partCount": 12,
   "experimentCount": 2,
@@ -52,9 +72,10 @@
    {
     "revision": 1,
     "title": "持ち上げて置く（積荷）",
-    "mode": "dream",
+    "mode": "reality",
+    "safety": false,
     "passed": true,
-    "criteria": "落とした回数≤0回・持ち上げ時間≤10.0秒",
+    "criteria": "落とした回数 ≤ 0 回・持ち上げ時間 ≤ 10.0 秒",
     "metrics": [
      {
       "key": "dropCount",
@@ -79,9 +100,10 @@
    {
     "revision": 2,
     "title": "持ち上げて置く（積荷）",
-    "mode": "dream",
+    "mode": "reality",
+    "safety": false,
     "passed": true,
-    "criteria": "落とした回数≤0回・持ち上げ時間≤10.0秒",
+    "criteria": "落とした回数 ≤ 0 回・持ち上げ時間 ≤ 10.0 秒",
     "metrics": [
      {
       "key": "dropCount",

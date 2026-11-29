@@ -142,7 +142,8 @@ namespace ImpossibleLab.Core
         public const string Dream = "dream";
         public const string Reality = "reality";
         public static bool IsValid(string m) => m == Dream || m == Reality;
-        public static string Label(string m) => m == Reality ? "REALITY MODE" : "DREAM MODE";
+        /// <summary>画面の名前。英語の名前だけでは意味が伝わらないので、何を考えるかを添える。</summary>
+        public static string Label(string m) => m == Reality ? "現実の条件" : "空想の条件";
         public static string Caption(string m) => m == Reality ? "簡易モデルによる参考値" : "空想シミュレーション";
     }
 }

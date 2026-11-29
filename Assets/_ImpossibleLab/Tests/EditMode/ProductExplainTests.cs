@@ -52,7 +52,7 @@ namespace ImpossibleLab.Tests
             StringAssert.Contains("検知", role.Value, "受け持つ機能の名前を入れる");
             var how = ProductExplain.How(dna, dna.FunctionMap[0]);
             Assert.IsTrue(how.Derived);
-            StringAssert.Contains("eye", how.Value);
+            StringAssert.Contains("センサー", how.Value);
             Assert.IsTrue(ProductExplain.How(dna, dna.FunctionMap[1]).Derived);
             Assert.AreEqual(dna.Purpose, ProductExplain.Overview(dna).Value, "概要が無ければ目的");
         }
