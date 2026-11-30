@@ -98,13 +98,22 @@ namespace ImpossibleLab.Core
         static readonly string[] MobilityWords = { "飛", "靴", "シューズ", "浮", "移動" };
         static readonly string[] CarrierWords = { "運", "荷物", "ついてくる", "追従", "ロボット" };
 
-        /// <summary>依頼文からサンプル設計図の種類を決める（上から順に判定）。機能ブロックの例は代表6件の AI 設計（評価セット r03・r15・r18・r09・r22・r05）。
-        /// 持ち上げは「荷物」を含むことがあるので運搬より先に見る。</summary>
+        /// <summary>依頼文からサンプル設計図の種類を決める（上から順に判定）。機能ブロックの例は代表6件の AI 設計（評価セット r03・r15・r18・r09・r22・r05）と、
+        /// 機能 第1弾の 7 件（評価セット f01〜f04・f06〜f08。見本の一覧には出さず、話した・書いた依頼で選ぶ）。
+        /// 持ち上げは「荷物」を含むことがあるので運搬より先に見る。画面は「画面が割れない」（衝撃吸収）に当たらないよう「画面に」「画面で」だけを見る。</summary>
         public static readonly (string Key, string[] Words)[] Kinds =
         {
             ("protection", RainWords),
             ("motion_bin", new[] { "ゴミ箱", "ごみ箱", "フタ", "ふた" }), // 動作プログラムの見本（「近づ」で検知の見本に当たらないよう先に判定）
             ("motion_light", new[] { "点く", "点灯", "センサーライト", "人感" }), // 動作プログラムの見本2（照明の見本より先に判定）
+            // 機能 第1弾（D-66）。「暑いので風を」は日よけより、「知らせ」「教えて」は検知より先に判定する
+            ("spray", new[] { "水をまく", "水まき", "水やり", "じょうろ", "花壇", "水をかけ" }),
+            ("breeze", new[] { "扇風機", "風を当て", "風を送", "そよ風" }),
+            ("display", new[] { "画面に", "画面で", "表示", "大きな文字", "文字で見せ", "掲示" }),
+            ("attach", new[] { "くっつ", "貼り付", "はりつ", "磁石", "吸盤" }),
+            ("voice", new[] { "読み上げ", "声で", "音声", "しゃべ" }),
+            ("phone", new[] { "スマホに知らせ", "スマホに通知", "スマホへ知らせ", "スマホへ通知", "郵便", "ポスト" }),
+            ("guide", new[] { "道案内", "曲がり角", "曲がる角", "道を教え", "ナビ" }),
             ("sun_shade", new[] { "日陰", "日差し", "日よけ", "日傘", "暑" }),
             ("lighting", new[] { "照ら", "ライト", "暗く", "暗い", "夜道" }),
             ("heating", new[] { "温め", "あたため", "暖", "寒", "ヒーター" }),
@@ -239,6 +248,18 @@ namespace ImpossibleLab.Core
             new Rule { Words = new[] { "目立", "聞こえ", "知らせ" }, Behavior = "alert", Parameter = "loudnessDb", Delta = 10f, Text = "通知の音を大きくする" },
             new Rule { Words = new[] { "目立", "見え", "知らせ" }, Behavior = "alert", Parameter = "lightLumens", Delta = 100f, Text = "通知の光を明るくする" },
             new Rule { Words = new[] { "坂", "上れ", "登れ" }, Behavior = "drive", Parameter = "maxSlopeDeg", Delta = 5f, Text = "上れる坂の角度を上げる" },
+            // 2026-12-01：機能 第1弾の追加
+            new Rule { Words = new[] { "遠く", "届", "勢い" }, Behavior = "spray_water", Parameter = "pressureKPa", Delta = 100f, Text = "水の圧力を上げて遠くまで届かせる" },
+            new Rule { Words = new[] { "広く", "まんべん", "全体" }, Behavior = "spray_water", Parameter = "sprayDeg", Delta = 20f, Text = "水の広がりを広げる" },
+            new Rule { Words = new[] { "強く", "涼し", "風" }, Behavior = "blow_air", Parameter = "airSpeed", Delta = 3f, Text = "風を強くする" },
+            new Rule { Words = new[] { "文字", "読め", "大きく" }, Behavior = "show_display", Parameter = "charHeightMm", Delta = 20f, Text = "文字を大きくする" },
+            new Rule { Words = new[] { "画面", "見え", "明る" }, Behavior = "show_display", Parameter = "brightnessNits", Delta = 600f, Text = "画面を明るくする" },
+            new Rule { Words = new[] { "早く開", "すぐ開", "待た" }, Behavior = "open_close", Parameter = "triggerM", Delta = 0.5f, Text = "もっと手前から開き始める" },
+            new Rule { Words = new[] { "外れ", "しっかり", "落ち" }, Behavior = "attach", Parameter = "holdForceN", Delta = 30f, Text = "取り付けの力を強くする" },
+            new Rule { Words = new[] { "声", "聞こえ", "聞き取" }, Behavior = "play_audio", Parameter = "loudnessDb", Delta = 10f, Text = "声を大きくする" },
+            new Rule { Words = new[] { "電波", "届", "遠く" }, Behavior = "notify_phone", Parameter = "txPowerDbm", Delta = 6f, Text = "電波を強くする" },
+            new Rule { Words = new[] { "早め", "通り過ぎ", "曲がれ" }, Behavior = "navigate", Parameter = "noticeM", Delta = 5f, Text = "曲がり角の手前で早めに知らせる" },
+            new Rule { Words = new[] { "振動", "気づ" }, Behavior = "navigate", Parameter = "vibrationG", Delta = 1f, Text = "振動を強くする" },
         };
 
         /// <summary>
@@ -250,6 +271,9 @@ namespace ImpossibleLab.Core
             ("impact_cushion", "落としても壊れないようにして"), ("grip", "落とさないようにしっかりつかんで"), ("lift_load", "もっと速く持ち上げて"),
             ("detect", "もっと遠く広く気づいて"), ("alert", "もっと目立つように知らせて"), ("drive", "急な坂も上れるようにして"),
             ("stabilize", "風で揺れないようにして"),
+            ("spray_water", "もっと遠くまで水を届かせて"), ("blow_air", "もっと強い風にして"), ("show_display", "文字を大きく読めるようにして"),
+            ("open_close", "待たずにすぐ開くようにして"), ("attach", "外れないようにしっかり付けて"), ("play_audio", "声が聞こえるように大きくして"),
+            ("notify_phone", "電波が遠くまで届くようにして"), ("navigate", "曲がり角を早めに知らせて"),
         };
 
         /// <summary>計測項目 → その値を良くする依頼文（どの機能を変えるか）。</summary>
@@ -258,6 +282,9 @@ namespace ImpossibleLab.Core
             ("footIlluminance", "illuminate"), ("illuminanceMin", "illuminate"), ("shadeRatio", "sun_shade"), ("sunExposureW", "sun_shade"),
             ("temperatureGain", "heat"), ("timeToTarget", "heat"), ("peakImpactG", "impact_cushion"), ("dropCount", "grip"),
             ("liftTime", "lift_load"), ("detectionRate", "detect"), ("alertRange", "alert"), ("climbedRatio", "drive"), ("climbTime", "drive"),
+            ("gardenCoverRatio", "spray_water"), ("waterReachM", "spray_water"), ("breezeAtTargetMs", "blow_air"), ("breezeReachM", "blow_air"),
+            ("readMarginM", "show_display"), ("readableM", "show_display"), ("openWaitSec", "open_close"), ("holdKg", "attach"),
+            ("voiceClearM", "play_audio"), ("phoneMarginDb", "notify_phone"), ("phoneRangeM", "notify_phone"), ("turnRate", "navigate"), ("missedTurns", "navigate"),
         };
 
         /// <summary>機能ごとの依頼文とは別の言い方が必要な計測項目（同じ機能でも、変える値が違う）。</summary>

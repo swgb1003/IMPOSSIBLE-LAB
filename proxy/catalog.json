@@ -971,6 +971,233 @@
         }
       ],
       "modelJa": "音：距離の逆二乗で弱まる、光：点の光が気づく照度に届く距離"
+    },
+    {
+      "type": "spray_water",
+      "labelJa": "水を出す",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "nozzle",
+        "pump",
+        "hose",
+        "valve"
+      ],
+      "parameters": [
+        {
+          "key": "flowLpm",
+          "labelJa": "流量",
+          "unit": "L/分",
+          "min": 0.05,
+          "max": 30.0,
+          "default": 2.0
+        },
+        {
+          "key": "pressureKPa",
+          "labelJa": "水の圧力",
+          "unit": "kPa",
+          "min": 10.0,
+          "max": 500.0,
+          "default": 150.0
+        },
+        {
+          "key": "sprayDeg",
+          "labelJa": "水の広がり",
+          "unit": "°",
+          "min": 0.0,
+          "max": 120.0,
+          "default": 30.0
+        },
+        {
+          "key": "aimDeg",
+          "labelJa": "上向きの角度",
+          "unit": "°",
+          "min": -60.0,
+          "max": 60.0,
+          "default": 20.0
+        }
+      ],
+      "modelJa": "水の速さ v = Cv√(2P/ρ)、放物線の距離 × 空気抵抗の割合、扇形に降る。電力 = 圧力 × 流量 ÷ ポンプの効率"
+    },
+    {
+      "type": "blow_air",
+      "labelJa": "風を送る",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "fan"
+      ],
+      "parameters": [
+        {
+          "key": "airSpeed",
+          "labelJa": "吹き出しの風速",
+          "unit": "m/s",
+          "min": 0.5,
+          "max": 25.0,
+          "default": 4.0
+        }
+      ],
+      "modelJa": "丸い吹き出し口の風：口から K·D の先は u = u0 K D ÷ 距離 で弱まる。電力 = ½ρAu0³ ÷ ファンの効率"
+    },
+    {
+      "type": "show_display",
+      "labelJa": "画面に出す",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "display"
+      ],
+      "parameters": [
+        {
+          "key": "charHeightMm",
+          "labelJa": "文字の高さ",
+          "unit": "mm",
+          "min": 2.0,
+          "max": 500.0,
+          "default": 20.0
+        },
+        {
+          "key": "brightnessNits",
+          "labelJa": "画面の明るさ",
+          "unit": "cd/m²",
+          "min": 50.0,
+          "max": 5000.0,
+          "default": 400.0
+        }
+      ],
+      "modelJa": "読める距離 = 文字の高さ ÷ tan(20 分)。周りの光が映る分とのコントラスト比 3 以上で読める"
+    },
+    {
+      "type": "attach",
+      "labelJa": "くっつく",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "magnet",
+        "suction_cup",
+        "clip",
+        "hook",
+        "velcro",
+        "latch"
+      ],
+      "parameters": [
+        {
+          "key": "holdForceN",
+          "labelJa": "取り付けの力",
+          "unit": "N",
+          "min": 1.0,
+          "max": 2000.0,
+          "default": 30.0
+        }
+      ],
+      "modelJa": "取り付けの力 ≥ 重さ × g × 揺れの倍率 なら外れない"
+    },
+    {
+      "type": "open_close",
+      "labelJa": "開け閉め",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "hinge",
+        "latch",
+        "slide_rail",
+        "motor"
+      ],
+      "parameters": [
+        {
+          "key": "openAngleDeg",
+          "labelJa": "開く角度",
+          "unit": "°",
+          "min": 10.0,
+          "max": 180.0,
+          "default": 90.0
+        },
+        {
+          "key": "openSec",
+          "labelJa": "開き切るまでの時間",
+          "unit": "秒",
+          "min": 0.2,
+          "max": 10.0,
+          "default": 1.5
+        },
+        {
+          "key": "triggerM",
+          "labelJa": "近づくと開く距離（0 は手で開ける）",
+          "unit": "m",
+          "min": 0.0,
+          "max": 3.0,
+          "default": 1.0
+        }
+      ],
+      "modelJa": "近づいて決めた距離に入ると開き始め、開き切るまでの時間がかかる。着くまでに開き切らなければ待つ"
+    },
+    {
+      "type": "play_audio",
+      "labelJa": "音声を流す",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "speaker"
+      ],
+      "parameters": [
+        {
+          "key": "loudnessDb",
+          "labelJa": "1 m 先の声の大きさ",
+          "unit": "dB",
+          "min": 40.0,
+          "max": 110.0,
+          "default": 70.0
+        }
+      ],
+      "modelJa": "声は距離の逆二乗で弱まり、周りの騒音より 15 dB 大きい所まで聞き取れる"
+    },
+    {
+      "type": "notify_phone",
+      "labelJa": "スマホに知らせる",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "radio"
+      ],
+      "parameters": [
+        {
+          "key": "txPowerDbm",
+          "labelJa": "電波の強さ",
+          "unit": "dBm",
+          "min": -20.0,
+          "max": 20.0,
+          "default": 0.0
+        },
+        {
+          "key": "sendPerHour",
+          "labelJa": "1時間に送る回数",
+          "unit": "回",
+          "min": 1.0,
+          "max": 3600.0,
+          "default": 60.0
+        }
+      ],
+      "modelJa": "電波の弱まり PL = 40 + 10 n log10(距離) ＋ 壁の数 × 壁1枚の弱まり。スマホの受信感度 ＋ 余裕 まで届く"
+    },
+    {
+      "type": "navigate",
+      "labelJa": "道案内",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "vibrator"
+      ],
+      "parameters": [
+        {
+          "key": "vibrationG",
+          "labelJa": "振動の強さ",
+          "unit": "G",
+          "min": 0.1,
+          "max": 5.0,
+          "default": 1.0
+        },
+        {
+          "key": "noticeM",
+          "labelJa": "曲がり角の手前で知らせる距離",
+          "unit": "m",
+          "min": 2.0,
+          "max": 30.0,
+          "default": 10.0
+        }
+      ],
+      "modelJa": "曲がり角の手前で振動して知らせる。GPS のずれと、気づいて曲がるまでに歩く距離より早く知らせれば曲がれる"
     }
   ],
   "categories": [
@@ -7276,7 +7503,11 @@
           "darkness",
           "sunlight",
           "targets",
-          "obstacles"
+          "obstacles",
+          "garden",
+          "breeze",
+          "viewer",
+          "phone"
         ]
       },
       {
@@ -7406,6 +7637,14 @@
         "description": "床を走る発明が、段差に乗り上がれるかを見る",
         "allowedModules": [
           "step"
+        ]
+      },
+      {
+        "id": "guided_walk",
+        "labelJa": "案内で歩く",
+        "description": "人型モデルが知らない道を歩き、曲がり角ごとに発明の知らせで曲がれるかを見る",
+        "allowedModules": [
+          "route"
         ]
       }
     ],
@@ -7831,6 +8070,116 @@
             "min": 0.01,
             "max": 0.3,
             "default": 0.05
+          }
+        ]
+      },
+      {
+        "id": "garden",
+        "labelJa": "花壇",
+        "params": [
+          {
+            "key": "distanceM",
+            "labelJa": "花壇の真ん中までの距離",
+            "unit": "m",
+            "min": 0.5,
+            "max": 10.0,
+            "default": 3.0
+          },
+          {
+            "key": "widthM",
+            "labelJa": "花壇の幅",
+            "unit": "m",
+            "min": 0.3,
+            "max": 5.0,
+            "default": 1.0
+          },
+          {
+            "key": "depthM",
+            "labelJa": "花壇の奥行き",
+            "unit": "m",
+            "min": 0.3,
+            "max": 3.0,
+            "default": 1.0
+          }
+        ]
+      },
+      {
+        "id": "breeze",
+        "labelJa": "風を当てる相手",
+        "params": [
+          {
+            "key": "distanceM",
+            "labelJa": "相手までの距離",
+            "unit": "m",
+            "min": 0.3,
+            "max": 10.0,
+            "default": 1.5
+          }
+        ]
+      },
+      {
+        "id": "viewer",
+        "labelJa": "画面を見る人",
+        "params": [
+          {
+            "key": "distanceM",
+            "labelJa": "見る人までの距離",
+            "unit": "m",
+            "min": 0.3,
+            "max": 30.0,
+            "default": 3.0
+          },
+          {
+            "key": "lux",
+            "labelJa": "周りの明るさ",
+            "unit": "lx",
+            "min": 0.0,
+            "max": 100000.0,
+            "default": 10000.0
+          }
+        ]
+      },
+      {
+        "id": "phone",
+        "labelJa": "スマホの場所",
+        "params": [
+          {
+            "key": "distanceM",
+            "labelJa": "スマホまでの距離",
+            "unit": "m",
+            "min": 1.0,
+            "max": 300.0,
+            "default": 10.0
+          },
+          {
+            "key": "walls",
+            "labelJa": "間の壁の数",
+            "unit": "枚",
+            "min": 0.0,
+            "max": 5.0,
+            "default": 1.0
+          }
+        ]
+      },
+      {
+        "id": "route",
+        "labelJa": "歩く道",
+        "params": [
+          {
+            "key": "turns",
+            "labelJa": "曲がり角の数",
+            "unit": "か所",
+            "min": 1.0,
+            "max": 10.0,
+            "default": 4.0
+          },
+          {
+            "key": "speedMps",
+            "labelJa": "歩く速さ",
+            "unit": "m/s",
+            "min": 0.5,
+            "max": 2.0,
+            "default": 1.3
           }
         ]
       }
@@ -8573,7 +8922,8 @@
           "strength_check",
           "night_road",
           "noise_check",
-          "step_over"
+          "step_over",
+          "guided_walk"
         ],
         "anyBlocks": [],
         "modules": [],
@@ -8603,7 +8953,8 @@
           "strength_check",
           "night_road",
           "noise_check",
-          "step_over"
+          "step_over",
+          "guided_walk"
         ],
         "anyBlocks": [],
         "modules": [],
@@ -8633,7 +8984,8 @@
           "strength_check",
           "night_road",
           "noise_check",
-          "step_over"
+          "step_over",
+          "guided_walk"
         ],
         "anyBlocks": [],
         "modules": [],
@@ -9135,6 +9487,328 @@
         "max": 10.0,
         "needsPower": false,
         "needs": "ground"
+      },
+      {
+        "key": "gardenCoverRatio",
+        "labelJa": "花壇に水がかかる割合",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "spray_water"
+        ],
+        "modules": [
+          "garden"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "waterReachM",
+        "labelJa": "水が届く距離",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "spray_water"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "waterRateMmH",
+        "labelJa": "水がかかる所に降る量",
+        "unit": "mm/時",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "spray_water"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "tankMinutes",
+        "labelJa": "タンク1杯で水を出せる時間",
+        "unit": "分",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "spray_water"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": "tank"
+      },
+      {
+        "key": "breezeAtTargetMs",
+        "labelJa": "相手に当たる風速",
+        "unit": "m/s",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "blow_air"
+        ],
+        "modules": [
+          "breeze"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "breezeReachM",
+        "labelJa": "風を感じる風が届く距離",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "blow_air"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "readableM",
+        "labelJa": "文字が読める距離",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "show_display"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "readMarginM",
+        "labelJa": "読める距離と見る人までの距離の差",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "show_display"
+        ],
+        "modules": [
+          "viewer"
+        ],
+        "standModules": [],
+        "min": -1000.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "screenContrast",
+        "labelJa": "周りの明るさの中のコントラスト比",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "show_display"
+        ],
+        "modules": [
+          "viewer"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "holdKg",
+        "labelJa": "揺れても支えられる重さ",
+        "unit": "kg",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "strength_check"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": "attacher"
+      },
+      {
+        "key": "openWaitSec",
+        "labelJa": "着いてから開き切るまで待つ時間",
+        "unit": "秒",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "approach_device"
+        ],
+        "anyBlocks": [
+          "open_close"
+        ],
+        "modules": [
+          "approach"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 60.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "voiceClearM",
+        "labelJa": "騒音の中で声が聞き取れる距離",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "noise_check"
+        ],
+        "anyBlocks": [
+          "play_audio"
+        ],
+        "modules": [
+          "noise"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 5000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "phoneMarginDb",
+        "labelJa": "スマホの場所での電波の余裕",
+        "unit": "dB",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "notify_phone"
+        ],
+        "modules": [
+          "phone"
+        ],
+        "standModules": [],
+        "min": -200.0,
+        "max": 200.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "phoneRangeM",
+        "labelJa": "電波が届く距離",
+        "unit": "m",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "notify_phone"
+        ],
+        "modules": [
+          "phone"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 5000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "turnRate",
+        "labelJa": "曲がり角で曲がれた割合",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "guided_walk"
+        ],
+        "anyBlocks": [
+          "navigate"
+        ],
+        "modules": [
+          "route"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "missedTurns",
+        "labelJa": "通り過ぎた曲がり角",
+        "unit": "か所",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "guided_walk"
+        ],
+        "anyBlocks": [
+          "navigate"
+        ],
+        "modules": [
+          "route"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100.0,
+        "needsPower": false,
+        "needs": ""
       }
     ]
   },

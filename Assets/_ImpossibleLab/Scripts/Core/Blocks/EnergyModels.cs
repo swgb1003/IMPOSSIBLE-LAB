@@ -23,7 +23,10 @@ namespace ImpossibleLab.Core
         public static readonly HashSet<string> Storage = new HashSet<string> { "battery", "capacitor" };
         public const string Solar = "solar";
         /// <summary>電気を使う機能（部品の種類によらず、機能の値から電力が分かる）。</summary>
-        static readonly string[] PoweredBehaviors = { "heat", "cool", "illuminate", "detect" };
+        static readonly string[] PoweredBehaviors = { "heat", "cool", "illuminate", "detect",
+            "spray_water", "blow_air", "show_display", "play_audio", "notify_phone", "navigate", "open_close" };
+        /// <summary>必要なときだけ電気を使う機能（話す・振動する・開け閉めする間だけ）。</summary>
+        static readonly HashSet<string> IntermittentBehaviors = new HashSet<string> { "play_audio", "navigate", "open_close" };
         /// <summary>部品を動かす機能（対象の部品を決めなくても、モーター・脚・推進ユニットを使う）。</summary>
         static readonly HashSet<string> MovingBehaviors = new HashSet<string> { "follow_user", "avoid_obstacle", "carry_load", "hover", "move_forward", "stabilize", "follow_head", "grip", "lift_load", "drive" };
         static readonly HashSet<string> Movers = new HashSet<string> { "motor", "leg", "thruster" };
@@ -79,7 +82,7 @@ namespace ImpossibleLab.Core
         /// <summary>電気を使う部品か機能がある（1日使う実験で測れる）。</summary>
         public static bool UsesPower(InventionDna dna) =>
             dna != null && (dna.Parts.Any(p => Continuous.Contains(p.Type) || Intermittent.Contains(p.Type) || Unmodeled.Contains(p.Type))
-                            || dna.Behaviors.Any(b => PoweredBehaviors.Contains(b.Type)));
+                            || dna.Behaviors.Any(b => PoweredBehaviors.Contains(b.Type) && (b.Type != "open_close" || BehaviorWatts(dna, b).HasValue)));
 
         static Dictionary<string, float> _medianPower, _medianCapacity;
 
@@ -135,10 +138,41 @@ namespace ImpossibleLab.Core
             if (mw.HasValue && mw.Value > 0f) return new Consumer { PartId = p.Id, Type = p.Type, Watts = mw.Value, Continuous = cont, From = Source.Model };
             var lamp = targeting.FirstOrDefault(b => b.Type == "illuminate");
             if (lamp != null) return new Consumer { PartId = p.Id, Type = p.Type, Watts = LampWatts(lamp), Continuous = true, From = Source.Behavior };
+            foreach (var b in targeting)
+            {
+                var bw = BehaviorWatts(dna, b);
+                if (bw.HasValue) return new Consumer { PartId = p.Id, Type = p.Type, Watts = bw.Value, Continuous = !IntermittentBehaviors.Contains(b.Type), From = Source.Behavior };
+            }
             if (targeting.Any(b => b.Type == "detect")) return new Consumer { PartId = p.Id, Type = p.Type, Watts = BlockCoefficients.V("detectPowerW"), Continuous = true, From = Source.Behavior };
             var med = TypeMedian(p.Type, "powerW");
             if (med.HasValue) return new Consumer { PartId = p.Id, Type = p.Type, Watts = med.Value, Continuous = cont, From = Source.TypeMedian };
             return null;
+        }
+
+        static float Param(BehaviorSpec b, string key, float fallback) => b.Parameters.TryGetValue(key, out var v) ? v : fallback;
+
+        /// <summary>
+        /// 機能 第1弾の追加（2026-12-01）の電力：機能の値から式で出す（docs/blocks.md 15章）。品番の消費電力がある部品は品番の値を先に使う。
+        /// 水を出す機能は、ポンプの部品があればポンプの電力で数える（二重に数えない）。手で開ける開け閉めは電気を使わない。
+        /// </summary>
+        public static float? BehaviorWatts(InventionDna dna, BehaviorSpec b)
+        {
+            var target = b.TargetPart != null ? dna.FindPart(b.TargetPart) : null;
+            switch (b.Type)
+            {
+                case "spray_water":
+                    if (target?.Type != "pump" && dna.Parts.Any(x => x.Type == "pump")) return null;
+                    return SprayModel.Evaluate(Param(b, "flowLpm", 2f), Param(b, "pressureKPa", 150f), Param(b, "sprayDeg", 30f), Param(b, "aimDeg", 20f), 0.5f).PowerW;
+                case "blow_air":
+                    return BreezeModel.Evaluate(Param(b, "airSpeed", 4f), target != null ? BlockParts.FaceDiameter(target) : 0.08f, 1f).PowerW;
+                case "show_display":
+                    return ScreenModel.Evaluate(Param(b, "charHeightMm", 20f), Param(b, "brightnessNits", 400f), 0f, target != null ? BlockParts.FaceArea(target) : 0.003f).PowerW;
+                case "play_audio": return VoiceModel.PowerW(Param(b, "loudnessDb", 70f));
+                case "notify_phone": return RadioModel.Evaluate(Param(b, "txPowerDbm", 0f), Param(b, "sendPerHour", 60f), 1f, 0).PowerW;
+                case "navigate": return Mathf.Max(0f, Param(b, "vibrationG", 1f)) * BlockCoefficients.V("vibratorWPerG");
+                case "open_close": return Param(b, "triggerM", 1f) > 0f ? BlockCoefficients.V("jointMotorPowerW") : (float?)null;
+                default: return null;
+            }
         }
 
         static float LampWatts(BehaviorSpec b) => Mathf.Max(0f, b.Parameters.TryGetValue("lumens", out var lm) ? lm : 150f) / BlockCoefficients.V("ledEfficacy");
@@ -188,10 +222,11 @@ namespace ImpossibleLab.Core
                 if (!PoweredBehaviors.Contains(b.Type) || (b.TargetPart != null && counted.Contains(b.TargetPart))) continue;
                 float w = b.Type == "illuminate" ? LampWatts(b)
                         : b.Type == "detect" ? BlockCoefficients.V("detectPowerW")
+                        : BehaviorWatts(dna, b) is float bw ? bw
                         : b.Parameters.TryGetValue("powerW", out var pw) ? Mathf.Max(0f, pw) : 0f;
                 if (w <= 0f) continue;
-                bool sw = Switched(dna, b.Type);
-                r.Consumers.Add(new Consumer { PartId = b.TargetPart ?? "", Type = b.Type, Watts = w, Continuous = !sw, Switched = sw, From = Source.Behavior });
+                bool sw = Switched(dna, b.Type), onlyWhenUsed = IntermittentBehaviors.Contains(b.Type);
+                r.Consumers.Add(new Consumer { PartId = b.TargetPart ?? "", Type = b.Type, Watts = w, Continuous = !sw && !onlyWhenUsed, Switched = sw, From = Source.Behavior });
                 if (b.TargetPart != null) counted.Add(b.TargetPart);
             }
             float cont = r.Consumers.Where(x => x.Continuous).Sum(x => x.Watts), inter = r.Consumers.Where(x => !x.Continuous).Sum(x => x.Watts);

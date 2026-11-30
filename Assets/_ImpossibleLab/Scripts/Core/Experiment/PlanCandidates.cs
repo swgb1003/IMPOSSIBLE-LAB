@@ -120,6 +120,21 @@ namespace ImpossibleLab.Core
             if (Has("grip") || Has("lift_load"))
                 yield return C("荷物を棚へ上げる", "5 kg の荷物を落とさずに、高さ 0.8 m の棚へ上げられるか", ExperimentCatalog.LiftTask,
                     M("payload", ("kg", 5f), ("sizeM", 0.3f)), M("shelf", ("heightM", 0.8f)));
+            // 2026-12-01：機能 第1弾の追加
+            if (Has("spray_water"))
+                yield return C("花壇に水をまく", "3 m 先の 1 m 四方の花壇に、水がかかるか", ExperimentCatalog.Stand,
+                    M("garden", ("distanceM", 3f), ("widthM", 1f), ("depthM", 1f)));
+            if (Has("blow_air"))
+                yield return C("風を当てる", "1.5 m 先の人に、風を感じる速さの風が届くか", ExperimentCatalog.Stand, M("breeze", ("distanceM", 1.5f)));
+            if (Has("show_display"))
+                yield return C("画面を読む", "明るい屋外で、3 m 先から文字が読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 10000f)));
+            if (Has("open_close") && !(Features.MotionProgram && dna.Program != null))
+                yield return C("近づくと開く", "人が近づいたとき、着くまでに開き切るか", ExperimentCatalog.ApproachDevice,
+                    M("approach", ("count", 3f), ("speed", 1f), ("nearM", 0.5f), ("farM", 3f), ("dwellSec", 2f)));
+            if (Has("notify_phone"))
+                yield return C("スマホに知らせる", "壁 1 枚をはさんだ 10 m 先のスマホまで、電波が届くか", ExperimentCatalog.Stand, M("phone", ("distanceM", 10f), ("walls", 1f)));
+            if (Has("navigate"))
+                yield return C("案内で歩く", "曲がり角が 4 か所ある道で、知らせを受けて曲がれるか", ExperimentCatalog.GuidedWalk, M("route", ("turns", 4f), ("speedMps", 1.3f)));
             // 電気を使う発明は、1日の使い方で電池がもつかを見る
             if (EnergyModel.UsesPower(dna))
                 yield return C("1日使う", "1日 4 時間使って、毎日の充電でもつか", ExperimentCatalog.DailyUse,
@@ -155,7 +170,8 @@ namespace ImpossibleLab.Core
             if ((Part("light") || Part("reflector") || Has("illuminate") || Has("alert")) && (worn || ground))
                 yield return C("夜道で車から見えるか", "時速 40 km の車が止まれる距離より先から見えるか", ExperimentCatalog.NightRoad, M("car", ("speedKmh", 40f)));
             if (CheckModels.WhyNot("noisy", dna) == null || CheckModels.WhyNot("speaker", dna) == null)
-                yield return C("音を確かめる", "動く音の大きさと、55 dB の騒音の中で知らせる音が聞こえる距離", ExperimentCatalog.NoiseCheck, M("noise", ("ambientDb", 55f)));
+                yield return C("音を確かめる", Has("play_audio") ? "55 dB の騒音の中で、声が聞き取れる距離" : "動く音の大きさと、55 dB の騒音の中で知らせる音が聞こえる距離",
+                    ExperimentCatalog.NoiseCheck, M("noise", ("ambientDb", 55f)));
             if (ground && (Part("wheel") || Part("caster") || Part("crawler") || Part("leg")))
                 yield return C("段差を越える", "歩道の 5 cm の段差に乗り上がれるか", ExperimentCatalog.StepOver, M("step", ("heightM", 0.05f)));
         }

@@ -30,6 +30,8 @@ namespace ImpossibleLab.Core
             ctx.Device = new Vector3(0f, BodyGeometry.MountHeight(dna.Mount), 0f);
             if (_id == ExperimentCatalog.WearWalk)
                 ctx.Result.Assumptions.Add($"身長 {BodyGeometry.Height:0.00} m の人型モデルが発明を{mount}に付けて歩く。再生の揺れは見本");
+            else if (_id == ExperimentCatalog.GuidedWalk)
+                ctx.Result.Assumptions.Add($"人型モデルが発明を{mount}に付けて、曲がり角が {ctx.Plan.Get("route", "turns"):0} か所ある知らない道を {ctx.Plan.Get("route", "speedMps"):0.0} m/s で歩く。再生の揺れは見本");
             else if (_id == ExperimentCatalog.KeepTemp)
                 ctx.Result.Assumptions.Add($"{ctx.Plan.Get("keep", "hours"):0.#} 時間を {PlaybackSec:0} 秒に早送りして再生する");
             else
@@ -42,6 +44,7 @@ namespace ImpossibleLab.Core
             switch (_id)
             {
                 case ExperimentCatalog.WearWalk:
+                case ExperimentCatalog.GuidedWalk:
                     // 歩くときの上下の揺れ（1 秒に約 2 歩）
                     ctx.Device = new Vector3(0f, BodyGeometry.MountHeight(ctx.Dna.Mount) + 0.02f * Mathf.Abs(Mathf.Sin(Mathf.PI * 1.8f * t)), 0f);
                     break;
@@ -64,6 +67,7 @@ namespace ImpossibleLab.Core
         public CheckBlock(string id) { _id = id; }
 
         static string F(float v, string fmt) => v.ToString(fmt, System.Globalization.CultureInfo.InvariantCulture);
+        static string MountJa(InventionDna dna) => LabCatalog.Mount(dna.Mount)?.LabelJa ?? dna.Mount;
 
         public override void Begin(SimContext ctx)
         {
@@ -158,6 +162,7 @@ namespace ImpossibleLab.Core
                     if (r.HoldRatio.HasValue)
                     {
                         ctx.AddMetric("holdRatio", r.HoldRatio.Value);
+                        if (r.HoldKg.HasValue) ctx.AddMetric("holdKg", r.HoldKg.Value);
                         res.Assumptions.Add($"{r.HoldBy}の取り付けの力 {F(r.HoldN, "0")} N を、重さ × g × 揺れの倍率 {F(BlockCoefficients.V("shakeFactor"), "0.0")} = {F(r.NeedN, "0")} N と比べる");
                     }
                     if (r.WindRatio.HasValue && plan.Has("wind"))
@@ -201,8 +206,35 @@ namespace ImpossibleLab.Core
                         ctx.AddMetric("alertHeardM", r.HeardM.Value);
                         res.Assumptions.Add($"1 m 先で {F(r.AlertDb ?? 0f, "0")} dB の知らせる音は、距離が 2 倍で 6 dB 小さくなる。周りの騒音 {F(amb, "0")} dB より {F(BlockCoefficients.V("audibleMarginDb"), "0")} dB 大きければ気づく");
                     }
+                    var voice = dna.FindBehavior("play_audio");
+                    if (voice != null)
+                    {
+                        float vdb = dna.GetParameter("play_audio", "loudnessDb", 70f);
+                        ctx.AddMetric("voiceClearM", VoiceModel.ClearRangeM(vdb, amb));
+                        ctx.BlockPowerW += VoiceModel.PowerW(vdb);
+                        res.Assumptions.Add($"1 m 先で {F(vdb, "0")} dB の声は、周りの騒音 {F(amb, "0")} dB より {F(BlockCoefficients.V("speechSnrDb"), "0")} dB 大きい所まで聞き取れる = {F(VoiceModel.ClearRangeM(vdb, amb), "0.0")} m");
+                    }
                     if (!r.OperatingDb.HasValue && !r.HeardM.HasValue) res.Limits.Add("モーター・ファン・推進ユニット・ポンプ・スピーカーのどれもないため、測れる項目がない");
                     res.Limits.Add("耳ざわりな音の高さ、反響、壁で遮られる分は扱わない");
+                    break;
+                }
+                case ExperimentCatalog.GuidedWalk:
+                {
+                    if (dna.FindBehavior("navigate") == null) { res.Limits.Add("道案内の機能がないため、曲がり角を知らせられない"); break; }
+                    int turns = Mathf.RoundToInt(plan.Get("route", "turns"));
+                    float speed = plan.Get("route", "speedMps");
+                    float g = dna.GetParameter("navigate", "vibrationG", 1f), notice = dna.GetParameter("navigate", "noticeM", 10f);
+                    float gps = BlockParts.GpsErrorM(dna, out string by);
+                    var r = GuideModel.Evaluate(g, notice, dna.Mount, gps, turns, speed, plan.Seed);
+                    ctx.AddMetric("turnRate", r.Rate);
+                    ctx.AddMetric("missedTurns", r.Turns - r.Made);
+                    ctx.BlockPowerW += r.PowerW;
+                    res.Assumptions.Add($"曲がり角の {F(notice, "0")} m 手前で {F(g, "0.0")} G の振動で知らせる。{(gps >= 0f ? $"位置は{by}で、±{F(gps, "0")} m ずれる（曲がり角ごとにシードで決める）" : "")}");
+                    res.Assumptions.Add($"気づいて曲がり始めるまで {F(BlockCoefficients.V("navReactionSec"), "0.0")} 秒、その間に {F(BlockCoefficients.V("navReactionSec") * speed, "0.0")} m 歩く。{MountJa(dna)}で振動に気づく強さは {F(r.FeelG, "0.00")} G");
+                    if (gps < 0f) res.Limits.Add("GPS のセンサーも、スマホとつなぐ無線もないため、曲がり角の位置が分からない");
+                    else if (!r.Felt) res.Limits.Add($"振動 {F(g, "0.0")} G が、{MountJa(dna)}で気づく強さ {F(r.FeelG, "0.00")} G より弱く、知らせに気づかない");
+                    else if (r.Made < r.Turns) res.Limits.Add($"{r.Turns - r.Made} か所で、知らせが遅れて曲がり角を通り過ぎた（GPS のずれで近くで知らせた）");
+                    res.Limits.Add("曲がる向きの見分け（右・左の振動の違い）、道の混み具合、GPS が届かない屋内は扱わない");
                     break;
                 }
                 case ExperimentCatalog.StepOver:

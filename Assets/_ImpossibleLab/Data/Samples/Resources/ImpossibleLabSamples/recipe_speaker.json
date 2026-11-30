@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-recipe-speaker",
+  "name": "読み上げレシピスタンド",
+  "purpose": "料理中に手を止めずに、レシピの手順を声と画面で伝えるスタンド。",
+  "overview": "料理中の人が台所に置き、手順を声で聞きながら画面でも確かめられるスタンド。",
+  "tags": ["daily", "sensing"],
+  "scenes": ["life"],
+  "users": "両手がふさがったまま料理をする人",
+  "mount": "ground",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.2, 0.05, 0.16], "role": "台所の台に置く土台で、電池を中に収める"},
+    {"id": "back", "type": "frame", "shape": "box", "material": "aluminum", "position": [0, 0.105, -0.03], "scale": [0.18, 0.16, 0.01], "role": "画面を立てて支える背板"},
+    {"id": "screen", "type": "display", "shape": "box", "material": "glass", "position": [0, 0.105, -0.019], "scale": [0.12, 0.09, 0.012], "role": "今の手順を大きな文字で見せる"},
+    {"id": "spk", "type": "speaker", "shape": "cylinder", "material": "plastic", "position": [0.06, 0.034, 0.05], "scale": [0.04, 0.018, 0.04], "role": "手順を声で読み上げる", "model": "spk-40mm"},
+    {"id": "mic", "type": "sensor", "shape": "cylinder", "material": "plastic", "position": [-0.06, 0.028, 0.05], "scale": [0.01, 0.006, 0.01], "role": "「次」などの声の合図を聞く", "model": "sen-mic"},
+    {"id": "btn", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0, 0.035, 0.05], "scale": [0.03, 0.02, 0.03], "role": "ぬれた手でも押せる、次へ進むボタン", "model": "sw-big"},
+    {"id": "bat", "type": "battery", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.07, 0.016, 0.14], "role": "コンセントなしで画面と声を動かす", "model": "bat-bank10000"}
+  ],
+  "behaviors": [
+    {"type": "play_audio", "targetPart": "spk", "parameters": {"loudnessDb": 88}},
+    {"type": "show_display", "targetPart": "screen", "parameters": {"charHeightMm": 15, "brightnessNits": 500}}
+  ],
+  "functionMap": [
+    {"need": "手順を声で読み上げる", "blocks": ["play_audio"], "status": "simulated", "how": "スピーカーが換気扇の音より大きな声で手順を流す。"},
+    {"need": "画面でも手順が見える", "blocks": ["show_display"], "status": "simulated", "how": "画面が15mmの文字で手順を見せ、少し離れても読める。"},
+    {"need": "手を使わず次の手順へ", "blocks": [], "status": "unverifiable", "note": "マイクで声の合図を聞き分ける音声認識は、このラボの部品モデルでは試せない。", "how": "マイクで声の合図を聞く想定だが、音声認識はこのラボでは試せない。"},
+    {"need": "一日の料理で電池がもつ", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "モバイルバッテリーで画面とスピーカーを一日動かす。"}
+  ]
+}

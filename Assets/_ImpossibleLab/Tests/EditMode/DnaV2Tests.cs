@@ -48,6 +48,21 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual("fabric", rain.FindPart("shield").MaterialOrDefault);
         }
 
+        [Test] public void BoxWheel_IsReadAsCylinder_WithWarning()
+        {
+            // AI の設計で車輪を箱にしてくることがある（scale は [直径, 幅, 直径]）。箱のままだと寝かせた板になるので円柱にする
+            string json = V2.Replace(@"{ ""id"": ""cell"", ""type"": ""battery""", @"{ ""id"": ""w"", ""type"": ""wheel"", ""shape"": ""box"", ""position"": [0.2, -0.2, 0], ""scale"": [0.2, 0.06, 0.2] },
+    { ""id"": ""cell"", ""type"": ""battery""");
+            var r = DnaJson.Parse(json);
+            Assert.IsTrue(r.IsValid, r.Summary);
+            Assert.AreEqual("cylinder", r.Dna.FindPart("w").ShapeOrDefault);
+            Assert.IsTrue(r.Warnings.Any(w => w.Contains("車輪") && w.Contains("円柱")), string.Join("\n", r.Warnings));
+            Assert.AreEqual("box", r.Dna.FindPart("cell").ShapeOrDefault, "車輪のほかは変えない");
+            Assert.AreEqual("cylinder", LabCatalog.FixShape("wheel", "box"));
+            Assert.IsNull(LabCatalog.FixShape("wheel", "sphere"));
+            Assert.IsNull(LabCatalog.FixShape("body", "box"));
+        }
+
         [Test] public void V1_SavesAsV2_AndRoundTrips()
         {
             var dna = DnaJson.Parse(Sample("carrier_robot")).Dna;

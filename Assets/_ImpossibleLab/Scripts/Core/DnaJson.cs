@@ -244,7 +244,16 @@ namespace ImpossibleLab.Core
                 {
                     var shape = Str(po, "shape", r, false, 16, at);
                     if (shape != null && LabCatalog.Shape(shape) == null) r.Errors.Add($"{at}.shape が未対応です: {shape}（使用可能: {string.Join(", ", LabCatalog.Shapes.Select(x => x.Id))}）");
-                    else if (shape != null) p.Shape = shape;
+                    else if (shape != null)
+                    {
+                        p.Shape = shape;
+                        var fixedShape = LabCatalog.FixShape(p.Type, shape);
+                        if (fixedShape != null)
+                        {
+                            r.Warnings.Add($"{at} の{info?.LabelJa ?? p.Type}は{LabCatalog.Shape(shape)?.LabelJa ?? shape}にできないので、{LabCatalog.Shape(fixedShape)?.LabelJa ?? fixedShape}にしました");
+                            p.Shape = fixedShape;
+                        }
+                    }
                     var mat = Str(po, "material", r, false, 16, at);
                     if (mat != null && LabCatalog.Material(mat) == null) r.Errors.Add($"{at}.material が未対応です: {mat}（使用可能: {string.Join(", ", LabCatalog.Materials.Select(x => x.Id))}）");
                     else if (mat != null) p.Material = mat;

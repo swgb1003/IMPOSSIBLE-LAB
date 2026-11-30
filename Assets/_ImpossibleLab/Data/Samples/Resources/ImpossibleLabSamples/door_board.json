@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-door-board",
+  "name": "おでかけ前お知らせボード",
+  "purpose": "玄関で出かける前の人が近づくと、天気と予定を大きな文字で画面に表示する。",
+  "overview": "玄関の壁に掛けておき、出かける人が近づくと天気と予定を大きな文字で画面に出す板です。",
+  "tags": ["daily", "sensing"],
+  "scenes": ["life"],
+  "users": "朝、玄関で急いで出かける準備をする人",
+  "mount": "fixed",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "back", "type": "panel", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.44, 0.34, 0.015], "role": "全部の部品を支える土台の板"},
+    {"id": "screen", "type": "display", "shape": "box", "material": "glass", "position": [0, 0.01, 0.0105], "scale": [0.38, 0.26, 0.01], "role": "天気と予定を大きな文字で映す"},
+    {"id": "eye", "type": "sensor", "shape": "sphere", "material": "plastic", "position": [0, -0.15, 0.0155], "scale": [0.024, 0.024, 0.024], "role": "人が近づいたことを見つける", "model": "sen-pir"},
+    {"id": "link", "type": "radio", "shape": "box", "material": "plastic", "position": [0.15, 0.1705, 0], "scale": [0.018, 0.003, 0.025], "role": "スマホから天気と予定を受け取る", "model": "rf-ble"},
+    {"id": "cell", "type": "battery", "shape": "box", "material": "plastic", "position": [0, -0.05, -0.015], "scale": [0.038, 0.066, 0.019], "role": "画面やセンサーに電気を送る", "model": "bat-18650x2"},
+    {"id": "hook-l", "type": "hook", "shape": "box", "material": "steel", "position": [-0.16, 0.12, -0.0185], "scale": [0.04, 0.04, 0.03], "role": "壁のくぎに掛けて板を支える（左）"},
+    {"id": "hook-r", "type": "hook", "shape": "box", "material": "steel", "position": [0.16, 0.12, -0.0185], "scale": [0.04, 0.04, 0.03], "role": "壁のくぎに掛けて板を支える（右）"}
+  ],
+  "behaviors": [
+    {"type": "show_display", "targetPart": "screen", "parameters": {"charHeightMm": 60, "brightnessNits": 400}},
+    {"type": "detect", "targetPart": "eye", "parameters": {"rangeM": 3, "fovDeg": 110}},
+    {"type": "attach", "targetPart": "hook-l", "parameters": {"holdForceN": 80}}
+  ],
+  "functionMap": [
+    {"need": "大きな文字で見せる", "blocks": ["show_display"], "status": "simulated", "how": "画面が文字の高さ6cmで表示し、離れても読めるようにする"},
+    {"need": "出かける前に近づくと表示", "blocks": ["detect", "show_display"], "status": "simulated", "how": "人感センサーが人を見つけると画面を点け、20秒後に消す"},
+    {"need": "天気と予定を取り込む", "blocks": [], "status": "unverifiable", "note": "スマホやネットから天気・予定を受け取る通信と中身の正しさは、このラボでは試せません。", "how": "無線部品で受け取る想定だが、通信と中身はこのラボでは試さない"},
+    {"need": "壁から外れない", "blocks": [], "metrics": ["holdRatio"], "status": "simplified", "note": "フックの取り付けの力と重さ・揺れの比だけを見ます。壁の強さや長年の使用は見ません。", "how": "左右のフックが壁に掛かり、重さと揺れに耐えるかを見る"}
+  ],
+  "program": {"version": 1, "flags": [], "rules": [{"id": "start_off", "label": "最初は画面を消しておく", "trigger": "rise", "cooldown": 0, "when": {"all": [{"sensor": "elapsed", "op": ">", "value": 0}]}, "do": [{"action": "set_behavior", "behavior": "show_display", "on": false}]}, {"id": "show_on", "label": "人が近づいたら天気と予定を出す", "trigger": "rise", "cooldown": 0.5, "when": {"all": [{"sensor": "target_distance", "op": "<", "value": 1.5}]}, "do": [{"action": "set_behavior", "behavior": "show_display", "on": true}, {"action": "wait", "seconds": 20}, {"action": "set_behavior", "behavior": "show_display", "on": false}]}]}
+}

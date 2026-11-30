@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-fridge-holder",
+  "name": "冷蔵庫ぴたっとメモ＆ペンホルダー",
+  "purpose": "冷蔵庫の扉に磁石でくっつけ、メモ帳とペンを一か所にまとめて置けるようにする。",
+  "overview": "冷蔵庫の扉に磁石で貼り、買い物メモとペンをいつも同じ場所に置いておける家族向けのホルダー。",
+  "tags": ["daily"],
+  "scenes": ["life"],
+  "users": "冷蔵庫の前で買い物メモを書く家族",
+  "mount": "fixed",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "body", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.16, 0.22, 0.006], "role": "全部の部品を支える薄い背板"},
+    {"id": "mag1", "type": "magnet", "shape": "box", "material": "steel", "position": [0.05, 0.07, -0.005], "scale": [0.02, 0.02, 0.005], "role": "右上で扉に吸い付き本体を支える"},
+    {"id": "mag2", "type": "magnet", "shape": "box", "material": "steel", "position": [-0.05, 0.07, -0.005], "scale": [0.02, 0.02, 0.005], "role": "左上で扉に吸い付き本体を支える"},
+    {"id": "mag3", "type": "magnet", "shape": "box", "material": "steel", "position": [0.05, -0.07, -0.005], "scale": [0.02, 0.02, 0.005], "role": "右下で扉に吸い付き傾きを防ぐ"},
+    {"id": "mag4", "type": "magnet", "shape": "box", "material": "steel", "position": [-0.05, -0.07, -0.005], "scale": [0.02, 0.02, 0.005], "role": "左下で扉に吸い付き傾きを防ぐ"},
+    {"id": "memo", "type": "panel", "shape": "box", "material": "plastic", "position": [-0.0275, 0.03, 0.0075], "scale": [0.095, 0.13, 0.01], "role": "メモ帳を載せて書く台"},
+    {"id": "clip", "type": "clip", "shape": "box", "material": "plastic", "position": [-0.0275, 0.09, 0.018], "scale": [0.04, 0.02, 0.015], "role": "メモ帳の上をはさんで落ちないようにする"},
+    {"id": "cup", "type": "container", "shape": "box", "material": "plastic", "position": [0.05, -0.01, 0.0275], "scale": [0.05, 0.1, 0.05], "role": "ペンを立てて入れておく筒"}
+  ],
+  "behaviors": [
+    {"type": "attach", "targetPart": "mag1", "parameters": {"holdForceN": 40}}
+  ],
+  "functionMap": [
+    {"need": "冷蔵庫の扉にくっつく", "blocks": ["attach"], "status": "simulated", "how": "背中の4つの磁石が扉にくっつき、重さと揺れに耐えられるかを計算で確かめます。"},
+    {"need": "メモとペンをまとめて置ける", "blocks": [], "status": "unverifiable", "note": "メモやペンの出し入れのしやすさや収まり具合を試す実験ブロックがないため、形で示すだけです。", "how": "メモ台とクリップ、ペン立てを一枚の背板にまとめた形で示しますが、使いやすさはこの実験室では試せません。"}
+  ]
+}

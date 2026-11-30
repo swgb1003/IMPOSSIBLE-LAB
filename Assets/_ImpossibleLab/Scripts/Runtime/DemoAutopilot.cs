@@ -916,6 +916,8 @@ namespace ImpossibleLab
                 ExperimentCatalog.ClimbSlope, "climbedRatio", addModule: null, stepModule: "slope", stepKey: "angleDeg");
             // 2026-11-27：確かめる実験（体への負担・雨と寒さ・安全・温度を保つ・取り付けと風・夜道・音・段差）
             yield return CheckFlows();
+            yield return EverydayFlows();
+            yield return SampleRequestFlows();
             yield return FixFlow();
             // 2026-11-27：1日使う（品番の消費電力と電池の容量から、電池の持ちを見る）
             yield return PlanLabFlow("daily", @"{ ""schemaVersion"": 3, ""id"": ""verify-daily-lantern"", ""name"": ""背負うランタン"", ""purpose"": ""夜道で足元を照らし、1日もつ"", ""tags"": [""lighting""], ""mount"": ""back"",
@@ -1436,6 +1438,73 @@ namespace ImpossibleLab
   ""behaviors"": [ ], ""revision"": 1, ""parentRevision"": null }",
                 ExperimentCatalog.NoiseCheck, "operatingNoiseDb", addModule: null, stepModule: "noise", stepKey: "ambientDb");
             yield return PlanLabFlow("step", Sample("carrier_robot", "verify-step-carrier"), ExperimentCatalog.StepOver, "stepCleared", addModule: null, stepModule: "step", stepKey: "heightM");
+        }
+
+        /// <summary>機能 第1弾の追加（2026-12-01、D-66）：水を出す・風を送る・画面に出す・スマホに知らせる・道案内を、標準の候補で通す（環境の見た目・結果・保存）。</summary>
+        IEnumerator EverydayFlows()
+        {
+            yield return PlanLabFlow("spray", @"{ ""schemaVersion"": 3, ""id"": ""verify-garden-sprinkler"", ""name"": ""花壇の水まき機"", ""purpose"": ""花壇に水をまく"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""tank"", ""type"": ""tank"", ""position"": [0, 0.11, -0.05], ""scale"": [0.12, 0.22, 0.12] },
+             { ""id"": ""pump"", ""type"": ""pump"", ""shape"": ""box"", ""position"": [0, 0.03, 0.06], ""scale"": [0.04, 0.035, 0.09] },
+             { ""id"": ""noz"", ""type"": ""nozzle"", ""position"": [0, 0.07, 0.11], ""scale"": [0.02, 0.025, 0.02] } ],
+  ""behaviors"": [ { ""type"": ""spray_water"", ""targetPart"": ""noz"", ""parameters"": { ""flowLpm"": 2, ""pressureKPa"": 150, ""sprayDeg"": 30, ""aimDeg"": 20 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "gardenCoverRatio", addModule: null, stepModule: "garden", stepKey: "distanceM");
+            yield return PlanLabFlow("breeze", @"{ ""schemaVersion"": 3, ""id"": ""verify-desk-breeze"", ""name"": ""卓上の送風機"", ""purpose"": ""机から人に風を当てる"", ""tags"": [""thermal""], ""mount"": ""fixed"",
+  ""parts"": [ { ""id"": ""base"", ""type"": ""body"", ""position"": [0, 0.025, 0], ""scale"": [0.15, 0.05, 0.15] },
+             { ""id"": ""fan"", ""type"": ""fan"", ""position"": [0, 0.13, 0], ""scale"": [0.12, 0.12, 0.04] } ],
+  ""behaviors"": [ { ""type"": ""blow_air"", ""targetPart"": ""fan"", ""parameters"": { ""airSpeed"": 4 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "breezeAtTargetMs", addModule: null, stepModule: "breeze", stepKey: "distanceM");
+            yield return PlanLabFlow("screen", @"{ ""schemaVersion"": 3, ""id"": ""verify-door-sign"", ""name"": ""玄関の案内画面"", ""purpose"": ""玄関で来た人に文字で案内する"", ""tags"": [""daily""], ""mount"": ""fixed"",
+  ""parts"": [ { ""id"": ""case"", ""type"": ""body"", ""position"": [0, 1.4, 0], ""scale"": [0.2, 0.14, 0.03] },
+             { ""id"": ""disp"", ""type"": ""display"", ""position"": [0, 1.4, 0.016], ""scale"": [0.17, 0.11, 0.006] } ],
+  ""behaviors"": [ { ""type"": ""show_display"", ""targetPart"": ""disp"", ""parameters"": { ""charHeightMm"": 30, ""brightnessNits"": 600 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "readMarginM", addModule: null, stepModule: "viewer", stepKey: "distanceM");
+            yield return PlanLabFlow("phone", @"{ ""schemaVersion"": 3, ""id"": ""verify-mail-notifier"", ""name"": ""郵便受けの知らせ"", ""purpose"": ""郵便が届いたらスマホに知らせる"", ""tags"": [""daily""], ""mount"": ""fixed"",
+  ""parts"": [ { ""id"": ""case"", ""type"": ""body"", ""position"": [0, 1.0, 0], ""scale"": [0.08, 0.05, 0.03] },
+             { ""id"": ""rf"", ""type"": ""radio"", ""position"": [0, 1.0, 0.017], ""scale"": [0.018, 0.003, 0.025] },
+             { ""id"": ""cell"", ""type"": ""battery"", ""position"": [0, 0.97, 0], ""scale"": [0.05, 0.015, 0.02] } ],
+  ""behaviors"": [ { ""type"": ""notify_phone"", ""targetPart"": ""rf"", ""parameters"": { ""txPowerDbm"": 0, ""sendPerHour"": 2 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "phoneMarginDb", addModule: null, stepModule: "phone", stepKey: "walls");
+            yield return PlanLabFlow("guide", @"{ ""schemaVersion"": 3, ""id"": ""verify-guide-band"", ""name"": ""振動で道案内するバンド"", ""purpose"": ""曲がり角を振動で知らせる"", ""tags"": [""daily""], ""mount"": ""wrist"",
+  ""parts"": [ { ""id"": ""band"", ""type"": ""strap"", ""position"": [0, 0, 0], ""scale"": [0.07, 0.02, 0.07], ""shape"": ""ring"" },
+             { ""id"": ""case"", ""type"": ""body"", ""position"": [0, 0.018, 0], ""scale"": [0.04, 0.012, 0.035] },
+             { ""id"": ""vib"", ""type"": ""vibrator"", ""position"": [0, 0.018, 0], ""scale"": [0.01, 0.003, 0.01] },
+             { ""id"": ""rf"", ""type"": ""radio"", ""position"": [0.01, 0.018, 0], ""scale"": [0.018, 0.003, 0.025] } ],
+  ""behaviors"": [ { ""type"": ""navigate"", ""targetPart"": ""vib"", ""parameters"": { ""vibrationG"": 1, ""noticeM"": 10 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.GuidedWalk, "turnRate", addModule: null, stepModule: "route", stepKey: "turns");
+        }
+
+        /// <summary>
+        /// 機能 第1弾の見本（2026-12-01）：見本の一覧に無い依頼を書くと、AI なしでも見本の設計図が選ばれ、作業台に出る。
+        /// </summary>
+        IEnumerator SampleRequestFlows()
+        {
+            // 前の流れが AI の応答の再生に差し替えていることがあるので、この間だけ見本の設計図にする
+            var prevDesign = _app.Design;
+            _app.SetDesignServiceForVerify(_app.OfflineDesign);
+            foreach (var (req, file, behavior) in new[] {
+                ("花壇に毎朝自動で水をまく、庭に置きっぱなしにできるじょうろ", "garden_sprinkler", "spray_water"),
+                ("机の上に置いて、座っている自分に風を当てる小さな扇風機", "desk_fan", "blow_air"),
+                ("玄関で、出かける前に天気と予定を大きな文字で見せてくれる板", "door_board", "show_display"),
+                ("冷蔵庫の扉にくっつけて、メモとペンをまとめて置けるホルダー", "fridge_holder", "attach"),
+                ("台所で料理しながら、手順を声で読み上げてくれるスタンド", "recipe_speaker", "play_audio"),
+                ("郵便受けに手紙が届いたら、家の中のスマホに知らせてくれる箱", "mail_notifier", "notify_phone"),
+                ("スマホを見ずに、手首の振動だけで曲がる角を教えてくれる道案内バンド", "nav_band", "navigate") })
+            {
+                yield return NewInventionDiscarding();
+                _app.SetRequestText(req);
+                float w = 0;
+                while (_app.Sm.State == LabState.Drafting && w < 10f) { _app.SubmitRequest(); w += Time.unscaledDeltaTime; yield return null; }
+                yield return WaitState(LabState.AwaitingApproval);
+                string id = JsonId(file).Trim('"');
+                Check(_app.Preview != null && _app.Preview.Id == id && _app.Preview.FindBehavior(behavior) != null,
+                    $"sample-{file}: offline design picks the sample ({_app.Preview?.Id})");
+                yield return Shot($"S02_preview_sample_{file}");
+                _app.ApprovePreview();
+                yield return WaitState(LabState.Editing);
+                yield return Shot($"S03_device_sample_{file}", device: true);
+            }
+            _app.SetDesignServiceForVerify(prevDesign);
         }
 
         /// <summary>

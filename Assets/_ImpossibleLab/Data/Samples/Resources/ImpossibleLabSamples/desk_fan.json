@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-desk-fan",
+  "name": "卓上ミニ扇風機",
+  "purpose": "机の上に置き、座って作業する自分の顔や体にやさしい風を当てて涼しくする。",
+  "overview": "机で勉強や作業をする人が、目の前に置いてボタンを押すと、顔に向けて涼しい風が届く小さな扇風機。",
+  "tags": ["thermal", "daily"],
+  "scenes": ["life", "work"],
+  "users": "机に座って勉強や作業をしていて暑い人",
+  "mount": "fixed",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.12, 0.035, 0.14], "role": "机に安定して置くための台で、電池も中にしまう"},
+    {"id": "pole", "type": "connector", "shape": "cylinder", "material": "plastic", "position": [0, 0.065, 0], "scale": [0.03, 0.1, 0.03], "role": "ファンを座った人の顔に近い高さまで持ち上げる"},
+    {"id": "fan", "type": "fan", "shape": "box", "material": "plastic", "position": [0, 0.15, 0], "scale": [0.08, 0.08, 0.025], "role": "前に向けて風を送り出す羽根の部分"},
+    {"id": "guard", "type": "mesh_cover", "shape": "box", "material": "plastic", "position": [0, 0.15, 0.0155], "scale": [0.09, 0.09, 0.006], "role": "回る羽根に指が触れないよう前を覆う"},
+    {"id": "battery", "type": "battery", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.07, 0.016, 0.14], "role": "コードなしで一日ファンを回す電気をためる", "model": "bat-bank10000"},
+    {"id": "button", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0.035, 0.024, 0.04], "scale": [0.03, 0.02, 0.03], "role": "風を出したり止めたりする大きな押しボタン", "model": "sw-big"}
+  ],
+  "behaviors": [
+    {"type": "blow_air", "targetPart": "fan", "parameters": {"airSpeed": 4}}
+  ],
+  "functionMap": [
+    {"need": "座った自分に風を当てる", "blocks": ["blow_air"], "status": "simulated", "how": "支柱で持ち上げたファンが前に風を送り、0.6m先の自分に届くかを確かめる。"},
+    {"need": "コードなしで一日使える", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "台の中のモバイル電池でファンを回し、8時間使って一日もつかを計算する。"},
+    {"need": "作業の邪魔にならない静かさ", "blocks": [], "metrics": ["operatingNoiseDb"], "status": "simplified", "note": "ファンの動く音を1m先の大きさとして簡単に見積もるだけで、音の高さや感じ方は試さない", "how": "ファンの動く音の大きさを1m先で見積もり、静かかを確かめる。"},
+    {"need": "机に置ける小ささ", "blocks": [], "status": "unverifiable", "note": "大きさは形で示すだけで、机の広さや置き心地はこのラボでは試験しない", "how": "机に置けるかは形で示すだけで、このラボでは試験しない。"}
+  ]
+}

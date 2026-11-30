@@ -81,14 +81,16 @@ namespace ImpossibleLab.Core
         /// <summary>確かめる実験（2026-11-27。docs/blocks.md 14章）。</summary>
         public const string WearWalk = "wear_walk", OutdoorWeather = "outdoor_weather", SafetyCheck = "safety_check", KeepTemp = "keep_temp",
             StrengthCheck = "strength_check", NightRoad = "night_road", NoiseCheck = "noise_check", StepOver = "step_over";
-        public static readonly string[] CheckScenarioIds = { WearWalk, OutdoorWeather, SafetyCheck, KeepTemp, StrengthCheck, NightRoad, NoiseCheck, StepOver };
+        /// <summary>案内で歩く（2026-12-01、道案内。docs/blocks.md 15章）。確かめる実験と同じく開始時に一括で計算する。</summary>
+        public const string GuidedWalk = "guided_walk";
+        public static readonly string[] CheckScenarioIds = { WearWalk, OutdoorWeather, SafetyCheck, KeepTemp, StrengthCheck, NightRoad, NoiseCheck, StepOver, GuidedWalk };
         /// <summary>関節が目標に着く前に実験が終わったときの反応時間（秒）。</summary>
         public const float ReactionTimeout = 30f;
 
         public static readonly ScenarioInfo[] Scenarios =
         {
             new ScenarioInfo { Id = Stand, LabelJa = "その場に立つ", Description = "人型モデルが立ち、装置が頭上などで働く",
-                AllowedModules = new[] { "rain", "wind", "darkness", "sunlight", "targets", "obstacles" }, JudgedByCriteria = true },
+                AllowedModules = new[] { "rain", "wind", "darkness", "sunlight", "targets", "obstacles", "garden", "breeze", "viewer", "phone" }, JudgedByCriteria = true },
             new ScenarioInfo { Id = WalkRoute, LabelJa = "ルートを歩く", Description = "案内役の人型モデルが決まったルートを歩き、装置がついていく",
                 AllowedModules = new[] { "obstacles", "payload" }, RequiredModules = new[] { "obstacles", "payload" } },
             new ScenarioInfo { Id = FlyToTarget, LabelJa = "目標まで飛ぶ", Description = "人型モデルが装置で目標地点まで飛ぶ",
@@ -123,6 +125,9 @@ namespace ImpossibleLab.Core
                 AllowedModules = new[] { "noise" }, RequiredModules = new[] { "noise" }, JudgedByCriteria = true },
             new ScenarioInfo { Id = StepOver, LabelJa = "段差を越える", Description = "床を走る発明が、段差に乗り上がれるかを見る",
                 AllowedModules = new[] { "step" }, RequiredModules = new[] { "step" }, JudgedByCriteria = true },
+            // 2026-12-01：機能 第1弾の追加（道案内）
+            new ScenarioInfo { Id = GuidedWalk, LabelJa = "案内で歩く", Description = "人型モデルが知らない道を歩き、曲がり角ごとに発明の知らせで曲がれるかを見る",
+                AllowedModules = new[] { "route" }, RequiredModules = new[] { "route" }, JudgedByCriteria = true },
         };
 
         public static readonly ModuleInfo[] Modules =
@@ -170,13 +175,29 @@ namespace ImpossibleLab.Core
             new ModuleInfo { Id = "noise", LabelJa = "周りの騒音", Params = new[] { P("ambientDb", "騒音の大きさ", "dB", 30f, 90f, 55f, step: 5f) } },
             new ModuleInfo { Id = "step", LabelJa = "段差", Params = new[] {
                 P("heightM", "段差の高さ", "m", 0.01f, 0.3f, 0.05f, levels: new[] { 0.01f, 0.02f, 0.03f, 0.05f, 0.08f, 0.1f, 0.15f, 0.2f, 0.3f }) } },
+            // 2026-12-01：機能 第1弾の追加（水を出す・風を送る・画面に出す・スマホに知らせる・道案内）
+            new ModuleInfo { Id = "garden", LabelJa = "花壇", Params = new[] {
+                P("distanceM", "花壇の真ん中までの距離", "m", 0.5f, 10f, 3f, step: 0.5f),
+                P("widthM", "花壇の幅", "m", 0.3f, 5f, 1f, step: 0.1f),
+                P("depthM", "花壇の奥行き", "m", 0.3f, 3f, 1f, step: 0.1f) } },
+            new ModuleInfo { Id = "breeze", LabelJa = "風を当てる相手", Params = new[] {
+                P("distanceM", "相手までの距離", "m", 0.3f, 10f, 1.5f, levels: new[] { 0.3f, 0.5f, 1f, 1.5f, 2f, 3f, 5f, 7f, 10f }) } },
+            new ModuleInfo { Id = "viewer", LabelJa = "画面を見る人", Params = new[] {
+                P("distanceM", "見る人までの距離", "m", 0.3f, 30f, 3f, levels: new[] { 0.3f, 0.5f, 1f, 2f, 3f, 5f, 10f, 20f, 30f }),
+                P("lux", "周りの明るさ", "lx", 0f, 100000f, 10000f, levels: new[] { 0f, 1f, 10f, 100f, 500f, 1000f, 10000f, 30000f, 100000f }) } },
+            new ModuleInfo { Id = "phone", LabelJa = "スマホの場所", Params = new[] {
+                P("distanceM", "スマホまでの距離", "m", 1f, 300f, 10f, levels: new[] { 1f, 3f, 5f, 10f, 20f, 30f, 50f, 100f, 200f, 300f }),
+                P("walls", "間の壁の数", "枚", 0f, 5f, 1f, step: 1f, integer: true) } },
+            new ModuleInfo { Id = "route", LabelJa = "歩く道", Params = new[] {
+                P("turns", "曲がり角の数", "か所", 1f, 10f, 4f, step: 1f, integer: true),
+                P("speedMps", "歩く速さ", "m/s", 0.5f, 2f, 1.3f, step: 0.1f) } },
         };
 
         static readonly string[] Rain = { "rain" };
 
         /// <summary>総質量を出すシナリオ（合格条件で判定する組み立て式の実験。雨の stand は RainSimulator のため出さない）。
         /// Metrics より前に宣言する（静的フィールドは書いた順に初期化される）。</summary>
-        static readonly string[] MassScenarios = { Stand, SitStill, DropTest, LiftTask, ClimbSlope, DailyUse, WearWalk, OutdoorWeather, SafetyCheck, KeepTemp, StrengthCheck, NightRoad, NoiseCheck, StepOver };
+        static readonly string[] MassScenarios = { Stand, SitStill, DropTest, LiftTask, ClimbSlope, DailyUse, WearWalk, OutdoorWeather, SafetyCheck, KeepTemp, StrengthCheck, NightRoad, NoiseCheck, StepOver, GuidedWalk };
         static readonly string[] Daily = { DailyUse };
         static readonly string[] Usage = { "usage" };
 
@@ -258,6 +279,23 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "alertHeardM", LabelJa = "騒音の中で知らせる音が聞こえる距離", Unit = " m", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { NoiseCheck }, Modules = new[] { "noise" }, Needs = "speaker", Min = 0, Max = AlertModel.MaxRangeM },
             new MetricInfo { Key = "stepCleared", LabelJa = "段差を越えられたか", YesNo = true, YesText = "越えた", NoText = "越えられない", Format = "0", LowerIsBetter = false, Scenarios = new[] { StepOver }, Modules = new[] { "step" }, Needs = "ground", Min = 0, Max = 1 },
             new MetricInfo { Key = "maxStepM", LabelJa = "越えられる段差", Unit = " m", Format = "0.000", LowerIsBetter = false, Primary = false, Scenarios = new[] { StepOver }, Needs = "ground", Min = 0, Max = 10 },
+            // 2026-12-01：機能 第1弾の追加（式は docs/blocks.md 15章）
+            new MetricInfo { Key = "gardenCoverRatio", LabelJa = "花壇に水がかかる割合", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "spray_water" }, Modules = new[] { "garden" }, Min = 0, Max = 1 },
+            new MetricInfo { Key = "waterReachM", LabelJa = "水が届く距離", Unit = " m", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "spray_water" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "waterRateMmH", LabelJa = "水がかかる所に降る量", Unit = " mm/時", Format = "0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "spray_water" }, Min = 0, Max = 1000000 },
+            new MetricInfo { Key = "tankMinutes", LabelJa = "タンク1杯で水を出せる時間", Unit = " 分", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "spray_water" }, Needs = "tank", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "breezeAtTargetMs", LabelJa = "相手に当たる風速", Unit = " m/s", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "blow_air" }, Modules = new[] { "breeze" }, Min = 0, Max = 100 },
+            new MetricInfo { Key = "breezeReachM", LabelJa = "風を感じる風が届く距離", Unit = " m", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "blow_air" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "readableM", LabelJa = "文字が読める距離", Unit = " m", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "show_display" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "readMarginM", LabelJa = "読める距離と見る人までの距離の差", Unit = " m", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "show_display" }, Modules = new[] { "viewer" }, Min = -1000, Max = 1000 },
+            new MetricInfo { Key = "screenContrast", LabelJa = "周りの明るさの中のコントラスト比", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "show_display" }, Modules = new[] { "viewer" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "holdKg", LabelJa = "揺れても支えられる重さ", Unit = " kg", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { StrengthCheck }, Needs = "attacher", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "openWaitSec", LabelJa = "着いてから開き切るまで待つ時間", Unit = " 秒", Format = "0.0", Scenarios = new[] { ApproachDevice }, AnyBlocks = new[] { "open_close" }, Modules = new[] { "approach" }, Min = 0, Max = 60 },
+            new MetricInfo { Key = "voiceClearM", LabelJa = "騒音の中で声が聞き取れる距離", Unit = " m", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { NoiseCheck }, AnyBlocks = new[] { "play_audio" }, Modules = new[] { "noise" }, Min = 0, Max = AlertModel.MaxRangeM },
+            new MetricInfo { Key = "phoneMarginDb", LabelJa = "スマホの場所での電波の余裕", Unit = " dB", Format = "0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "notify_phone" }, Modules = new[] { "phone" }, Min = -200, Max = 200 },
+            new MetricInfo { Key = "phoneRangeM", LabelJa = "電波が届く距離", Unit = " m", Format = "0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "notify_phone" }, Modules = new[] { "phone" }, Min = 0, Max = AlertModel.MaxRangeM },
+            new MetricInfo { Key = "turnRate", LabelJa = "曲がり角で曲がれた割合", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { GuidedWalk }, AnyBlocks = new[] { "navigate" }, Modules = new[] { "route" }, Min = 0, Max = 1 },
+            new MetricInfo { Key = "missedTurns", LabelJa = "通り過ぎた曲がり角", Unit = " か所", Format = "0", Primary = false, Scenarios = new[] { GuidedWalk }, AnyBlocks = new[] { "navigate" }, Modules = new[] { "route" }, Min = 0, Max = 100 },
         };
 
         /// <summary>坂を上り切れなかったときの「坂を上り切る時間」の値（秒）。</summary>
@@ -302,6 +340,14 @@ namespace ImpossibleLab.Core
             new PlanCriterion { Metric = "operatingNoiseDb", Op = "<=", Value = BlockCoefficients.V("noiseLimitDb"), Reason = "静かな事務所くらいの音まで" },
             new PlanCriterion { Metric = "alertHeardM", Op = ">=", Value = 5f, Reason = "5 m 先の人に気づいてもらう" },
             new PlanCriterion { Metric = "stepCleared", Op = ">=", Value = 1f, Reason = "段差を越えられる" },
+            // 2026-12-01：機能 第1弾の追加
+            new PlanCriterion { Metric = "gardenCoverRatio", Op = ">=", Value = 0.8f, Reason = "花壇の8割以上に水がかかる" },
+            new PlanCriterion { Metric = "breezeAtTargetMs", Op = ">=", Value = BlockCoefficients.V("breezeFeelMs"), Reason = "相手が風を感じる速さ" },
+            new PlanCriterion { Metric = "readMarginM", Op = ">=", Value = 0f, Reason = "見る人の位置から文字が読める" },
+            new PlanCriterion { Metric = "openWaitSec", Op = "<=", Value = 0.5f, Reason = "着いたときにはほぼ開いている" },
+            new PlanCriterion { Metric = "voiceClearM", Op = ">=", Value = 3f, Reason = "3 m 先の人に声が伝わる" },
+            new PlanCriterion { Metric = "phoneMarginDb", Op = ">=", Value = 0f, Reason = "スマホの場所まで電波が届く" },
+            new PlanCriterion { Metric = "turnRate", Op = ">=", Value = 1f, Reason = "すべての曲がり角で曲がれる" },
         };
 
         /// <summary>計画に合格条件がないときの条件。期待（動きの手順の実験）を決めた計画では、期待の達成率の基準を期待の時間の割合にする。</summary>

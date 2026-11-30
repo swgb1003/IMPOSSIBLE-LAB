@@ -54,6 +54,14 @@
     { "id": "e01", "group": "電池・費用", "request": "充電を気にせず一日中使える、自転車用の前を照らすライトがほしい", "expect": { "kind": "design", "blocks": ["illuminate"] } },
     { "id": "e02", "group": "電池・費用", "request": "電池交換が年に1回ですむ、玄関の人感センサーライト", "expect": { "kind": "design", "blocks": ["detect", "illuminate"] } },
     { "id": "e03", "group": "電池・費用", "request": "日なたに置いておけば充電いらずで動く、庭の見回りセンサー", "expect": { "kind": "design", "blocks": ["detect"] } },
-    { "id": "e04", "group": "電池・費用", "request": "なるべく安い部品で作れる、首を冷やす扇風機", "expect": { "kind": "design", "blocks": ["cool"] } }
+    { "id": "e04", "group": "電池・費用", "request": "なるべく安い部品で作れる、首を冷やす扇風機", "expect": { "kind": "design", "blocks": ["cool"] } },
+    { "id": "f01", "group": "機能 第1弾", "request": "花壇に毎朝自動で水をまく、庭に置きっぱなしにできるじょうろ", "expect": { "kind": "design", "blocks": ["spray_water"] } },
+    { "id": "f02", "group": "機能 第1弾", "request": "机の上に置いて、座っている自分に風を当てる小さな扇風機", "expect": { "kind": "design", "blocks": ["blow_air"] } },
+    { "id": "f03", "group": "機能 第1弾", "request": "玄関で、出かける前に天気と予定を大きな文字で見せてくれる板", "expect": { "kind": "design", "blocks": ["show_display"] } },
+    { "id": "f04", "group": "機能 第1弾", "request": "冷蔵庫の扉にくっつけて、メモとペンをまとめて置けるホルダー", "expect": { "kind": "design", "blocks": ["attach"] } },
+    { "id": "f05", "group": "機能 第1弾", "request": "両手がふさがっていても、近づくだけでふたが開くゴミ箱", "expect": { "kind": "design", "blocks": ["open_close"] } },
+    { "id": "f06", "group": "機能 第1弾", "request": "台所で料理しながら、手順を声で読み上げてくれるスタンド", "expect": { "kind": "design", "blocks": ["play_audio"] } },
+    { "id": "f07", "group": "機能 第1弾", "request": "郵便受けに手紙が届いたら、家の中のスマホに知らせてくれる箱", "expect": { "kind": "design", "blocks": ["notify_phone"] } },
+    { "id": "f08", "group": "機能 第1弾", "request": "スマホを見ずに、手首の振動だけで曲がる角を教えてくれる道案内バンド", "expect": { "kind": "design", "blocks": ["navigate"] } }
   ]
 }

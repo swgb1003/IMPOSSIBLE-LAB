@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-nav-band",
+  "name": "振動で曲がり角を知らせる道案内バンド",
+  "purpose": "スマホを見ずに、手首の振動だけで曲がる角を知って目的地まで歩けるようにする。",
+  "overview": "知らない道を歩く人が手首に着け、スマホの地図の案内を受けて曲がり角の手前で振動で知る道案内バンド。",
+  "tags": ["sensing", "daily", "assist"],
+  "scenes": ["travel", "outdoor", "life"],
+  "users": "知らない街をスマホを見ずに歩きたい人",
+  "mount": "wrist",
+  "appearance": "graphite",
+  "mode": "dream",
+  "parts": [
+    {"id": "body", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.042, 0.022, 0.045], "role": "電池や部品を収めて手首の上にのる本体"},
+    {"id": "strap-a", "type": "strap", "shape": "box", "material": "rubber", "position": [0, -0.006, 0.0575], "scale": [0.022, 0.003, 0.08], "role": "本体を手首に巻いて留める片側のベルト"},
+    {"id": "strap-b", "type": "strap", "shape": "box", "material": "rubber", "position": [0, -0.006, -0.0575], "scale": [0.022, 0.003, 0.08], "role": "本体を手首に巻いて留めるもう片側のベルト"},
+    {"id": "vib", "type": "vibrator", "shape": "cylinder", "material": "plastic", "position": [0.013, -0.001, 0], "scale": [0.01, 0.02, 0.01], "role": "曲がり角の手前で震えて知らせる", "model": "vib-erm"},
+    {"id": "radio", "type": "radio", "shape": "box", "material": "plastic", "position": [-0.007, 0.006, 0], "scale": [0.018, 0.003, 0.025], "role": "スマホとつながり位置と道順を受け取る", "model": "rf-ble"},
+    {"id": "battery", "type": "battery", "shape": "box", "material": "plastic", "position": [-0.007, -0.004, 0], "scale": [0.025, 0.006, 0.035], "role": "振動と無線に電気を送る"}
+  ],
+  "behaviors": [
+    {"type": "navigate", "targetPart": "vib", "parameters": {"vibrationG": 1.5, "noticeM": 15}}
+  ],
+  "functionMap": [
+    {"need": "曲がり角を振動で知らせる", "blocks": ["navigate"], "status": "simulated", "how": "無線部品がスマホのGPSで位置を受け取り、角の15m手前で振動モーターが震えて知らせる。"},
+    {"need": "スマホを見ずに歩ける", "blocks": ["navigate"], "status": "simplified", "note": "振動で知らせる距離とGPSのずれだけで判定し、振動の感じ方や右左の区別は簡単にしています。", "how": "振動だけで角を知らせるので、画面を見ずに曲がる場所がわかる。"},
+    {"need": "手首に着けても軽い", "blocks": [], "metrics": ["walkLoadRatio"], "status": "simplified", "note": "部品の重さと手首の目安の比だけを見ており、着け心地は試せません。", "how": "小さな本体とゴムのベルトだけで作り、手首にかかる重さを抑える。"},
+    {"need": "充電が一日もつ", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "消費電力の小さい振動モーターと無線部品を小さな電池でまかなう。"}
+  ]
+}

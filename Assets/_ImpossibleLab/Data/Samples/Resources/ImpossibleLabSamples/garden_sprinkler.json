@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-garden-sprinkler",
+  "name": "おきっぱなし自動じょうろ",
+  "purpose": "庭に置いたまま、タンクの水をポンプでくみ上げてノズルから花壇へまく。",
+  "overview": "花壇の世話を忘れがちな人が、庭に置いたまま使う。タンクの水をポンプで送り、高い位置のノズルから花壇へまく。",
+  "tags": ["daily", "outdoor"],
+  "scenes": ["life", "outdoor"],
+  "users": "毎朝の水やりを忘れがちな庭のある人",
+  "mount": "ground",
+  "appearance": "field_green",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "panel", "shape": "box", "material": "plastic", "position": [0.03, -0.15, 0], "scale": [0.4, 0.03, 0.3], "role": "全体を地面に安定して立たせる台"},
+    {"id": "tank", "type": "tank", "shape": "cylinder", "material": "plastic", "position": [0, 0, 0], "scale": [0.17, 0.27, 0.17], "role": "花壇にまく水を5Lためておく", "model": "tank-5l"},
+    {"id": "pump", "type": "pump", "shape": "cylinder", "material": "plastic", "position": [0, -0.11, 0], "scale": [0.025, 0.045, 0.025], "role": "タンクの底で水をノズルへ送り出す", "model": "pump-mini"},
+    {"id": "ctrl", "type": "container", "shape": "box", "material": "plastic", "position": [0.13, -0.085, 0], "scale": [0.12, 0.1, 0.08], "role": "電池などを雨から守る箱"},
+    {"id": "batt", "type": "battery", "shape": "box", "material": "plastic", "position": [0.13, -0.085, 0], "scale": [0.038, 0.066, 0.019], "role": "ポンプなどを動かす電気をためる", "model": "bat-18650x2"},
+    {"id": "seal", "type": "gasket", "shape": "ring", "material": "rubber", "position": [0.13, -0.032, 0], "scale": [0.1, 0.006, 0.1], "role": "箱のふたのすき間から水が入るのを防ぐ"},
+    {"id": "solar", "type": "solar", "shape": "box", "material": "glass", "position": [0, 0.14, 0], "scale": [0.2, 0.01, 0.15], "role": "日なたで電池を充電し、置きっぱなしにできる"},
+    {"id": "lux", "type": "sensor", "shape": "box", "material": "plastic", "position": [0, 0.147, 0.05], "scale": [0.015, 0.004, 0.015], "role": "朝の明るさを測るための部品", "model": "sen-lux"},
+    {"id": "pole", "type": "telescopic", "shape": "cylinder", "material": "aluminum", "position": [0, 0.065, 0.095], "scale": [0.025, 0.4, 0.025], "role": "ノズルを高く持ち上げ、遠くまで届かせる"},
+    {"id": "nozzle", "type": "nozzle", "shape": "cone", "material": "plastic", "position": [0, 0.2775, 0.095], "scale": [0.02, 0.025, 0.02], "role": "水を扇形に広げて花壇にまく", "model": "noz-spray"}
+  ],
+  "behaviors": [
+    {"type": "spray_water", "targetPart": "nozzle", "parameters": {"flowLpm": 1, "pressureKPa": 80, "sprayDeg": 40, "aimDeg": 25}}
+  ],
+  "functionMap": [
+    {"need": "花壇に水をまく", "blocks": ["spray_water"], "status": "simulated", "how": "ポンプが送った水をノズルが斜め上へ広げて飛ばし、花壇に降らせる。"},
+    {"need": "毎朝自動でまく", "blocks": [], "status": "unverifiable", "note": "何日もの朝の時刻に合わせて動く仕組みは、この実験室では試せない。", "how": "明るさセンサーで朝を知る想定だが、毎朝の時刻の動きはここでは試せない。"},
+    {"need": "置きっぱなしで電池がもつ", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "太陽電池で充電した電池で、1日分ポンプを動かせるかを調べる。"},
+    {"need": "雨ざらしでも使える", "blocks": [], "metrics": ["wetPartCount"], "status": "simplified", "note": "部品の防水等級と覆い・パッキンの有無だけで判定する。", "how": "電気部品を箱とパッキンで覆い、雨で濡れないかを確かめる。"}
+  ]
+}

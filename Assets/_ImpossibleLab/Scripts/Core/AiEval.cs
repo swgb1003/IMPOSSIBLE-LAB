@@ -107,6 +107,9 @@ namespace ImpossibleLab.Core
                         {
                             var res = ScenarioRunner.RunPlan(dna, pp.Plan).Result;
                             passed = res.Passed == true;
+                            if (!passed)
+                                row.Notes.Add($"不合格（{pp.Title}）：基準 {res.Criteria}／" +
+                                              string.Join("・", res.Metrics.Where(m => m.Primary).Select(m => $"{m.LabelJa} {m.Display}")));
                             if (pp.Plan.Scenario == ExperimentCatalog.ApproachDevice && dna.Program != null)
                             {
                                 // 期待どおりに動いた：1回以上起動し、期待の達成率が基準（期待の minRatio）以上
@@ -116,6 +119,7 @@ namespace ImpossibleLab.Core
                                 float need = (pp.Plan.Expect ?? ProgramExpectation.FromProgram(dna))?.MinRatio ?? 0.7f;
                                 row.ExpectRate = Math.Max(row.ExpectRate, rate);
                                 if (fired >= 1f && rate >= need - 1e-4f) row.ApproachExpectOk++;
+                                else row.Notes.Add($"手順が期待どおりに動かない（{pp.Title}）：起動 {fired:0} 回・期待の達成 {rate * 100f:0}%（基準 {need * 100f:0}%）");
                             }
                         }
                         row.PlansRan++;

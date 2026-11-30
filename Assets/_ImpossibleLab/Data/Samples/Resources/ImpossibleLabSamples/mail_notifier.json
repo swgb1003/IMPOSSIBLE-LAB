@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-mail-notifier",
+  "name": "おしらせポスト",
+  "purpose": "郵便受けに手紙が入ったことをセンサーで見つけ、家の中のスマホに無線で知らせる。",
+  "overview": "玄関の郵便受けとして壁に掛け、手紙が入るとセンサーが見つけて家の中のスマホにWi-Fiで知らせる箱です。",
+  "tags": ["sensing", "daily"],
+  "scenes": ["life"],
+  "users": "郵便が来たかを何度も見に行くのが面倒な人",
+  "mount": "fixed",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "box", "type": "container", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.3, 0.35, 0.15], "role": "手紙を受け止めて部品をしまう本体"},
+    {"id": "lid", "type": "panel", "shape": "box", "material": "plastic", "position": [0, 0.181, 0], "scale": [0.32, 0.012, 0.17], "role": "手紙を取り出すときに開ける上ぶた"},
+    {"id": "lid-hinge", "type": "hinge", "shape": "box", "material": "steel", "position": [0, 0.18, -0.08], "scale": [0.25, 0.015, 0.015], "role": "上ぶたを後ろ側で開け閉めさせる"},
+    {"id": "flap", "type": "panel", "shape": "box", "material": "plastic", "position": [0, 0.1, 0.08], "scale": [0.22, 0.05, 0.01], "role": "差し入れ口をふさぎ雨を入りにくくする"},
+    {"id": "eye", "type": "sensor", "shape": "box", "material": "plastic", "position": [0, 0.165, 0], "scale": [0.045, 0.02, 0.015], "role": "箱の中を測って手紙が入ったかを見る", "model": "sen-ultra"},
+    {"id": "wifi", "type": "radio", "shape": "box", "material": "plastic", "position": [0.1, 0.1, -0.07], "scale": [0.025, 0.004, 0.05], "role": "家のWi-Fiを通してスマホに知らせを送る", "model": "rf-wifi"},
+    {"id": "bat", "type": "battery", "shape": "box", "material": "plastic", "position": [0, -0.16, 0], "scale": [0.07, 0.016, 0.14], "role": "センサーと無線に電気を送る", "model": "bat-bank10000"},
+    {"id": "seal", "type": "gasket", "shape": "box", "material": "rubber", "position": [0, 0.174, 0], "scale": [0.3, 0.004, 0.15], "role": "ふたのすき間から水が入るのを防ぐ"},
+    {"id": "lock", "type": "latch", "shape": "box", "material": "steel", "position": [0, 0.17, 0.09], "scale": [0.06, 0.008, 0.03], "role": "ふたを留めて手紙を取られにくくする", "model": "lock-hasp"},
+    {"id": "hook-l", "type": "hook", "shape": "box", "material": "steel", "position": [-0.1, 0.12, -0.085], "scale": [0.04, 0.04, 0.02], "role": "箱を壁や門に掛けて固定する（左）"},
+    {"id": "hook-r", "type": "hook", "shape": "box", "material": "steel", "position": [0.1, 0.12, -0.085], "scale": [0.04, 0.04, 0.02], "role": "箱を壁や門に掛けて固定する（右）"}
+  ],
+  "behaviors": [
+    {"type": "detect", "targetPart": "eye", "parameters": {"rangeM": 0.5, "fovDeg": 30}},
+    {"type": "notify_phone", "targetPart": "wifi", "parameters": {"txPowerDbm": 10, "sendPerHour": 4}}
+  ],
+  "functionMap": [
+    {"need": "手紙が届いたのに気づく", "blocks": [], "status": "unverifiable", "note": "手紙は箱の中の薄い紙で、この実験室の検知の実験（1〜12 m 先の人や物）では試せない。", "how": "ふたの裏の距離センサーが箱の中を見て、手紙が入ったのを見つける。"},
+    {"need": "家の中のスマホに知らせる", "blocks": ["notify_phone"], "status": "simulated", "how": "Wi-Fiモジュールが電波を出し、壁ごしにスマホへ知らせを送る。"},
+    {"need": "電池で長く動く", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "モバイルバッテリーで、センサーと無線を一日以上動かす。"}
+  ]
+}

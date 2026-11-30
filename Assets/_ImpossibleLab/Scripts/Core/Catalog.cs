@@ -233,6 +233,12 @@ namespace ImpossibleLab.Core
         public static string TagsJa(IEnumerable<string> tags) => string.Join("・", tags.Select(t => Tag(t)?.LabelJa ?? t));
 
         public static NamedOption Shape(string id) => Shapes.FirstOrDefault(x => x.Id == id);
+
+        /// <summary>
+        /// 部品の種類に合わない形を直す。車輪の箱は円柱にする（車輪の scale は [直径, 幅, 直径] で、アプリが円柱を横倒しにして表す。
+        /// 箱のままだと寝かせた板になる。2026-12-01、AI の設計で 4 件あった）。直さないときは null。
+        /// </summary>
+        public static string FixShape(string type, string shape) => type == "wheel" && shape == "box" ? "cylinder" : null;
         public static MaterialInfo Material(string id) => Materials.FirstOrDefault(x => x.Id == id);
         public static NamedOption Tag(string id) => Tags.FirstOrDefault(x => x.Id == id);
         public static NamedOption Mount(string id) => Mounts.FirstOrDefault(x => x.Id == id);
@@ -312,6 +318,39 @@ namespace ImpossibleLab.Core
                 P("loudnessDb", "1 m 先の音の大きさ", "dB", 0f, 110f, 80f, "0"),
                 P("lightLumens", "光の明るさ", "lm", 0f, 500f, 50f, "0"),
                 P("flashHz", "点滅の速さ", "Hz", 0f, 10f, 2f, "0.0") } },
+            // ---- 機能 第1弾の追加（2026-12-01、いまある部品だけで作れる機能）。計算式は Core/Blocks/BlockModels2.cs・docs/blocks.md 15章 ----
+            new BehaviorInfo { Type = "spray_water", LabelJa = "水を出す", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "nozzle", "pump", "hose", "valve" }, ModelJa = "水の速さ v = Cv√(2P/ρ)、放物線の距離 × 空気抵抗の割合、扇形に降る。電力 = 圧力 × 流量 ÷ ポンプの効率", Parameters = new[] {
+                P("flowLpm", "流量", "L/分", 0.05f, 30f, 2f, "0.0#"),
+                P("pressureKPa", "水の圧力", "kPa", 10f, 500f, 150f, "0"),
+                P("sprayDeg", "水の広がり", "°", 0f, 120f, 30f, "0"),
+                P("aimDeg", "上向きの角度", "°", -60f, 60f, 20f, "0") } },
+            new BehaviorInfo { Type = "blow_air", LabelJa = "風を送る", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "fan" }, ModelJa = "丸い吹き出し口の風：口から K·D の先は u = u0 K D ÷ 距離 で弱まる。電力 = ½ρAu0³ ÷ ファンの効率", Parameters = new[] {
+                P("airSpeed", "吹き出しの風速", "m/s", 0.5f, 25f, 4f, "0.0") } },
+            new BehaviorInfo { Type = "show_display", LabelJa = "画面に出す", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "display" }, ModelJa = "読める距離 = 文字の高さ ÷ tan(20 分)。周りの光が映る分とのコントラスト比 3 以上で読める", Parameters = new[] {
+                P("charHeightMm", "文字の高さ", "mm", 2f, 500f, 20f, "0"),
+                P("brightnessNits", "画面の明るさ", "cd/m²", 50f, 5000f, 400f, "0") } },
+            new BehaviorInfo { Type = "attach", LabelJa = "くっつく", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "magnet", "suction_cup", "clip", "hook", "velcro", "latch" }, ModelJa = "取り付けの力 ≥ 重さ × g × 揺れの倍率 なら外れない", Parameters = new[] {
+                P("holdForceN", "取り付けの力", "N", 1f, 2000f, 30f, "0") } },
+            new BehaviorInfo { Type = "open_close", LabelJa = "開け閉め", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "hinge", "latch", "slide_rail", "motor" }, ModelJa = "近づいて決めた距離に入ると開き始め、開き切るまでの時間がかかる。着くまでに開き切らなければ待つ", Parameters = new[] {
+                P("openAngleDeg", "開く角度", "°", 10f, 180f, 90f, "0"),
+                P("openSec", "開き切るまでの時間", "秒", 0.2f, 10f, 1.5f, "0.0"),
+                P("triggerM", "近づくと開く距離（0 は手で開ける）", "m", 0f, 3f, 1f, "0.0") } },
+            new BehaviorInfo { Type = "play_audio", LabelJa = "音声を流す", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "speaker" }, ModelJa = "声は距離の逆二乗で弱まり、周りの騒音より 15 dB 大きい所まで聞き取れる", Parameters = new[] {
+                P("loudnessDb", "1 m 先の声の大きさ", "dB", 40f, 110f, 70f, "0") } },
+            new BehaviorInfo { Type = "notify_phone", LabelJa = "スマホに知らせる", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "radio" }, ModelJa = "電波の弱まり PL = 40 + 10 n log10(距離) ＋ 壁の数 × 壁1枚の弱まり。スマホの受信感度 ＋ 余裕 まで届く", Parameters = new[] {
+                P("txPowerDbm", "電波の強さ", "dBm", -20f, 20f, 0f, "0"),
+                P("sendPerHour", "1時間に送る回数", "回", 1f, 3600f, 60f, "0") } },
+            new BehaviorInfo { Type = "navigate", LabelJa = "道案内", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "vibrator" }, ModelJa = "曲がり角の手前で振動して知らせる。GPS のずれと、気づいて曲がるまでに歩く距離より早く知らせれば曲がれる", Parameters = new[] {
+                P("vibrationG", "振動の強さ", "G", 0.1f, 5f, 1f, "0.0"),
+                P("noticeM", "曲がり角の手前で知らせる距離", "m", 2f, 30f, 10f, "0") } },
         };
 
         public static readonly CategoryInfo[] Categories =

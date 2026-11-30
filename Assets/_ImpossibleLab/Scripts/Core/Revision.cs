@@ -413,10 +413,11 @@ namespace ImpossibleLab.Core
             if (op.Shape != null && LabCatalog.Shape(op.Shape) == null) { r.Errors.Add($"未対応の形: {op.Shape}"); return; }
             if (op.Material != null && LabCatalog.Material(op.Material) == null) { r.Errors.Add($"未対応の素材: {op.Material}"); return; }
             string name = PartNames.Label(dna, part);
-            if (op.Shape != null && op.Shape != part.ShapeOrDefault)
+            string shape = op.Shape == null ? null : LabCatalog.FixShape(part.Type, op.Shape) ?? op.Shape;
+            if (shape != null && shape != part.ShapeOrDefault)
             {
-                r.Changes.Add(new ChangeLine { Label = name + "：形", Before = LabCatalog.Shape(part.ShapeOrDefault)?.LabelJa ?? part.ShapeOrDefault, After = LabCatalog.Shape(op.Shape).LabelJa });
-                part.Shape = op.Shape;
+                r.Changes.Add(new ChangeLine { Label = name + "：形", Before = LabCatalog.Shape(part.ShapeOrDefault)?.LabelJa ?? part.ShapeOrDefault, After = LabCatalog.Shape(shape).LabelJa });
+                part.Shape = shape;
             }
             if (op.Material != null && op.Material != part.MaterialOrDefault)
             {

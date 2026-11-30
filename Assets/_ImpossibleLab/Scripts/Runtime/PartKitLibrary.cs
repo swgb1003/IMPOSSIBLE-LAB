@@ -10,7 +10,11 @@ namespace ImpossibleLab
     /// </summary>
     public static class PartKitLibrary
     {
-        public sealed class Extra { public string Name; public Mesh Mesh; public Material Material; public bool IsAccent; }
+        /// <summary>
+        /// 飾り。IsAccent（名前が __ACC）は機能の色で塗る。Uniform（名前の終わりが _U）は、部品がどんな比率に伸びても形を保つ細部
+        /// （留め具・銘板・端子など。ProductLook.Uniform）。
+        /// </summary>
+        public sealed class Extra { public string Name; public Mesh Mesh; public Material Material; public bool IsAccent; public bool Uniform; }
 
         public sealed class Entry
         {
@@ -54,7 +58,7 @@ namespace ImpossibleLab
                 int sep = n.IndexOf("__", System.StringComparison.Ordinal);
                 if (sep < 0) { Get(n).Mesh = mf.sharedMesh; continue; }
                 var r = mf.GetComponent<MeshRenderer>();
-                extras.Add((n.Substring(0, sep), new Extra { Name = n.Substring(sep + 2), Mesh = mf.sharedMesh, Material = r != null ? r.sharedMaterial : null, IsAccent = n.EndsWith("__ACC") }));
+                extras.Add((n.Substring(0, sep), new Extra { Name = n.Substring(sep + 2), Mesh = mf.sharedMesh, Material = r != null ? r.sharedMaterial : null, IsAccent = n.EndsWith("__ACC") || n.EndsWith("__ACC_U"), Uniform = n.EndsWith("_U") }));
             }
             foreach (var (key, x) in extras) Get(key).Extras.Add(x);
             // 本体のメッシュが無いものは使わない

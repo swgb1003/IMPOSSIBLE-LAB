@@ -112,6 +112,10 @@ namespace ImpossibleLab.Core
             ("detect", "fovDeg", "fovDeg"),
             ("heat", "powerW", "powerW"),
             ("cool", "powerW", "powerW"),
+            // 2026-12-01：機能 第1弾の追加
+            ("play_audio", "loudnessDb", "db"),
+            ("spray_water", "flowLpm", "flowLpm"),
+            ("attach", "holdForceN", "forceN"),
         };
 
         /// <summary>機能の値を、対象の部品の品番の仕様までに丸める。丸めたら警告を残す。</summary>

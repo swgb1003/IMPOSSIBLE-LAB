@@ -238,7 +238,9 @@ namespace ImpossibleLab
             string shape = part.ShapeOrDefault;
             if (shape == "cylinder" || shape == "capsule") scale.y *= 0.5f;
             var go = new GameObject($"Part_{part.Id}_{part.Type}");
-            go.transform.localRotation = part.Type == "wheel" && shape == "cylinder" ? Quaternion.Euler(0, 0, 90) : Quaternion.identity;
+            var rot = part.Type == "wheel" && shape == "cylinder" ? Quaternion.Euler(0, 0, 90) : Quaternion.identity;
+            if (shape == "box" && ThroughKits.Any(k => kit.Key.StartsWith(k, System.StringComparison.Ordinal))) ThroughHoleAxis(ref scale, ref rot);
+            go.transform.localRotation = rot;
             go.transform.localScale = scale;
             // 機能の色を飾りが持つキットと、品番の見た目のキットでは、筐体は素材の色にする（機能の色は飾りだけ）
             bool variant = kit.Key.IndexOf('-') >= 0;
@@ -258,11 +260,27 @@ namespace ImpossibleLab
                 var child = new GameObject(x.Name);
                 child.transform.SetParent(go.transform, false);
                 bool functionColor = x.IsAccent && (fn == PartSurface.AccentBlue || fn == PartSurface.AccentOrange);
-                var mesh = fit ? ProductLook.Fit(x.Mesh, scale, cylinder) : roundLens && x.IsAccent ? ProductLook.Lens(x.Mesh, scale) : x.Mesh;
+                var mesh = x.Uniform && ProductLook.Enabled ? ProductLook.Uniform(x.Mesh, scale, cylinder)
+                    : fit ? ProductLook.Fit(x.Mesh, scale, cylinder) : roundLens && x.IsAccent ? ProductLook.Lens(x.Mesh, scale) : x.Mesh;
                 AddMesh(child, mesh, functionColor ? _assets.For(fn) : x.Material, functionColor ? PartLook.Tint(fn, part, dna.Appearance) : null);
             }
             if (baseSensor && kit.HasAccent && _assets.LensGlow != null) AddLensGlow(go.transform, scale);
             return go;
+        }
+
+        /// <summary>向こうが見える・風が通る板のキット（ファン・メッシュの覆い・窓）。キットでは上下（y）に抜けている。</summary>
+        static readonly string[] ThroughKits = { "KIT_fan_box", "KIT_mesh_cover_box", "KIT_window_box" };
+
+        /// <summary>
+        /// 上下に抜けたキットを、前や横に向けた板（いちばん薄い向きが z か x）では、抜ける向きをその向きに回し、
+        /// 大きさも回した後の向きに入れ替える（DNA の大きさと見た目の外形は変わらない）。例：前へ風を送るファン、ファンの前の覆い、壁の窓。
+        /// </summary>
+        public static void ThroughHoleAxis(ref Vector3 scale, ref Quaternion rot)
+        {
+            float x = Mathf.Abs(scale.x), y = Mathf.Abs(scale.y), z = Mathf.Abs(scale.z);
+            const float Clearly = 0.8f; // ほぼ同じ厚さのときは回さない
+            if (z < y * Clearly && z < x * Clearly) { rot = Quaternion.Euler(90, 0, 0); scale = new Vector3(scale.x, scale.z, scale.y); }
+            else if (x < y * Clearly && x < z * Clearly) { rot = Quaternion.Euler(0, 0, -90); scale = new Vector3(scale.y, scale.x, scale.z); }
         }
 
         /// <summary>

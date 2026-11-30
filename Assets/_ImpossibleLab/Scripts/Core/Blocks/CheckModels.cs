@@ -78,6 +78,7 @@ namespace ImpossibleLab.Core
                 case "wind_resist": return dna.Parts.Any(p => Attachers.Contains(p.Type)) || dna.Mount == "ground" || dna.Mount == "fixed" ? null : "取り付け具のある発明か、床に置く発明だけで測れます";
                 case "noisy": return Noise(dna, 55f).OperatingDb.HasValue ? null : "モーター・ファンなど動く音を出す部品がある発明だけで測れます";
                 case "speaker": return Noise(dna, 55f).AlertDb.HasValue ? null : "知らせる音を出す発明だけで測れます";
+                case "tank": return dna.Parts.Any(p => p.Type == "tank") ? null : "タンクのある発明だけで測れます";
                 default: return null;
             }
         }
@@ -359,13 +360,17 @@ namespace ImpossibleLab.Core
         {
             public float Kg, HoldN, NeedN, FrontAreaM2, DragN, ResistN, BlowAwayMs;
             public float? HoldRatio, WindRatio, SqueezeRatio;
+            /// <summary>揺れても支えられる重さ（kg）= 取り付けの力 ÷ (g × 揺れの倍率)。取り付け具がなければ null。</summary>
+            public float? HoldKg;
             public float GripN;
             public string HoldBy;
         }
 
-        /// <summary>取り付け具の保持力（N）：品番の力、フックは耐荷重 × g。品番がなければ同じ種類の中央値。</summary>
-        static float HoldForce(PartSpec p)
+        /// <summary>取り付け具の保持力（N）：くっつく機能の対象ならその取り付けの力、なければ品番の力（フックは耐荷重 × g）、品番もなければ同じ種類の中央値。</summary>
+        static float HoldForce(InventionDna dna, PartSpec p)
         {
+            var at = dna.Behaviors.FirstOrDefault(b => b.Type == "attach" && b.TargetPart == p.Id);
+            if (at != null && at.Parameters.TryGetValue("holdForceN", out var f)) return Mathf.Max(0f, f);
             var m = p.ModelInfo;
             if (p.Type == "hook") return (m?.Spec("loadKg") ?? Median(p.Type, "loadKg") ?? 0f) * G;
             return m?.Spec("forceN") ?? Median(p.Type, "forceN") ?? 0f;
@@ -382,10 +387,11 @@ namespace ImpossibleLab.Core
             var r = new StrengthResult();
             Center(dna, out r.Kg);
             var att = dna.Parts.Where(p => Attachers.Contains(p.Type)).ToList();
-            r.HoldN = att.Sum(HoldForce);
+            r.HoldN = att.Sum(p => HoldForce(dna, p));
             r.HoldBy = string.Join("・", att.Select(Name).Distinct());
             r.NeedN = r.Kg * G * BlockCoefficients.V("shakeFactor");
             if (att.Count > 0 && r.NeedN > 0f) r.HoldRatio = r.HoldN / r.NeedN;
+            if (att.Count > 0) r.HoldKg = r.HoldN / (G * BlockCoefficients.V("shakeFactor"));
             // 風：抗力 F = ½ ρ Cd A v²。押さえる力は取り付け具、なければ床に置く発明の摩擦（μ m g）
             var min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue); var max = -min;
             foreach (var p in dna.Parts) { var h = LayoutFixer.Half(p); min = Vector3.Min(min, p.Position - h); max = Vector3.Max(max, p.Position + h); }
@@ -479,6 +485,8 @@ namespace ImpossibleLab.Core
             float alert = 0f;
             var al = dna.FindBehavior("alert");
             if (al != null && al.Parameters.TryGetValue("loudnessDb", out var ld)) alert = ld;
+            var voice = dna.FindBehavior("play_audio");
+            if (voice != null && voice.Parameters.TryGetValue("loudnessDb", out var vd)) alert = Mathf.Max(alert, vd);
             foreach (var p in dna.Parts.Where(p => p.Type == "speaker")) alert = Mathf.Max(alert, p.ModelInfo?.Spec("db") ?? 0f);
             if (alert > 0f) { r.AlertDb = alert; r.HeardM = AlertModel.SoundRangeM(alert, ambientDb); }
             return r;

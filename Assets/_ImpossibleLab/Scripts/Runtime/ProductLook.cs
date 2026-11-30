@@ -28,6 +28,8 @@ namespace ImpossibleLab
                 case "KIT_canopy_cylinder": case "KIT_cushion_box": case "KIT_wheel_cylinder": case "KIT_thruster_cylinder": return false;
                 // 作り込んだ品番の部品（2026-11-30）：形の比率そのものが見た目なので、帯の処理をせずそのまま縮める
                 case "KIT_motor_cylinder": return false;
+                // 実寸の比率で作った形（2026-12-01、part_kit_hq5.py の bake_real）：車輪やモーターの缶が丸いままになるよう、そのまま縮める
+                case "KIT_caster_cylinder": case "KIT_motor_cylinder-gear": case "KIT_crawler_box": return false;
                 default: return true;
             }
         }
@@ -74,6 +76,26 @@ namespace ImpossibleLab
             var v = m.vertices; var n = m.normals;
             float size = Mathf.Min(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
             ProductFit.ApplyUniform(v, n.Length == v.Length ? n : null, new Vector3(0, 0, 0.3f), scale, size);
+            m.vertices = v;
+            if (n.Length == v.Length) m.normals = n;
+            m.RecalculateBounds();
+            return Remember(key, m);
+        }
+
+        /// <summary>
+        /// 比率を保つ細部（キットの名前の終わりが _U）：細部の真ん中を基準に、部品の正面の幅と高さ（実寸）の小さい方を 1 とした大きさにする。
+        /// 部品がどんな比率に伸びても、留め具や銘板の形は変わらない。scale は部品の Transform の大きさ（円柱は高さを半分にしたもの）。
+        /// </summary>
+        public static Mesh Uniform(Mesh src, Vector3 scale, bool cylinder)
+        {
+            if (src == null || !src.isReadable) return src;
+            string key = Key(src, scale, "uni");
+            if (_cache.TryGetValue(key, out var hit) && hit != null) return hit;
+            var m = Object.Instantiate(src);
+            m.name = src.name + "_uni";
+            var v = m.vertices; var n = m.normals;
+            float size = Mathf.Min(Mathf.Abs(scale.x), Mathf.Abs(scale.y) * (cylinder ? 2f : 1f));
+            ProductFit.ApplyUniform(v, n.Length == v.Length ? n : null, src.bounds.center, scale, size);
             m.vertices = v;
             if (n.Length == v.Length) m.normals = n;
             m.RecalculateBounds();

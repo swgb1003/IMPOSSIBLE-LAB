@@ -117,6 +117,16 @@ namespace ImpossibleLab.Core
                 case "detectionRate": return Stronger(dna, "detect", ("rangeM", 1.5f), ("fovDeg", 1.5f));
                 case "shadeRatio": return Stronger(dna, "sun_shade", ("radius", 1.3f), ("opacity", 1.2f));
                 case "peakImpactG": return Stronger(dna, "impact_cushion", ("thicknessM", 2f));
+                // 2026-12-01：機能 第1弾の追加
+                // 届かなければ圧力を上げ、飛び越すなら下げる（どちらも計算し直して花壇にかかる値だけが残る）
+                case "gardenCoverRatio": return Toward(dna, "spray_water", "pressureKPa", now => new[] { now * 2f, now * 4f, now * 8f, now * 0.5f, now * 0.25f, 150f })
+                        .Concat(Stronger(dna, "spray_water", ("sprayDeg", 1.5f)));
+                case "breezeAtTargetMs": return Stronger(dna, "blow_air", ("airSpeed", 1.8f));
+                case "readMarginM": return Stronger(dna, "show_display", ("charHeightMm", 2f), ("brightnessNits", 3f));
+                case "openWaitSec": return Stronger(dna, "open_close", ("triggerM", 2f)).Concat(Toward(dna, "open_close", "openSec", now => new[] { now * 0.5f, now * 0.25f, 0f }));
+                case "voiceClearM": return Stronger(dna, "play_audio", ("loudnessDb", 1.15f));
+                case "phoneMarginDb": return Toward(dna, "notify_phone", "txPowerDbm", now => new[] { now + 6f, now + 12f, 20f });
+                case "turnRate": return Stronger(dna, "navigate", ("noticeM", 1.8f), ("vibrationG", 2f));
                 default: return Enumerable.Empty<(string, RevisionProposal)>();
             }
         }
@@ -374,6 +384,20 @@ namespace ImpossibleLab.Core
                     if (v <= now + 1e-6f) continue;
                     yield return ($"{pi.LabelJa}を {LabCatalog.FormatValue(pi, v)} にする", P(Param(behavior, key, v)));
                 }
+            }
+        }
+
+        /// <summary>機能の値を決めた値へ変える案（小さくする・足すなど、倍にするのでは届かない値）。0 は範囲の下限。範囲の外は端にそろえる。</summary>
+        static IEnumerable<(string, RevisionProposal)> Toward(InventionDna dna, string behavior, string key, Func<float, float[]> values)
+        {
+            var pi = LabCatalog.Behavior(behavior)?.Param(key);
+            if (pi == null || dna.FindBehavior(behavior) == null) yield break;
+            float now = dna.GetParameter(behavior, key, pi.Default);
+            foreach (float raw in values(now))
+            {
+                float v = Mathf.Clamp(raw == 0f && pi.Min > 0f ? pi.Min : raw, pi.Min, pi.Max);
+                if (Mathf.Abs(v - now) < 1e-6f) continue;
+                yield return ($"{pi.LabelJa}を {LabCatalog.FormatValue(pi, v)} にする", P(Param(behavior, key, v)));
             }
         }
 

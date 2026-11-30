@@ -152,11 +152,88 @@ namespace ImpossibleLab
             }
             if (scenario == ExperimentCatalog.DropTest)
                 Prim(PrimitiveType.Cylinder, "DropPad", new Vector3(0f, 0.005f, 0f), new Vector3(0.9f, 0.005f, 0.9f), _assets != null ? _assets.AccentOrange : null);
+            if (plan != null) BeginEverydayProps(plan, scenario);
             if (_view != null) { _view.SetActive(false); _view.ExtraOffset = Vector3.zero; }
             Apply(run.Frames.Count > 0 ? run.Frames[0] : default);
         }
 
         Transform _payload;
+
+        /// <summary>見せる距離の上限（m）。これより遠い相手は、実験場の奥の壁の手前まで寄せて置く（計算の距離は変えない）。</summary>
+        const float PropFarM = 3.5f;
+        /// <summary>相手を置く向き（前から左へ、度）。真正面に置くと、操作パネルから見て人型モデルの陰に隠れるため（距離は計算と同じ）。</summary>
+        const float PropSideDeg = -25f;
+
+        static Vector3 Ahead(float d, float y)
+        {
+            float a = PropSideDeg * Mathf.Deg2Rad;
+            return new Vector3(d * Mathf.Sin(a), y, d * Mathf.Cos(a));
+        }
+
+        /// <summary>
+        /// 機能 第1弾の追加（2026-12-01）の環境：花壇・風を当てる相手・画面を見る人・スマホと間の壁・歩く道。
+        /// 発明の前（+z）に置く。プリミティブだけで、計算の値は変えない。
+        /// </summary>
+        void BeginEverydayProps(ExperimentPlan plan, string scenario)
+        {
+            Material blue = _assets != null ? _assets.AccentBlue : null, dark = _assets != null ? _assets.DarkMetal : null, orange = _assets != null ? _assets.AccentOrange : null;
+            float Near(float d) => Mathf.Min(d, PropFarM);
+            if (plan.Has("garden"))
+            {
+                // 花壇は計算と同じく真正面（水の扇形の向き）。土と、まわりの縁
+                float d = Near(plan.Get("garden", "distanceM")), w = plan.Get("garden", "widthM"), dep = plan.Get("garden", "depthM");
+                Prim(PrimitiveType.Cube, "Garden", new Vector3(0f, 0.06f, d), new Vector3(w, 0.12f, dep), dark);
+                foreach (float sz in new[] { -1f, 1f })
+                {
+                    Prim(PrimitiveType.Cube, "GardenEdge", new Vector3(0f, 0.08f, d + sz * dep * 0.5f), new Vector3(w + 0.08f, 0.16f, 0.04f), orange);
+                    Prim(PrimitiveType.Cube, "GardenEdge", new Vector3(sz * w * 0.5f, 0.08f, d), new Vector3(0.04f, 0.16f, dep), orange);
+                }
+            }
+            if (plan.Has("breeze"))
+            {
+                float d = Near(plan.Get("breeze", "distanceM"));
+                Prim(PrimitiveType.Cylinder, "BreezeTarget", Ahead(d, 0.8f), new Vector3(0.05f, 0.8f, 0.05f), blue);
+                Prim(PrimitiveType.Cylinder, "BreezeBase", Ahead(d, 0.005f), new Vector3(0.4f, 0.005f, 0.4f), blue);
+            }
+            if (plan.Has("viewer"))
+            {
+                float d = Near(plan.Get("viewer", "distanceM"));
+                Prim(PrimitiveType.Cylinder, "ViewerSpot", Ahead(d, 0.005f), new Vector3(0.6f, 0.005f, 0.6f), blue);
+                Prim(PrimitiveType.Cylinder, "ViewerEye", Ahead(d, 0.8f), new Vector3(0.04f, 0.8f, 0.04f), blue);
+            }
+            if (plan.Has("phone"))
+            {
+                float d = Near(plan.Get("phone", "distanceM"));
+                int walls = Mathf.RoundToInt(plan.Get("phone", "walls"));
+                Prim(PrimitiveType.Cylinder, "PhoneStand", Ahead(d, 0.45f), new Vector3(0.04f, 0.45f, 0.04f), dark);
+                var phone = Prim(PrimitiveType.Cube, "Phone", Ahead(d, 0.97f), new Vector3(0.075f, 0.15f, 0.009f), blue);
+                phone.transform.localRotation = Quaternion.Euler(0f, PropSideDeg, 0f);
+                for (int i = 0; i < walls; i++)
+                {
+                    var wall = Prim(PrimitiveType.Cube, "Wall", Ahead(d * (i + 1) / (walls + 1), 0.4f), new Vector3(1.0f, 0.8f, 0.06f), dark); // スマホ（高さ 1 m）が上から見える高さ
+                    wall.transform.localRotation = Quaternion.Euler(0f, PropSideDeg, 0f);
+                }
+            }
+            if (scenario == ExperimentCatalog.GuidedWalk && plan.Has("route"))
+            {
+                // 曲がり角のある道：前へ 1.5 m 進むごとに、左右へ交互に 90° 曲がる（見本）
+                int turns = Mathf.RoundToInt(plan.Get("route", "turns"));
+                var p = new Vector2(0f, 0.4f); var dir = new Vector2(0f, 1f);
+                for (int t = 0; t <= turns; t++)
+                {
+                    var next = p + dir * 1.5f;
+                    for (int k = 0; k < 6; k++)
+                    {
+                        var q = Vector2.Lerp(p, next, k / 6f);
+                        Prim(PrimitiveType.Cube, "RouteDot", new Vector3(q.x, 0.004f, q.y), new Vector3(0.06f, 0.006f, 0.06f), dark);
+                    }
+                    if (t < turns) Prim(PrimitiveType.Cylinder, "Corner", new Vector3(next.x, 0.005f, next.y), new Vector3(0.25f, 0.005f, 0.25f), orange);
+                    p = next;
+                    // 左・右へ交互に曲がる（操作パネルの陰にならないよう、先に左へ）
+                    dir = t % 2 == 0 ? new Vector2(-dir.y, dir.x) : new Vector2(dir.y, -dir.x);
+                }
+            }
+        }
 
         // ---- 持ち上げの実験の見た目（2026-11-30）----
         // 発明は床に置いたまま、持ち上げる部分（アーム・つかみ具）だけが荷物を挟んで上がり、棚の高さで荷物を棚へ押し出す。
