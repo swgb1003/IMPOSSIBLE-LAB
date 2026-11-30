@@ -20,7 +20,7 @@ namespace ImpossibleLab
             if (Quad != null) Quad.enabled = true;
             while (t < Duration)
             {
-                t += Time.unscaledDeltaTime;
+                t += LabTime.Delta;
                 Apply(Mathf.Lerp(start, target, t / Duration));
                 yield return null;
             }

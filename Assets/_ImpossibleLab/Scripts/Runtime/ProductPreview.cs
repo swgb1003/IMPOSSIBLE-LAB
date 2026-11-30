@@ -189,10 +189,10 @@ namespace ImpossibleLab
         void LateUpdate()
         {
             if (!_shown || _copy == null) return;
-            float k = 1f - Mathf.Exp(-Ease * Time.unscaledDeltaTime);
+            float k = 1f - Mathf.Exp(-Ease * LabTime.Delta);
             _center = Vector3.Lerp(_center, _centerGoal, k);
             _dist = Mathf.Lerp(_dist, _distGoal, k);
-            if (!Manual) _yaw += TurnDegPerSec * Time.unscaledDeltaTime;
+            if (!Manual) _yaw += TurnDegPerSec * LabTime.Delta;
             // Quest の負担を抑えるため、2 フレームに 1 回だけ描く
             if ((++_frameNo & 1) == 1) return;
             Draw();

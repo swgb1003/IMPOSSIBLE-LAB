@@ -118,8 +118,8 @@ namespace ImpossibleLab
             // 段階表示は実処理に紐づける。オフライン処理は一瞬で終わるため、各段階を読める最小時間だけ表示する。
             OfflineDesign = new OfflineDesignService(samples, stageDelayMs: 450);
             Proxy = ProxyConfig.Load(Application.persistentDataPath);
-            // 自動検証（-ilabVerify）は決定的なオフライン設計で通す
-            bool verify = Array.IndexOf(Environment.GetCommandLineArgs(), "-ilabVerify") >= 0;
+            // 自動検証（-ilabVerify）と発表用の録画（-ilabRecord）は決定的なオフライン設計で通す
+            bool verify = IsAutoRun;
             Design = Proxy.Enabled && !verify ? new FallbackDesignService(new ProxyDesignService(Proxy), OfflineDesign) : OfflineDesign;
             Debug.Log($"[ILAB] design service = {Design.DisplayName} url={Proxy.Url}");
             DataRoot = Application.persistentDataPath;
@@ -213,6 +213,12 @@ namespace ImpossibleLab
         }
 
         public void Notify() { SyncPartHighlight(); Changed?.Invoke(); }
+
+        /// <summary>Editor の自動実行（通しの検証 -ilabVerify、発表用の録画 -ilabRecord）。データは専用のフォルダを使い、案内は出さない。</summary>
+        public static bool IsAutoRun
+        {
+            get { var a = Environment.GetCommandLineArgs(); return Array.IndexOf(a, "-ilabVerify") >= 0 || Array.IndexOf(a, "-ilabRecord") >= 0; }
+        }
 
         void ResetStages() { foreach (var s in DesignStageText.All) Stages[s] = StageStatus.Waiting; }
 

@@ -207,6 +207,6 @@ namespace ImpossibleLab
         public static bool Still;
         CanvasRenderer _cr;
         void Awake() { _cr = GetComponent<CanvasRenderer>(); }
-        void Update() { if (_cr != null) _cr.SetAlpha(Still ? 0.85f : Mathf.Lerp(Min, 1f, 0.5f + 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / Period))); }
+        void Update() { if (_cr != null) _cr.SetAlpha(Still ? 0.85f : Mathf.Lerp(Min, 1f, 0.5f + 0.5f * Mathf.Cos(LabTime.Now * 2f * Mathf.PI / Period))); }
     }
 }

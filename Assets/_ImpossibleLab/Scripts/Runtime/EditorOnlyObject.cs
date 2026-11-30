@@ -10,7 +10,7 @@ namespace ImpossibleLab
 #if !UNITY_EDITOR
             Destroy(gameObject);
 #else
-            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ilabVerify") >= 0) Destroy(gameObject);
+            if (LabApp.IsAutoRun) Destroy(gameObject);
 #endif
         }
     }

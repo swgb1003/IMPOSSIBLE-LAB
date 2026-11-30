@@ -96,7 +96,7 @@ namespace ImpossibleLab
             string s = App.RequestText ?? "";
             bool rec = App.VoiceTarget == "request" && App.Voice == LabApp.VoiceState.Recording;
             // 短い依頼は、助詞の後ろで2行に分ける（語の途中で折り返さない）。長い依頼は小さい字で流し込む
-            string shown = rec ? "聞いています" : s.Length > 0 ? BreakJa(s) : "何を発明しますか";
+            string shown = rec ? "聞いています" : s.Length > 24 ? BreakJaLong(s) : s.Length > 0 ? BreakJa(s) : "何を発明しますか";
             int longest = shown.Split('\n').Max(x => x.Length);
             _echoText.fontSize = s.Length > 24 && !rec ? 18f : Mathf.Clamp(Mathf.Floor(270f / Mathf.Max(1, longest)), 18f, 28f);
             _echoText.text = shown;
@@ -114,6 +114,63 @@ namespace ImpossibleLab
             for (int i = 2; i < s.Length - 1; i++)
                 if (after.IndexOf(s[i - 1]) >= 0 && (best < 0 || Mathf.Abs(i - mid) < Mathf.Abs(best - mid))) best = i;
             return best > 0 ? s.Substring(0, best) + "\n" + s.Substring(best) : s;
+        }
+
+        /// <summary>
+        /// 長い依頼（計器の中では小さい字で流し込む）を、語の途中で折り返さないよう、文の切れ目で行に分ける。
+        /// 1 行 perLine 字まで、行の長さがそろう切れ目を選ぶ。maxLines 行に収まらないときは、そのまま返す（文字の流し込みに任せる）。
+        /// </summary>
+        public static string BreakJaLong(string s, int perLine = 15, int maxLines = 5)
+        {
+            if (string.IsNullOrEmpty(s) || s.Length <= perLine || s.Contains("\n")) return s ?? "";
+            var cut = new List<int>();
+            for (int i = 1; i < s.Length; i++) if (CanBreakAfter(s, i - 1)) cut.Add(i);
+            cut.Add(s.Length);
+            int n = cut.Count;
+            for (int k = (s.Length + perLine - 1) / perLine; k <= maxLines; k++)
+            {
+                float ideal = s.Length / (float)k;
+                var cost = new float[n, k + 1];
+                var prev = new int[n, k + 1];
+                for (int j = 0; j < n; j++) for (int m = 0; m <= k; m++) { cost[j, m] = float.MaxValue; prev[j, m] = -1; }
+                for (int j = 0; j < n; j++) if (cut[j] <= perLine) cost[j, 1] = (cut[j] - ideal) * (cut[j] - ideal);
+                for (int m = 2; m <= k; m++)
+                    for (int j = 0; j < n; j++)
+                        for (int i = 0; i < j; i++)
+                        {
+                            if (cost[i, m - 1] == float.MaxValue) continue;
+                            int len = cut[j] - cut[i];
+                            if (len > perLine) continue;
+                            float c = cost[i, m - 1] + (len - ideal) * (len - ideal);
+                            if (c < cost[j, m]) { cost[j, m] = c; prev[j, m] = i; }
+                        }
+                if (cost[n - 1, k] == float.MaxValue) continue;
+                var at = new List<int>();
+                for (int j = n - 1, m = k; m > 1; m--) { j = prev[j, m]; at.Add(cut[j]); }
+                at.Reverse();
+                var sb = new System.Text.StringBuilder();
+                int from = 0;
+                foreach (var a in at) { sb.Append(s, from, a - from).Append('\n'); from = a; }
+                return sb.Append(s, from, s.Length - from).ToString();
+            }
+            return s;
+        }
+
+        /// <summary>
+        /// s[i] の後ろで行を分けてよいか。読点・句点の後ろと、漢字・カタカナに付いた助詞の後ろ（「両手が」「雨を」）、
+        /// 「ので」「ずに」の後ろだけ。ひらがなの中の同じ字（「ふさがる」の「が」）では分けない。
+        /// </summary>
+        static bool CanBreakAfter(string s, int i)
+        {
+            char c = s[i];
+            if (i + 1 < s.Length && "、。，．）」』！？ぁぃぅぇぉっゃゅょー".IndexOf(s[i + 1]) >= 0) return false;
+            if ("、。！？）」』".IndexOf(c) >= 0) return true;
+            if ("をにがはでともへや".IndexOf(c) < 0 || i == 0) return false;
+            char p = s[i - 1];
+            bool kanjiOrKatakana = (p >= '\u4E00' && p <= '\u9FFF') || (p >= '\u30A0' && p <= '\u30FF') || (p < '\u3000' && char.IsLetterOrDigit(p));
+            if (kanjiOrKatakana) return true;
+            string two = s.Substring(i - 1, 2);
+            return two == "ので" || two == "ずに" || two == "には" || two == "では";
         }
 
         // ---------------- S02 設計の確認 ----------------
