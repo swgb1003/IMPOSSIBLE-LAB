@@ -90,12 +90,12 @@ namespace ImpossibleLab.Core
         public static readonly ScenarioInfo[] Scenarios =
         {
             new ScenarioInfo { Id = Stand, LabelJa = "その場に立つ", Description = "人型モデルが立ち、装置が頭上などで働く",
-                AllowedModules = new[] { "rain", "wind", "darkness", "sunlight", "targets", "obstacles", "garden", "breeze", "viewer", "phone" }, JudgedByCriteria = true },
+                AllowedModules = new[] { "rain", "wind", "darkness", "sunlight", "targets", "obstacles", "garden", "breeze", "viewer", "phone", "floor", "room", "dispense" }, JudgedByCriteria = true },
             new ScenarioInfo { Id = WalkRoute, LabelJa = "ルートを歩く", Description = "案内役の人型モデルが決まったルートを歩き、装置がついていく",
                 AllowedModules = new[] { "obstacles", "payload" }, RequiredModules = new[] { "obstacles", "payload" } },
             new ScenarioInfo { Id = FlyToTarget, LabelJa = "目標まで飛ぶ", Description = "人型モデルが装置で目標地点まで飛ぶ",
                 AllowedModules = new[] { "target", "wind" }, RequiredModules = new[] { "target" } },
-            new ScenarioInfo { Id = SitStill, LabelJa = "座って過ごす", Description = "人型モデルが座って過ごし、装置が温める・冷やす",
+            new ScenarioInfo { Id = SitStill, LabelJa = "座って過ごす", Description = "人型モデルが座って過ごし、装置が温める・冷やす・もむ",
                 AllowedModules = new[] { "temperature" }, RequiredModules = new[] { "temperature" }, JudgedByCriteria = true },
             new ScenarioInfo { Id = DropTest, LabelJa = "落とす", Description = "発明品か守る物を落とし、床に当たるときの衝撃を測る",
                 AllowedModules = new[] { "drop" }, RequiredModules = new[] { "drop" }, JudgedByCriteria = true },
@@ -191,6 +191,18 @@ namespace ImpossibleLab.Core
             new ModuleInfo { Id = "route", LabelJa = "歩く道", Params = new[] {
                 P("turns", "曲がり角の数", "か所", 1f, 10f, 4f, step: 1f, integer: true),
                 P("speedMps", "歩く速さ", "m/s", 0.5f, 2f, 1.3f, step: 0.1f) } },
+            // 2026-12-01：機能 第2弾（吸い込む・こする・空気をきれいにする・加湿・決まった量を出す）
+            new ModuleInfo { Id = "floor", LabelJa = "掃除する床", Params = new[] {
+                P("areaM2", "床の広さ", "m²", 1f, 30f, 4f, levels: new[] { 1f, 2f, 4f, 6f, 10f, 15f, 20f, 30f }),
+                P("minutes", "掃除する時間", "分", 1f, 60f, 5f, levels: new[] { 1f, 2f, 3f, 5f, 10f, 15f, 20f, 30f, 60f }),
+                P("grainMm", "ゴミの粒の大きさ", "mm", 0.05f, 5f, 1f, levels: new[] { 0.05f, 0.1f, 0.3f, 0.5f, 1f, 2f, 3f, 5f }),
+                P("stainLevel", "汚れの落ちにくさ", "段階", 1f, 5f, 2f, step: 1f, integer: true) } },
+            new ModuleInfo { Id = "room", LabelJa = "部屋", Params = new[] {
+                P("areaM2", "部屋の広さ", "m²", 5f, 50f, 10f, levels: new[] { 5f, 7.5f, 10f, 13f, 16.5f, 20f, 30f, 50f }),
+                P("heightM", "天井の高さ", "m", 2.2f, 3.5f, 2.4f, step: 0.1f),
+                P("startRH", "初めの湿度", "%", 10f, 80f, 30f, step: 5f) } },
+            new ModuleInfo { Id = "dispense", LabelJa = "出す回数", Params = new[] {
+                P("count", "続けて出す回数", "回", 3f, 30f, 10f, step: 1f, integer: true) } },
         };
 
         static readonly string[] Rain = { "rain" };
@@ -296,6 +308,25 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "phoneRangeM", LabelJa = "電波が届く距離", Unit = " m", Format = "0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "notify_phone" }, Modules = new[] { "phone" }, Min = 0, Max = AlertModel.MaxRangeM },
             new MetricInfo { Key = "turnRate", LabelJa = "曲がり角で曲がれた割合", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { GuidedWalk }, AnyBlocks = new[] { "navigate" }, Modules = new[] { "route" }, Min = 0, Max = 1 },
             new MetricInfo { Key = "missedTurns", LabelJa = "通り過ぎた曲がり角", Unit = " か所", Format = "0", Primary = false, Scenarios = new[] { GuidedWalk }, AnyBlocks = new[] { "navigate" }, Modules = new[] { "route" }, Min = 0, Max = 100 },
+            // 2026-12-01：機能 第2弾（式は docs/blocks.md 16章）
+            new MetricInfo { Key = "pickedRatio", LabelJa = "床のゴミを取った割合", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "vacuum" }, Modules = new[] { "floor" }, Min = 0, Max = 1 },
+            new MetricInfo { Key = "inletSpeedMs", LabelJa = "吸い込み口の風速", Unit = " m/s", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "vacuum" }, Modules = new[] { "floor" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "floorPassMin", LabelJa = "床の9割を通るまでの時間", Unit = " 分", Format = "0.0", Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "vacuum", "scrub" }, Modules = new[] { "floor" }, Min = 0, Max = 9999 },
+            new MetricInfo { Key = "stainLeft", LabelJa = "汚れの残り", Format = "0.00", Scenarios = new[] { Stand }, AnyBlocks = new[] { "scrub" }, Modules = new[] { "floor" }, Min = 0, Max = 1 },
+            new MetricInfo { Key = "wipeM2Min", LabelJa = "1分で拭ける広さ", Unit = " m²", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "scrub" }, Modules = new[] { "floor" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "airChangesH", LabelJa = "1時間に空気が入れ替わる回数", Unit = " 回", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "purify_air" }, Modules = new[] { "room" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "cleanHalfMin", LabelJa = "空気の汚れが半分になるまで", Unit = " 分", Format = "0.0", Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "purify_air" }, Modules = new[] { "room" }, Min = 0, Max = 9999 },
+            new MetricInfo { Key = "humidityPct", LabelJa = "1時間後の湿度", Unit = " %", Format = "0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "humidify" }, Modules = new[] { "room" }, Min = 0, Max = 100 },
+            new MetricInfo { Key = "mistTankHours", LabelJa = "タンク1杯で霧を出せる時間", Unit = " 時間", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "humidify" }, Needs = "tank", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "doseCvPct", LabelJa = "出す量のばらつき", Unit = " %", Format = "0.0", Scenarios = new[] { Stand }, AnyBlocks = new[] { "dispense" }, Modules = new[] { "dispense" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "doseWorstPct", LabelJa = "いちばん外れた回の差", Unit = " %", Format = "0", Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "dispense" }, Modules = new[] { "dispense" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "hopperDays", LabelJa = "ホッパー1杯で出せる日数", Unit = " 日", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "dispense" }, Needs = "hopper", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "massageKPa", LabelJa = "もみ玉が当たる強さ", Unit = " kPa", Format = "0", LowerIsBetter = false, Scenarios = new[] { SitStill }, AnyBlocks = new[] { "massage" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "painRatio", LabelJa = "痛みを感じ始める強さとの比", Format = "0.00", Scenarios = new[] { SitStill }, AnyBlocks = new[] { "massage" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "massageMin", LabelJa = "1回にもむ時間", Unit = " 分", Format = "0", Scenarios = new[] { SitStill }, AnyBlocks = new[] { "massage" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "seatLoadKg", LabelJa = "座面が支えられる重さ", Unit = " kg", Format = "0", LowerIsBetter = false, Primary = false, Scenarios = new[] { SafetyCheck }, AnyBlocks = new[] { "support_body" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "seatLoadRatio", LabelJa = "座面の強さの余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { SafetyCheck }, AnyBlocks = new[] { "support_body" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "backTipRatio", LabelJa = "もたれても倒れない余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { SafetyCheck }, AnyBlocks = new[] { "support_body" }, Needs = "backrest", Min = 0, Max = 100000 },
         };
 
         /// <summary>坂を上り切れなかったときの「坂を上り切る時間」の値（秒）。</summary>
@@ -348,6 +379,17 @@ namespace ImpossibleLab.Core
             new PlanCriterion { Metric = "voiceClearM", Op = ">=", Value = 3f, Reason = "3 m 先の人に声が伝わる" },
             new PlanCriterion { Metric = "phoneMarginDb", Op = ">=", Value = 0f, Reason = "スマホの場所まで電波が届く" },
             new PlanCriterion { Metric = "turnRate", Op = ">=", Value = 1f, Reason = "すべての曲がり角で曲がれる" },
+            // 2026-12-01：機能 第2弾
+            new PlanCriterion { Metric = "pickedRatio", Op = ">=", Value = 0.8f, Reason = "床のゴミの8割以上を取る" },
+            new PlanCriterion { Metric = "stainLeft", Op = "<=", Value = 0.2f, Reason = "汚れの8割以上を落とす" },
+            new PlanCriterion { Metric = "airChangesH", Op = ">=", Value = BlockCoefficients.V("airChangeTarget"), Reason = "花粉・ほこり向けの空気清浄の目安" },
+            new PlanCriterion { Metric = "humidityPct", Op = ">=", Value = BlockCoefficients.V("humidityTargetPct"), Reason = "建築物衛生法の湿度の基準 40〜70% に届く" },
+            new PlanCriterion { Metric = "doseCvPct", Op = "<=", Value = 10f, Reason = "出す量のばらつきが1割まで" },
+            new PlanCriterion { Metric = "massageKPa", Op = ">=", Value = BlockCoefficients.V("massageMinKPa"), Reason = "ほぐれる強さ" },
+            new PlanCriterion { Metric = "painRatio", Op = "<=", Value = 1f, Reason = "痛みを感じ始める強さを超えない" },
+            new PlanCriterion { Metric = "massageMin", Op = "<=", Value = BlockCoefficients.V("massageMaxMin"), Reason = "同じ所を続けてもむのは15分まで" },
+            new PlanCriterion { Metric = "seatLoadRatio", Op = ">=", Value = 1f, Reason = "座る人の重さを支えられる" },
+            new PlanCriterion { Metric = "backTipRatio", Op = ">=", Value = 1f, Reason = "もたれても後ろに倒れない" },
         };
 
         /// <summary>計画に合格条件がないときの条件。期待（動きの手順の実験）を決めた計画では、期待の達成率の基準を期待の時間の割合にする。</summary>

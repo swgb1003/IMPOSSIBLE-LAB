@@ -54,7 +54,11 @@ namespace ImpossibleLab.Core
         {
             ctx.Run.Layout = new CourseLayout();
             ctx.Device = new Vector3(0f, 0.9f, 0f);
-            ctx.Result.Assumptions.Add($"人型モデルが気温 {ctx.Plan.Get("temperature", "ambientC"):0} °C の中で座って {ctx.Plan.Get("temperature", "minutes"):0} 分過ごす。{PlaybackSec:0} 秒に早送りして再生");
+            // もむ機能だけの実験は気温を決めない（2026-12-01、機能 第2弾）
+            if (ctx.Plan.Has("temperature"))
+                ctx.Result.Assumptions.Add($"人型モデルが気温 {ctx.Plan.Get("temperature", "ambientC"):0} °C の中で座って {ctx.Plan.Get("temperature", "minutes"):0} 分過ごす。{PlaybackSec:0} 秒に早送りして再生");
+            else
+                ctx.Result.Assumptions.Add($"人型モデルが座って過ごす。{PlaybackSec:0} 秒に早送りして再生");
         }
         public void StepAvatar(SimContext ctx) { }
     }

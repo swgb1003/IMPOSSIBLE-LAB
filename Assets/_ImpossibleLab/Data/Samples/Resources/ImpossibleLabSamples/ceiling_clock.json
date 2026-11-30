@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-ceiling-clock",
+  "name": "天井に映す枕元プロジェクター時計",
+  "purpose": "寝たまま天井を見るだけで、暗い寝室でも時刻を大きな文字で読めるようにする。",
+  "overview": "寝る前や夜中に目が覚めた人が、枕元に置いて天井に映る大きな時刻を寝たまま見る時計です。",
+  "tags": ["daily", "lighting"],
+  "scenes": ["life", "health"],
+  "users": "夜中に目が覚めて眼鏡なしで時刻を知りたい人",
+  "mount": "ground",
+  "appearance": "night_navy",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.16, 0.08, 0.14], "role": "部品をまとめて枕元に置く土台"},
+    {"id": "prj", "type": "projector", "shape": "box", "material": "plastic", "position": [0, 0.054, 0], "scale": [0.1, 0.03, 0.1], "role": "天井に向けて時刻の文字を映す", "model": "prj-mini"},
+    {"id": "lens", "type": "window", "shape": "box", "material": "glass", "position": [0, 0.071, 0], "scale": [0.05, 0.005, 0.05], "role": "映す光を通し、ほこりから守る窓"},
+    {"id": "eye", "type": "sensor", "shape": "box", "material": "plastic", "position": [0, 0.041, 0.06], "scale": [0.015, 0.004, 0.015], "role": "部屋の暗さを測り明るさを決める", "model": "sen-lux"},
+    {"id": "btn", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0.065, 0.049, -0.045], "scale": [0.03, 0.02, 0.03], "role": "映す・消すを手で切り替える", "model": "sw-big"},
+    {"id": "fin", "type": "heat_sink", "shape": "box", "material": "aluminum", "position": [0, 0, -0.074], "scale": [0.12, 0.04, 0.01], "role": "映す部品の熱を逃がす"},
+    {"id": "foot-fl", "type": "cushion", "shape": "box", "material": "rubber", "position": [-0.06, -0.044, 0.05], "scale": [0.03, 0.01, 0.03], "role": "すべりと振動を抑える左前の足"},
+    {"id": "foot-fr", "type": "cushion", "shape": "box", "material": "rubber", "position": [0.06, -0.044, 0.05], "scale": [0.03, 0.01, 0.03], "role": "すべりと振動を抑える右前の足"},
+    {"id": "foot-bl", "type": "cushion", "shape": "box", "material": "rubber", "position": [-0.06, -0.044, -0.05], "scale": [0.03, 0.01, 0.03], "role": "すべりと振動を抑える左後ろの足"},
+    {"id": "foot-br", "type": "cushion", "shape": "box", "material": "rubber", "position": [0.06, -0.044, -0.05], "scale": [0.03, 0.01, 0.03], "role": "すべりと振動を抑える右後ろの足"}
+  ],
+  "behaviors": [
+    {"type": "show_display", "targetPart": "prj", "parameters": {"charHeightMm": 80, "brightnessNits": 300}}
+  ],
+  "functionMap": [
+    {"need": "天井に時刻を大きく映す", "blocks": ["show_display"], "status": "simulated", "how": "プロジェクターが高さ8cmの文字を天井に映し出す。"},
+    {"need": "暗い寝室で寝たまま読める", "blocks": ["show_display"], "status": "simulated", "how": "暗い部屋で文字と天井のコントラストを保ち、約2mから読む。"},
+    {"need": "真っ暗だと明るさを抑える", "blocks": ["show_display"], "status": "demonstrated", "note": "明るさセンサーで画面の明るさを切り替える様子を動きで見せるだけで、まぶしさの感じ方は測りません。", "how": "明るさセンサーが真っ暗と判断すると映す明るさを下げる。"},
+    {"need": "枕元で倒れにくい", "blocks": [], "metrics": ["standTipDeg"], "status": "simplified", "note": "形と重さから置いたときに倒れる傾きを計算するだけで、ぶつかったときなどは見ません。", "how": "低く平たい土台とゴムの足で、置いたとき倒れにくくする。"},
+    {"need": "時刻が正確", "blocks": [], "status": "unverifiable", "note": "時計の部品の精度や時刻合わせはこのラボの部品と実験にありません。", "how": "正確な時刻には時計の部品が要るが、このラボでは試せない。"}
+  ],
+  "program": {"version": 1, "flags": [], "rules": [{"id": "dim_dark", "label": "真っ暗なら映す明るさを下げる", "trigger": "while", "cooldown": 0, "when": {"all": [{"sensor": "ambient_light", "op": "<", "value": 5}]}, "do": [{"action": "set_parameter", "behavior": "show_display", "parameter": "brightnessNits", "value": 150}]}, {"id": "bright_room", "label": "部屋が明るいと明るく映す", "trigger": "while", "cooldown": 0, "when": {"all": [{"sensor": "ambient_light", "op": ">", "value": 5}]}, "do": [{"action": "set_parameter", "behavior": "show_display", "parameter": "brightnessNits", "value": 300}]}]}
+}

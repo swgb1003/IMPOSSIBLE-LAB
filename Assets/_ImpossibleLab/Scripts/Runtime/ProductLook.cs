@@ -30,6 +30,10 @@ namespace ImpossibleLab
                 case "KIT_motor_cylinder": return false;
                 // 実寸の比率で作った形（2026-12-01、part_kit_hq5.py の bake_real）：車輪やモーターの缶が丸いままになるよう、そのまま縮める
                 case "KIT_caster_cylinder": case "KIT_motor_cylinder-gear": case "KIT_crawler_box": return false;
+                // 部品の拡充 第2弾（2026-12-01、part_kit_hq6.py）：よく使う品番の実寸の比率で作った形
+                case "KIT_sprinkler_cylinder": case "KIT_suction_inlet_box": case "KIT_filter_box": case "KIT_atomizer_cylinder": case "KIT_brush_box":
+                case "KIT_wiper_box": case "KIT_roller_cylinder": case "KIT_dispenser_box": case "KIT_hopper_box": case "KIT_drawer_box": case "KIT_holder_box":
+                case "KIT_projector_box": case "KIT_seat_box": case "KIT_backrest_box": return false;
                 default: return true;
             }
         }

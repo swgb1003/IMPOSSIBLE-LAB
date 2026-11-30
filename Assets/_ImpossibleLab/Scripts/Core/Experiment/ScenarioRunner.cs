@@ -175,8 +175,17 @@ namespace ImpossibleLab.Core
                     if (Has("blow_air")) list.Add(new BreezeBlock());
                     if (Has("show_display")) list.Add(new ScreenBlock());
                     if (Has("notify_phone") && plan.Has("phone")) list.Add(new PhoneBlock());
+                    // 2026-12-01：機能 第2弾
+                    if (Has("vacuum") && plan.Has("floor")) list.Add(new VacuumBlock());
+                    if (Has("scrub") && plan.Has("floor")) list.Add(new ScrubBlock());
+                    if (Has("purify_air") && plan.Has("room")) list.Add(new AirCleanBlock());
+                    if (Has("humidify") && plan.Has("room")) list.Add(new HumidifyBlock());
+                    if (Has("dispense") && plan.Has("dispense")) list.Add(new DispenseBlock());
                     break;
-                case ExperimentCatalog.SitStill: if (Has("heat") || Has("cool")) list.Add(new ThermalBlock()); break;
+                case ExperimentCatalog.SitStill:
+                    if ((Has("heat") || Has("cool")) && plan.Has("temperature")) list.Add(new ThermalBlock());
+                    if (Has("massage")) list.Add(new MassageBlock());
+                    break;
                 case ExperimentCatalog.DropTest: list.Add(new CushionBlock()); break;
                 case ExperimentCatalog.LiftTask: if (Has("lift_load") || Has("grip")) list.Add(new LiftBlock()); break;
                 case ExperimentCatalog.ClimbSlope: list.Add(new DriveBlock()); break; // 走行がなくても「上れない」と結果に出す
@@ -188,7 +197,9 @@ namespace ImpossibleLab.Core
                 case ExperimentCatalog.WearWalk: case ExperimentCatalog.OutdoorWeather: case ExperimentCatalog.SafetyCheck: case ExperimentCatalog.KeepTemp:
                 case ExperimentCatalog.StrengthCheck: case ExperimentCatalog.NightRoad: case ExperimentCatalog.NoiseCheck: case ExperimentCatalog.StepOver:
                 case ExperimentCatalog.GuidedWalk:
-                    list.Add(new CheckBlock(plan.Scenario)); break; // 測れる項目がなければ、結果の「制限」に理由を出す
+                    list.Add(new CheckBlock(plan.Scenario)); // 測れる項目がなければ、結果の「制限」に理由を出す
+                    if (plan.Scenario == ExperimentCatalog.SafetyCheck && Has("support_body")) list.Add(new SeatBlock());
+                    break;
             }
             return list;
         }

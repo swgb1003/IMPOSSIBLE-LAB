@@ -25,11 +25,14 @@ namespace ImpossibleLab.Core
         /// <summary>地面を走る製品で、車輪以外の部品の底と床のあいだに空ける隙間（m）。</summary>
         public const float Clearance = 0.01f;
 
-        /// <summary>部品の半分の大きさ（発明の座標の向き）。車輪の円柱は横倒しなので x と y を入れ替える。</summary>
+        /// <summary>横倒しの円柱か（車輪・ローラー。軸が x、scale は [直径, 幅, 直径]）。</summary>
+        public static bool Sideways(PartSpec p) => (p.Type == "wheel" || p.Type == "roller") && p.ShapeOrDefault == "cylinder";
+
+        /// <summary>部品の半分の大きさ（発明の座標の向き）。車輪・ローラーの円柱は横倒しなので x と y を入れ替える。</summary>
         public static Vector3 Half(PartSpec p)
         {
             var s = new Vector3(Mathf.Abs(p.Scale.x), Mathf.Abs(p.Scale.y), Mathf.Abs(p.Scale.z)) * 0.5f;
-            return p.Type == "wheel" && p.ShapeOrDefault == "cylinder" ? new Vector3(s.y, s.x, s.z) : s;
+            return Sideways(p) ? new Vector3(s.y, s.x, s.z) : s;
         }
 
         /// <summary>2つの部品の箱の隙間（重なっていれば負）。</summary>

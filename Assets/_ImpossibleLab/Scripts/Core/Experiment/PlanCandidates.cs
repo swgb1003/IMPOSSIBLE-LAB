@@ -127,7 +127,9 @@ namespace ImpossibleLab.Core
             if (Has("blow_air"))
                 yield return C("風を当てる", "1.5 m 先の人に、風を感じる速さの風が届くか", ExperimentCatalog.Stand, M("breeze", ("distanceM", 1.5f)));
             if (Has("show_display"))
-                yield return C("画面を読む", "明るい屋外で、3 m 先から文字が読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 10000f)));
+                yield return dna.FindPart(dna.FindBehavior("show_display").TargetPart ?? "")?.Type == "projector"
+                    ? C("映した文字を読む", "明かりを落とした部屋（100 lx）で、3 m 先から映した文字が読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 100f)))
+                    : C("画面を読む", "明るい屋外で、3 m 先から文字が読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 10000f)));
             if (Has("open_close") && !(Features.MotionProgram && dna.Program != null))
                 yield return C("近づくと開く", "人が近づいたとき、着くまでに開き切るか", ExperimentCatalog.ApproachDevice,
                     M("approach", ("count", 3f), ("speed", 1f), ("nearM", 0.5f), ("farM", 3f), ("dwellSec", 2f)));
@@ -135,6 +137,27 @@ namespace ImpossibleLab.Core
                 yield return C("スマホに知らせる", "壁 1 枚をはさんだ 10 m 先のスマホまで、電波が届くか", ExperimentCatalog.Stand, M("phone", ("distanceM", 10f), ("walls", 1f)));
             if (Has("navigate"))
                 yield return C("案内で歩く", "曲がり角が 4 か所ある道で、知らせを受けて曲がれるか", ExperimentCatalog.GuidedWalk, M("route", ("turns", 4f), ("speedMps", 1.3f)));
+            // 2026-12-01：機能 第2弾
+            if (Has("vacuum"))
+                yield return dna.Mount == "hand"
+                    ? C("机や床の一部を吸う", "手で持って、1 m² の 1 mm のゴミを 2 分で 8 割以上取れるか", ExperimentCatalog.Stand,
+                        M("floor", ("areaM2", 1f), ("minutes", 2f), ("grainMm", 1f), ("stainLevel", 2f)))
+                    : C("床のゴミを吸う", "4 m² の床の 1 mm のゴミを、5 分で 8 割以上取れるか", ExperimentCatalog.Stand,
+                        M("floor", ("areaM2", 4f), ("minutes", 5f), ("grainMm", 1f), ("stainLevel", 2f)));
+            else if (Has("scrub"))
+                yield return C("床を拭く", "4 m² の床の、落ちにくさ 2 段階の汚れを 5 分で 8 割以上落とせるか", ExperimentCatalog.Stand,
+                    M("floor", ("areaM2", 4f), ("minutes", 5f), ("grainMm", 1f), ("stainLevel", 2f)));
+            if (Has("purify_air"))
+                yield return C("部屋の空気をきれいにする", "10 m²（約 6 畳）の部屋の空気が、1 時間に 4 回以上入れ替わるか", ExperimentCatalog.Stand,
+                    M("room", ("areaM2", 10f), ("heightM", 2.4f), ("startRH", 30f)));
+            else if (Has("humidify"))
+                yield return C("部屋を加湿する", "湿度 30% の 10 m²（約 6 畳）の部屋が、1 時間で 40% 以上になるか", ExperimentCatalog.Stand,
+                    M("room", ("areaM2", 10f), ("heightM", 2.4f), ("startRH", 30f)));
+            if (Has("dispense"))
+                yield return C("決まった量を出す", "10 回続けて出して、量のばらつきが 1 割以内か", ExperimentCatalog.Stand, M("dispense", ("count", 10f)));
+            if (Has("massage"))
+                yield return C("座ってもむ", "痛くなく、ほぐれる強さで、1 回 15 分までか", ExperimentCatalog.SitStill,
+                    M("temperature", ("ambientC", 20f), ("targetDeltaC", 5f), ("minutes", 15f)));
             // 電気を使う発明は、1日の使い方で電池がもつかを見る
             if (EnergyModel.UsesPower(dna))
                 yield return C("1日使う", "1日 4 時間使って、毎日の充電でもつか", ExperimentCatalog.DailyUse,
@@ -150,10 +173,12 @@ namespace ImpossibleLab.Core
             bool worn = CheckModels.WornOnBody(dna), ground = dna.Mount == "ground";
             if (worn)
                 yield return C("身に付けて歩く", dna.Mount == "head" ? "歩くときの重さ、首にかかる力、前が見えるか" : "歩くときの重さが、付ける場所の目安に収まるか", ExperimentCatalog.WearWalk);
-            if (dna.Parts.Any(CheckModels.IsElectric) && dna.Mount != "fixed")
+            if (dna.Parts.Any(p => CheckModels.IsElectric(dna, p)) && dna.Mount != "fixed")
                 yield return C("雨と寒さの中で使う", "雨・3 cm の水たまり・0 °C で、電気部品が濡れないか、電池が弱らないか", ExperimentCatalog.OutdoorWeather,
                     M("outdoor", ("puddleM", 0.03f), ("ambientC", 0f)));
-            if (dna.Parts.Any(p => p.Joint != null) || Part("heater") || ground || CheckModels.WhyNot("flying", dna) == null)
+            if (Has("support_body"))
+                yield return C("座って確かめる", $"{dna.GetParameter("support_body", "userKg", 70f):0} kg の人が座っても壊れないか、もたれても倒れないか", ExperimentCatalog.SafetyCheck);
+            else if (dna.Parts.Any(p => p.Joint != null) || Part("heater") || ground || CheckModels.WhyNot("flying", dna) == null)
                 yield return C("安全を確かめる", "はさみ込み・やけど・倒れにくさ・落ちたとき", ExperimentCatalog.SafetyCheck);
             if (Part("container") && (Part("insulation") || Has("heat") || Has("cool") || dna.Parts.Any(p => p.MaterialOrDefault == "foam")))
                 yield return Has("cool")

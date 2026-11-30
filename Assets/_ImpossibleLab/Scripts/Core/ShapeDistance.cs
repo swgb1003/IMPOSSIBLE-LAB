@@ -35,8 +35,8 @@ namespace ImpossibleLab.Core
                     break;
                 }
                 case "cylinder":
-                    // 車輪は横倒し：軸が x、長さは scale.y、断面の半径は (y: scale.x/2, z: scale.z/2)
-                    local = p.Type == "wheel"
+                    // 車輪・ローラーは横倒し：軸が x、長さは scale.y、断面の半径は (y: scale.x/2, z: scale.z/2)
+                    local = LayoutFixer.Sideways(p)
                         ? Cylinder(0, s.y * 0.5f, s.x * 0.5f, s.z * 0.5f, d)
                         : Cylinder(1, s.y * 0.5f, s.x * 0.5f, s.z * 0.5f, d);
                     break;

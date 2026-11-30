@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-aroma-humidifier",
+  "name": "うるおいアロマ卓上加湿器",
+  "purpose": "冬の乾いた部屋で、机の上から霧を出して湿度を上げ、好きな香りも楽しめるようにする。",
+  "overview": "冬の乾いた部屋で机に置き、ボタンを押すと水を霧にして出し、湿度を上げる加湿器。香りの引き出しも付く。",
+  "tags": ["daily", "thermal"],
+  "scenes": ["life", "health"],
+  "users": "冬に乾燥した部屋で勉強や仕事をする人",
+  "mount": "fixed",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "body", "shape": "cylinder", "material": "plastic", "position": [0, 0, 0], "scale": [0.18, 0.12, 0.18], "role": "霧化ユニットを収め、机の上で全体を支える土台"},
+    {"id": "tank", "type": "tank", "shape": "cylinder", "material": "plastic", "position": [0, 0.14, 0], "scale": [0.14, 0.16, 0.14], "role": "霧にする水をためて、長く加湿できるようにする"},
+    {"id": "mist", "type": "atomizer", "shape": "cylinder", "material": "plastic", "position": [0, 0.02, 0], "scale": [0.08, 0.06, 0.08], "role": "水を細かい霧に変えて部屋へ送り出す", "model": "mist-unit"},
+    {"id": "nozzle", "type": "nozzle", "shape": "cone", "material": "plastic", "position": [0, 0.245, 0], "scale": [0.05, 0.05, 0.05], "role": "霧を上向きに吹き出し、部屋に広げる口"},
+    {"id": "aroma", "type": "drawer", "shape": "box", "material": "plastic", "position": [0, -0.02, 0.1], "scale": [0.08, 0.03, 0.05], "role": "アロマオイルを含ませたパッドを入れる引き出し"},
+    {"id": "button", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0, 0.07, 0.06], "scale": [0.03, 0.02, 0.03], "role": "加湿のオン・オフを切り替える押しボタン", "model": "sw-big"}
+  ],
+  "behaviors": [
+    {"type": "humidify", "targetPart": "mist", "parameters": {"mistMlH": 300}}
+  ],
+  "functionMap": [
+    {"need": "乾いた部屋を加湿する", "blocks": ["humidify"], "status": "simulated", "how": "霧化ユニットが1時間に300mLの霧を作り、吹き出し口から部屋の湿度を上げる。"},
+    {"need": "給水の手間が少ない", "blocks": ["humidify"], "status": "simulated", "how": "大きめの水タンクにより、1杯で何時間霧を出せるかを確かめる。"},
+    {"need": "香りを出す", "blocks": [], "status": "unverifiable", "note": "香りの広がり方や感じ方はこのラボのモデルにないため試せない。", "how": "香りの引き出しを付けたが、香りの強さや広がりはこのラボでは試せない。"}
+  ]
+}

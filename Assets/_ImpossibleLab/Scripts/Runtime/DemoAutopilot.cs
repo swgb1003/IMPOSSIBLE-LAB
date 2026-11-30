@@ -917,6 +917,7 @@ namespace ImpossibleLab
             // 2026-11-27：確かめる実験（体への負担・雨と寒さ・安全・温度を保つ・取り付けと風・夜道・音・段差）
             yield return CheckFlows();
             yield return EverydayFlows();
+            yield return EverydayFlows2();
             yield return SampleRequestFlows();
             yield return FixFlow();
             // 2026-11-27：1日使う（品番の消費電力と電池の容量から、電池の持ちを見る）
@@ -1475,6 +1476,56 @@ namespace ImpossibleLab
         }
 
         /// <summary>
+        /// 機能 第2弾（2026-12-01）：吸い込む・拭く・空気をきれいにする・加湿・決まった量を出す（その場に立つ ＋ 床・部屋・出す回数）、
+        /// もむ（座って過ごす）、体を支える（安全を確かめる）。標準の候補で実験し、結果に計測が出ることを見る。
+        /// </summary>
+        IEnumerator EverydayFlows2()
+        {
+            yield return PlanLabFlow("vacuum", @"{ ""schemaVersion"": 3, ""id"": ""verify-floor-vacuum"", ""name"": ""床のゴミを吸う掃除機"", ""purpose"": ""床のゴミを吸い込む"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""body"", ""type"": ""body"", ""position"": [0, 0.08, 0], ""scale"": [0.3, 0.08, 0.3] },
+             { ""id"": ""inlet"", ""type"": ""suction_inlet"", ""model"": ""inlet-robot"", ""position"": [0, 0.015, 0.16], ""scale"": [0.17, 0.03, 0.05] },
+             { ""id"": ""brush"", ""type"": ""brush"", ""model"": ""brs-rotary"", ""position"": [0, 0.025, 0.08], ""scale"": [0.2, 0.05, 0.05] },
+             { ""id"": ""fan"", ""type"": ""fan"", ""position"": [0, 0.08, -0.05], ""scale"": [0.08, 0.025, 0.08] } ],
+  ""behaviors"": [ { ""type"": ""vacuum"", ""targetPart"": ""inlet"", ""parameters"": { ""airflowM3h"": 40, ""sweepSpeed"": 0.3 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "pickedRatio", addModule: null, stepModule: "floor", stepKey: "minutes");
+            yield return PlanLabFlow("scrub", @"{ ""schemaVersion"": 3, ""id"": ""verify-floor-mop"", ""name"": ""床を拭くモップ"", ""purpose"": ""床の汚れを拭き取る"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""mop"", ""type"": ""wiper"", ""model"": ""wip-mop"", ""position"": [0, 0.015, 0], ""scale"": [0.3, 0.03, 0.12] },
+             { ""id"": ""pole"", ""type"": ""telescopic"", ""position"": [0, 0.55, -0.02], ""scale"": [0.025, 1.0, 0.025] } ],
+  ""behaviors"": [ { ""type"": ""scrub"", ""targetPart"": ""mop"", ""parameters"": { ""pressN"": 10, ""sweepSpeed"": 0.3 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "stainLeft", addModule: null, stepModule: "floor", stepKey: "stainLevel");
+            yield return PlanLabFlow("purify", @"{ ""schemaVersion"": 3, ""id"": ""verify-air-purifier"", ""name"": ""部屋の空気清浄機"", ""purpose"": ""部屋の空気のほこりを取る"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""case"", ""type"": ""body"", ""position"": [0, 0.25, 0], ""scale"": [0.3, 0.5, 0.2] },
+             { ""id"": ""flt"", ""type"": ""filter"", ""model"": ""flt-hepa"", ""position"": [0, 0.25, 0.12], ""scale"": [0.25, 0.25, 0.04] },
+             { ""id"": ""fan"", ""type"": ""fan"", ""position"": [0, 0.45, 0], ""scale"": [0.14, 0.04, 0.14] } ],
+  ""behaviors"": [ { ""type"": ""purify_air"", ""targetPart"": ""flt"", ""parameters"": { ""airflowM3h"": 150 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "airChangesH", addModule: null, stepModule: "room", stepKey: "areaM2");
+            yield return PlanLabFlow("humidify", @"{ ""schemaVersion"": 3, ""id"": ""verify-humidifier"", ""name"": ""卓上の加湿器"", ""purpose"": ""部屋を加湿する"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""tank"", ""type"": ""tank"", ""position"": [0, 0.1, 0], ""scale"": [0.16, 0.2, 0.16] },
+             { ""id"": ""mist"", ""type"": ""atomizer"", ""model"": ""mist-unit"", ""position"": [0, 0.23, 0], ""scale"": [0.08, 0.06, 0.08] } ],
+  ""behaviors"": [ { ""type"": ""humidify"", ""targetPart"": ""mist"", ""parameters"": { ""mistMlH"": 300 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "humidityPct", addModule: null, stepModule: "room", stepKey: "startRH");
+            yield return PlanLabFlow("dispense", @"{ ""schemaVersion"": 3, ""id"": ""verify-pet-feeder"", ""name"": ""決まった量のえさやり機"", ""purpose"": ""決まった量のえさを出す"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""dsp"", ""type"": ""dispenser"", ""model"": ""dsp-auger"", ""position"": [0, 0.05, 0], ""scale"": [0.08, 0.1, 0.18] },
+             { ""id"": ""hop"", ""type"": ""hopper"", ""model"": ""hop-3l"", ""position"": [0, 0.2, -0.02], ""scale"": [0.18, 0.2, 0.18] } ],
+  ""behaviors"": [ { ""type"": ""dispense"", ""targetPart"": ""dsp"", ""parameters"": { ""portionG"": 20, ""timesPerDay"": 2 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "doseCvPct", addModule: null, stepModule: "dispense", stepKey: "count");
+            yield return PlanLabFlow("massage", @"{ ""schemaVersion"": 3, ""id"": ""verify-shoulder-massager"", ""name"": ""肩をもむ背当て"", ""purpose"": ""座ったまま肩をもむ"", ""tags"": [""assist""], ""mount"": ""back"",
+  ""parts"": [ { ""id"": ""pad"", ""type"": ""cushion"", ""position"": [0, 0, 0], ""scale"": [0.3, 0.3, 0.05] },
+             { ""id"": ""ball"", ""type"": ""massage_ball"", ""model"": ""msg-ball40"", ""position"": [0.06, 0.1, 0.04], ""scale"": [0.04, 0.04, 0.04] } ],
+  ""behaviors"": [ { ""type"": ""massage"", ""targetPart"": ""ball"", ""parameters"": { ""pressN"": 30, ""minutes"": 15 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.SitStill, "massageKPa", addModule: null, stepModule: "temperature", stepKey: "ambientC");
+            yield return PlanLabFlow("seat", @"{ ""schemaVersion"": 3, ""id"": ""verify-stool-chair"", ""name"": ""背もたれ付きのスツール"", ""purpose"": ""座って体を支える"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""leg1"", ""type"": ""leg"", ""position"": [0.17, 0.215, 0.17], ""scale"": [0.03, 0.43, 0.03] },
+             { ""id"": ""leg2"", ""type"": ""leg"", ""position"": [-0.17, 0.215, 0.17], ""scale"": [0.03, 0.43, 0.03] },
+             { ""id"": ""leg3"", ""type"": ""leg"", ""position"": [0.17, 0.215, -0.17], ""scale"": [0.03, 0.43, 0.03] },
+             { ""id"": ""leg4"", ""type"": ""leg"", ""position"": [-0.17, 0.215, -0.17], ""scale"": [0.03, 0.43, 0.03] },
+             { ""id"": ""seat"", ""type"": ""seat"", ""model"": ""seat-cushion"", ""position"": [0, 0.46, 0], ""scale"": [0.4, 0.06, 0.4] },
+             { ""id"": ""back"", ""type"": ""backrest"", ""model"": ""back-cushion"", ""position"": [0, 0.68, -0.19], ""scale"": [0.4, 0.35, 0.06] } ],
+  ""behaviors"": [ { ""type"": ""support_body"", ""targetPart"": ""seat"", ""parameters"": { ""userKg"": 70 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.SafetyCheck, "seatLoadRatio", addModule: null, stepModule: null, stepKey: null);
+        }
+
+        /// <summary>
         /// 機能 第1弾の見本（2026-12-01）：見本の一覧に無い依頼を書くと、AI なしでも見本の設計図が選ばれ、作業台に出る。
         /// </summary>
         IEnumerator SampleRequestFlows()
@@ -1489,7 +1540,16 @@ namespace ImpossibleLab
                 ("冷蔵庫の扉にくっつけて、メモとペンをまとめて置けるホルダー", "fridge_holder", "attach"),
                 ("台所で料理しながら、手順を声で読み上げてくれるスタンド", "recipe_speaker", "play_audio"),
                 ("郵便受けに手紙が届いたら、家の中のスマホに知らせてくれる箱", "mail_notifier", "notify_phone"),
-                ("スマホを見ずに、手首の振動だけで曲がる角を教えてくれる道案内バンド", "nav_band", "navigate") })
+                ("スマホを見ずに、手首の振動だけで曲がる角を教えてくれる道案内バンド", "nav_band", "navigate"),
+                // 機能 第2弾の見本（D-68）
+                ("机の上の消しゴムのかすを吸い取ってくれる小さな掃除機", "desk_vacuum", "vacuum"),
+                ("床の汚れを自動で拭いてくれるモップのロボット", "mop_robot", "scrub"),
+                ("寝室の花粉やほこりを取ってくれる空気清浄機", "air_purifier", "purify_air"),
+                ("冬の乾燥した部屋を加湿して、香りも出せる卓上の道具", "aroma_humidifier", "humidify"),
+                ("留守の間も、決まった時間に決まった量のえさを出すペットの給餌機", "pet_feeder", "dispense"),
+                ("仕事の合間にいすに付けて、肩をもんでくれる背当て", "shoulder_massager", "massage"),
+                ("台所で料理しながら座れる、背もたれ付きの軽いスツール", "kitchen_stool", "support_body"),
+                ("暗い寝室の天井に、時刻を大きく映してくれる時計", "ceiling_clock", "show_display") })
             {
                 yield return NewInventionDiscarding();
                 _app.SetRequestText(req);

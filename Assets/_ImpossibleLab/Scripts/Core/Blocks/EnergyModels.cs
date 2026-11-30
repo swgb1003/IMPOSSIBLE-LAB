@@ -14,9 +14,9 @@ namespace ImpossibleLab.Core
     public static class EnergyModel
     {
         /// <summary>使っている間ずっと動く部品の種類。</summary>
-        public static readonly HashSet<string> Continuous = new HashSet<string> { "light", "display", "sensor", "radio", "heater", "cooler", "fan", "pump" };
+        public static readonly HashSet<string> Continuous = new HashSet<string> { "light", "display", "sensor", "radio", "heater", "cooler", "fan", "pump", "atomizer", "projector" };
         /// <summary>必要なときだけ動く部品の種類。</summary>
-        public static readonly HashSet<string> Intermittent = new HashSet<string> { "motor", "leg", "thruster", "latch", "valve", "vibrator", "speaker" };
+        public static readonly HashSet<string> Intermittent = new HashSet<string> { "motor", "leg", "thruster", "latch", "valve", "vibrator", "speaker", "dispenser" };
         /// <summary>電気を使うが品番がなく、電力を見積もれない種類。</summary>
         public static readonly HashSet<string> Unmodeled = new HashSet<string> { "stabilizer" };
         /// <summary>電気をためる部品の種類。</summary>
@@ -24,9 +24,14 @@ namespace ImpossibleLab.Core
         public const string Solar = "solar";
         /// <summary>電気を使う機能（部品の種類によらず、機能の値から電力が分かる）。</summary>
         static readonly string[] PoweredBehaviors = { "heat", "cool", "illuminate", "detect",
-            "spray_water", "blow_air", "show_display", "play_audio", "notify_phone", "navigate", "open_close" };
-        /// <summary>必要なときだけ電気を使う機能（話す・振動する・開け閉めする間だけ）。</summary>
-        static readonly HashSet<string> IntermittentBehaviors = new HashSet<string> { "play_audio", "navigate", "open_close" };
+            "spray_water", "blow_air", "show_display", "play_audio", "notify_phone", "navigate", "open_close",
+            "vacuum", "scrub", "purify_air", "humidify", "dispense", "massage" };
+        /// <summary>電気を使うかが作りで決まる機能（手で開ける開け閉め・モーターのない拭き掃除は使わない）。</summary>
+        static readonly HashSet<string> ConditionalPower = new HashSet<string> { "open_close", "scrub" };
+        /// <summary>必要なときだけ電気を使う機能（話す・振動する・開け閉めする・出す間だけ）。</summary>
+        static readonly HashSet<string> IntermittentBehaviors = new HashSet<string> { "play_audio", "navigate", "open_close", "dispense" };
+        /// <summary>ファンで風を起こす機能（ファンの部品があれば、最初のファンの電力として数える）。</summary>
+        static readonly HashSet<string> AirMoving = new HashSet<string> { "vacuum", "purify_air" };
         /// <summary>部品を動かす機能（対象の部品を決めなくても、モーター・脚・推進ユニットを使う）。</summary>
         static readonly HashSet<string> MovingBehaviors = new HashSet<string> { "follow_user", "avoid_obstacle", "carry_load", "hover", "move_forward", "stabilize", "follow_head", "grip", "lift_load", "drive" };
         static readonly HashSet<string> Movers = new HashSet<string> { "motor", "leg", "thruster" };
@@ -81,8 +86,8 @@ namespace ImpossibleLab.Core
 
         /// <summary>電気を使う部品か機能がある（1日使う実験で測れる）。</summary>
         public static bool UsesPower(InventionDna dna) =>
-            dna != null && (dna.Parts.Any(p => Continuous.Contains(p.Type) || Intermittent.Contains(p.Type) || Unmodeled.Contains(p.Type))
-                            || dna.Behaviors.Any(b => PoweredBehaviors.Contains(b.Type) && (b.Type != "open_close" || BehaviorWatts(dna, b).HasValue)));
+            dna != null && (dna.Parts.Any(p => Continuous.Contains(p.Type) || (Intermittent.Contains(p.Type) && (p.Type != "leg" || IsMoved(dna, p))) || Unmodeled.Contains(p.Type))
+                            || dna.Behaviors.Any(b => PoweredBehaviors.Contains(b.Type) && (!ConditionalPower.Contains(b.Type) || BehaviorWatts(dna, b).HasValue)));
 
         static Dictionary<string, float> _medianPower, _medianCapacity;
 
@@ -132,7 +137,22 @@ namespace ImpossibleLab.Core
             var thermal = targeting.FirstOrDefault(b => b.Type == "heat" || b.Type == "cool");
             if (thermal != null && thermal.Parameters.TryGetValue("powerW", out float tw))
                 return new Consumer { PartId = p.Id, Type = p.Type, Watts = Mathf.Max(0f, tw), Continuous = true, From = Source.Behavior };
-            if (!cont && !inter) return null;
+            // 吸い込む・空気をきれいにする風は、最初のファンの電力として数える（ファンの品番の電力ではなく、機能の風量から）
+            if (p.Type == "fan" && dna.Parts.FirstOrDefault(x => x.Type == "fan") == p)
+            {
+                var air = dna.Behaviors.FirstOrDefault(b => AirMoving.Contains(b.Type));
+                if (air != null) return new Consumer { PartId = p.Id, Type = p.Type, Watts = AirWatts(dna, air), Continuous = true, From = Source.Behavior };
+            }
+            if (!cont && !inter)
+            {
+                // 電気を使わない種類の部品でも、対象にする機能の値から電力が分かれば数える（もみ玉・ブラシ・吸い込み口・ノズルなど。2026-12-01）
+                foreach (var b in targeting)
+                {
+                    var bw = BehaviorWatts(dna, b);
+                    if (bw.HasValue) return new Consumer { PartId = p.Id, Type = p.Type, Watts = bw.Value, Continuous = !IntermittentBehaviors.Contains(b.Type), From = Source.Behavior };
+                }
+                return null;
+            }
             var model = p.ModelInfo;
             float? mw = model?.Spec("powerW");
             if (mw.HasValue && mw.Value > 0f) return new Consumer { PartId = p.Id, Type = p.Type, Watts = mw.Value, Continuous = cont, From = Source.Model };
@@ -166,13 +186,41 @@ namespace ImpossibleLab.Core
                 case "blow_air":
                     return BreezeModel.Evaluate(Param(b, "airSpeed", 4f), target != null ? BlockParts.FaceDiameter(target) : 0.08f, 1f).PowerW;
                 case "show_display":
+                    if (target?.Type == "projector") return ProjectorModel.Lumens(target) / BlockCoefficients.V("projectorLmPerW");
                     return ScreenModel.Evaluate(Param(b, "charHeightMm", 20f), Param(b, "brightnessNits", 400f), 0f, target != null ? BlockParts.FaceArea(target) : 0.003f).PowerW;
                 case "play_audio": return VoiceModel.PowerW(Param(b, "loudnessDb", 70f));
                 case "notify_phone": return RadioModel.Evaluate(Param(b, "txPowerDbm", 0f), Param(b, "sendPerHour", 60f), 1f, 0).PowerW;
                 case "navigate": return Mathf.Max(0f, Param(b, "vibrationG", 1f)) * BlockCoefficients.V("vibratorWPerG");
-                case "open_close": return Param(b, "triggerM", 1f) > 0f ? BlockCoefficients.V("jointMotorPowerW") : (float?)null;
+                case "open_close":
+                    // 関節の駆動部が別の部品としてあれば、その部品で数える（二重に数えない）
+                    if (target?.Type != "motor" && dna.Parts.Any(x => x.Type == "motor")) return null;
+                    return Param(b, "triggerM", 1f) > 0f ? BlockCoefficients.V("jointMotorPowerW") : (float?)null;
+                // 2026-12-01：機能 第2弾（docs/blocks.md 16章）
+                case "vacuum":
+                case "purify_air":
+                    if (target?.Type != "fan" && dna.Parts.Any(x => x.Type == "fan")) return null; // 最初のファンで数える
+                    return AirWatts(dna, b);
+                case "scrub":
+                    if (!dna.Parts.Any(x => x.Type == "motor")) return null; // 手で動かす
+                    return ScrubModel.Evaluate(Param(b, "pressN", 10f), 0.01f, 0.2f, 0.3f, 1f, 1f, 1f, true).PowerW;
+                case "humidify": return HumidifyModel.Evaluate(Param(b, "mistMlH", 300f), 30f, 30f, 1f).PowerW;
+                case "dispense": return BlockCoefficients.V("jointMotorPowerW");
+                case "massage": return MassageModel.Evaluate(Param(b, "pressN", 30f), 0.04f).PowerW;
                 default: return null;
             }
+        }
+
+        /// <summary>吸い込む・空気をきれいにする機能の、風を起こす電力（W）。</summary>
+        static float AirWatts(InventionDna dna, BehaviorSpec b)
+        {
+            var target = b.TargetPart != null ? dna.FindPart(b.TargetPart) : null;
+            if (b.Type == "purify_air")
+            {
+                AirCleanModel.FilterSpec(target, out float eff, out float pa);
+                return AirCleanModel.Evaluate(Param(b, "airflowM3h", 120f), eff, pa, 30f).PowerW;
+            }
+            float width = target == null ? 0.2f : target.Type == "fan" ? BlockParts.FaceDiameter(target) : Mathf.Abs(target.Scale.x);
+            return VacuumModel.Evaluate(Param(b, "airflowM3h", 40f), width, 0.3f, 4f, 5f, 1f, false).PowerW;
         }
 
         static float LampWatts(BehaviorSpec b) => Mathf.Max(0f, b.Parameters.TryGetValue("lumens", out var lm) ? lm : 150f) / BlockCoefficients.V("ledEfficacy");

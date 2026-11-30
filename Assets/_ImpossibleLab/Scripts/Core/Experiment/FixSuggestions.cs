@@ -127,6 +127,23 @@ namespace ImpossibleLab.Core
                 case "voiceClearM": return Stronger(dna, "play_audio", ("loudnessDb", 1.15f));
                 case "phoneMarginDb": return Toward(dna, "notify_phone", "txPowerDbm", now => new[] { now + 6f, now + 12f, 20f });
                 case "turnRate": return Stronger(dna, "navigate", ("noticeM", 1.8f), ("vibrationG", 2f));
+                // 2026-12-01：機能 第2弾
+                case "pickedRatio": return Stronger(dna, "vacuum", ("airflowM3h", 1.6f), ("sweepSpeed", 1.5f)).Concat(AddBrush(dna));
+                case "stainLeft": return Stronger(dna, "scrub", ("pressN", 2f), ("sweepSpeed", 1.5f));
+                case "airChangesH": return Stronger(dna, "purify_air", ("airflowM3h", 1.6f)).Concat(BetterModel(dna, "purify_air", "efficiency", true));
+                case "humidityPct": return Stronger(dna, "humidify", ("mistMlH", 1.6f));
+                case "doseCvPct": return BetterModel(dna, "dispense", "cvPct", false)
+                        .Concat(Toward(dna, "dispense", "portionG", now => new[] { Mathf.Max(now, BlockCoefficients.V("dispenseGrainG")) }));
+                case "massageKPa": return Stronger(dna, "massage", ("pressN", 1.5f)).Concat(BallSize(dna, 0.7f));
+                case "painRatio":
+                {
+                    // 痛みの目安の 9 割になる押す力を先に試す（当たる強さは押す力に比例する）
+                    float pr = Mathf.Max(1f, r.Metric("painRatio")?.Value ?? 1f);
+                    return Toward(dna, "massage", "pressN", now => new[] { now / pr * 0.9f, now * 0.7f, now * 0.5f }).Concat(BallSize(dna, 1.4f));
+                }
+                case "massageMin": return Toward(dna, "massage", "minutes", now => new[] { BlockCoefficients.V("massageMaxMin") });
+                case "seatLoadRatio": return StrongerSeat(dna);
+                case "backTipRatio": return Wider(dna);
                 default: return Enumerable.Empty<(string, RevisionProposal)>();
             }
         }
@@ -297,7 +314,7 @@ namespace ImpossibleLab.Core
         }
 
         // ---------- 取り付け・風：取り付け具を足す・強い品番 ----------
-        static readonly string[] AttachTypes = { "magnet", "suction_cup", "clip", "velcro", "hook", "latch" };
+        static readonly string[] AttachTypes = { "magnet", "suction_cup", "clip", "velcro", "hook", "latch", "holder" };
 
         static IEnumerable<(string, RevisionProposal)> MoreHold(InventionDna dna, bool wind = false)
         {
@@ -385,6 +402,53 @@ namespace ImpossibleLab.Core
                     yield return ($"{pi.LabelJa}を {LabCatalog.FormatValue(pi, v)} にする", P(Param(behavior, key, v)));
                 }
             }
+        }
+
+        // ---------- 機能 第2弾（2026-12-01） ----------
+        /// <summary>吸い込み口のそばに回転ブラシを足す（かき出すので弱い風でも吸い上がる）。</summary>
+        static IEnumerable<(string, RevisionProposal)> AddBrush(InventionDna dna)
+        {
+            if (dna.Parts.Any(p => p.Type == "brush")) yield break;
+            var inlet = dna.FindPart(dna.FindBehavior("vacuum")?.TargetPart ?? "");
+            if (inlet == null) yield break;
+            var h = LayoutFixer.Half(inlet);
+            yield return ("吸い込み口の前に回転ブラシを足す", P(Add(dna, "brush", "brush", inlet.Position + new Vector3(0f, 0f, h.z + 0.02f),
+                new Vector3(Mathf.Abs(inlet.Scale.x) * 0.9f, Mathf.Max(0.02f, Mathf.Abs(inlet.Scale.y)), 0.04f))));
+        }
+
+        /// <summary>機能の対象の部品を、仕様のよい品番に替える（higher：値が大きいほどよい）。</summary>
+        static IEnumerable<(string, RevisionProposal)> BetterModel(InventionDna dna, string behavior, string spec, bool higher)
+        {
+            var part = dna.FindPart(dna.FindBehavior(behavior)?.TargetPart ?? "");
+            if (part == null) yield break;
+            float? now = part.ModelInfo?.Spec(spec);
+            var best = PartModels.OfType(part.Type).Where(m => m.Spec(spec).HasValue && m.Id != part.Model)
+                .OrderBy(m => higher ? -m.Spec(spec).Value : m.Spec(spec).Value).FirstOrDefault();
+            if (best == null) yield break;
+            if (now.HasValue && (higher ? best.Spec(spec).Value <= now.Value : best.Spec(spec).Value >= now.Value)) yield break;
+            yield return ($"{Name(part)}を {best.LabelJa} にする", P(Update(part, model: best.Id)));
+        }
+
+        /// <summary>もみ玉の大きさを変える（小さいと当たる強さが上がり、大きいと下がる）。</summary>
+        static IEnumerable<(string, RevisionProposal)> BallSize(InventionDna dna, float k)
+        {
+            var ball = dna.FindPart(dna.FindBehavior("massage")?.TargetPart ?? "");
+            if (ball == null) yield break;
+            var s = ball.Scale * k;
+            var info = LabCatalog.Part(ball.Type);
+            if (info != null && (Mathf.Min(s.x, Mathf.Min(s.y, s.z)) < info.MinScale || Mathf.Max(s.x, Mathf.Max(s.y, s.z)) > info.MaxScale)) yield break;
+            yield return ($"{Name(ball)}を直径 {Cm(MassageModel.BallDiameter(ball) * k)} cm にする", P(Update(ball, scale: s)));
+        }
+
+        /// <summary>座面を厚くする・強い素材にする。</summary>
+        static IEnumerable<(string, RevisionProposal)> StrongerSeat(InventionDna dna)
+        {
+            var seat = dna.Parts.FirstOrDefault(p => p.Type == "seat");
+            if (seat == null) yield break;
+            foreach (float k in new[] { 1.5f, 2f, 3f })
+                yield return ($"{Name(seat)}の厚みを {k.ToString("0.0", Ci)} 倍にする", P(Update(seat, scale: new Vector3(seat.Scale.x, seat.Scale.y * k, seat.Scale.z))));
+            foreach (var mat in new[] { "aluminum", "steel" })
+                if (seat.MaterialOrDefault != mat) yield return ($"{Name(seat)}を{LabCatalog.Material(mat)?.LabelJa ?? mat}にする", P(Update(seat, material: mat)));
         }
 
         /// <summary>機能の値を決めた値へ変える案（小さくする・足すなど、倍にするのでは届かない値）。0 は範囲の下限。範囲の外は端にそろえる。</summary>

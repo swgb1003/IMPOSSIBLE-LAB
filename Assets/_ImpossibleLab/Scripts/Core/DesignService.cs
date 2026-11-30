@@ -99,7 +99,7 @@ namespace ImpossibleLab.Core
         static readonly string[] CarrierWords = { "運", "荷物", "ついてくる", "追従", "ロボット" };
 
         /// <summary>依頼文からサンプル設計図の種類を決める（上から順に判定）。機能ブロックの例は代表6件の AI 設計（評価セット r03・r15・r18・r09・r22・r05）と、
-        /// 機能 第1弾の 7 件（評価セット f01〜f04・f06〜f08。見本の一覧には出さず、話した・書いた依頼で選ぶ）。
+        /// 機能 第1弾の 7 件（評価セット f01〜f04・f06〜f08）と第2弾の 8 件（g01〜g08）。見本の一覧には出さず、話した・書いた依頼で選ぶ。
         /// 持ち上げは「荷物」を含むことがあるので運搬より先に見る。画面は「画面が割れない」（衝撃吸収）に当たらないよう「画面に」「画面で」だけを見る。</summary>
         public static readonly (string Key, string[] Words)[] Kinds =
         {
@@ -114,6 +114,15 @@ namespace ImpossibleLab.Core
             ("voice", new[] { "読み上げ", "声で", "音声", "しゃべ" }),
             ("phone", new[] { "スマホに知らせ", "スマホに通知", "スマホへ知らせ", "スマホへ通知", "郵便", "ポスト" }),
             ("guide", new[] { "道案内", "曲がり角", "曲がる角", "道を教え", "ナビ" }),
+            // 機能 第2弾（D-68）。「肩」は「いす」より、「映す」は「暗い」（照明）より先に判定する
+            ("vacuum", new[] { "掃除機", "吸い取", "吸い込", "ゴミを吸", "ごみを吸" }),
+            ("scrub", new[] { "拭い", "拭き", "モップ", "こすって", "磨" }),
+            ("purify", new[] { "空気清浄", "花粉", "空気をきれい" }),
+            ("humidify", new[] { "加湿", "乾燥", "アロマ", "香り" }),
+            ("dispense", new[] { "えさ", "給餌", "決まった量" }),
+            ("massage", new[] { "肩", "もんで", "もみ", "マッサージ", "ほぐ" }),
+            ("seat", new[] { "スツール", "いす", "椅子", "座れ", "腰掛" }),
+            ("projector", new[] { "プロジェクター", "映して", "映す" }),
             ("sun_shade", new[] { "日陰", "日差し", "日よけ", "日傘", "暑" }),
             ("lighting", new[] { "照ら", "ライト", "暗く", "暗い", "夜道" }),
             ("heating", new[] { "温め", "あたため", "暖", "寒", "ヒーター" }),
@@ -260,6 +269,15 @@ namespace ImpossibleLab.Core
             new Rule { Words = new[] { "電波", "届", "遠く" }, Behavior = "notify_phone", Parameter = "txPowerDbm", Delta = 6f, Text = "電波を強くする" },
             new Rule { Words = new[] { "早め", "通り過ぎ", "曲がれ" }, Behavior = "navigate", Parameter = "noticeM", Delta = 5f, Text = "曲がり角の手前で早めに知らせる" },
             new Rule { Words = new[] { "振動", "気づ" }, Behavior = "navigate", Parameter = "vibrationG", Delta = 1f, Text = "振動を強くする" },
+            // 2026-12-01：機能 第2弾
+            new Rule { Words = new[] { "吸", "ゴミ", "取り残" }, Behavior = "vacuum", Parameter = "airflowM3h", Delta = 40f, Text = "吸い込む風量を増やす" },
+            new Rule { Words = new[] { "汚れ", "落ち", "ピカピカ" }, Behavior = "scrub", Parameter = "pressN", Delta = 10f, Text = "押し付ける力を強くする" },
+            new Rule { Words = new[] { "空気", "花粉", "ほこり" }, Behavior = "purify_air", Parameter = "airflowM3h", Delta = 60f, Text = "風量を増やして空気を早くきれいにする" },
+            new Rule { Words = new[] { "加湿", "乾燥", "潤" }, Behavior = "humidify", Parameter = "mistMlH", Delta = 150f, Text = "霧の量を増やす" },
+            new Rule { Words = new[] { "多く", "増や" }, Behavior = "dispense", Parameter = "portionG", Delta = 10f, Text = "1回の量を増やす" },
+            new Rule { Words = new[] { "少なく", "減ら" }, Behavior = "dispense", Parameter = "portionG", Delta = -10f, Text = "1回の量を減らす" },
+            new Rule { Words = new[] { "強く", "効" }, Unless = new[] { "弱く" }, Behavior = "massage", Parameter = "pressN", Delta = 10f, Text = "押す力を強くする" },
+            new Rule { Words = new[] { "痛", "弱く", "やさし" }, Behavior = "massage", Parameter = "pressN", Delta = -10f, Text = "押す力を弱くする" },
         };
 
         /// <summary>
@@ -274,6 +292,8 @@ namespace ImpossibleLab.Core
             ("spray_water", "もっと遠くまで水を届かせて"), ("blow_air", "もっと強い風にして"), ("show_display", "文字を大きく読めるようにして"),
             ("open_close", "待たずにすぐ開くようにして"), ("attach", "外れないようにしっかり付けて"), ("play_audio", "声が聞こえるように大きくして"),
             ("notify_phone", "電波が遠くまで届くようにして"), ("navigate", "曲がり角を早めに知らせて"),
+            ("vacuum", "もっと強く吸い込んで"), ("scrub", "汚れがよく落ちるようにして"), ("purify_air", "空気を早くきれいにして"),
+            ("humidify", "もっと加湿して"), ("dispense", "1回の量を増やして"), ("massage", "もっと強くもんで"),
         };
 
         /// <summary>計測項目 → その値を良くする依頼文（どの機能を変えるか）。</summary>
@@ -285,12 +305,15 @@ namespace ImpossibleLab.Core
             ("gardenCoverRatio", "spray_water"), ("waterReachM", "spray_water"), ("breezeAtTargetMs", "blow_air"), ("breezeReachM", "blow_air"),
             ("readMarginM", "show_display"), ("readableM", "show_display"), ("openWaitSec", "open_close"), ("holdKg", "attach"),
             ("voiceClearM", "play_audio"), ("phoneMarginDb", "notify_phone"), ("phoneRangeM", "notify_phone"), ("turnRate", "navigate"), ("missedTurns", "navigate"),
+            ("pickedRatio", "vacuum"), ("inletSpeedMs", "vacuum"), ("stainLeft", "scrub"), ("airChangesH", "purify_air"), ("cleanHalfMin", "purify_air"),
+            ("humidityPct", "humidify"), ("massageKPa", "massage"),
         };
 
         /// <summary>機能ごとの依頼文とは別の言い方が必要な計測項目（同じ機能でも、変える値が違う）。</summary>
         static readonly (string metric, string behavior, string request)[] MetricRequests =
         {
             ("cushionCompression", "impact_cushion", "緩衝材がつぶれ切らないように硬くして"),
+            ("painRatio", "massage", "痛くないように弱くして"),
         };
 
         /// <summary>この計測項目を良くするための依頼文（発明にその機能がなければ null）。加温・冷却は発明にある方を選ぶ。</summary>

@@ -203,7 +203,7 @@ namespace ImpossibleLab
                 default: type = PrimitiveType.Cylinder; scale.y *= 0.5f; break;
             }
             // 車輪の円柱は横倒し（scale は [直径, 幅, 直径]）
-            if (part.Type == "wheel" && type == PrimitiveType.Cylinder) rot = Quaternion.Euler(0, 0, 90);
+            if (LayoutFixer.Sideways(part)) rot = Quaternion.Euler(0, 0, 90);
             var go = GameObject.CreatePrimitive(type);
             go.name = $"Part_{part.Id}_{part.Type}";
             Object.Destroy(go.GetComponent<Collider>());
@@ -238,7 +238,7 @@ namespace ImpossibleLab
             string shape = part.ShapeOrDefault;
             if (shape == "cylinder" || shape == "capsule") scale.y *= 0.5f;
             var go = new GameObject($"Part_{part.Id}_{part.Type}");
-            var rot = part.Type == "wheel" && shape == "cylinder" ? Quaternion.Euler(0, 0, 90) : Quaternion.identity;
+            var rot = LayoutFixer.Sideways(part) ? Quaternion.Euler(0, 0, 90) : Quaternion.identity;
             if (shape == "box" && ThroughKits.Any(k => kit.Key.StartsWith(k, System.StringComparison.Ordinal))) ThroughHoleAxis(ref scale, ref rot);
             go.transform.localRotation = rot;
             go.transform.localScale = scale;
@@ -268,8 +268,8 @@ namespace ImpossibleLab
             return go;
         }
 
-        /// <summary>向こうが見える・風が通る板のキット（ファン・メッシュの覆い・窓）。キットでは上下（y）に抜けている。</summary>
-        static readonly string[] ThroughKits = { "KIT_fan_box", "KIT_mesh_cover_box", "KIT_window_box" };
+        /// <summary>向こうが見える・風が通る板のキット（ファン・メッシュの覆い・窓・フィルター）。キットでは上下（y）に抜けている。</summary>
+        static readonly string[] ThroughKits = { "KIT_fan_box", "KIT_mesh_cover_box", "KIT_window_box", "KIT_filter_box" };
 
         /// <summary>
         /// 上下に抜けたキットを、前や横に向けた板（いちばん薄い向きが z か x）では、抜ける向きをその向きに回し、

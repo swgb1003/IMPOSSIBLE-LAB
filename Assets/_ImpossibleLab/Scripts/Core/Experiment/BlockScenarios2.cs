@@ -41,13 +41,14 @@ namespace ImpossibleLab.Core
                 float d = plan.Get("garden", "distanceM"), w = plan.Get("garden", "widthM"), dep = plan.Get("garden", "depthM");
                 bed = new Rect(-w * 0.5f, d - dep * 0.5f, w, dep);
             }
-            var r = SprayModel.Evaluate(flow, kpa, spray, aim, h, bed);
+            bool rotating = dna.FindPart(b?.TargetPart ?? "")?.Type == "sprinkler";
+            var r = SprayModel.Evaluate(flow, kpa, spray, aim, h, bed, rotating);
             ctx.AddMetric("waterReachM", r.ReachM);
             ctx.AddMetric("waterRateMmH", r.RateMmH);
             if (bed.HasValue) ctx.AddMetric("gardenCoverRatio", r.CoverRatio);
             ctx.BlockPowerW += r.PowerW;
             res.Assumptions.Add($"水を出す：高さ {BlockText.F(h, "0.00")} m から、圧力 {BlockText.F(kpa, "0")} kPa → 水の速さ {BlockText.F(r.ExitSpeed, "0.0")} m/s。上向き {BlockText.F(aim, "0")}°・広がり {BlockText.F(spray, "0")}° で、前の {BlockText.F(r.NearM, "0.0")}〜{BlockText.F(r.ReachM, "0.0")} m に降る");
-            res.Assumptions.Add($"届く距離は、空気抵抗のない放物線の距離 × {BlockText.F(SprayModel.ReachFactor(spray), "0.00")}（空気抵抗と水の粒の分かれ。広がるほど減る）。流量 {BlockText.F(flow, "0.0#")} L/分 が扇形に一様に降る");
+            res.Assumptions.Add($"届く距離は、空気抵抗のない放物線の距離 × {BlockText.F(SprayModel.ReachFactor(spray), "0.00")}（空気抵抗と水の粒の分かれ。広がるほど減る）。流量 {BlockText.F(flow, "0.0#")} L/分 が{(rotating ? "スプリンクラーが回って、まわり 360° の輪" : "扇形")}に一様に降る");
             if (bed.HasValue)
                 res.Assumptions.Add($"花壇：前 {BlockText.F(plan.Get("garden", "distanceM"), "0.0")} m に幅 {BlockText.F(bed.Value.width, "0.0")} m・奥行き {BlockText.F(bed.Value.height, "0.0")} m。20 × 20 の点のうち水が降る点の割合");
             var tank = dna.Parts.FirstOrDefault(p => p.Type == "tank");
@@ -74,10 +75,22 @@ namespace ImpossibleLab.Core
             float u0 = dna.GetParameter("blow_air", "airSpeed", 4f);
             float dia = fan != null ? BlockParts.FaceDiameter(fan) : 0.08f;
             float dist = plan.Has("breeze") ? plan.Get("breeze", "distanceM") : 1f;
-            var r = BreezeModel.Evaluate(u0, dia, dist);
+            float power = BreezeModel.Evaluate(u0, dia, dist).PowerW;
+            // ダクト（2026-12-01）：吹き出し口がダクトの長さだけ相手に近づき、口はダクトの太さになる。中の摩擦で風速は少し下がる
+            var duct = dna.Parts.FirstOrDefault(p => p.Type == "duct");
+            float ductLen = 0f;
+            if (duct != null)
+            {
+                ductLen = Mathf.Max(Mathf.Abs(duct.Scale.x), Mathf.Max(Mathf.Abs(duct.Scale.y), Mathf.Abs(duct.Scale.z)));
+                u0 *= BlockCoefficients.V("ductSpeedFactor");
+                dia = BlockParts.FaceDiameter(duct);
+            }
+            var r = BreezeModel.Evaluate(u0, dia, Mathf.Max(0f, dist - ductLen));
             if (plan.Has("breeze")) ctx.AddMetric("breezeAtTargetMs", r.SpeedAtTarget);
-            ctx.AddMetric("breezeReachM", r.FeelReachM);
-            ctx.BlockPowerW += r.PowerW;
+            ctx.AddMetric("breezeReachM", r.FeelReachM + ductLen);
+            ctx.BlockPowerW += power;
+            if (duct != null)
+                res.Assumptions.Add($"ダクト（長さ {BlockText.F(ductLen, "0.00")} m・直径 {BlockText.F(dia * 100f, "0.#")} cm）を通すので、吹き出し口は相手に {BlockText.F(ductLen, "0.00")} m 近く、風速は {BlockText.F(BlockCoefficients.V("ductSpeedFactor") * 100f, "0")}% になる");
             float core = BlockCoefficients.V("jetDecayK") * dia;
             res.Assumptions.Add($"風を送る：直径 {BlockText.F(dia * 100f, "0.#")} cm の吹き出し口から {BlockText.F(u0, "0.0")} m/s。口から {BlockText.F(core, "0.00")} m（{BlockText.F(BlockCoefficients.V("jetDecayK"), "0.#")} × 直径）の先は、距離に反比例して弱まる");
             if (plan.Has("breeze"))
@@ -97,7 +110,9 @@ namespace ImpossibleLab.Core
             float ch = dna.GetParameter("show_display", "charHeightMm", 20f), nits = dna.GetParameter("show_display", "brightnessNits", 400f);
             float lux = plan.Has("viewer") ? plan.Get("viewer", "lux") : BlockPlacement.DaylightLux;
             float area = disp != null ? BlockParts.FaceArea(disp) : 0.003f;
-            var r = ScreenModel.Evaluate(ch, nits, lux, area);
+            bool proj = disp?.Type == "projector";
+            float lm = ProjectorModel.Lumens(disp);
+            var r = proj ? ProjectorModel.Evaluate(ch, lm, lux) : ScreenModel.Evaluate(ch, nits, lux, area);
             ctx.AddMetric("readableM", r.ReadableM);
             if (plan.Has("viewer"))
             {
@@ -108,8 +123,11 @@ namespace ImpossibleLab.Core
             }
             ctx.BlockPowerW += r.PowerW;
             res.Assumptions.Add($"画面に出す：高さ {BlockText.F(ch, "0")} mm の文字は、見込む角度 {BlockText.F(BlockCoefficients.V("readArcmin"), "0")} 分になる {BlockText.F(ch / 1000f / Mathf.Tan(BlockCoefficients.V("readArcmin") / 60f * Mathf.Deg2Rad), "0.0")} m 先まで読める");
-            res.Assumptions.Add($"周りの光が画面に映る明るさ = 照度 × 反射率 {BlockText.F(BlockCoefficients.V("screenReflectance"), "0.00")} ÷ π。{BlockText.F(nits, "0")} cd/m² の画面とのコントラスト比 {BlockText.F(r.Contrast, "0.0")}（{BlockText.F(BlockCoefficients.V("minContrast"), "0")} 以上で読める）");
-            if (r.ReadableM <= 0f) res.Limits.Add("周りが明るすぎて、画面の文字が見えない。画面を明るくするか、日よけで影を作る");
+            if (proj)
+                res.Assumptions.Add($"プロジェクター：{BlockText.F(lm, "0")} lm を白い壁に幅 {BlockText.F(BlockCoefficients.V("projectorImageWidthM"), "0.0")} m で映す → 絵の明るさ {BlockText.F(ProjectorModel.Nits(lm), "0")} cd/m²（壁の反射率 {BlockText.F(BlockCoefficients.V("wallReflectance"), "0.00")}）。周りの光も壁で同じだけ返るので、コントラスト比 {BlockText.F(r.Contrast, "0.0")}（{BlockText.F(BlockCoefficients.V("minContrast"), "0")} 以上で読める）。画面の明るさの値は使わない");
+            else
+                res.Assumptions.Add($"周りの光が画面に映る明るさ = 照度 × 反射率 {BlockText.F(BlockCoefficients.V("screenReflectance"), "0.00")} ÷ π。{BlockText.F(nits, "0")} cd/m² の画面とのコントラスト比 {BlockText.F(r.Contrast, "0.0")}（{BlockText.F(BlockCoefficients.V("minContrast"), "0")} 以上で読める）");
+            if (r.ReadableM <= 0f) res.Limits.Add(proj ? "周りが明るすぎて、映した文字が見えない。部屋を暗くするか、明るいプロジェクターにする" : "周りが明るすぎて、画面の文字が見えない。画面を明るくするか、日よけで影を作る");
             res.Limits.Add("画面を見る角度、文字の太さ・色、見る人の視力の違いは扱わない");
         }
     }

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-mop-robot",
+  "name": "おまかせ床ふきモップロボ",
+  "purpose": "床を自動で走り回り、後ろのモップを押し付けて汚れを拭き取る。",
+  "overview": "床掃除の手間を減らしたい人向け。ボタンを押すと床を走り、後ろのモップで汚れを拭き取る。",
+  "tags": ["daily", "mobility"],
+  "scenes": ["life"],
+  "users": "毎日の床ふきを任せたい一人暮らしや共働きの人",
+  "mount": "ground",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "body", "type": "body", "shape": "cylinder", "material": "plastic", "position": [0, 0, 0], "scale": [0.3, 0.1, 0.3], "role": "部品をまとめて守る丸い胴体"},
+    {"id": "wheel-l", "type": "wheel", "shape": "cylinder", "material": "rubber", "position": [-0.16, -0.05, 0], "scale": [0.05, 0.02, 0.05], "role": "左の車輪で床を走り向きを変える", "model": "whl-50"},
+    {"id": "wheel-r", "type": "wheel", "shape": "cylinder", "material": "rubber", "position": [0.16, -0.05, 0], "scale": [0.05, 0.02, 0.05], "role": "右の車輪で床を走り向きを変える", "model": "whl-50"},
+    {"id": "caster", "type": "caster", "shape": "sphere", "material": "plastic", "position": [0, -0.0625, 0.11], "scale": [0.025, 0.025, 0.025], "role": "前を支えてなめらかに曲がる", "model": "cast-ball25"},
+    {"id": "mop", "type": "wiper", "shape": "box", "material": "fabric", "position": [0, -0.05, -0.08], "scale": [0.3, 0.03, 0.12], "role": "床に押し付けて汚れを拭き取る", "model": "wip-mop"},
+    {"id": "motor-l", "type": "motor", "shape": "cylinder", "material": "steel", "position": [-0.1, 0, 0], "scale": [0.037, 0.08, 0.037], "role": "左の車輪を回す", "model": "mot-gear-37mm"},
+    {"id": "motor-r", "type": "motor", "shape": "cylinder", "material": "steel", "position": [0.1, 0, 0], "scale": [0.037, 0.08, 0.037], "role": "右の車輪を回す", "model": "mot-gear-37mm"},
+    {"id": "mop-motor", "type": "motor", "shape": "cylinder", "material": "steel", "position": [0, 0, -0.1], "scale": [0.024, 0.03, 0.024], "role": "モップを動かしてこする力を出す", "model": "mot-dc280"},
+    {"id": "battery", "type": "battery", "shape": "box", "material": "plastic", "position": [0, 0, 0.03], "scale": [0.15, 0.095, 0.1], "role": "全部の部品に電気を送る", "model": "bat-lfp12v12"},
+    {"id": "lidar", "type": "sensor", "shape": "cylinder", "material": "plastic", "position": [0, 0.07, 0], "scale": [0.07, 0.04, 0.07], "role": "周りの壁や家具までの距離を測る", "model": "sen-lidar2d"},
+    {"id": "start-btn", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0, 0.06, 0.09], "scale": [0.03, 0.02, 0.03], "role": "掃除を始める・止める", "model": "sw-big"}
+  ],
+  "behaviors": [
+    {"type": "scrub", "targetPart": "mop", "parameters": {"pressN": 15, "sweepSpeed": 0.3}},
+    {"type": "drive", "targetPart": "wheel-l", "parameters": {"speedLimit": 0.3, "maxSlopeDeg": 5}},
+    {"type": "avoid_obstacle", "parameters": {"detectionRange": 0.5}}
+  ],
+  "functionMap": [
+    {"need": "床の汚れを拭き取る", "blocks": ["scrub"], "status": "simulated", "how": "モップを床に押し付けてこすり、何度も通って汚れを落とす。"},
+    {"need": "自動で床を動き回る", "blocks": ["drive", "avoid_obstacle"], "status": "simplified", "note": "床を通る割合はモップの幅と速さと時間から計算する単純なモデルで、実際の走る道すじや家具をよける動きは試験しない。", "how": "2つの車輪で走り、距離計で近くの物を見つけてよける。"},
+    {"need": "充電1回で掃除できる", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "電池の容量と各部品の電力から、1日の掃除がもつかを見る。"}
+  ]
+}

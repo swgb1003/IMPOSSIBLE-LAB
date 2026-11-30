@@ -487,6 +487,150 @@
       "group": "protection",
       "defaultShape": "box",
       "defaultMaterial": "glass"
+    },
+    {
+      "type": "sprinkler",
+      "labelJa": "スプリンクラー",
+      "minScale": 0.01,
+      "maxScale": 0.5,
+      "group": "fluid",
+      "defaultShape": "cylinder",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "duct",
+      "labelJa": "ダクト",
+      "minScale": 0.01,
+      "maxScale": 2.0,
+      "group": "fluid",
+      "defaultShape": "cylinder",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "suction_inlet",
+      "labelJa": "吸い込み口",
+      "minScale": 0.005,
+      "maxScale": 0.6,
+      "group": "fluid",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "filter",
+      "labelJa": "フィルター",
+      "minScale": 0.002,
+      "maxScale": 0.8,
+      "group": "fluid",
+      "defaultShape": "box",
+      "defaultMaterial": "fabric"
+    },
+    {
+      "type": "atomizer",
+      "labelJa": "霧化器",
+      "minScale": 0.005,
+      "maxScale": 0.3,
+      "group": "fluid",
+      "defaultShape": "cylinder",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "brush",
+      "labelJa": "ブラシ",
+      "minScale": 0.005,
+      "maxScale": 0.8,
+      "group": "cleaning",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "wiper",
+      "labelJa": "モップ・ワイパー",
+      "minScale": 0.003,
+      "maxScale": 0.8,
+      "group": "cleaning",
+      "defaultShape": "box",
+      "defaultMaterial": "fabric"
+    },
+    {
+      "type": "roller",
+      "labelJa": "ローラー",
+      "minScale": 0.01,
+      "maxScale": 0.6,
+      "group": "cleaning",
+      "defaultShape": "cylinder",
+      "defaultMaterial": "rubber"
+    },
+    {
+      "type": "dispenser",
+      "labelJa": "ディスペンサー",
+      "minScale": 0.01,
+      "maxScale": 0.4,
+      "group": "storage",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "hopper",
+      "labelJa": "ホッパー",
+      "minScale": 0.03,
+      "maxScale": 1.0,
+      "group": "storage",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "drawer",
+      "labelJa": "引き出し",
+      "minScale": 0.03,
+      "maxScale": 1.0,
+      "group": "storage",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "holder",
+      "labelJa": "ホルダー",
+      "minScale": 0.01,
+      "maxScale": 0.4,
+      "group": "storage",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "projector",
+      "labelJa": "プロジェクター",
+      "minScale": 0.02,
+      "maxScale": 0.5,
+      "group": "output",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "seat",
+      "labelJa": "座面",
+      "minScale": 0.01,
+      "maxScale": 1.2,
+      "group": "living",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "backrest",
+      "labelJa": "背もたれ",
+      "minScale": 0.01,
+      "maxScale": 1.2,
+      "group": "living",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "massage_ball",
+      "labelJa": "もみ玉",
+      "minScale": 0.01,
+      "maxScale": 0.15,
+      "group": "living",
+      "defaultShape": "sphere",
+      "defaultMaterial": "rubber"
     }
   ],
   "behaviors": [
@@ -980,7 +1124,8 @@
         "nozzle",
         "pump",
         "hose",
-        "valve"
+        "valve",
+        "sprinkler"
       ],
       "parameters": [
         {
@@ -1016,7 +1161,7 @@
           "default": 20.0
         }
       ],
-      "modelJa": "水の速さ v = Cv√(2P/ρ)、放物線の距離 × 空気抵抗の割合、扇形に降る。電力 = 圧力 × 流量 ÷ ポンプの効率"
+      "modelJa": "水の速さ v = Cv√(2P/ρ)、放物線の距離 × 空気抵抗の割合、扇形（スプリンクラーは回って円）に降る。電力 = 圧力 × 流量 ÷ ポンプの効率"
     },
     {
       "type": "blow_air",
@@ -1042,7 +1187,8 @@
       "labelJa": "画面に出す",
       "requiresTargetPart": true,
       "allowedTargetTypes": [
-        "display"
+        "display",
+        "projector"
       ],
       "parameters": [
         {
@@ -1062,7 +1208,7 @@
           "default": 400.0
         }
       ],
-      "modelJa": "読める距離 = 文字の高さ ÷ tan(20 分)。周りの光が映る分とのコントラスト比 3 以上で読める"
+      "modelJa": "読める距離 = 文字の高さ ÷ tan(20 分)。周りの光が映る分とのコントラスト比 3 以上で読める。プロジェクターは光束 ÷ 映す面積で明るさが決まる"
     },
     {
       "type": "attach",
@@ -1074,7 +1220,8 @@
         "clip",
         "hook",
         "velcro",
-        "latch"
+        "latch",
+        "holder"
       ],
       "parameters": [
         {
@@ -1096,7 +1243,8 @@
         "hinge",
         "latch",
         "slide_rail",
-        "motor"
+        "motor",
+        "drawer"
       ],
       "parameters": [
         {
@@ -1198,6 +1346,175 @@
         }
       ],
       "modelJa": "曲がり角の手前で振動して知らせる。GPS のずれと、気づいて曲がるまでに歩く距離より早く知らせれば曲がれる"
+    },
+    {
+      "type": "vacuum",
+      "labelJa": "吸い込む",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "suction_inlet",
+        "fan"
+      ],
+      "parameters": [
+        {
+          "key": "airflowM3h",
+          "labelJa": "風量",
+          "unit": "m³/時",
+          "min": 5.0,
+          "max": 300.0,
+          "default": 40.0
+        },
+        {
+          "key": "sweepSpeed",
+          "labelJa": "動かす速さ",
+          "unit": "m/s",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.3
+        }
+      ],
+      "modelJa": "吸い込み口の風速 = 風量 ÷ (口の幅 × 床との隙間)。粒の大きさで決まる風速以上なら吸い上げる。通った床の割合 1 − e^(−幅 × 速さ × 時間 ÷ 広さ)"
+    },
+    {
+      "type": "scrub",
+      "labelJa": "こする・拭く",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "brush",
+        "wiper",
+        "roller"
+      ],
+      "parameters": [
+        {
+          "key": "pressN",
+          "labelJa": "押し付ける力",
+          "unit": "N",
+          "min": 0.5,
+          "max": 100.0,
+          "default": 10.0
+        },
+        {
+          "key": "sweepSpeed",
+          "labelJa": "動かす速さ",
+          "unit": "m/s",
+          "min": 0.05,
+          "max": 1.5,
+          "default": 0.3
+        }
+      ],
+      "modelJa": "押し付ける圧力で 1 回に落ちる割合 1 − e^(−圧力 ÷ 落ちにくさ)。拭いた回数だけ重ねる"
+    },
+    {
+      "type": "purify_air",
+      "labelJa": "空気をきれいにする",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "filter"
+      ],
+      "parameters": [
+        {
+          "key": "airflowM3h",
+          "labelJa": "風量",
+          "unit": "m³/時",
+          "min": 10.0,
+          "max": 1000.0,
+          "default": 120.0
+        }
+      ],
+      "modelJa": "きれいな空気の量 = 風量 × フィルターの捕集率。部屋の空気が 1 時間に入れ替わる回数 = きれいな空気の量 ÷ 部屋の容積"
+    },
+    {
+      "type": "humidify",
+      "labelJa": "加湿・香り",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "atomizer"
+      ],
+      "parameters": [
+        {
+          "key": "mistMlH",
+          "labelJa": "霧の量",
+          "unit": "mL/時",
+          "min": 10.0,
+          "max": 1500.0,
+          "default": 300.0
+        }
+      ],
+      "modelJa": "霧の量と換気で、部屋の湿度は 1 − e^(−換気回数 × 時間) の形で上がる"
+    },
+    {
+      "type": "dispense",
+      "labelJa": "決まった量を出す",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "dispenser"
+      ],
+      "parameters": [
+        {
+          "key": "portionG",
+          "labelJa": "1回の量",
+          "unit": "g",
+          "min": 1.0,
+          "max": 500.0,
+          "default": 20.0
+        },
+        {
+          "key": "timesPerDay",
+          "labelJa": "1日に出す回数",
+          "unit": "回",
+          "min": 1.0,
+          "max": 24.0,
+          "default": 2.0
+        }
+      ],
+      "modelJa": "1 回の量は、仕組みで決まるばらつきで前後する。ホッパーの容積 × かさ密度 ÷ 1 回の量 が出せる回数"
+    },
+    {
+      "type": "massage",
+      "labelJa": "もむ・ほぐす",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "massage_ball"
+      ],
+      "parameters": [
+        {
+          "key": "pressN",
+          "labelJa": "押す力",
+          "unit": "N",
+          "min": 1.0,
+          "max": 200.0,
+          "default": 30.0
+        },
+        {
+          "key": "minutes",
+          "labelJa": "1回の時間",
+          "unit": "分",
+          "min": 1.0,
+          "max": 60.0,
+          "default": 15.0
+        }
+      ],
+      "modelJa": "当たる強さ = 押す力 ÷ 玉が当たる面積。痛みを感じ始める圧力と比べる"
+    },
+    {
+      "type": "support_body",
+      "labelJa": "体を支える",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "seat",
+        "backrest"
+      ],
+      "parameters": [
+        {
+          "key": "userKg",
+          "labelJa": "支える人の重さ",
+          "unit": "kg",
+          "min": 10.0,
+          "max": 150.0,
+          "default": 70.0
+        }
+      ],
+      "modelJa": "座面を両端で支えた板とみなし、曲げの強さで支えられる重さを出す。もたれる力で後ろに倒れないかを見る"
     }
   ],
   "categories": [
@@ -1389,6 +1706,18 @@
     {
       "id": "protection",
       "labelJa": "守る"
+    },
+    {
+      "id": "cleaning",
+      "labelJa": "掃除と手入れ"
+    },
+    {
+      "id": "storage",
+      "labelJa": "入れる・出す"
+    },
+    {
+      "id": "living",
+      "labelJa": "体と暮らし"
     }
   ],
   "partModels": [
@@ -7439,6 +7768,1029 @@
         "守る"
       ],
       "specs": {}
+    },
+    {
+      "id": "sprinkler-rotary",
+      "type": "sprinkler",
+      "labelJa": "回転式スプリンクラー（3 本腕）",
+      "shape": "cylinder",
+      "size": [
+        0.18,
+        0.12,
+        0.18
+      ],
+      "massKg": 0.3,
+      "priceJpy": 1200.0,
+      "ip": -1,
+      "tags": [
+        "庭",
+        "まく",
+        "回る",
+        "芝生"
+      ],
+      "specs": {
+        "flowLpm": 10.0
+      }
+    },
+    {
+      "id": "sprinkler-popup",
+      "type": "sprinkler",
+      "labelJa": "ポップアップ式スプリンクラー",
+      "shape": "cylinder",
+      "size": [
+        0.05,
+        0.12,
+        0.05
+      ],
+      "massKg": 0.12,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "庭",
+        "まく",
+        "埋める"
+      ],
+      "specs": {
+        "flowLpm": 8.0
+      }
+    },
+    {
+      "id": "sprinkler-mini",
+      "type": "sprinkler",
+      "labelJa": "鉢植え用の小型スプリンクラー",
+      "shape": "cylinder",
+      "size": [
+        0.03,
+        0.06,
+        0.03
+      ],
+      "massKg": 0.03,
+      "priceJpy": 400.0,
+      "ip": -1,
+      "tags": [
+        "鉢",
+        "まく",
+        "小さい"
+      ],
+      "specs": {
+        "flowLpm": 1.0
+      }
+    },
+    {
+      "id": "duct-flex50",
+      "type": "duct",
+      "labelJa": "じゃばらダクト（直径 50 mm・1 m）",
+      "shape": "cylinder",
+      "size": [
+        0.05,
+        1.0,
+        0.05
+      ],
+      "massKg": 0.15,
+      "priceJpy": 800.0,
+      "ip": -1,
+      "tags": [
+        "風",
+        "送る",
+        "曲がる"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "duct-flex100",
+      "type": "duct",
+      "labelJa": "じゃばらダクト（直径 100 mm・1 m）",
+      "shape": "cylinder",
+      "size": [
+        0.1,
+        1.0,
+        0.1
+      ],
+      "massKg": 0.3,
+      "priceJpy": 1200.0,
+      "ip": -1,
+      "tags": [
+        "風",
+        "換気",
+        "曲がる"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "duct-pipe75",
+      "type": "duct",
+      "labelJa": "送風管（直径 75 mm・0.5 m）",
+      "shape": "cylinder",
+      "size": [
+        0.075,
+        0.5,
+        0.075
+      ],
+      "massKg": 0.35,
+      "priceJpy": 600.0,
+      "ip": -1,
+      "tags": [
+        "風",
+        "まっすぐ",
+        "管"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "inlet-floor",
+      "type": "suction_inlet",
+      "labelJa": "床用の吸い込み口（幅 25 cm）",
+      "shape": "box",
+      "size": [
+        0.25,
+        0.04,
+        0.07
+      ],
+      "massKg": 0.25,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "掃除",
+        "床",
+        "吸う"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "inlet-robot",
+      "type": "suction_inlet",
+      "labelJa": "ロボット掃除機の吸い込み口（幅 17 cm）",
+      "shape": "box",
+      "size": [
+        0.17,
+        0.03,
+        0.05
+      ],
+      "massKg": 0.15,
+      "priceJpy": 1200.0,
+      "ip": -1,
+      "tags": [
+        "掃除",
+        "床",
+        "自動"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "inlet-crevice",
+      "type": "suction_inlet",
+      "labelJa": "すき間用の吸い込み口",
+      "shape": "box",
+      "size": [
+        0.03,
+        0.02,
+        0.2
+      ],
+      "massKg": 0.05,
+      "priceJpy": 500.0,
+      "ip": -1,
+      "tags": [
+        "掃除",
+        "すき間",
+        "細い"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "flt-hepa",
+      "type": "filter",
+      "labelJa": "HEPA フィルター（25 cm 角）",
+      "shape": "box",
+      "size": [
+        0.25,
+        0.25,
+        0.04
+      ],
+      "massKg": 0.3,
+      "priceJpy": 3000.0,
+      "ip": -1,
+      "tags": [
+        "空気",
+        "花粉",
+        "ほこり"
+      ],
+      "specs": {
+        "efficiency": 0.997,
+        "pressurePa": 150.0
+      }
+    },
+    {
+      "id": "flt-carbon",
+      "type": "filter",
+      "labelJa": "活性炭フィルター（におい取り）",
+      "shape": "box",
+      "size": [
+        0.25,
+        0.25,
+        0.015
+      ],
+      "massKg": 0.2,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "空気",
+        "におい"
+      ],
+      "specs": {
+        "efficiency": 0.5,
+        "pressurePa": 60.0
+      }
+    },
+    {
+      "id": "flt-pre",
+      "type": "filter",
+      "labelJa": "プレフィルター（目の粗い網）",
+      "shape": "box",
+      "size": [
+        0.25,
+        0.25,
+        0.005
+      ],
+      "massKg": 0.03,
+      "priceJpy": 300.0,
+      "ip": -1,
+      "tags": [
+        "空気",
+        "ほこり",
+        "洗える"
+      ],
+      "specs": {
+        "efficiency": 0.3,
+        "pressurePa": 20.0
+      }
+    },
+    {
+      "id": "mist-disc",
+      "type": "atomizer",
+      "labelJa": "超音波の霧化素子（直径 20 mm）",
+      "shape": "cylinder",
+      "size": [
+        0.02,
+        0.01,
+        0.02
+      ],
+      "massKg": 0.005,
+      "priceJpy": 500.0,
+      "ip": -1,
+      "tags": [
+        "霧",
+        "小さい",
+        "香り"
+      ],
+      "specs": {
+        "mistMlH": 30.0,
+        "powerW": 2.0
+      }
+    },
+    {
+      "id": "mist-aroma",
+      "type": "atomizer",
+      "labelJa": "アロマ用の小型霧化器",
+      "shape": "cylinder",
+      "size": [
+        0.05,
+        0.04,
+        0.05
+      ],
+      "massKg": 0.05,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "霧",
+        "香り",
+        "机"
+      ],
+      "specs": {
+        "mistMlH": 60.0,
+        "powerW": 5.0
+      }
+    },
+    {
+      "id": "mist-unit",
+      "type": "atomizer",
+      "labelJa": "加湿用の霧化ユニット（300 mL/時）",
+      "shape": "cylinder",
+      "size": [
+        0.08,
+        0.06,
+        0.08
+      ],
+      "massKg": 0.15,
+      "priceJpy": 2500.0,
+      "ip": -1,
+      "tags": [
+        "霧",
+        "加湿",
+        "部屋"
+      ],
+      "specs": {
+        "mistMlH": 300.0,
+        "powerW": 24.0
+      }
+    },
+    {
+      "id": "brs-floor",
+      "type": "brush",
+      "labelJa": "床用のブラシ（幅 20 cm）",
+      "shape": "box",
+      "size": [
+        0.2,
+        0.04,
+        0.05
+      ],
+      "massKg": 0.1,
+      "priceJpy": 600.0,
+      "ip": -1,
+      "tags": [
+        "掃除",
+        "こする",
+        "床"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "brs-rotary",
+      "type": "brush",
+      "labelJa": "回転ブラシ（幅 20 cm）",
+      "shape": "box",
+      "size": [
+        0.2,
+        0.05,
+        0.05
+      ],
+      "massKg": 0.15,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "掃除",
+        "回る",
+        "かき出す"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "brs-hand",
+      "type": "brush",
+      "labelJa": "手持ちのたわしブラシ",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.04,
+        0.06
+      ],
+      "massKg": 0.06,
+      "priceJpy": 300.0,
+      "ip": -1,
+      "tags": [
+        "洗う",
+        "こする",
+        "台所"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "wip-mop",
+      "type": "wiper",
+      "labelJa": "フロアモップ（幅 30 cm）",
+      "shape": "box",
+      "size": [
+        0.3,
+        0.03,
+        0.12
+      ],
+      "massKg": 0.2,
+      "priceJpy": 1000.0,
+      "ip": -1,
+      "tags": [
+        "拭く",
+        "床",
+        "水拭き"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "wip-squeegee",
+      "type": "wiper",
+      "labelJa": "窓用のワイパー（幅 25 cm）",
+      "shape": "box",
+      "size": [
+        0.25,
+        0.05,
+        0.02
+      ],
+      "massKg": 0.1,
+      "priceJpy": 800.0,
+      "ip": -1,
+      "tags": [
+        "拭く",
+        "窓",
+        "水切り"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "wip-pad",
+      "type": "wiper",
+      "labelJa": "拭き取りパッド（マイクロファイバー）",
+      "shape": "box",
+      "size": [
+        0.18,
+        0.01,
+        0.1
+      ],
+      "massKg": 0.03,
+      "priceJpy": 300.0,
+      "ip": -1,
+      "tags": [
+        "拭く",
+        "机",
+        "ほこり"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "rol-sticky",
+      "type": "roller",
+      "labelJa": "粘着クリーナーのローラー（幅 16 cm）",
+      "shape": "cylinder",
+      "size": [
+        0.05,
+        0.16,
+        0.05
+      ],
+      "massKg": 0.1,
+      "priceJpy": 400.0,
+      "ip": -1,
+      "tags": [
+        "掃除",
+        "転がす",
+        "毛"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "rol-sponge",
+      "type": "roller",
+      "labelJa": "スポンジローラー（幅 20 cm）",
+      "shape": "cylinder",
+      "size": [
+        0.06,
+        0.2,
+        0.06
+      ],
+      "massKg": 0.08,
+      "priceJpy": 500.0,
+      "ip": -1,
+      "tags": [
+        "拭く",
+        "転がす",
+        "水"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "rol-rubber",
+      "type": "roller",
+      "labelJa": "ゴムローラー（幅 10 cm）",
+      "shape": "cylinder",
+      "size": [
+        0.04,
+        0.1,
+        0.04
+      ],
+      "massKg": 0.12,
+      "priceJpy": 600.0,
+      "ip": -1,
+      "tags": [
+        "押さえる",
+        "転がす"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "dsp-rotary",
+      "type": "dispenser",
+      "labelJa": "回転式の定量ディスペンサー",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.12,
+        0.1
+      ],
+      "massKg": 0.35,
+      "priceJpy": 3000.0,
+      "ip": -1,
+      "tags": [
+        "えさ",
+        "決まった量",
+        "回る"
+      ],
+      "specs": {
+        "cvPct": 6.0,
+        "powerW": 3.0
+      }
+    },
+    {
+      "id": "dsp-auger",
+      "type": "dispenser",
+      "labelJa": "スクリュー式の定量ディスペンサー",
+      "shape": "box",
+      "size": [
+        0.08,
+        0.1,
+        0.18
+      ],
+      "massKg": 0.4,
+      "priceJpy": 4500.0,
+      "ip": -1,
+      "tags": [
+        "えさ",
+        "粉",
+        "正確"
+      ],
+      "specs": {
+        "cvPct": 4.0,
+        "powerW": 4.0
+      }
+    },
+    {
+      "id": "dsp-gate",
+      "type": "dispenser",
+      "labelJa": "落とし込み式のディスペンサー（ふたの開け閉め）",
+      "shape": "box",
+      "size": [
+        0.08,
+        0.06,
+        0.08
+      ],
+      "massKg": 0.15,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "えさ",
+        "安い",
+        "簡単"
+      ],
+      "specs": {
+        "cvPct": 12.0,
+        "powerW": 2.0
+      }
+    },
+    {
+      "id": "hop-1l",
+      "type": "hopper",
+      "labelJa": "ホッパー（1 L）",
+      "shape": "box",
+      "size": [
+        0.12,
+        0.15,
+        0.12
+      ],
+      "massKg": 0.12,
+      "priceJpy": 800.0,
+      "ip": -1,
+      "tags": [
+        "ためる",
+        "えさ",
+        "入れる"
+      ],
+      "specs": {
+        "volumeL": 1.0
+      }
+    },
+    {
+      "id": "hop-3l",
+      "type": "hopper",
+      "labelJa": "ホッパー（3 L）",
+      "shape": "box",
+      "size": [
+        0.18,
+        0.2,
+        0.18
+      ],
+      "massKg": 0.25,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "ためる",
+        "えさ",
+        "入れる"
+      ],
+      "specs": {
+        "volumeL": 3.0
+      }
+    },
+    {
+      "id": "hop-6l",
+      "type": "hopper",
+      "labelJa": "ホッパー（6 L）",
+      "shape": "box",
+      "size": [
+        0.22,
+        0.28,
+        0.22
+      ],
+      "massKg": 0.4,
+      "priceJpy": 2500.0,
+      "ip": -1,
+      "tags": [
+        "ためる",
+        "えさ",
+        "入れる"
+      ],
+      "specs": {
+        "volumeL": 6.0
+      }
+    },
+    {
+      "id": "drw-small",
+      "type": "drawer",
+      "labelJa": "小物の引き出し（A5）",
+      "shape": "box",
+      "size": [
+        0.16,
+        0.06,
+        0.22
+      ],
+      "massKg": 0.15,
+      "priceJpy": 800.0,
+      "ip": -1,
+      "tags": [
+        "しまう",
+        "小物",
+        "机"
+      ],
+      "specs": {
+        "volumeL": 1.5
+      }
+    },
+    {
+      "id": "drw-a4",
+      "type": "drawer",
+      "labelJa": "引き出し（A4）",
+      "shape": "box",
+      "size": [
+        0.24,
+        0.08,
+        0.32
+      ],
+      "massKg": 0.35,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "しまう",
+        "書類"
+      ],
+      "specs": {
+        "volumeL": 5.0
+      }
+    },
+    {
+      "id": "drw-deep",
+      "type": "drawer",
+      "labelJa": "深い引き出し",
+      "shape": "box",
+      "size": [
+        0.3,
+        0.18,
+        0.4
+      ],
+      "massKg": 0.9,
+      "priceJpy": 2500.0,
+      "ip": -1,
+      "tags": [
+        "しまう",
+        "大きい",
+        "服"
+      ],
+      "specs": {
+        "volumeL": 18.0
+      }
+    },
+    {
+      "id": "hld-phone",
+      "type": "holder",
+      "labelJa": "スマホホルダー（はさむ）",
+      "shape": "box",
+      "size": [
+        0.09,
+        0.06,
+        0.04
+      ],
+      "massKg": 0.08,
+      "priceJpy": 1000.0,
+      "ip": -1,
+      "tags": [
+        "スマホ",
+        "はさむ",
+        "車"
+      ],
+      "specs": {
+        "forceN": 15.0
+      }
+    },
+    {
+      "id": "hld-bottle",
+      "type": "holder",
+      "labelJa": "ボトルホルダー（直径 7 cm まで）",
+      "shape": "box",
+      "size": [
+        0.08,
+        0.1,
+        0.08
+      ],
+      "massKg": 0.06,
+      "priceJpy": 600.0,
+      "ip": -1,
+      "tags": [
+        "ボトル",
+        "飲み物",
+        "自転車"
+      ],
+      "specs": {
+        "forceN": 20.0
+      }
+    },
+    {
+      "id": "hld-tablet",
+      "type": "holder",
+      "labelJa": "タブレットホルダー",
+      "shape": "box",
+      "size": [
+        0.15,
+        0.1,
+        0.05
+      ],
+      "massKg": 0.25,
+      "priceJpy": 2500.0,
+      "ip": -1,
+      "tags": [
+        "タブレット",
+        "はさむ",
+        "見る"
+      ],
+      "specs": {
+        "forceN": 40.0
+      }
+    },
+    {
+      "id": "prj-pico",
+      "type": "projector",
+      "labelJa": "ポケットサイズのプロジェクター（100 lm）",
+      "shape": "box",
+      "size": [
+        0.07,
+        0.02,
+        0.07
+      ],
+      "massKg": 0.15,
+      "priceJpy": 9000.0,
+      "ip": -1,
+      "tags": [
+        "映す",
+        "小さい",
+        "壁"
+      ],
+      "specs": {
+        "lumens": 100.0,
+        "powerW": 8.0
+      }
+    },
+    {
+      "id": "prj-mini",
+      "type": "projector",
+      "labelJa": "小型プロジェクター（200 lm）",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.03,
+        0.1
+      ],
+      "massKg": 0.3,
+      "priceJpy": 15000.0,
+      "ip": -1,
+      "tags": [
+        "映す",
+        "壁",
+        "天井"
+      ],
+      "specs": {
+        "lumens": 200.0,
+        "powerW": 20.0
+      }
+    },
+    {
+      "id": "prj-home",
+      "type": "projector",
+      "labelJa": "家庭用プロジェクター（1000 lm）",
+      "shape": "box",
+      "size": [
+        0.22,
+        0.08,
+        0.18
+      ],
+      "massKg": 1.5,
+      "priceJpy": 40000.0,
+      "ip": -1,
+      "tags": [
+        "映す",
+        "明るい",
+        "部屋"
+      ],
+      "specs": {
+        "lumens": 1000.0,
+        "powerW": 90.0
+      }
+    },
+    {
+      "id": "seat-stool",
+      "type": "seat",
+      "labelJa": "スツールの座面（樹脂、30 cm 角）",
+      "shape": "box",
+      "size": [
+        0.32,
+        0.03,
+        0.32
+      ],
+      "massKg": 0.6,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "座る",
+        "台所",
+        "軽い"
+      ],
+      "specs": {
+        "loadKg": 100.0
+      }
+    },
+    {
+      "id": "seat-cushion",
+      "type": "seat",
+      "labelJa": "板入りクッションの座面（40 cm 角）",
+      "shape": "box",
+      "size": [
+        0.4,
+        0.06,
+        0.4
+      ],
+      "massKg": 0.9,
+      "priceJpy": 2000.0,
+      "ip": -1,
+      "tags": [
+        "座る",
+        "やわらかい",
+        "いす"
+      ],
+      "specs": {
+        "loadKg": 100.0
+      }
+    },
+    {
+      "id": "seat-mesh",
+      "type": "seat",
+      "labelJa": "メッシュの座面（枠付き）",
+      "shape": "box",
+      "size": [
+        0.45,
+        0.04,
+        0.42
+      ],
+      "massKg": 1.2,
+      "priceJpy": 3500.0,
+      "ip": -1,
+      "tags": [
+        "座る",
+        "蒸れない",
+        "事務"
+      ],
+      "specs": {
+        "loadKg": 120.0
+      }
+    },
+    {
+      "id": "back-mesh",
+      "type": "backrest",
+      "labelJa": "メッシュの背もたれ",
+      "shape": "box",
+      "size": [
+        0.42,
+        0.45,
+        0.04
+      ],
+      "massKg": 1.0,
+      "priceJpy": 3000.0,
+      "ip": -1,
+      "tags": [
+        "もたれる",
+        "蒸れない",
+        "事務"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "back-cushion",
+      "type": "backrest",
+      "labelJa": "クッションの背もたれ",
+      "shape": "box",
+      "size": [
+        0.4,
+        0.35,
+        0.06
+      ],
+      "massKg": 0.6,
+      "priceJpy": 2000.0,
+      "ip": -1,
+      "tags": [
+        "もたれる",
+        "やわらかい"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "back-lumbar",
+      "type": "backrest",
+      "labelJa": "腰当て（ランバーサポート）",
+      "shape": "box",
+      "size": [
+        0.3,
+        0.2,
+        0.06
+      ],
+      "massKg": 0.3,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "腰",
+        "姿勢",
+        "車"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "msg-ball30",
+      "type": "massage_ball",
+      "labelJa": "もみ玉（直径 3 cm）",
+      "shape": "sphere",
+      "size": [
+        0.03,
+        0.03,
+        0.03
+      ],
+      "massKg": 0.015,
+      "priceJpy": 200.0,
+      "ip": -1,
+      "tags": [
+        "もむ",
+        "肩",
+        "ほぐす"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "msg-ball40",
+      "type": "massage_ball",
+      "labelJa": "もみ玉（直径 4 cm）",
+      "shape": "sphere",
+      "size": [
+        0.04,
+        0.04,
+        0.04
+      ],
+      "massKg": 0.03,
+      "priceJpy": 300.0,
+      "ip": -1,
+      "tags": [
+        "もむ",
+        "肩",
+        "ほぐす"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "msg-ball60",
+      "type": "massage_ball",
+      "labelJa": "もみ玉（直径 6 cm）",
+      "shape": "sphere",
+      "size": [
+        0.06,
+        0.06,
+        0.06
+      ],
+      "massKg": 0.06,
+      "priceJpy": 500.0,
+      "ip": -1,
+      "tags": [
+        "もむ",
+        "肩",
+        "ほぐす"
+      ],
+      "specs": {}
     }
   ],
   "materials": [
@@ -7507,7 +8859,10 @@
           "garden",
           "breeze",
           "viewer",
-          "phone"
+          "phone",
+          "floor",
+          "room",
+          "dispense"
         ]
       },
       {
@@ -7531,7 +8886,7 @@
       {
         "id": "sit_still",
         "labelJa": "座って過ごす",
-        "description": "人型モデルが座って過ごし、装置が温める・冷やす",
+        "description": "人型モデルが座って過ごし、装置が温める・冷やす・もむ",
         "allowedModules": [
           "temperature"
         ]
@@ -8180,6 +9535,88 @@
             "min": 0.5,
             "max": 2.0,
             "default": 1.3
+          }
+        ]
+      },
+      {
+        "id": "floor",
+        "labelJa": "掃除する床",
+        "params": [
+          {
+            "key": "areaM2",
+            "labelJa": "床の広さ",
+            "unit": "m²",
+            "min": 1.0,
+            "max": 30.0,
+            "default": 4.0
+          },
+          {
+            "key": "minutes",
+            "labelJa": "掃除する時間",
+            "unit": "分",
+            "min": 1.0,
+            "max": 60.0,
+            "default": 5.0
+          },
+          {
+            "key": "grainMm",
+            "labelJa": "ゴミの粒の大きさ",
+            "unit": "mm",
+            "min": 0.05,
+            "max": 5.0,
+            "default": 1.0
+          },
+          {
+            "key": "stainLevel",
+            "labelJa": "汚れの落ちにくさ",
+            "unit": "段階",
+            "min": 1.0,
+            "max": 5.0,
+            "default": 2.0
+          }
+        ]
+      },
+      {
+        "id": "room",
+        "labelJa": "部屋",
+        "params": [
+          {
+            "key": "areaM2",
+            "labelJa": "部屋の広さ",
+            "unit": "m²",
+            "min": 5.0,
+            "max": 50.0,
+            "default": 10.0
+          },
+          {
+            "key": "heightM",
+            "labelJa": "天井の高さ",
+            "unit": "m",
+            "min": 2.2,
+            "max": 3.5,
+            "default": 2.4
+          },
+          {
+            "key": "startRH",
+            "labelJa": "初めの湿度",
+            "unit": "%",
+            "min": 10.0,
+            "max": 80.0,
+            "default": 30.0
+          }
+        ]
+      },
+      {
+        "id": "dispense",
+        "labelJa": "出す回数",
+        "params": [
+          {
+            "key": "count",
+            "labelJa": "続けて出す回数",
+            "unit": "回",
+            "min": 3.0,
+            "max": 30.0,
+            "default": 10.0
           }
         ]
       }
@@ -9809,6 +11246,369 @@
         "max": 100.0,
         "needsPower": false,
         "needs": ""
+      },
+      {
+        "key": "pickedRatio",
+        "labelJa": "床のゴミを取った割合",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "vacuum"
+        ],
+        "modules": [
+          "floor"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "inletSpeedMs",
+        "labelJa": "吸い込み口の風速",
+        "unit": "m/s",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "vacuum"
+        ],
+        "modules": [
+          "floor"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "floorPassMin",
+        "labelJa": "床の9割を通るまでの時間",
+        "unit": "分",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "vacuum",
+          "scrub"
+        ],
+        "modules": [
+          "floor"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 9999.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "stainLeft",
+        "labelJa": "汚れの残り",
+        "unit": "",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "scrub"
+        ],
+        "modules": [
+          "floor"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "wipeM2Min",
+        "labelJa": "1分で拭ける広さ",
+        "unit": "m²",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "scrub"
+        ],
+        "modules": [
+          "floor"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "airChangesH",
+        "labelJa": "1時間に空気が入れ替わる回数",
+        "unit": "回",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "purify_air"
+        ],
+        "modules": [
+          "room"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "cleanHalfMin",
+        "labelJa": "空気の汚れが半分になるまで",
+        "unit": "分",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "purify_air"
+        ],
+        "modules": [
+          "room"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 9999.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "humidityPct",
+        "labelJa": "1時間後の湿度",
+        "unit": "%",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "humidify"
+        ],
+        "modules": [
+          "room"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "mistTankHours",
+        "labelJa": "タンク1杯で霧を出せる時間",
+        "unit": "時間",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "humidify"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": "tank"
+      },
+      {
+        "key": "doseCvPct",
+        "labelJa": "出す量のばらつき",
+        "unit": "%",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "dispense"
+        ],
+        "modules": [
+          "dispense"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "doseWorstPct",
+        "labelJa": "いちばん外れた回の差",
+        "unit": "%",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "dispense"
+        ],
+        "modules": [
+          "dispense"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "hopperDays",
+        "labelJa": "ホッパー1杯で出せる日数",
+        "unit": "日",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "dispense"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": "hopper"
+      },
+      {
+        "key": "massageKPa",
+        "labelJa": "もみ玉が当たる強さ",
+        "unit": "kPa",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "sit_still"
+        ],
+        "anyBlocks": [
+          "massage"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "painRatio",
+        "labelJa": "痛みを感じ始める強さとの比",
+        "unit": "",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "sit_still"
+        ],
+        "anyBlocks": [
+          "massage"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "massageMin",
+        "labelJa": "1回にもむ時間",
+        "unit": "分",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "sit_still"
+        ],
+        "anyBlocks": [
+          "massage"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "seatLoadKg",
+        "labelJa": "座面が支えられる重さ",
+        "unit": "kg",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "safety_check"
+        ],
+        "anyBlocks": [
+          "support_body"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "seatLoadRatio",
+        "labelJa": "座面の強さの余裕",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "safety_check"
+        ],
+        "anyBlocks": [
+          "support_body"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "backTipRatio",
+        "labelJa": "もたれても倒れない余裕",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "safety_check"
+        ],
+        "anyBlocks": [
+          "support_body"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": "backrest"
       }
     ]
   },

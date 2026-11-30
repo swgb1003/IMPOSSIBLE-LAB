@@ -28,6 +28,9 @@ namespace ImpossibleLab.Core
             EnergyModel.Continuous.Contains(p.Type) || EnergyModel.Intermittent.Contains(p.Type) || EnergyModel.Unmodeled.Contains(p.Type)
             || EnergyModel.Storage.Contains(p.Type) || p.Type == EnergyModel.Solar || p.Type == "switch" || p.Type == "charger";
 
+        /// <summary>この発明の中で電気部品か。脚は歩く・走るなど動かす機能があるときだけ（いすや机の脚は電気を使わない。2026-12-01）。</summary>
+        public static bool IsElectric(InventionDna dna, PartSpec p) => IsElectric(p) && (p.Type != "leg" || EnergyModel.IsMoved(dna, p));
+
         /// <summary>体に付ける取り付け位置（頭の上に浮いてついていく物は除く）。</summary>
         public static bool WornOnBody(InventionDna dna) => MassModel.BodyLoadLimitKg(dna).HasValue;
 
@@ -58,7 +61,7 @@ namespace ImpossibleLab.Core
             return t0;
         }
 
-        static readonly HashSet<string> Attachers = new HashSet<string> { "clip", "magnet", "suction_cup", "velcro", "hook", "latch" };
+        static readonly HashSet<string> Attachers = new HashSet<string> { "clip", "magnet", "suction_cup", "velcro", "hook", "latch", "holder" };
 
         /// <summary>計測に要る発明の形がそろっていなければ、その理由（「〜だけで測れます」の形）。</summary>
         public static string WhyNot(string needs, InventionDna dna)
@@ -67,7 +70,7 @@ namespace ImpossibleLab.Core
             {
                 case "worn": return WornOnBody(dna) ? null : "体に付ける発明だけで測れます";
                 case "head": return WornOnBody(dna) && dna.Mount == "head" ? null : "頭に付ける発明だけで測れます";
-                case "electric": return dna.Parts.Any(IsElectric) ? null : "電気部品のある発明だけで測れます";
+                case "electric": return dna.Parts.Any(p => IsElectric(dna, p)) ? null : "電気部品のある発明だけで測れます";
                 case "battery": return dna.Parts.Any(p => EnergyModel.Storage.Contains(p.Type)) ? null : "電池のある発明だけで測れます";
                 case "joint": return dna.Parts.Any(p => p.Joint != null) ? null : "関節のある発明だけで測れます";
                 case "heater": return dna.Parts.Any(p => p.Type == "heater") ? null : "加熱部のある発明だけで測れます";
@@ -79,6 +82,8 @@ namespace ImpossibleLab.Core
                 case "noisy": return Noise(dna, 55f).OperatingDb.HasValue ? null : "モーター・ファンなど動く音を出す部品がある発明だけで測れます";
                 case "speaker": return Noise(dna, 55f).AlertDb.HasValue ? null : "知らせる音を出す発明だけで測れます";
                 case "tank": return dna.Parts.Any(p => p.Type == "tank") ? null : "タンクのある発明だけで測れます";
+                case "hopper": return dna.Parts.Any(p => p.Type == "hopper") ? null : "ホッパーのある発明だけで測れます";
+                case "backrest": return dna.Parts.Any(p => p.Type == "backrest") && dna.Mount == "ground" ? null : "背もたれのある、床に置く発明だけで測れます";
                 default: return null;
             }
         }
@@ -151,7 +156,7 @@ namespace ImpossibleLab.Core
         /// </summary>
         public static WeatherResult Weather(InventionDna dna, float puddleM, float ambientC)
         {
-            var electric = dna.Parts.Where(IsElectric).ToList();
+            var electric = dna.Parts.Where(p => IsElectric(dna, p)).ToList();
             var r = new WeatherResult(electric.Count) { Sealed = dna.Parts.Any(p => p.Type == "gasket") };
             // 床に着く発明（足・床）は、いちばん低い部品の底が床。ほかは取り付け位置の高さ
             float baseY = dna.Mount == "foot" || dna.Mount == "ground"

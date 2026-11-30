@@ -62,6 +62,14 @@
     { "id": "f05", "group": "機能 第1弾", "request": "両手がふさがっていても、近づくだけでふたが開くゴミ箱", "expect": { "kind": "design", "blocks": ["open_close"] } },
     { "id": "f06", "group": "機能 第1弾", "request": "台所で料理しながら、手順を声で読み上げてくれるスタンド", "expect": { "kind": "design", "blocks": ["play_audio"] } },
     { "id": "f07", "group": "機能 第1弾", "request": "郵便受けに手紙が届いたら、家の中のスマホに知らせてくれる箱", "expect": { "kind": "design", "blocks": ["notify_phone"] } },
-    { "id": "f08", "group": "機能 第1弾", "request": "スマホを見ずに、手首の振動だけで曲がる角を教えてくれる道案内バンド", "expect": { "kind": "design", "blocks": ["navigate"] } }
+    { "id": "f08", "group": "機能 第1弾", "request": "スマホを見ずに、手首の振動だけで曲がる角を教えてくれる道案内バンド", "expect": { "kind": "design", "blocks": ["navigate"] } },
+    { "id": "g01", "group": "機能 第2弾", "request": "机の上の消しゴムのかすを吸い取ってくれる小さな掃除機", "expect": { "kind": "design", "blocks": ["vacuum"] } },
+    { "id": "g02", "group": "機能 第2弾", "request": "床の汚れを自動で拭いてくれるモップのロボット", "expect": { "kind": "design", "blocks": ["scrub"] } },
+    { "id": "g03", "group": "機能 第2弾", "request": "寝室の花粉やほこりを取ってくれる空気清浄機", "expect": { "kind": "design", "blocks": ["purify_air"] } },
+    { "id": "g04", "group": "機能 第2弾", "request": "冬の乾燥した部屋を加湿して、香りも出せる卓上の道具", "expect": { "kind": "design", "blocks": ["humidify"] } },
+    { "id": "g05", "group": "機能 第2弾", "request": "留守の間も、決まった時間に決まった量のえさを出すペットの給餌機", "expect": { "kind": "design", "blocks": ["dispense"] } },
+    { "id": "g06", "group": "機能 第2弾", "request": "仕事の合間にいすに付けて、肩をもんでくれる背当て", "expect": { "kind": "design", "blocks": ["massage"] } },
+    { "id": "g07", "group": "機能 第2弾", "request": "台所で料理しながら座れる、背もたれ付きの軽いスツール", "expect": { "kind": "design", "blocks": ["support_body"] } },
+    { "id": "g08", "group": "機能 第2弾", "request": "暗い寝室の天井に、時刻を大きく映してくれる時計", "expect": { "kind": "design", "blocks": ["show_display"] } }
   ]
 }

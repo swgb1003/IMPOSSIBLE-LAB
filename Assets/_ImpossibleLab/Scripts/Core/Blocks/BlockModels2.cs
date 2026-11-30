@@ -44,7 +44,8 @@ namespace ImpossibleLab.Core
         /// <summary>空気抵抗と水の粒の分かれで届く距離が減る割合。広がるほど粒が細かくなり、さらに減る。</summary>
         public static float ReachFactor(float sprayDeg) => BlockCoefficients.V("sprayReachFactor") * (1f - 0.6f * Mathf.Clamp(sprayDeg, 0f, 120f) / 120f);
 
-        public static SprayResult Evaluate(float flowLpm, float pressureKPa, float sprayDeg, float aimDeg, float heightM, Rect? bed = null)
+        /// <param name="rotating">回るスプリンクラー：水は前の扇形ではなく、まわり 360° の輪に降る（上下の広がりは sprayDeg）。</param>
+        public static SprayResult Evaluate(float flowLpm, float pressureKPa, float sprayDeg, float aimDeg, float heightM, Rect? bed = null, bool rotating = false)
         {
             var r = new SprayResult { ExitSpeed = ExitSpeed(pressureKPa) };
             float k = ReachFactor(sprayDeg), half = Mathf.Clamp(sprayDeg, 0f, 120f) * 0.5f;
@@ -58,7 +59,7 @@ namespace ImpossibleLab.Core
             r.ReachM = Mathf.Max(0f, far * k);
             r.NearM = Mathf.Clamp(near * k, 0f, r.ReachM);
             // 一筋の水（広がり 5° 未満）は、幅 5° の細い扇形とみなす
-            float width = Mathf.Max(5f, Mathf.Clamp(sprayDeg, 0f, 120f));
+            float width = rotating ? 360f : Mathf.Max(5f, Mathf.Clamp(sprayDeg, 0f, 120f));
             r.AreaM2 = Mathf.PI * (r.ReachM * r.ReachM - r.NearM * r.NearM) * width / 360f;
             if (r.ReachM - r.NearM < 0.05f) r.AreaM2 = Mathf.Max(r.AreaM2, 0.05f * r.ReachM * width * Mathf.Deg2Rad);
             float lph = Mathf.Max(0f, flowLpm) * 60f;

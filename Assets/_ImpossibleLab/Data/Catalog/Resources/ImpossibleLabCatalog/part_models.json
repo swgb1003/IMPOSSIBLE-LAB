@@ -6316,6 +6316,1077 @@
     "守る"
    ],
    "specs": {}
+  },
+  {
+   "id": "sprinkler-rotary",
+   "type": "sprinkler",
+   "labelJa": "回転式スプリンクラー（3 本腕）",
+   "shape": "cylinder",
+   "size": [
+    0.18,
+    0.12,
+    0.18
+   ],
+   "massKg": 0.3,
+   "priceJpy": 1200,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "庭",
+    "まく",
+    "回る",
+    "芝生"
+   ],
+   "specs": {
+    "flowLpm": 10.0
+   }
+  },
+  {
+   "id": "sprinkler-popup",
+   "type": "sprinkler",
+   "labelJa": "ポップアップ式スプリンクラー",
+   "shape": "cylinder",
+   "size": [
+    0.05,
+    0.12,
+    0.05
+   ],
+   "massKg": 0.12,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "庭",
+    "まく",
+    "埋める"
+   ],
+   "specs": {
+    "flowLpm": 8.0
+   }
+  },
+  {
+   "id": "sprinkler-mini",
+   "type": "sprinkler",
+   "labelJa": "鉢植え用の小型スプリンクラー",
+   "shape": "cylinder",
+   "size": [
+    0.03,
+    0.06,
+    0.03
+   ],
+   "massKg": 0.03,
+   "priceJpy": 400,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "鉢",
+    "まく",
+    "小さい"
+   ],
+   "specs": {
+    "flowLpm": 1.0
+   }
+  },
+  {
+   "id": "duct-flex50",
+   "type": "duct",
+   "labelJa": "じゃばらダクト（直径 50 mm・1 m）",
+   "shape": "cylinder",
+   "size": [
+    0.05,
+    1.0,
+    0.05
+   ],
+   "massKg": 0.15,
+   "priceJpy": 800,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "風",
+    "送る",
+    "曲がる"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "duct-flex100",
+   "type": "duct",
+   "labelJa": "じゃばらダクト（直径 100 mm・1 m）",
+   "shape": "cylinder",
+   "size": [
+    0.1,
+    1.0,
+    0.1
+   ],
+   "massKg": 0.3,
+   "priceJpy": 1200,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "風",
+    "換気",
+    "曲がる"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "duct-pipe75",
+   "type": "duct",
+   "labelJa": "送風管（直径 75 mm・0.5 m）",
+   "shape": "cylinder",
+   "size": [
+    0.075,
+    0.5,
+    0.075
+   ],
+   "massKg": 0.35,
+   "priceJpy": 600,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "風",
+    "まっすぐ",
+    "管"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "inlet-floor",
+   "type": "suction_inlet",
+   "labelJa": "床用の吸い込み口（幅 25 cm）",
+   "shape": "box",
+   "size": [
+    0.25,
+    0.04,
+    0.07
+   ],
+   "massKg": 0.25,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "掃除",
+    "床",
+    "吸う"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "inlet-robot",
+   "type": "suction_inlet",
+   "labelJa": "ロボット掃除機の吸い込み口（幅 17 cm）",
+   "shape": "box",
+   "size": [
+    0.17,
+    0.03,
+    0.05
+   ],
+   "massKg": 0.15,
+   "priceJpy": 1200,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "掃除",
+    "床",
+    "自動"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "inlet-crevice",
+   "type": "suction_inlet",
+   "labelJa": "すき間用の吸い込み口",
+   "shape": "box",
+   "size": [
+    0.03,
+    0.02,
+    0.2
+   ],
+   "massKg": 0.05,
+   "priceJpy": 500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "掃除",
+    "すき間",
+    "細い"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "flt-hepa",
+   "type": "filter",
+   "labelJa": "HEPA フィルター（25 cm 角）",
+   "shape": "box",
+   "size": [
+    0.25,
+    0.25,
+    0.04
+   ],
+   "massKg": 0.3,
+   "priceJpy": 3000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "空気",
+    "花粉",
+    "ほこり"
+   ],
+   "specs": {
+    "efficiency": 0.997,
+    "pressurePa": 150.0
+   }
+  },
+  {
+   "id": "flt-carbon",
+   "type": "filter",
+   "labelJa": "活性炭フィルター（におい取り）",
+   "shape": "box",
+   "size": [
+    0.25,
+    0.25,
+    0.015
+   ],
+   "massKg": 0.2,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "空気",
+    "におい"
+   ],
+   "specs": {
+    "efficiency": 0.5,
+    "pressurePa": 60.0
+   }
+  },
+  {
+   "id": "flt-pre",
+   "type": "filter",
+   "labelJa": "プレフィルター（目の粗い網）",
+   "shape": "box",
+   "size": [
+    0.25,
+    0.25,
+    0.005
+   ],
+   "massKg": 0.03,
+   "priceJpy": 300,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "空気",
+    "ほこり",
+    "洗える"
+   ],
+   "specs": {
+    "efficiency": 0.3,
+    "pressurePa": 20.0
+   }
+  },
+  {
+   "id": "mist-disc",
+   "type": "atomizer",
+   "labelJa": "超音波の霧化素子（直径 20 mm）",
+   "shape": "cylinder",
+   "size": [
+    0.02,
+    0.01,
+    0.02
+   ],
+   "massKg": 0.005,
+   "priceJpy": 500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "霧",
+    "小さい",
+    "香り"
+   ],
+   "specs": {
+    "mistMlH": 30.0,
+    "powerW": 2.0
+   }
+  },
+  {
+   "id": "mist-aroma",
+   "type": "atomizer",
+   "labelJa": "アロマ用の小型霧化器",
+   "shape": "cylinder",
+   "size": [
+    0.05,
+    0.04,
+    0.05
+   ],
+   "massKg": 0.05,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "霧",
+    "香り",
+    "机"
+   ],
+   "specs": {
+    "mistMlH": 60.0,
+    "powerW": 5.0
+   }
+  },
+  {
+   "id": "mist-unit",
+   "type": "atomizer",
+   "labelJa": "加湿用の霧化ユニット（300 mL/時）",
+   "shape": "cylinder",
+   "size": [
+    0.08,
+    0.06,
+    0.08
+   ],
+   "massKg": 0.15,
+   "priceJpy": 2500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "霧",
+    "加湿",
+    "部屋"
+   ],
+   "specs": {
+    "mistMlH": 300.0,
+    "powerW": 24.0
+   }
+  },
+  {
+   "id": "brs-floor",
+   "type": "brush",
+   "labelJa": "床用のブラシ（幅 20 cm）",
+   "shape": "box",
+   "size": [
+    0.2,
+    0.04,
+    0.05
+   ],
+   "massKg": 0.1,
+   "priceJpy": 600,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "掃除",
+    "こする",
+    "床"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "brs-rotary",
+   "type": "brush",
+   "labelJa": "回転ブラシ（幅 20 cm）",
+   "shape": "box",
+   "size": [
+    0.2,
+    0.05,
+    0.05
+   ],
+   "massKg": 0.15,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "掃除",
+    "回る",
+    "かき出す"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "brs-hand",
+   "type": "brush",
+   "labelJa": "手持ちのたわしブラシ",
+   "shape": "box",
+   "size": [
+    0.1,
+    0.04,
+    0.06
+   ],
+   "massKg": 0.06,
+   "priceJpy": 300,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "洗う",
+    "こする",
+    "台所"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "wip-mop",
+   "type": "wiper",
+   "labelJa": "フロアモップ（幅 30 cm）",
+   "shape": "box",
+   "size": [
+    0.3,
+    0.03,
+    0.12
+   ],
+   "massKg": 0.2,
+   "priceJpy": 1000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "拭く",
+    "床",
+    "水拭き"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "wip-squeegee",
+   "type": "wiper",
+   "labelJa": "窓用のワイパー（幅 25 cm）",
+   "shape": "box",
+   "size": [
+    0.25,
+    0.05,
+    0.02
+   ],
+   "massKg": 0.1,
+   "priceJpy": 800,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "拭く",
+    "窓",
+    "水切り"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "wip-pad",
+   "type": "wiper",
+   "labelJa": "拭き取りパッド（マイクロファイバー）",
+   "shape": "box",
+   "size": [
+    0.18,
+    0.01,
+    0.1
+   ],
+   "massKg": 0.03,
+   "priceJpy": 300,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "拭く",
+    "机",
+    "ほこり"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "rol-sticky",
+   "type": "roller",
+   "labelJa": "粘着クリーナーのローラー（幅 16 cm）",
+   "shape": "cylinder",
+   "size": [
+    0.05,
+    0.16,
+    0.05
+   ],
+   "massKg": 0.1,
+   "priceJpy": 400,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "掃除",
+    "転がす",
+    "毛"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "rol-sponge",
+   "type": "roller",
+   "labelJa": "スポンジローラー（幅 20 cm）",
+   "shape": "cylinder",
+   "size": [
+    0.06,
+    0.2,
+    0.06
+   ],
+   "massKg": 0.08,
+   "priceJpy": 500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "拭く",
+    "転がす",
+    "水"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "rol-rubber",
+   "type": "roller",
+   "labelJa": "ゴムローラー（幅 10 cm）",
+   "shape": "cylinder",
+   "size": [
+    0.04,
+    0.1,
+    0.04
+   ],
+   "massKg": 0.12,
+   "priceJpy": 600,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "押さえる",
+    "転がす"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "dsp-rotary",
+   "type": "dispenser",
+   "labelJa": "回転式の定量ディスペンサー",
+   "shape": "box",
+   "size": [
+    0.1,
+    0.12,
+    0.1
+   ],
+   "massKg": 0.35,
+   "priceJpy": 3000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "えさ",
+    "決まった量",
+    "回る"
+   ],
+   "specs": {
+    "cvPct": 6.0,
+    "powerW": 3.0
+   }
+  },
+  {
+   "id": "dsp-auger",
+   "type": "dispenser",
+   "labelJa": "スクリュー式の定量ディスペンサー",
+   "shape": "box",
+   "size": [
+    0.08,
+    0.1,
+    0.18
+   ],
+   "massKg": 0.4,
+   "priceJpy": 4500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "えさ",
+    "粉",
+    "正確"
+   ],
+   "specs": {
+    "cvPct": 4.0,
+    "powerW": 4.0
+   }
+  },
+  {
+   "id": "dsp-gate",
+   "type": "dispenser",
+   "labelJa": "落とし込み式のディスペンサー（ふたの開け閉め）",
+   "shape": "box",
+   "size": [
+    0.08,
+    0.06,
+    0.08
+   ],
+   "massKg": 0.15,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "えさ",
+    "安い",
+    "簡単"
+   ],
+   "specs": {
+    "cvPct": 12.0,
+    "powerW": 2.0
+   }
+  },
+  {
+   "id": "hop-1l",
+   "type": "hopper",
+   "labelJa": "ホッパー（1 L）",
+   "shape": "box",
+   "size": [
+    0.12,
+    0.15,
+    0.12
+   ],
+   "massKg": 0.12,
+   "priceJpy": 800,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "ためる",
+    "えさ",
+    "入れる"
+   ],
+   "specs": {
+    "volumeL": 1.0
+   }
+  },
+  {
+   "id": "hop-3l",
+   "type": "hopper",
+   "labelJa": "ホッパー（3 L）",
+   "shape": "box",
+   "size": [
+    0.18,
+    0.2,
+    0.18
+   ],
+   "massKg": 0.25,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "ためる",
+    "えさ",
+    "入れる"
+   ],
+   "specs": {
+    "volumeL": 3.0
+   }
+  },
+  {
+   "id": "hop-6l",
+   "type": "hopper",
+   "labelJa": "ホッパー（6 L）",
+   "shape": "box",
+   "size": [
+    0.22,
+    0.28,
+    0.22
+   ],
+   "massKg": 0.4,
+   "priceJpy": 2500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "ためる",
+    "えさ",
+    "入れる"
+   ],
+   "specs": {
+    "volumeL": 6.0
+   }
+  },
+  {
+   "id": "drw-small",
+   "type": "drawer",
+   "labelJa": "小物の引き出し（A5）",
+   "shape": "box",
+   "size": [
+    0.16,
+    0.06,
+    0.22
+   ],
+   "massKg": 0.15,
+   "priceJpy": 800,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "しまう",
+    "小物",
+    "机"
+   ],
+   "specs": {
+    "volumeL": 1.5
+   }
+  },
+  {
+   "id": "drw-a4",
+   "type": "drawer",
+   "labelJa": "引き出し（A4）",
+   "shape": "box",
+   "size": [
+    0.24,
+    0.08,
+    0.32
+   ],
+   "massKg": 0.35,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "しまう",
+    "書類"
+   ],
+   "specs": {
+    "volumeL": 5.0
+   }
+  },
+  {
+   "id": "drw-deep",
+   "type": "drawer",
+   "labelJa": "深い引き出し",
+   "shape": "box",
+   "size": [
+    0.3,
+    0.18,
+    0.4
+   ],
+   "massKg": 0.9,
+   "priceJpy": 2500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "しまう",
+    "大きい",
+    "服"
+   ],
+   "specs": {
+    "volumeL": 18.0
+   }
+  },
+  {
+   "id": "hld-phone",
+   "type": "holder",
+   "labelJa": "スマホホルダー（はさむ）",
+   "shape": "box",
+   "size": [
+    0.09,
+    0.06,
+    0.04
+   ],
+   "massKg": 0.08,
+   "priceJpy": 1000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "スマホ",
+    "はさむ",
+    "車"
+   ],
+   "specs": {
+    "forceN": 15.0
+   }
+  },
+  {
+   "id": "hld-bottle",
+   "type": "holder",
+   "labelJa": "ボトルホルダー（直径 7 cm まで）",
+   "shape": "box",
+   "size": [
+    0.08,
+    0.1,
+    0.08
+   ],
+   "massKg": 0.06,
+   "priceJpy": 600,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "ボトル",
+    "飲み物",
+    "自転車"
+   ],
+   "specs": {
+    "forceN": 20.0
+   }
+  },
+  {
+   "id": "hld-tablet",
+   "type": "holder",
+   "labelJa": "タブレットホルダー",
+   "shape": "box",
+   "size": [
+    0.15,
+    0.1,
+    0.05
+   ],
+   "massKg": 0.25,
+   "priceJpy": 2500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "タブレット",
+    "はさむ",
+    "見る"
+   ],
+   "specs": {
+    "forceN": 40.0
+   }
+  },
+  {
+   "id": "prj-pico",
+   "type": "projector",
+   "labelJa": "ポケットサイズのプロジェクター（100 lm）",
+   "shape": "box",
+   "size": [
+    0.07,
+    0.02,
+    0.07
+   ],
+   "massKg": 0.15,
+   "priceJpy": 9000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "映す",
+    "小さい",
+    "壁"
+   ],
+   "specs": {
+    "lumens": 100.0,
+    "powerW": 8.0
+   }
+  },
+  {
+   "id": "prj-mini",
+   "type": "projector",
+   "labelJa": "小型プロジェクター（200 lm）",
+   "shape": "box",
+   "size": [
+    0.1,
+    0.03,
+    0.1
+   ],
+   "massKg": 0.3,
+   "priceJpy": 15000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "映す",
+    "壁",
+    "天井"
+   ],
+   "specs": {
+    "lumens": 200.0,
+    "powerW": 20.0
+   }
+  },
+  {
+   "id": "prj-home",
+   "type": "projector",
+   "labelJa": "家庭用プロジェクター（1000 lm）",
+   "shape": "box",
+   "size": [
+    0.22,
+    0.08,
+    0.18
+   ],
+   "massKg": 1.5,
+   "priceJpy": 40000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "映す",
+    "明るい",
+    "部屋"
+   ],
+   "specs": {
+    "lumens": 1000.0,
+    "powerW": 90.0
+   }
+  },
+  {
+   "id": "seat-stool",
+   "type": "seat",
+   "labelJa": "スツールの座面（樹脂、30 cm 角）",
+   "shape": "box",
+   "size": [
+    0.32,
+    0.03,
+    0.32
+   ],
+   "massKg": 0.6,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "座る",
+    "台所",
+    "軽い"
+   ],
+   "specs": {
+    "loadKg": 100.0
+   }
+  },
+  {
+   "id": "seat-cushion",
+   "type": "seat",
+   "labelJa": "板入りクッションの座面（40 cm 角）",
+   "shape": "box",
+   "size": [
+    0.4,
+    0.06,
+    0.4
+   ],
+   "massKg": 0.9,
+   "priceJpy": 2000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "座る",
+    "やわらかい",
+    "いす"
+   ],
+   "specs": {
+    "loadKg": 100.0
+   }
+  },
+  {
+   "id": "seat-mesh",
+   "type": "seat",
+   "labelJa": "メッシュの座面（枠付き）",
+   "shape": "box",
+   "size": [
+    0.45,
+    0.04,
+    0.42
+   ],
+   "massKg": 1.2,
+   "priceJpy": 3500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "座る",
+    "蒸れない",
+    "事務"
+   ],
+   "specs": {
+    "loadKg": 120.0
+   }
+  },
+  {
+   "id": "back-mesh",
+   "type": "backrest",
+   "labelJa": "メッシュの背もたれ",
+   "shape": "box",
+   "size": [
+    0.42,
+    0.45,
+    0.04
+   ],
+   "massKg": 1.0,
+   "priceJpy": 3000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "もたれる",
+    "蒸れない",
+    "事務"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "back-cushion",
+   "type": "backrest",
+   "labelJa": "クッションの背もたれ",
+   "shape": "box",
+   "size": [
+    0.4,
+    0.35,
+    0.06
+   ],
+   "massKg": 0.6,
+   "priceJpy": 2000,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "もたれる",
+    "やわらかい"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "back-lumbar",
+   "type": "backrest",
+   "labelJa": "腰当て（ランバーサポート）",
+   "shape": "box",
+   "size": [
+    0.3,
+    0.2,
+    0.06
+   ],
+   "massKg": 0.3,
+   "priceJpy": 1500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "腰",
+    "姿勢",
+    "車"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "msg-ball30",
+   "type": "massage_ball",
+   "labelJa": "もみ玉（直径 3 cm）",
+   "shape": "sphere",
+   "size": [
+    0.03,
+    0.03,
+    0.03
+   ],
+   "massKg": 0.015,
+   "priceJpy": 200,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "もむ",
+    "肩",
+    "ほぐす"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "msg-ball40",
+   "type": "massage_ball",
+   "labelJa": "もみ玉（直径 4 cm）",
+   "shape": "sphere",
+   "size": [
+    0.04,
+    0.04,
+    0.04
+   ],
+   "massKg": 0.03,
+   "priceJpy": 300,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "もむ",
+    "肩",
+    "ほぐす"
+   ],
+   "specs": {}
+  },
+  {
+   "id": "msg-ball60",
+   "type": "massage_ball",
+   "labelJa": "もみ玉（直径 6 cm）",
+   "shape": "sphere",
+   "size": [
+    0.06,
+    0.06,
+    0.06
+   ],
+   "massKg": 0.06,
+   "priceJpy": 500,
+   "ip": -1,
+   "variant": "",
+   "tags": [
+    "もむ",
+    "肩",
+    "ほぐす"
+   ],
+   "specs": {}
   }
  ]
 }

@@ -130,7 +130,7 @@ namespace ImpossibleLab.Core
                         ctx.AddMetric("fallEnergyJ", r.FallJ.Value);
                         res.Assumptions.Add($"高さ {F(r.FallHeightM, "0.0")} m から落ちたときのエネルギー = 重さ × g × 高さ = {F(r.FallJ.Value, "0.0")} J");
                     }
-                    if (!r.PinchN.HasValue && !r.SurfaceC.HasValue && !r.TipDeg.HasValue && !r.FallJ.HasValue)
+                    if (!r.PinchN.HasValue && !r.SurfaceC.HasValue && !r.TipDeg.HasValue && !r.FallJ.HasValue && dna.FindBehavior("support_body") == null)
                         res.Limits.Add("関節・加熱部・床に置く形・空中に浮かぶ機能がないため、測れる項目がない");
                     res.Limits.Add("角のとがり・電気の感電・誤った使い方は扱わない");
                     break;

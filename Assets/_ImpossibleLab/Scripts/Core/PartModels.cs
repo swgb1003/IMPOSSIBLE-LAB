@@ -116,6 +116,8 @@ namespace ImpossibleLab.Core
             ("play_audio", "loudnessDb", "db"),
             ("spray_water", "flowLpm", "flowLpm"),
             ("attach", "holdForceN", "forceN"),
+            // 2026-12-01：機能 第2弾
+            ("humidify", "mistMlH", "mistMlH"),
         };
 
         /// <summary>機能の値を、対象の部品の品番の仕様までに丸める。丸めたら警告を残す。</summary>

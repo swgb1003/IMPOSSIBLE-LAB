@@ -304,6 +304,61 @@ add("win-pc", "window", "ポリカーボネート窓（割れにくい、3 mm）
 add("win-visor", "window", "くもり止めバイザー", "dome", (0.22, 0.06, 0.22), 0.06, 1500, variant="", tags=("顔", "見える", "雨", "守る"))
 
 
+# ---------------- 部品の拡充 第2弾（2026-12-01、機能 第2弾と第1弾の★の部品。D-68） ----------------
+# specs の追加キー：efficiency（フィルターの捕集率 0〜1）・pressurePa（フィルターの圧力損失）・mistMlH（霧の量）・cvPct（出す量のばらつき %）。
+# 流体・風
+add("sprinkler-rotary", "sprinkler", "回転式スプリンクラー（3 本腕）", "cylinder", (0.18, 0.12, 0.18), 0.3, 1200, variant="", tags=("庭", "まく", "回る", "芝生"), flowLpm=10)
+add("sprinkler-popup", "sprinkler", "ポップアップ式スプリンクラー", "cylinder", (0.05, 0.12, 0.05), 0.12, 1500, variant="", tags=("庭", "まく", "埋める"), flowLpm=8)
+add("sprinkler-mini", "sprinkler", "鉢植え用の小型スプリンクラー", "cylinder", (0.03, 0.06, 0.03), 0.03, 400, variant="", tags=("鉢", "まく", "小さい"), flowLpm=1)
+add("duct-flex50", "duct", "じゃばらダクト（直径 50 mm・1 m）", "cylinder", (0.05, 1.0, 0.05), 0.15, 800, variant="", tags=("風", "送る", "曲がる"))
+add("duct-flex100", "duct", "じゃばらダクト（直径 100 mm・1 m）", "cylinder", (0.1, 1.0, 0.1), 0.3, 1200, variant="", tags=("風", "換気", "曲がる"))
+add("duct-pipe75", "duct", "送風管（直径 75 mm・0.5 m）", "cylinder", (0.075, 0.5, 0.075), 0.35, 600, variant="", tags=("風", "まっすぐ", "管"))
+add("inlet-floor", "suction_inlet", "床用の吸い込み口（幅 25 cm）", "box", (0.25, 0.04, 0.07), 0.25, 1500, variant="", tags=("掃除", "床", "吸う"))
+add("inlet-robot", "suction_inlet", "ロボット掃除機の吸い込み口（幅 17 cm）", "box", (0.17, 0.03, 0.05), 0.15, 1200, variant="", tags=("掃除", "床", "自動"))
+add("inlet-crevice", "suction_inlet", "すき間用の吸い込み口", "box", (0.03, 0.02, 0.2), 0.05, 500, variant="", tags=("掃除", "すき間", "細い"))
+add("flt-hepa", "filter", "HEPA フィルター（25 cm 角）", "box", (0.25, 0.25, 0.04), 0.3, 3000, variant="", tags=("空気", "花粉", "ほこり"), efficiency=0.997, pressurePa=150)
+add("flt-carbon", "filter", "活性炭フィルター（におい取り）", "box", (0.25, 0.25, 0.015), 0.2, 1500, variant="", tags=("空気", "におい"), efficiency=0.5, pressurePa=60)
+add("flt-pre", "filter", "プレフィルター（目の粗い網）", "box", (0.25, 0.25, 0.005), 0.03, 300, variant="", tags=("空気", "ほこり", "洗える"), efficiency=0.3, pressurePa=20)
+add("mist-disc", "atomizer", "超音波の霧化素子（直径 20 mm）", "cylinder", (0.02, 0.01, 0.02), 0.005, 500, variant="", tags=("霧", "小さい", "香り"), mistMlH=30, powerW=2)
+add("mist-aroma", "atomizer", "アロマ用の小型霧化器", "cylinder", (0.05, 0.04, 0.05), 0.05, 1500, variant="", tags=("霧", "香り", "机"), mistMlH=60, powerW=5)
+add("mist-unit", "atomizer", "加湿用の霧化ユニット（300 mL/時）", "cylinder", (0.08, 0.06, 0.08), 0.15, 2500, variant="", tags=("霧", "加湿", "部屋"), mistMlH=300, powerW=24)
+# 掃除と手入れ
+add("brs-floor", "brush", "床用のブラシ（幅 20 cm）", "box", (0.2, 0.04, 0.05), 0.1, 600, variant="", tags=("掃除", "こする", "床"))
+add("brs-rotary", "brush", "回転ブラシ（幅 20 cm）", "box", (0.2, 0.05, 0.05), 0.15, 1500, variant="", tags=("掃除", "回る", "かき出す"))
+add("brs-hand", "brush", "手持ちのたわしブラシ", "box", (0.1, 0.04, 0.06), 0.06, 300, variant="", tags=("洗う", "こする", "台所"))
+add("wip-mop", "wiper", "フロアモップ（幅 30 cm）", "box", (0.3, 0.03, 0.12), 0.2, 1000, variant="", tags=("拭く", "床", "水拭き"))
+add("wip-squeegee", "wiper", "窓用のワイパー（幅 25 cm）", "box", (0.25, 0.05, 0.02), 0.1, 800, variant="", tags=("拭く", "窓", "水切り"))
+add("wip-pad", "wiper", "拭き取りパッド（マイクロファイバー）", "box", (0.18, 0.01, 0.1), 0.03, 300, variant="", tags=("拭く", "机", "ほこり"))
+add("rol-sticky", "roller", "粘着クリーナーのローラー（幅 16 cm）", "cylinder", (0.05, 0.16, 0.05), 0.1, 400, variant="", tags=("掃除", "転がす", "毛"))
+add("rol-sponge", "roller", "スポンジローラー（幅 20 cm）", "cylinder", (0.06, 0.2, 0.06), 0.08, 500, variant="", tags=("拭く", "転がす", "水"))
+add("rol-rubber", "roller", "ゴムローラー（幅 10 cm）", "cylinder", (0.04, 0.1, 0.04), 0.12, 600, variant="", tags=("押さえる", "転がす"))
+# 入れる・出す
+add("dsp-rotary", "dispenser", "回転式の定量ディスペンサー", "box", (0.1, 0.12, 0.1), 0.35, 3000, variant="", tags=("えさ", "決まった量", "回る"), cvPct=6, powerW=3)
+add("dsp-auger", "dispenser", "スクリュー式の定量ディスペンサー", "box", (0.08, 0.1, 0.18), 0.4, 4500, variant="", tags=("えさ", "粉", "正確"), cvPct=4, powerW=4)
+add("dsp-gate", "dispenser", "落とし込み式のディスペンサー（ふたの開け閉め）", "box", (0.08, 0.06, 0.08), 0.15, 1500, variant="", tags=("えさ", "安い", "簡単"), cvPct=12, powerW=2)
+for l, (w, h, kg, yen) in {1: (0.12, 0.15, 0.12, 800), 3: (0.18, 0.2, 0.25, 1500), 6: (0.22, 0.28, 0.4, 2500)}.items():
+    add(f"hop-{l}l", "hopper", f"ホッパー（{l} L）", "box", (w, h, w), kg, yen, variant="", tags=("ためる", "えさ", "入れる"), volumeL=l)
+add("drw-small", "drawer", "小物の引き出し（A5）", "box", (0.16, 0.06, 0.22), 0.15, 800, variant="", tags=("しまう", "小物", "机"), volumeL=1.5)
+add("drw-a4", "drawer", "引き出し（A4）", "box", (0.24, 0.08, 0.32), 0.35, 1500, variant="", tags=("しまう", "書類"), volumeL=5)
+add("drw-deep", "drawer", "深い引き出し", "box", (0.3, 0.18, 0.4), 0.9, 2500, variant="", tags=("しまう", "大きい", "服"), volumeL=18)
+add("hld-phone", "holder", "スマホホルダー（はさむ）", "box", (0.09, 0.06, 0.04), 0.08, 1000, variant="", tags=("スマホ", "はさむ", "車"), forceN=15)
+add("hld-bottle", "holder", "ボトルホルダー（直径 7 cm まで）", "box", (0.08, 0.1, 0.08), 0.06, 600, variant="", tags=("ボトル", "飲み物", "自転車"), forceN=20)
+add("hld-tablet", "holder", "タブレットホルダー", "box", (0.15, 0.1, 0.05), 0.25, 2500, variant="", tags=("タブレット", "はさむ", "見る"), forceN=40)
+# 光・音・知らせる
+add("prj-pico", "projector", "ポケットサイズのプロジェクター（100 lm）", "box", (0.07, 0.02, 0.07), 0.15, 9000, variant="", tags=("映す", "小さい", "壁"), lumens=100, powerW=8)
+add("prj-mini", "projector", "小型プロジェクター（200 lm）", "box", (0.1, 0.03, 0.1), 0.3, 15000, variant="", tags=("映す", "壁", "天井"), lumens=200, powerW=20)
+add("prj-home", "projector", "家庭用プロジェクター（1000 lm）", "box", (0.22, 0.08, 0.18), 1.5, 40000, variant="", tags=("映す", "明るい", "部屋"), lumens=1000, powerW=90)
+# 体と暮らし
+add("seat-stool", "seat", "スツールの座面（樹脂、30 cm 角）", "box", (0.32, 0.03, 0.32), 0.6, 1500, variant="", tags=("座る", "台所", "軽い"), loadKg=100)
+add("seat-cushion", "seat", "板入りクッションの座面（40 cm 角）", "box", (0.4, 0.06, 0.4), 0.9, 2000, variant="", tags=("座る", "やわらかい", "いす"), loadKg=100)
+add("seat-mesh", "seat", "メッシュの座面（枠付き）", "box", (0.45, 0.04, 0.42), 1.2, 3500, variant="", tags=("座る", "蒸れない", "事務"), loadKg=120)
+add("back-mesh", "backrest", "メッシュの背もたれ", "box", (0.42, 0.45, 0.04), 1.0, 3000, variant="", tags=("もたれる", "蒸れない", "事務"))
+add("back-cushion", "backrest", "クッションの背もたれ", "box", (0.4, 0.35, 0.06), 0.6, 2000, variant="", tags=("もたれる", "やわらかい"))
+add("back-lumbar", "backrest", "腰当て（ランバーサポート）", "box", (0.3, 0.2, 0.06), 0.3, 1500, variant="", tags=("腰", "姿勢", "車"))
+for mm, (kg, yen) in {30: (0.015, 200), 40: (0.03, 300), 60: (0.06, 500)}.items():
+    add(f"msg-ball{mm}", "massage_ball", f"もみ玉（直径 {mm / 10:.0f} cm）", "sphere", (mm / 1000, mm / 1000, mm / 1000), kg, yen, variant="", tags=("もむ", "肩", "ほぐす"))
+
+
 def check():
     ids = [m["id"] for m in M]
     dup = {i for i in ids if ids.count(i) > 1}

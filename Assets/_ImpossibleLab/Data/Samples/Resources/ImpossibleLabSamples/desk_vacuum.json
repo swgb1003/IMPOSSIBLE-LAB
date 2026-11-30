@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-desk-vacuum",
+  "name": "消しかすスイーパー ミニ",
+  "purpose": "机の上の消しゴムのかすを、片手でなでるだけで吸い取ってためる。",
+  "overview": "勉強中に机の消しかすを、片手で本体をすべらせて吸い取る小さな掃除機です。",
+  "tags": ["daily"],
+  "scenes": ["life", "work"],
+  "users": "机で勉強や作業をして消しかすが散らかる人",
+  "mount": "hand",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "body", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.1, 0.06, 0.14], "role": "手で握る胴体で、中に電池とモーターを収める"},
+    {"id": "inlet", "type": "suction_inlet", "shape": "box", "material": "plastic", "position": [0, -0.02, 0.08], "scale": [0.08, 0.02, 0.03], "role": "机に近い前の口から、かすを風で吸い込む"},
+    {"id": "brush", "type": "brush", "shape": "box", "material": "plastic", "position": [0, -0.02, 0.1], "scale": [0.08, 0.02, 0.02], "role": "吸い込み口の前でかすをかき寄せて浮かせる"},
+    {"id": "fan", "type": "fan", "shape": "box", "material": "plastic", "position": [0, 0, -0.08], "scale": [0.05, 0.05, 0.03], "role": "空気を後ろへ送り、吸い込む風を作る"},
+    {"id": "fan-motor", "type": "motor", "shape": "cylinder", "material": "steel", "position": [0, 0, -0.05], "scale": [0.024, 0.03, 0.024], "role": "ファンを回す小さなモーター", "model": "mot-dc280"},
+    {"id": "dustbox", "type": "container", "shape": "box", "material": "plastic", "position": [0, 0.05, 0.02], "scale": [0.08, 0.05, 0.05], "role": "吸ったかすをためておく箱"},
+    {"id": "battery", "type": "battery", "shape": "box", "material": "plastic", "position": [0, 0, 0.02], "scale": [0.06, 0.016, 0.058], "role": "単3充電池4本でコードなしに動かす", "model": "bat-aa4"},
+    {"id": "switch", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0, 0.035, -0.045], "scale": [0.03, 0.02, 0.03], "role": "親指で押してファンを入り切りする", "model": "sw-big"}
+  ],
+  "behaviors": [
+    {"type": "vacuum", "targetPart": "inlet", "parameters": {"airflowM3h": 15, "sweepSpeed": 0.2}}
+  ],
+  "functionMap": [
+    {"need": "消しかすを吸い取る", "blocks": ["vacuum"], "status": "simulated", "note": "机の上を「掃除する床」とみなし、粒の大きさと吸い込み口の風速で判定する。", "how": "モーターで回るファンが吸い込み口に風を作り、ブラシで浮いたかすを吸い込む"},
+    {"need": "電池で長く使える", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "単3充電池4本の電池で、ファンとモーターが1日の勉強時間ぶん動くかを計算する"},
+    {"need": "静かに使える", "blocks": [], "metrics": ["operatingNoiseDb"], "status": "simplified", "note": "ファンとモーターの1m先の音を部品の目安から計算するだけで、音色や耳ざわりは見ない。", "how": "ファンとモーターが回るときの1m先の音の大きさを計算して確かめる"},
+    {"need": "かすをためて捨てやすい", "blocks": [], "status": "unverifiable", "note": "ごみ箱にたまる量や捨てやすさを計算する仕組みがこのラボにはない。", "how": "ごみ箱の容量や捨てやすさはこのラボでは試せず、実物で確かめる必要がある"}
+  ]
+}

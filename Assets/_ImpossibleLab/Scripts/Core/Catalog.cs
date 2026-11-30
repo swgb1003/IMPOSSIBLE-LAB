@@ -159,6 +159,29 @@ namespace ImpossibleLab.Core
             new PartTypeInfo { Type = "gasket", LabelJa = "防水パッキン", MinScale = 0.001f, MaxScale = 1.0f, DefaultShape = "ring", DefaultMaterial = "rubber", Group = "protection" },
             new PartTypeInfo { Type = "mesh_cover", LabelJa = "メッシュの覆い", MinScale = 0.001f, MaxScale = 1.0f, DefaultShape = "box", DefaultMaterial = "steel", Group = "protection" },
             new PartTypeInfo { Type = "window", LabelJa = "透明な窓", MinScale = 0.001f, MaxScale = 1.0f, DefaultShape = "box", DefaultMaterial = "glass", Group = "protection" },
+
+            // 部品の拡充 第2弾（2026-12-01、機能 第2弾と、第1弾の表で★を付けた部品。docs/DECISIONS.md D-68）
+            // 流体・風
+            new PartTypeInfo { Type = "sprinkler", LabelJa = "スプリンクラー", MinScale = 0.01f, MaxScale = 0.5f, DefaultShape = "cylinder", Group = "fluid" },
+            new PartTypeInfo { Type = "duct", LabelJa = "ダクト", MinScale = 0.01f, MaxScale = 2.0f, DefaultShape = "cylinder", Group = "fluid" },
+            new PartTypeInfo { Type = "suction_inlet", LabelJa = "吸い込み口", MinScale = 0.005f, MaxScale = 0.6f, DefaultShape = "box", Group = "fluid" },
+            new PartTypeInfo { Type = "filter", LabelJa = "フィルター", MinScale = 0.002f, MaxScale = 0.8f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "fluid" },
+            new PartTypeInfo { Type = "atomizer", LabelJa = "霧化器", MinScale = 0.005f, MaxScale = 0.3f, DefaultShape = "cylinder", Group = "fluid" },
+            // 掃除と手入れ
+            new PartTypeInfo { Type = "brush", LabelJa = "ブラシ", MinScale = 0.005f, MaxScale = 0.8f, DefaultShape = "box", Group = "cleaning" },
+            new PartTypeInfo { Type = "wiper", LabelJa = "モップ・ワイパー", MinScale = 0.003f, MaxScale = 0.8f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "cleaning" },
+            new PartTypeInfo { Type = "roller", LabelJa = "ローラー", MinScale = 0.01f, MaxScale = 0.6f, DefaultShape = "cylinder", DefaultMaterial = "rubber", Group = "cleaning" },
+            // 入れる・出す
+            new PartTypeInfo { Type = "dispenser", LabelJa = "ディスペンサー", MinScale = 0.01f, MaxScale = 0.4f, DefaultShape = "box", Group = "storage" },
+            new PartTypeInfo { Type = "hopper", LabelJa = "ホッパー", MinScale = 0.03f, MaxScale = 1.0f, DefaultShape = "box", Group = "storage" },
+            new PartTypeInfo { Type = "drawer", LabelJa = "引き出し", MinScale = 0.03f, MaxScale = 1.0f, DefaultShape = "box", Group = "storage" },
+            new PartTypeInfo { Type = "holder", LabelJa = "ホルダー", MinScale = 0.01f, MaxScale = 0.4f, DefaultShape = "box", Group = "storage" },
+            // 光・音・知らせる
+            new PartTypeInfo { Type = "projector", LabelJa = "プロジェクター", MinScale = 0.02f, MaxScale = 0.5f, DefaultShape = "box", Group = "output" },
+            // 体と暮らし
+            new PartTypeInfo { Type = "seat", LabelJa = "座面", MinScale = 0.01f, MaxScale = 1.2f, DefaultShape = "box", Group = "living" },
+            new PartTypeInfo { Type = "backrest", LabelJa = "背もたれ", MinScale = 0.01f, MaxScale = 1.2f, DefaultShape = "box", Group = "living" },
+            new PartTypeInfo { Type = "massage_ball", LabelJa = "もみ玉", MinScale = 0.01f, MaxScale = 0.15f, DefaultShape = "sphere", DefaultMaterial = "rubber", Group = "living" },
         };
 
         /// <summary>部品のまとまり（AI への説明と画面の並び）。</summary>
@@ -167,6 +190,7 @@ namespace ImpossibleLab.Core
             new NamedOption("structure", "本体・骨組み"), new NamedOption("motion", "動き"), new NamedOption("power", "電気"),
             new NamedOption("sensing", "センサー"), new NamedOption("output", "光・音・知らせる"), new NamedOption("thermal", "熱"),
             new NamedOption("fluid", "流体・風"), new NamedOption("mounting", "取り付け"), new NamedOption("protection", "守る"),
+            new NamedOption("cleaning", "掃除と手入れ"), new NamedOption("storage", "入れる・出す"), new NamedOption("living", "体と暮らし"),
         };
 
         /// <summary>前からある部品のまとまり（表に Group を書かずに済むよう、ここでまとめて決める）。</summary>
@@ -320,7 +344,7 @@ namespace ImpossibleLab.Core
                 P("flashHz", "点滅の速さ", "Hz", 0f, 10f, 2f, "0.0") } },
             // ---- 機能 第1弾の追加（2026-12-01、いまある部品だけで作れる機能）。計算式は Core/Blocks/BlockModels2.cs・docs/blocks.md 15章 ----
             new BehaviorInfo { Type = "spray_water", LabelJa = "水を出す", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "nozzle", "pump", "hose", "valve" }, ModelJa = "水の速さ v = Cv√(2P/ρ)、放物線の距離 × 空気抵抗の割合、扇形に降る。電力 = 圧力 × 流量 ÷ ポンプの効率", Parameters = new[] {
+                AllowedTargetTypes = new[] { "nozzle", "pump", "hose", "valve", "sprinkler" }, ModelJa = "水の速さ v = Cv√(2P/ρ)、放物線の距離 × 空気抵抗の割合、扇形（スプリンクラーは回って円）に降る。電力 = 圧力 × 流量 ÷ ポンプの効率", Parameters = new[] {
                 P("flowLpm", "流量", "L/分", 0.05f, 30f, 2f, "0.0#"),
                 P("pressureKPa", "水の圧力", "kPa", 10f, 500f, 150f, "0"),
                 P("sprayDeg", "水の広がり", "°", 0f, 120f, 30f, "0"),
@@ -329,14 +353,14 @@ namespace ImpossibleLab.Core
                 AllowedTargetTypes = new[] { "fan" }, ModelJa = "丸い吹き出し口の風：口から K·D の先は u = u0 K D ÷ 距離 で弱まる。電力 = ½ρAu0³ ÷ ファンの効率", Parameters = new[] {
                 P("airSpeed", "吹き出しの風速", "m/s", 0.5f, 25f, 4f, "0.0") } },
             new BehaviorInfo { Type = "show_display", LabelJa = "画面に出す", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "display" }, ModelJa = "読める距離 = 文字の高さ ÷ tan(20 分)。周りの光が映る分とのコントラスト比 3 以上で読める", Parameters = new[] {
+                AllowedTargetTypes = new[] { "display", "projector" }, ModelJa = "読める距離 = 文字の高さ ÷ tan(20 分)。周りの光が映る分とのコントラスト比 3 以上で読める。プロジェクターは光束 ÷ 映す面積で明るさが決まる", Parameters = new[] {
                 P("charHeightMm", "文字の高さ", "mm", 2f, 500f, 20f, "0"),
                 P("brightnessNits", "画面の明るさ", "cd/m²", 50f, 5000f, 400f, "0") } },
             new BehaviorInfo { Type = "attach", LabelJa = "くっつく", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "magnet", "suction_cup", "clip", "hook", "velcro", "latch" }, ModelJa = "取り付けの力 ≥ 重さ × g × 揺れの倍率 なら外れない", Parameters = new[] {
+                AllowedTargetTypes = new[] { "magnet", "suction_cup", "clip", "hook", "velcro", "latch", "holder" }, ModelJa = "取り付けの力 ≥ 重さ × g × 揺れの倍率 なら外れない", Parameters = new[] {
                 P("holdForceN", "取り付けの力", "N", 1f, 2000f, 30f, "0") } },
             new BehaviorInfo { Type = "open_close", LabelJa = "開け閉め", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "hinge", "latch", "slide_rail", "motor" }, ModelJa = "近づいて決めた距離に入ると開き始め、開き切るまでの時間がかかる。着くまでに開き切らなければ待つ", Parameters = new[] {
+                AllowedTargetTypes = new[] { "hinge", "latch", "slide_rail", "motor", "drawer" }, ModelJa = "近づいて決めた距離に入ると開き始め、開き切るまでの時間がかかる。着くまでに開き切らなければ待つ", Parameters = new[] {
                 P("openAngleDeg", "開く角度", "°", 10f, 180f, 90f, "0"),
                 P("openSec", "開き切るまでの時間", "秒", 0.2f, 10f, 1.5f, "0.0"),
                 P("triggerM", "近づくと開く距離（0 は手で開ける）", "m", 0f, 3f, 1f, "0.0") } },
@@ -351,6 +375,32 @@ namespace ImpossibleLab.Core
                 AllowedTargetTypes = new[] { "vibrator" }, ModelJa = "曲がり角の手前で振動して知らせる。GPS のずれと、気づいて曲がるまでに歩く距離より早く知らせれば曲がれる", Parameters = new[] {
                 P("vibrationG", "振動の強さ", "G", 0.1f, 5f, 1f, "0.0"),
                 P("noticeM", "曲がり角の手前で知らせる距離", "m", 2f, 30f, 10f, "0") } },
+            // ---- 機能 第2弾（2026-12-01、暮らしの家事・健康）。計算式は Core/Blocks/BlockModels3.cs・docs/blocks.md 16章 ----
+            new BehaviorInfo { Type = "vacuum", LabelJa = "吸い込む", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "suction_inlet", "fan" }, ModelJa = "吸い込み口の風速 = 風量 ÷ (口の幅 × 床との隙間)。粒の大きさで決まる風速以上なら吸い上げる。通った床の割合 1 − e^(−幅 × 速さ × 時間 ÷ 広さ)", Parameters = new[] {
+                P("airflowM3h", "風量", "m³/時", 5f, 300f, 40f, "0"),
+                P("sweepSpeed", "動かす速さ", "m/s", 0.05f, 1.5f, 0.3f, "0.00") } },
+            new BehaviorInfo { Type = "scrub", LabelJa = "こする・拭く", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "brush", "wiper", "roller" }, ModelJa = "押し付ける圧力で 1 回に落ちる割合 1 − e^(−圧力 ÷ 落ちにくさ)。拭いた回数だけ重ねる", Parameters = new[] {
+                P("pressN", "押し付ける力", "N", 0.5f, 100f, 10f, "0.0"),
+                P("sweepSpeed", "動かす速さ", "m/s", 0.05f, 1.5f, 0.3f, "0.00") } },
+            new BehaviorInfo { Type = "purify_air", LabelJa = "空気をきれいにする", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "filter" }, ModelJa = "きれいな空気の量 = 風量 × フィルターの捕集率。部屋の空気が 1 時間に入れ替わる回数 = きれいな空気の量 ÷ 部屋の容積", Parameters = new[] {
+                P("airflowM3h", "風量", "m³/時", 10f, 1000f, 120f, "0") } },
+            new BehaviorInfo { Type = "humidify", LabelJa = "加湿・香り", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "atomizer" }, ModelJa = "霧の量と換気で、部屋の湿度は 1 − e^(−換気回数 × 時間) の形で上がる", Parameters = new[] {
+                P("mistMlH", "霧の量", "mL/時", 10f, 1500f, 300f, "0") } },
+            new BehaviorInfo { Type = "dispense", LabelJa = "決まった量を出す", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "dispenser" }, ModelJa = "1 回の量は、仕組みで決まるばらつきで前後する。ホッパーの容積 × かさ密度 ÷ 1 回の量 が出せる回数", Parameters = new[] {
+                P("portionG", "1回の量", "g", 1f, 500f, 20f, "0"),
+                P("timesPerDay", "1日に出す回数", "回", 1f, 24f, 2f, "0") } },
+            new BehaviorInfo { Type = "massage", LabelJa = "もむ・ほぐす", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "massage_ball" }, ModelJa = "当たる強さ = 押す力 ÷ 玉が当たる面積。痛みを感じ始める圧力と比べる", Parameters = new[] {
+                P("pressN", "押す力", "N", 1f, 200f, 30f, "0"),
+                P("minutes", "1回の時間", "分", 1f, 60f, 15f, "0") } },
+            new BehaviorInfo { Type = "support_body", LabelJa = "体を支える", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "seat", "backrest" }, ModelJa = "座面を両端で支えた板とみなし、曲げの強さで支えられる重さを出す。もたれる力で後ろに倒れないかを見る", Parameters = new[] {
+                P("userKg", "支える人の重さ", "kg", 10f, 150f, 70f, "0") } },
         };
 
         public static readonly CategoryInfo[] Categories =

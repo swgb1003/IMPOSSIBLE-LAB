@@ -112,7 +112,10 @@ namespace ImpossibleLab
             _mountOffset = Vector3.zero;
             bool check = System.Array.IndexOf(ExperimentCatalog.CheckScenarioIds, scenario) >= 0 && scenario != ExperimentCatalog.StepOver;
             if (scenario == ExperimentCatalog.Stand || scenario == ExperimentCatalog.SitStill || scenario == ExperimentCatalog.DailyUse || check)
-                _mountOffset = mount == "back" ? new Vector3(0f, 0f, -0.22f) : mount == "head" || mount == "air" ? Vector3.zero : new Vector3(0f, 0f, 0.28f);
+                _mountOffset = mount == "back" ? new Vector3(0f, 0f, -0.22f) : mount == "head" || mount == "air" ? Vector3.zero
+                    // 床に置く・設置する発明は、操作パネルから見て人型モデルの陰にならないよう左に置く（見た目だけ。2026-12-01）
+                    : mount == "ground" || mount == "fixed" ? new Vector3(-0.55f, 0f, 0.28f)
+                    : new Vector3(0f, 0f, 0.28f);
             // 持ち上げ：発明は床に置いたまま（記録の Device.y は持ち上げた高さで、発明の位置ではない）
             var L = run.Layout;
             if (L != null)
@@ -213,6 +216,50 @@ namespace ImpossibleLab
                     var wall = Prim(PrimitiveType.Cube, "Wall", Ahead(d * (i + 1) / (walls + 1), 0.4f), new Vector3(1.0f, 0.8f, 0.06f), dark); // スマホ（高さ 1 m）が上から見える高さ
                     wall.transform.localRotation = Quaternion.Euler(0f, PropSideDeg, 0f);
                 }
+            }
+            // 2026-12-01：機能 第2弾。掃除する床（ゴミの粒と汚れ）・部屋の広さ・出した物を受ける皿
+            if (plan.Has("floor"))
+            {
+                float s = Mathf.Min(2.4f, Mathf.Sqrt(Mathf.Max(0.5f, plan.Get("floor", "areaM2"))));
+                float cz = 0.35f + s * 0.5f;
+                Prim(PrimitiveType.Cube, "Floor", new Vector3(0f, 0.003f, cz), new Vector3(s, 0.006f, s), dark);
+                foreach (float k in new[] { -1f, 1f })
+                {
+                    Prim(PrimitiveType.Cube, "FloorEdge", new Vector3(0f, 0.008f, cz + k * s * 0.5f), new Vector3(s + 0.04f, 0.016f, 0.02f), orange);
+                    Prim(PrimitiveType.Cube, "FloorEdge", new Vector3(k * s * 0.5f, 0.008f, cz), new Vector3(0.02f, 0.016f, s), orange);
+                }
+                // ゴミの粒（見やすいよう 1 cm 以上で描く）と、落ちにくさの段階の数だけ汚れのしみ。位置は決まった並び
+                float grain = Mathf.Max(0.01f, plan.Get("floor", "grainMm") / 1000f * 4f);
+                var rng = new XorShift(7);
+                for (int i = 0; i < 36; i++)
+                    Prim(PrimitiveType.Cube, "Debris", new Vector3((rng.NextFloat() - 0.5f) * s * 0.9f, 0.006f + grain * 0.5f, cz + (rng.NextFloat() - 0.5f) * s * 0.9f), Vector3.one * grain, orange);
+                int stains = Mathf.RoundToInt(plan.Get("floor", "stainLevel"));
+                for (int i = 0; i < stains; i++)
+                    Prim(PrimitiveType.Cylinder, "Stain", new Vector3((rng.NextFloat() - 0.5f) * s * 0.7f, 0.0075f, cz + (rng.NextFloat() - 0.5f) * s * 0.7f), new Vector3(0.22f, 0.0015f, 0.16f), blue);
+            }
+            if (plan.Has("room"))
+            {
+                // 部屋の広さを床の線で示す（3 m 四方まで）。湿度・空気の計器の柱を奥の角に
+                float s = Mathf.Min(3f, Mathf.Sqrt(Mathf.Max(1f, plan.Get("room", "areaM2"))));
+                var c = Ahead(s * 0.5f + 0.4f, 0f);
+                foreach (float k in new[] { -1f, 1f })
+                {
+                    var a = Prim(PrimitiveType.Cube, "RoomLine", c + Quaternion.Euler(0f, PropSideDeg, 0f) * new Vector3(0f, 0.004f, k * s * 0.5f), new Vector3(s, 0.008f, 0.03f), orange);
+                    a.transform.localRotation = Quaternion.Euler(0f, PropSideDeg, 0f);
+                    var b = Prim(PrimitiveType.Cube, "RoomLine", c + Quaternion.Euler(0f, PropSideDeg, 0f) * new Vector3(k * s * 0.5f, 0.004f, 0f), new Vector3(0.03f, 0.008f, s), orange);
+                    b.transform.localRotation = Quaternion.Euler(0f, PropSideDeg, 0f);
+                }
+                var corner = c + Quaternion.Euler(0f, PropSideDeg, 0f) * new Vector3(-s * 0.5f + 0.15f, 0f, s * 0.5f - 0.15f);
+                Prim(PrimitiveType.Cylinder, "RoomMeterPole", corner + new Vector3(0f, 0.6f, 0f), new Vector3(0.04f, 0.6f, 0.04f), dark);
+                Prim(PrimitiveType.Cylinder, "RoomMeter", corner + new Vector3(0f, 1.22f, 0f), new Vector3(0.18f, 0.02f, 0.18f), blue);
+            }
+            if (plan.Has("dispense"))
+            {
+                // 出した物を受ける皿と、はかり（床に置く発明の前。発明は人型モデルの左に置く）
+                var at = _mountOffset + new Vector3(0f, 0f, 0.3f);
+                Prim(PrimitiveType.Cube, "Scale", at + new Vector3(0f, 0.01f, 0f), new Vector3(0.26f, 0.02f, 0.26f), dark);
+                Prim(PrimitiveType.Cylinder, "Bowl", at + new Vector3(0f, 0.045f, 0f), new Vector3(0.2f, 0.025f, 0.2f), blue);
+                Prim(PrimitiveType.Cylinder, "BowlRim", at + new Vector3(0f, 0.071f, 0f), new Vector3(0.21f, 0.004f, 0.21f), orange);
             }
             if (scenario == ExperimentCatalog.GuidedWalk && plan.Has("route"))
             {
