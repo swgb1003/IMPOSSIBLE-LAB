@@ -1,13 +1,14 @@
 {
   "format": 1,
   "creator": {
-    "displayName": "",
-    "anonymous": true
+    "displayName": "あおい",
+    "anonymous": false,
+    "terms": "royalty"
   },
   "consent": {
-    "version": "2026-11-25",
+    "version": "2026-11-26",
     "agreed": true,
-    "agreedAt": "2026-11-25T20:18:22"
+    "agreedAt": "2026-11-30T10:04:02"
   },
   "invention": {
     "id": "inv-handsfree-rain",
@@ -21,7 +22,17 @@
         "label": "防護"
       }
     ],
-    "sceneTags": [],
+    "sceneTags": [
+      {
+        "id": "outdoor",
+        "label": "屋外"
+      },
+      {
+        "id": "travel",
+        "label": "移動"
+      }
+    ],
+    "users": "荷物で両手がふさがったまま雨の中を歩く人",
     "mount": {
       "id": "head",
       "label": "頭"
@@ -38,7 +49,7 @@
             "label": "頭上追従"
           }
         ],
-        "how": "本体（core）が頭上追従を受け持つ",
+        "how": "本体が頭上追従を受け持つ",
         "note": ""
       },
       {
@@ -50,7 +61,7 @@
             "label": "雨よけ判定"
           }
         ],
-        "how": "キャノピー（shield）が雨よけ判定を受け持つ",
+        "how": "キャノピーが雨よけ判定を受け持つ",
         "note": ""
       },
       {
@@ -62,7 +73,7 @@
             "label": "姿勢安定"
           }
         ],
-        "how": "姿勢安定ユニット（gyro）が姿勢安定を受け持つ",
+        "how": "姿勢安定ユニットが姿勢安定を受け持つ",
         "note": ""
       }
     ],
@@ -79,12 +90,15 @@
           0.08,
           0.22
         ],
-        "massKg": 0.276
+        "massKg": 0.2758,
+        "origin": "design",
+        "basis": "",
+        "priceJpy": 1379
       },
       {
         "id": "shield",
         "type": "canopy",
-        "label": "キャノピー（覆い）",
+        "label": "キャノピー",
         "role": "頭の上に広がって雨を受け止める覆い",
         "shape": "円柱",
         "material": "布",
@@ -93,7 +107,10 @@
           0.03,
           1.2
         ],
-        "massKg": 0.178
+        "massKg": 0.5089,
+        "origin": "design",
+        "basis": "",
+        "priceJpy": 2036
       },
       {
         "id": "eye",
@@ -107,7 +124,10 @@
           0.03,
           0.05
         ],
-        "massKg": 0.012
+        "massKg": 0.0124,
+        "origin": "design",
+        "basis": "",
+        "priceJpy": 2000
       },
       {
         "id": "gyro",
@@ -121,115 +141,50 @@
           0.04,
           0.08
         ],
-        "massKg": 0.054
+        "massKg": 0.0538,
+        "origin": "design",
+        "basis": "",
+        "priceJpy": 2269
+      },
+      {
+        "id": "assumed-propulsion",
+        "type": "thruster",
+        "label": "推進と制御",
+        "role": "浮かぶためのローター・モーター・制御基板",
+        "shape": "",
+        "material": "",
+        "sizeM": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "massKg": 0.9,
+        "origin": "assumed",
+        "basis": "同じ大きさの小型ドローンの目安",
+        "priceJpy": 36000
+      },
+      {
+        "id": "assumed-battery",
+        "type": "battery",
+        "label": "電池",
+        "role": "浮かぶための電力をためる",
+        "shape": "",
+        "material": "",
+        "sizeM": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "massKg": 0.35,
+        "origin": "assumed",
+        "basis": "リチウムイオン電池パックの目安",
+        "priceJpy": 4981
       }
     ],
     "experiments": [
       {
         "revision": 1,
-        "title": "雨の実験場",
-        "mode": "dream",
-        "conditions": [
-          {
-            "label": "雨量",
-            "value": "30 mm/h"
-          },
-          {
-            "label": "風速",
-            "value": "4.0 m/s"
-          },
-          {
-            "label": "風向",
-            "value": "90°"
-          },
-          {
-            "label": "時間",
-            "value": "10 秒"
-          }
-        ],
-        "metrics": [
-          {
-            "key": "coverageRatio",
-            "label": "雨を防いだ割合",
-            "value": 0.4088,
-            "unit": "%",
-            "display": "40.9",
-            "lowerIsBetter": false,
-            "primary": true
-          },
-          {
-            "key": "wetnessScore",
-            "label": "体に当たった雨粒",
-            "value": 30.8,
-            "unit": "粒/秒",
-            "display": "30.8",
-            "lowerIsBetter": true,
-            "primary": false
-          }
-        ],
-        "passed": false,
-        "criteria": "雨を防いだ割合 80 % 以上",
-        "seed": 2026,
-        "notes": [
-          "空想シミュレーション：装置は風の影響を受けず、電力・重量の制約なし",
-          "雨粒の衝突判定のみで評価（実際の流体解析ではない）"
-        ],
-        "at": "2026-11-25T20:18:03"
-      },
-      {
-        "revision": 3,
-        "title": "雨の実験場",
-        "mode": "dream",
-        "conditions": [
-          {
-            "label": "雨量",
-            "value": "30 mm/h"
-          },
-          {
-            "label": "風速",
-            "value": "4.0 m/s"
-          },
-          {
-            "label": "風向",
-            "value": "90°"
-          },
-          {
-            "label": "時間",
-            "value": "10 秒"
-          }
-        ],
-        "metrics": [
-          {
-            "key": "coverageRatio",
-            "label": "雨を防いだ割合",
-            "value": 0.6641,
-            "unit": "%",
-            "display": "66.4",
-            "lowerIsBetter": false,
-            "primary": true
-          },
-          {
-            "key": "wetnessScore",
-            "label": "体に当たった雨粒",
-            "value": 17.5,
-            "unit": "粒/秒",
-            "display": "17.5",
-            "lowerIsBetter": true,
-            "primary": false
-          }
-        ],
-        "passed": false,
-        "criteria": "雨を防いだ割合 80 % 以上",
-        "seed": 2026,
-        "notes": [
-          "空想シミュレーション：装置は風の影響を受けず、電力・重量の制約なし",
-          "雨粒の衝突判定のみで評価（実際の流体解析ではない）"
-        ],
-        "at": "2026-11-25T20:18:10"
-      },
-      {
-        "revision": 3,
-        "title": "雨の実験場",
+        "title": "雨と風の実験場",
         "mode": "reality",
         "conditions": [
           {
@@ -253,63 +208,63 @@
           {
             "key": "coverageRatio",
             "label": "雨を防いだ割合",
-            "value": 0.3071,
+            "value": 0.3282,
             "unit": "%",
-            "display": "30.7",
+            "display": "32.8",
             "lowerIsBetter": false,
             "primary": true
           },
           {
             "key": "wetnessScore",
             "label": "体に当たった雨粒",
-            "value": 36.1,
+            "value": 35.0,
             "unit": "粒/秒",
-            "display": "36.1",
+            "display": "35.0",
             "lowerIsBetter": true,
             "primary": false
           },
           {
             "key": "driftM",
             "label": "風で流された距離",
-            "value": 0.465,
+            "value": 0.1021,
             "unit": "m",
-            "display": "0.47",
+            "display": "0.10",
             "lowerIsBetter": true,
             "primary": false
           },
           {
             "key": "powerW",
             "label": "浮かび続ける電力",
-            "value": 376.53,
+            "value": 308.528,
             "unit": "W",
-            "display": "377",
+            "display": "309",
             "lowerIsBetter": true,
             "primary": false
           },
           {
             "key": "runtimeMin",
             "label": "電池で使える時間",
-            "value": 8.48,
+            "value": 10.3459,
             "unit": "分",
-            "display": "8.5",
+            "display": "10.3",
             "lowerIsBetter": false,
             "primary": false
           },
           {
             "key": "massKg",
             "label": "電池を含む重さ",
-            "value": 2.306,
+            "value": 2.1009,
             "unit": "kg",
-            "display": "2.31",
+            "display": "2.10",
             "lowerIsBetter": true,
             "primary": false
           },
           {
             "key": "energyWh",
             "label": "使った電力量",
-            "value": 1.0459,
+            "value": 0.857,
             "unit": "Wh",
-            "display": "1.046",
+            "display": "0.857",
             "lowerIsBetter": true,
             "primary": false
           }
@@ -318,14 +273,216 @@
         "criteria": "雨を防いだ割合 80 % 以上",
         "seed": 2026,
         "notes": [
-          "総重量 約 2.31 kg（本体・キャノピー・側面カバー・電池の面積比例モデル）",
-          "ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 377 W",
-          "風荷重 F = ½ρ Cd A v² = 7.1 N。位置ずれ = F ÷ 位置保持の強さ（調整用の仮定）",
+          "総重量 約 2.10 kg：部品表の重さの合計（設計に無い推進と制御と電池は計算で仮定）",
+          "ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 309 W",
+          "風荷重 F = ½ρ Cd A v² = 1.6 N。位置ずれ = F ÷ 位置保持の強さ",
           "電池 0.35 kg × エネルギー密度 × 使用可能割合 = 約 53 Wh",
-          "係数 17 件のうち「要調査」2 件・調整用 3 件。幅は各係数の上下限で計算",
+          "係数 17 件のうち、要調査 2 件・調整用 3 件。幅は各係数の上下限で計算",
           "簡易モデルによる参考値。現実の性能・安全性は保証しない"
         ],
-        "at": "2026-11-25T20:18:14"
+        "at": "2026-11-30T10:03:44"
+      },
+      {
+        "revision": 3,
+        "title": "雨と風の実験場",
+        "mode": "reality",
+        "conditions": [
+          {
+            "label": "雨量",
+            "value": "30 mm/h"
+          },
+          {
+            "label": "風速",
+            "value": "4.0 m/s"
+          },
+          {
+            "label": "風向",
+            "value": "90°"
+          },
+          {
+            "label": "時間",
+            "value": "10 秒"
+          }
+        ],
+        "metrics": [
+          {
+            "key": "coverageRatio",
+            "label": "雨を防いだ割合",
+            "value": 0.81,
+            "unit": "%",
+            "display": "81.0",
+            "lowerIsBetter": false,
+            "primary": true
+          },
+          {
+            "key": "wetnessScore",
+            "label": "体に当たった雨粒",
+            "value": 9.9,
+            "unit": "粒/秒",
+            "display": "9.9",
+            "lowerIsBetter": true,
+            "primary": false
+          },
+          {
+            "key": "driftM",
+            "label": "風で流された距離",
+            "value": 0.1021,
+            "unit": "m",
+            "display": "0.10",
+            "lowerIsBetter": true,
+            "primary": false
+          },
+          {
+            "key": "powerW",
+            "label": "浮かび続ける電力",
+            "value": 308.528,
+            "unit": "W",
+            "display": "309",
+            "lowerIsBetter": true,
+            "primary": false
+          },
+          {
+            "key": "runtimeMin",
+            "label": "電池で使える時間",
+            "value": 10.3459,
+            "unit": "分",
+            "display": "10.3",
+            "lowerIsBetter": false,
+            "primary": false
+          },
+          {
+            "key": "massKg",
+            "label": "電池を含む重さ",
+            "value": 2.1009,
+            "unit": "kg",
+            "display": "2.10",
+            "lowerIsBetter": true,
+            "primary": false
+          },
+          {
+            "key": "energyWh",
+            "label": "使った電力量",
+            "value": 0.857,
+            "unit": "Wh",
+            "display": "0.857",
+            "lowerIsBetter": true,
+            "primary": false
+          }
+        ],
+        "passed": true,
+        "criteria": "雨を防いだ割合 80 % 以上",
+        "seed": 2026,
+        "notes": [
+          "総重量 約 2.10 kg：部品表の重さの合計（設計に無い推進と制御と電池は計算で仮定）",
+          "ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 309 W",
+          "風荷重 F = ½ρ Cd A v² = 1.6 N。位置ずれ = F ÷ 位置保持の強さ",
+          "電池 0.35 kg × エネルギー密度 × 使用可能割合 = 約 53 Wh",
+          "係数 17 件のうち、要調査 2 件・調整用 3 件。幅は各係数の上下限で計算",
+          "簡易モデルによる参考値。現実の性能・安全性は保証しない",
+          "風上への寄せ：雨の傾きに合わせて風上へ 0.65 m 寄る（風の向きと強さを測れる前提）"
+        ],
+        "at": "2026-11-30T10:03:51"
+      },
+      {
+        "revision": 3,
+        "title": "雨と風の実験場",
+        "mode": "reality",
+        "conditions": [
+          {
+            "label": "雨量",
+            "value": "30 mm/h"
+          },
+          {
+            "label": "風速",
+            "value": "4.0 m/s"
+          },
+          {
+            "label": "風向",
+            "value": "90°"
+          },
+          {
+            "label": "時間",
+            "value": "10 秒"
+          }
+        ],
+        "metrics": [
+          {
+            "key": "coverageRatio",
+            "label": "雨を防いだ割合",
+            "value": 0.81,
+            "unit": "%",
+            "display": "81.0",
+            "lowerIsBetter": false,
+            "primary": true
+          },
+          {
+            "key": "wetnessScore",
+            "label": "体に当たった雨粒",
+            "value": 9.9,
+            "unit": "粒/秒",
+            "display": "9.9",
+            "lowerIsBetter": true,
+            "primary": false
+          },
+          {
+            "key": "driftM",
+            "label": "風で流された距離",
+            "value": 0.1021,
+            "unit": "m",
+            "display": "0.10",
+            "lowerIsBetter": true,
+            "primary": false
+          },
+          {
+            "key": "powerW",
+            "label": "浮かび続ける電力",
+            "value": 308.528,
+            "unit": "W",
+            "display": "309",
+            "lowerIsBetter": true,
+            "primary": false
+          },
+          {
+            "key": "runtimeMin",
+            "label": "電池で使える時間",
+            "value": 10.3459,
+            "unit": "分",
+            "display": "10.3",
+            "lowerIsBetter": false,
+            "primary": false
+          },
+          {
+            "key": "massKg",
+            "label": "電池を含む重さ",
+            "value": 2.1009,
+            "unit": "kg",
+            "display": "2.10",
+            "lowerIsBetter": true,
+            "primary": false
+          },
+          {
+            "key": "energyWh",
+            "label": "使った電力量",
+            "value": 0.857,
+            "unit": "Wh",
+            "display": "0.857",
+            "lowerIsBetter": true,
+            "primary": false
+          }
+        ],
+        "passed": true,
+        "criteria": "雨を防いだ割合 80 % 以上",
+        "seed": 2026,
+        "notes": [
+          "総重量 約 2.10 kg：部品表の重さの合計（設計に無い推進と制御と電池は計算で仮定）",
+          "ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 309 W",
+          "風荷重 F = ½ρ Cd A v² = 1.6 N。位置ずれ = F ÷ 位置保持の強さ",
+          "電池 0.35 kg × エネルギー密度 × 使用可能割合 = 約 53 Wh",
+          "係数 17 件のうち、要調査 2 件・調整用 3 件。幅は各係数の上下限で計算",
+          "簡易モデルによる参考値。現実の性能・安全性は保証しない",
+          "風上への寄せ：雨の傾きに合わせて風上へ 0.65 m 寄る（風の向きと強さを測れる前提）"
+        ],
+        "at": "2026-11-30T10:03:55"
       }
     ],
     "revisions": [
@@ -333,13 +490,13 @@
         "revision": 2,
         "parent": 1,
         "source": "offline",
-        "request": "横からの雨も防いで",
-        "summary": "側面カバーを伸ばして横からの雨を防ぐ",
+        "request": "風上に寄せて",
+        "summary": "雨の傾きに合わせて風上へ寄る",
         "changes": [
           {
-            "label": "雨よけ判定：側面カバーの長さ",
-            "before": "0.00 m",
-            "after": "0.25 m"
+            "label": "頭上追従：風上への寄せ",
+            "before": "0.00",
+            "after": "0.50"
           }
         ],
         "resultChanged": false
@@ -348,13 +505,13 @@
         "revision": 3,
         "parent": 2,
         "source": "offline",
-        "request": "防ぐ範囲を広げて",
-        "summary": "防護半径を広げる",
+        "request": "風上に寄せて",
+        "summary": "雨の傾きに合わせて風上へ寄る",
         "changes": [
           {
-            "label": "雨よけ判定：防護半径",
-            "before": "0.60 m",
-            "after": "0.80 m"
+            "label": "頭上追従：風上への寄せ",
+            "before": "0.50",
+            "after": "1.00"
           }
         ],
         "resultChanged": true
@@ -363,24 +520,60 @@
     "research": {
       "unverifiable": [],
       "assumptions": [
-        "空想シミュレーション：装置は風の影響を受けず、電力・重量の制約なし",
-        "雨粒の衝突判定のみで評価（実際の流体解析ではない）",
-        "総重量 約 2.31 kg（本体・キャノピー・側面カバー・電池の面積比例モデル）",
-        "ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 377 W",
-        "風荷重 F = ½ρ Cd A v² = 7.1 N。位置ずれ = F ÷ 位置保持の強さ（調整用の仮定）",
+        "総重量 約 2.10 kg：部品表の重さの合計（設計に無い推進と制御と電池は計算で仮定）",
+        "ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 309 W",
+        "風荷重 F = ½ρ Cd A v² = 1.6 N。位置ずれ = F ÷ 位置保持の強さ",
         "電池 0.35 kg × エネルギー密度 × 使用可能割合 = 約 53 Wh",
-        "係数 17 件のうち「要調査」2 件・調整用 3 件。幅は各係数の上下限で計算",
-        "簡易モデルによる参考値。現実の性能・安全性は保証しない"
+        "係数 17 件のうち、要調査 2 件・調整用 3 件。幅は各係数の上下限で計算",
+        "簡易モデルによる参考値。現実の性能・安全性は保証しない",
+        "風上への寄せ：雨の傾きに合わせて風上へ 0.65 m 寄る（風の向きと強さを測れる前提）"
       ],
       "simplified": []
     },
     "developer": {
-      "totalMassKg": 0.52,
+      "totalMassKg": 2.1009,
       "tipAngleDeg": null,
-      "powerW": 376.5,
-      "runtimeMin": 8.5,
+      "powerW": 308.5,
+      "runtimeMin": 10.3,
+      "spec": [
+        {
+          "label": "付け方",
+          "value": "頭の上に浮いてついていく（体に触れない）",
+          "range": "",
+          "note": ""
+        },
+        {
+          "label": "重さ",
+          "value": "2.10 kg",
+          "range": "1.66〜3.01 kg",
+          "note": "設計に無い推進と制御と電池を計算で仮定して含む"
+        },
+        {
+          "label": "使う電力",
+          "value": "309 W",
+          "range": "172〜728 W",
+          "note": ""
+        },
+        {
+          "label": "電池で使える時間",
+          "value": "10 分",
+          "range": "3〜23 分",
+          "note": ""
+        },
+        {
+          "label": "雨と風の実験場",
+          "value": "雨を防いだ割合 81.0 %",
+          "range": "",
+          "note": "目安を満たした：雨量 30 mm/h・風速 4.0 m/s・風向 90°"
+        }
+      ],
       "challenges": [
-        "REALITY では雨を防いだ割合が 30.7 % で、合格の目安に届かない"
+        "推進と制御と電池は設計に無く、計算で仮定している。部品を選び、重さと電力を確かめ直す必要がある",
+        "頭の上を約 2.10 kg の機械が飛ぶ。止まったときにゆっくり降りるしくみなど、落ちても頭を守るしくみが要る",
+        "ローターが頭のすぐ上で回る。髪や手が入らない覆いと、音と吹き下ろしの風の大きさの確認が要る",
+        "日本では 100 g 以上の無人航空機は機体の登録が要り、人の上を飛ばすには厳しい条件がある。航空法でこの使い方ができるかの確認が要る",
+        "電池で使えるのは約 10 分。使いたい時間に足りるかの確認が要る",
+        "電力の計算に使った係数のうち 2 件は、文献の裏付けがない要調査の値"
       ]
     }
   }

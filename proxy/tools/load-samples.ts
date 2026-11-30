@@ -68,7 +68,7 @@ export function loadSamples(from: string, store: LibraryStore) {
     const metaFile = path.join(dir, "images.json");
     const meta = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) as { file: string; kind: string; caption: string; revision: number }[] : [];
     const images: ImageInput[] = meta.map((m) => ({ kind: ImageKind.parse(m.kind), caption: m.caption, revision: m.revision, jpg: readFileSync(path.join(dir, m.file)) }));
-    const pub = { ...parsed.data, creator: { displayName: SAMPLE_CREATOR_NAME, anonymous: false } };
+    const pub = { ...parsed.data, creator: { ...parsed.data.creator, displayName: SAMPLE_CREATOR_NAME, anonymous: false } };
     const { id } = store.publish(SAMPLE_KEY, pub, glb, images);
     store.markSample(id);
     ids.push(id);

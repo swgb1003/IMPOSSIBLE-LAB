@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IMPOSSIBLE LIBRARY</title>
-<meta name="description" content="誰もが開発に携われる未来へ。Meta Quest の VR アプリ IMPOSSIBLE LAB で、だれかのひと言から生まれて試された発明のライブラリー。開発者が読んで採用できる">
+<meta name="description" content="誰もが発明に携われる未来へ。Meta Quest の VR アプリ IMPOSSIBLE LAB で、だれかのひと言から生まれて試された発明のライブラリー。開発者が読んで採用できる">
 <link rel="canonical" href="{{url}}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="IMPOSSIBLE LIBRARY">
@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script>document.documentElement.classList.add("js")</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Oxanium:wght@500;600&display=swap" rel="stylesheet">
 <link rel="icon" href="/site/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site/site.css">
 <link rel="stylesheet" href="/site/title.css">
@@ -53,40 +53,45 @@
       </div>
     </div>
 
+    <!-- 最初の画面：見出しは上の真ん中、試作品はその下の真ん中に大きく、ボタンは下の真ん中 -->
     <section class="hero" data-slot="hero" aria-labelledby="hero-h">
-      <div class="seam" aria-hidden="true"></div>
       <img class="hero-photo" src="/site/sample/images/p-7a2e6c0086-0.jpg" width="720" height="504"
         alt="IMPOSSIBLE LAB の発明台に置いた、だんボール持ち上げリフト アゲルくん">
-      <div class="hero-text">
-        <h1 id="hero-h"><span>誰もが開発に</span><span>携われる未来へ</span></h1>
-        <p class="hero-lead">Meta Quest の VR アプリ <span class="nw">IMPOSSIBLE LAB</span> で、だれかのひと言から生まれて試された発明です。開発者が読んで採用できます。</p>
-        <a class="btn go" href="/inventions">発明品一覧を見る</a>
+      <h1 id="hero-h" data-slot="hero-h"><span>誰もが発明に</span><span>携われる未来へ</span></h1>
+      <div class="hero-foot" data-slot="hero-foot">
+        <div class="hero-acts">
+          <a class="btn go" href="/inventions">発明品一覧を見る</a>
+          <a class="btn sub-go" href="#newest-h">新しい発明を見る</a>
+        </div>
       </div>
-      <a class="hero-cap" data-slot="cap" href="/inventions/p-7a2e6c0086">
-        <b data-slot="cap-name">だんボール持ち上げリフト「アゲルくん」</b>
-        <span data-slot="cap-meta"><span class="sep">Rev.2</span>実験の結果はまだありません</span>
-      </a>
     </section>
 
-    <!-- 最初の2画面のうちに、新しく公開された発明を3件。試作品の 3D の上に重ねて流す -->
+    <!-- 新しく公開された発明：黒い板を1枚ずつ真ん中へ送る。下の点のうち今の板の点が棒に伸び、満ちたら次へ -->
     <section class="newest" aria-labelledby="newest-h">
       <div class="newest-head" data-enter>
         <h2 id="newest-h">新しく公開された発明</h2>
         <p class="meta" data-slot="newest-meta">読み込んでいます</p>
-        <a class="btn s sm" href="/inventions">発明品一覧を見る</a>
+        <p class="more-line"><a class="more" href="/inventions">発明品一覧を見る</a></p>
       </div>
-      <ul class="newest-rows" data-slot="newest" aria-busy="true">
-        <li class="newest-row skel" aria-hidden="true"><span class="n-pic"></span><span class="skel-line"></span><span class="skel-line"></span></li>
-        <li class="newest-row skel" aria-hidden="true"><span class="n-pic"></span><span class="skel-line"></span><span class="skel-line"></span></li>
-        <li class="newest-row skel" aria-hidden="true"><span class="n-pic"></span><span class="skel-line"></span><span class="skel-line"></span></li>
-      </ul>
+      <div class="gal" data-slot="gal" role="region" aria-roledescription="カルーセル" aria-labelledby="newest-h">
+        <ul class="gal-track" data-slot="newest" aria-busy="true">
+          <li class="gal-slide skel" aria-hidden="true"><div class="gal-text"><span class="skel-line"></span><span class="skel-line"></span><span class="skel-line"></span></div><div class="gal-pic"></div></li>
+          <li class="gal-slide skel" aria-hidden="true"><div class="gal-text"><span class="skel-line"></span><span class="skel-line"></span></div><div class="gal-pic"></div></li>
+        </ul>
+        <div class="gal-ctl" data-slot="gal-ctl" hidden>
+          <div class="gal-dots" data-slot="gal-dots" role="group" aria-label="表示する発明"></div>
+          <button class="gal-play" type="button" data-slot="gal-play" aria-label="自動で送るのを止める">
+            <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4h3v12H6zM11 4h3v12h-3z"/></svg>
+            <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg>
+          </button>
+        </div>
+      </div>
     </section>
 
     <section class="chapter s-parts" data-slot="parts" aria-labelledby="parts-h">
       <div class="chapter-text" data-slot="parts-text" data-enter>
         <h2 id="parts-h" data-slot="parts-h">AI が依頼文から部品を組み立てる</h2>
         <p class="quote" data-slot="request">「床に置いた段ボールを棚の上まで持ち上げてくれる道具」</p>
-        <p class="note" data-slot="request-note">運営が作った見本の依頼文です。公開された発明の依頼文は、ログインした開発者だけが読めます。</p>
         <p class="note narrow-only" data-slot="part-list"></p>
       </div>
     </section>
@@ -134,9 +139,9 @@
     <div class="publish-text" data-enter>
       <h2 id="publish-h">自分の発明を公開するには</h2>
       <ol class="steps">
-        <li><b class="step-t">Meta Quest 3S に IMPOSSIBLE LAB を入れる</b><p>IMPOSSIBLE LAB は Meta Quest 3S で動く VR アプリです。ストアでの配布はまだしていません。</p></li>
-        <li><b class="step-t">研究所で発明して、実験する</b><p>ひと言で頼むと、AI が部品から試作品を組み立て、仮想の実験場で試せます。</p></li>
-        <li><b class="step-t">保存の画面から公開する</b><p>同意の画面を読んで公開すると、このライブラリーに載ります。公開はいつでも取り下げられます。</p></li>
+        <li><b class="step-t">お使いの VR 機器に <span class="nw">IMPOSSIBLE LAB</span> を入れる</b><p>IMPOSSIBLE LAB は Meta Quest 3S で動く VR アプリです。ストアでの配布はまだしていません。</p></li>
+        <li><b class="step-t">発明して、実験する</b><p>ひと言で頼むと、AI が部品から試作品を組み立て、仮想の実験場で試せます。</p></li>
+        <li><b class="step-t">公開する</b><p>同意の画面を読んで公開すると、このライブラリーに載ります。公開はいつでも取り下げられます。</p></li>
       </ol>
       <p class="terms-line">公開した人は、Quest に出る番号で<a href="/pair">このサイトに入れます</a>。</p>
     </div>

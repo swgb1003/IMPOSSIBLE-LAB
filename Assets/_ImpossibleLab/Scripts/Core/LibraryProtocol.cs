@@ -21,6 +21,8 @@ namespace ImpossibleLab.Core
         public string CreatorKey = "";
         /// <summary>前に公開したときの表示名（次の公開で最初から入れておく）。</summary>
         public string DisplayName = "";
+        /// <summary>前に公開したときの、製品にするときの希望（PublishTerms）。</summary>
+        public string Terms = PublishTerms.Undecided;
         /// <summary>発明 ID → 公開 ID。</summary>
         public Dictionary<string, string> Published = new Dictionary<string, string>();
         /// <summary>知らせを出し終えた採用の ID。</summary>
@@ -40,6 +42,7 @@ namespace ImpossibleLab.Core
                     var o = JObject.Parse(File.ReadAllText(path));
                     l.CreatorKey = o.Value<string>("creatorKey") ?? "";
                     l.DisplayName = Clip(o.Value<string>("displayName") ?? "", MaxDisplayName);
+                    l.Terms = PublishTerms.Normalize(o.Value<string>("terms"));
                     if (o["published"] is JObject pub)
                         foreach (var p in pub.Properties())
                             if (p.Value.Type == JTokenType.String && Regex.IsMatch((string)p.Value, "^[a-z0-9-]{3,40}$")) l.Published[p.Name] = (string)p.Value;
@@ -58,6 +61,7 @@ namespace ImpossibleLab.Core
             {
                 ["creatorKey"] = CreatorKey,
                 ["displayName"] = DisplayName ?? "",
+                ["terms"] = PublishTerms.Normalize(Terms),
                 ["published"] = JObject.FromObject(Published),
                 ["seenAdoptions"] = new JArray(SeenAdoptions.OrderBy(x => x, StringComparer.Ordinal)),
             };
@@ -103,6 +107,11 @@ namespace ImpossibleLab.Core
         {
             if (inv?.Current == null) return "保存した発明がありません";
             if (inv.Experiments == null || !inv.Experiments.Exists(e => e.IsReality)) return "実験を1回してから公開できます";
+            // 公開する数値は今の版を今の計算のしかたで測ったものだけ（部品表と実験の重さを食い違わせない。D-61）
+            int rev = inv.Current.Revision;
+            if (!inv.Experiments.Exists(e => e.IsReality && e.Revision == rev)) return $"Rev.{rev} で実験してから公開できます";
+            if (!inv.Experiments.Exists(e => e.IsReality && e.Revision == rev && e.ModelVersion == RainExperimentResult.CurrentModelVersion))
+                return "計算のしかたが新しくなりました。もう一度実験してから公開できます";
             if (pcOnline == false) return "オフラインのため公開できません";
             return null;
         }

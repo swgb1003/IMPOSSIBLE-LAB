@@ -1,7 +1,8 @@
 // IMPOSSIBLE LIBRARY の入口。
 // 最初の画面で試作品が部品キットの部品から組み上がり、スクロールすると画面に残ったまま
 // 分かれて部品の名前を見せ（分解）、戻って回りながら実験の記録の横に立つ（実験）。
-// 最初の画面のすぐ下に、新しく公開された発明を3件。その下は公開中の発明品の行（選んだ行の試作品が左に立つ）と、
+// 最初の画面のすぐ下に、新しく公開された発明を最大6件、黒い板を1枚ずつ送って見せる（今の板の試作品だけが回る）。
+// その下は公開中の発明品の行（選んだ行の試作品が左に立つ）と、
 // 採用するまで・自分の発明を公開するまでの案内。
 // 3D が使えないときは研究所で撮った写真を出す（文とリンクは 3D がなくても読める）。
 // 一覧が読めないときは見本へ切り替えず、その場所に理由と「もう一度読む」を出す。見本は、公開が本当に 0 件のときだけ見本と書いて出す。
@@ -18,6 +19,7 @@ const NARROW = matchMedia("(max-width: 760px), (max-width: 1100px) and (orientat
 const enc = encodeURIComponent;
 const story = $("story");
 const hero = $("hero");
+const heroH = $("hero-h");
 const FEATURED = /アゲルくん/; // 入口に立てる試作品（部品が多く、形が分かりやすい）
 
 // 上の帯の高さ（スマホでは折り返して高くなる）を最初の画面の高さから引く
@@ -32,6 +34,14 @@ const enter = new IntersectionObserver((entries) => {
 for (const n of document.querySelectorAll("[data-enter], .adopt-pic, .board > .t")) enter.observe(n);
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+/** 描く場所の大きさを合わせる。変わった時だけ作り直す（同じ大きさでも作り直すと描き直しが重くなり、スクロールが引っかかる）。 */
+const fit = (renderer, w, h) => {
+  const r = Math.min(devicePixelRatio, 2), key = `${w}x${h}@${r}`;
+  if (renderer.__fit === key) return;
+  renderer.__fit = key;
+  renderer.setPixelRatio(r);
+  renderer.setSize(w, h, false);
+};
 const ease = (t) => 1 - Math.pow(1 - clamp(t), 3);
 const smooth = (v, a, b) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -83,13 +93,8 @@ const resultText = (x) => {
 };
 const metricNodes = (e) => e.metrics.filter((m) => m.primary).flatMap((m, i) => [...(i ? ["・"] : []), el("span", "nw", `${m.label} ${m.display} ${m.unit}`)]);
 
-/** 最初の画面の札と、分解・実験の場面の文（紹介の見本から）。 */
+/** 分解・実験の場面の文（紹介の見本から）。 */
 function fillStory(feat, page) {
-  const cap = $("cap");
-  cap.href = feat.page;
-  $("cap-name").textContent = feat.name;
-  $("cap-meta").replaceChildren(el("span", "sep", `Rev.${feat.revision}`), feat.fallback ? "見本" : resultText(feat));
-
   const inv = page?.invention;
   if (inv) {
     if (inv.designSource !== "ai") $("parts-h").textContent = "依頼文から部品を組み立てる";
@@ -101,29 +106,250 @@ function fillStory(feat, page) {
   phraseBreaks(document.querySelector("main"));
 }
 
-/** 新しく公開された発明（3件）。 */
+// ---------------- 新しく公開された発明：板を1枚ずつ送る ----------------
+const GAL_MAX = 6, GAL_MS = 6000;
+
+/** 新しく公開された発明の板（新しい順に最大6件）。出した発明の並びを返す。 */
 function fillNewest(items, sample) {
   const ul = $("newest");
   ul.removeAttribute("aria-busy");
+  const list = [...items].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, GAL_MAX);
   $("newest-meta").textContent = items.length === 0 ? "まだ公開された発明はありません。"
-    : sample ? "まだ公開された発明がないため、見本を出しています。" : `公開中 ${items.length} 件のうち新しい ${Math.min(3, items.length)} 件`;
-  ul.replaceChildren(...[...items].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 3).map((x) => {
-    const li = el("li", "newest-row");
-    const a = el("a");
-    a.href = x.page;
-    if (x.thumb) {
-      const img = el("img");
-      Object.assign(img, { src: x.thumb, alt: `IMPOSSIBLE LAB の発明台に置いた、${x.name}`, width: 160, height: 120, loading: "lazy", decoding: "async" });
-      a.append(img);
-    } else a.append(el("span", "n-pic"));
-    const meta = el("span", "n-meta");
-    if (x.sample) meta.append(el("span", "sample", "見本"));
-    meta.append(el("span", "sep", `Rev.${x.revision}`), resultText(x));
-    a.append(el("span", "n-name", x.name), el("span", "n-sum", x.summary), meta);
-    li.append(a);
-    return li;
-  }));
+    : sample ? "まだ公開された発明がないため、見本を出しています。" : `公開中 ${items.length} 件のうち新しい ${list.length} 件`;
+  ul.replaceChildren(...list.map((x, i) => slide(x, i, list.length)));
   phraseBreaks(ul);
+  return list;
+}
+
+/** 板1枚：左に名前・何をするものか・最新の実験の数値・版と使う場面・詳しく見る、右に試作品。 */
+function slide(x, i, n) {
+  const li = el("li", "gal-slide");
+  li.setAttribute("role", "group");
+  li.setAttribute("aria-roledescription", "スライド");
+  li.setAttribute("aria-label", `${i + 1} / ${n}：${x.name}`);
+  const t = el("div", "gal-text");
+  const sub = el("p", "gal-sub");
+  if (x.sample) sub.append(el("span", "sample", "見本"));
+  const scenes = (x.sceneTags ?? []).map((s) => s.label).join("・");
+  sub.append(el("span", "sep", `Rev.${x.revision}`), scenes ? `${scenes}で使う` : "");
+  t.append(el("h3", "gal-name", x.name), el("p", "gal-sum", x.summary));
+  const r = shownResult(x);
+  if (r) {
+    const fig = el("p", "gal-fig");
+    fig.append(el("span", "v", r.after.display), el("span", "u", r.unit));
+    const label = el("p", "gal-fig-l");
+    const verdict = r.safety ? "安全に関わるため合否なし" : r.after.passed === true ? "目安を満たした" : r.after.passed === false ? "目安に届かない" : "合否なし";
+    const from = r.before && r.before.revision !== r.after.revision ? `。Rev.${r.before.revision} では ${r.before.display} ${r.unit}` : "";
+    label.append(`${r.label}（${runName(r.title)}、Rev.${r.after.revision}）`, el("br"), el(r.after.passed === true && !r.safety ? "b" : "span", null, verdict), from);
+    t.append(fig, label);
+  } else t.append(el("p", "gal-none", NO_RESULT));
+  t.append(sub);
+  const go = el("a", "btn gal-go", "詳しく見る");
+  go.href = x.page;
+  go.setAttribute("aria-label", `${x.name}を詳しく見る`);
+  t.append(go);
+  const pic = el("div", "gal-pic");
+  const img = el("img");
+  img.alt = `IMPOSSIBLE LAB で作った、${x.name}の試作品`;
+  img.decoding = "async";
+  pic.append(img);
+  li.append(t, pic);
+  return li;
+}
+
+/** 写真だけで見せる（3D が使えないとき）：研究所で撮った写真。無ければ板の右は空けておく。 */
+function slidePhotos(list) {
+  [...$("newest").children].forEach((li, i) => {
+    const img = li.querySelector(".gal-pic img"), x = list[i];
+    if (!img || !x?.thumb) return;
+    img.classList.add("photo");
+    img.onload = () => img.classList.add("ready");
+    img.src = x.thumb;
+  });
+}
+
+/**
+ * 送り：今の板を真ん中に置き、両隣の端を見せる。今の板の点が棒に伸び、GAL_MS かけて満ちたら次の板へ（最後の次は最初）。
+ * 点を押すとその板へ、丸いボタンで止める・再開する。指で横に払う、隣の板を押す、点の上で左右の矢印でも送れる。
+ * 画面の外に出たときと、タブが隠れたときは満ちるのを止める。動きを減らす設定では自動で送らない。
+ */
+function gallery(list, onShow) {
+  const gal = $("gal"), track = $("newest"), dots = $("gal-dots"), play = $("gal-play"), ctl = $("gal-ctl");
+  const slides = [...track.children];
+  let cur = -1;
+  const links = (s) => [...s.querySelectorAll("a, button")];
+  const place = () => {
+    const s = slides[cur];
+    if (!s) return;
+    const off = s.offsetLeft + s.offsetWidth / 2 - track.clientWidth / 2;
+    track.style.transform = `translateX(${-off}px)`;
+  };
+  const dotEls = list.map((x, i) => {
+    const b = el("button", "gal-dot");
+    b.type = "button";
+    b.setAttribute("aria-label", `${i + 1} 件目：${x.name}`);
+    b.append(el("i"));
+    b.addEventListener("click", () => go(i));
+    dots.append(b);
+    return b;
+  });
+  function go(i) {
+    i = (i + slides.length) % slides.length;
+    if (i === cur) return;
+    cur = i;
+    slides.forEach((s, j) => {
+      const on = j === i;
+      s.classList.toggle("on", on);
+      s.setAttribute("aria-hidden", on ? "false" : "true");
+      for (const a of links(s)) a.tabIndex = on ? 0 : -1;
+    });
+    dotEls.forEach((d, j) => {
+      d.setAttribute("aria-current", j === i ? "true" : "false");
+      d.classList.remove("run");
+    });
+    // 満ちる棒を最初から（クラスを付け直して動きをやり直す）
+    if (dotEls[i]) { void dotEls[i].offsetWidth; dotEls[i].classList.add("run"); }
+    place();
+    onShow?.(i);
+  }
+  if (slides.length < 2) { ctl.hidden = true; go(0); return; }
+  ctl.hidden = false;
+  gal.style.setProperty("--dur", `${GAL_MS}ms`);
+  if (reduced) { gal.classList.add("still"); play.hidden = true; }
+  dots.addEventListener("animationend", (e) => { if (e.animationName === "gal-fill") go(cur + 1); });
+  play.addEventListener("click", () => {
+    const paused = gal.classList.toggle("paused");
+    play.setAttribute("aria-label", paused ? "自動で送るのを再開する" : "自動で送るのを止める");
+  });
+  dots.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    go(cur + (e.key === "ArrowRight" ? 1 : -1));
+    dotEls[cur].focus();
+  });
+  // 隣の板を押すとその板へ（今の板の中のリンクはそのまま）。横に払うと隣へ
+  let x0 = null, moved = false;
+  track.addEventListener("pointerdown", (e) => { x0 = e.clientX; moved = false; });
+  track.addEventListener("pointermove", (e) => { if (x0 != null && Math.abs(e.clientX - x0) > 10) moved = true; });
+  track.addEventListener("pointerup", (e) => {
+    if (x0 == null) return;
+    const dx = e.clientX - x0;
+    x0 = null;
+    if (Math.abs(dx) > 48) go(cur + (dx < 0 ? 1 : -1));
+  });
+  track.addEventListener("pointercancel", () => { x0 = null; });
+  track.addEventListener("click", (e) => {
+    const s = e.target.closest(".gal-slide");
+    if (moved) { e.preventDefault(); moved = false; return; }
+    if (s && !s.classList.contains("on")) { e.preventDefault(); go(slides.indexOf(s)); }
+  });
+  // 見えている間だけ満ちる
+  gal.classList.add("hold");
+  let seen = false;
+  const sync = () => gal.classList.toggle("hold", !seen || document.hidden);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; sync(); }, { threshold: 0.35 }).observe(gal);
+  document.addEventListener("visibilitychange", sync);
+  new ResizeObserver(place).observe(track);
+  go(0);
+}
+
+/**
+ * 板の試作品：描く場所（キャンバス）は1つだけ。今の板の右へ動かし、その試作品をゆっくり回す。
+ * ほかの板には、同じ描き方で止めた絵を置く（板が見え始めてから、順に作る）。
+ */
+async function galleryStage(list) {
+  const { THREE, createRenderer, createScene, loadModel, measure, stageRing, dress, aim } = await import("./stage3d.js");
+  const canvas = el("canvas", "gal-3d");
+  canvas.setAttribute("aria-hidden", "true");
+  const renderer = createRenderer({ canvas });
+  const cam = new THREE.PerspectiveCamera(26, 1, 0.01, 100);
+  const pics = [...$("newest").children].map((li) => li.querySelector(".gal-pic"));
+  const cache = new Map();
+  let cur = null, want = -1, yaw = 0.6, last = null;
+  const STILL_YAW = 0.6;
+
+  const prepare = (i) => {
+    if (!cache.has(i)) {
+      cache.set(i, loadModel(list[i].model, list[i].key).then(async (root) => {
+        const sc = createScene(renderer);
+        sc.add(root);
+        const m = measure(root);
+        const floating = list[i].mount?.id === "head";
+        // 床の灰色の板は置かない（黒い板の上で四角く切れて見えるため）。床に置くものは、影だけを受ける面と発明台の輪
+        const lights = await dress(sc, root, m, { floating: true });
+        if (!floating) {
+          sc.add(stageRing(m.center, m.floor, m.halfWidth));
+          const ground = new THREE.Mesh(new THREE.PlaneGeometry(m.radius * 10, m.radius * 10), new THREE.ShadowMaterial({ opacity: 0.55 }));
+          ground.rotation.x = -Math.PI / 2;
+          ground.position.set(m.center.x, m.floor - 0.002, m.center.z);
+          ground.receiveShadow = true;
+          sc.add(ground);
+        }
+        return { sc, m, lights, floating };
+      }));
+    }
+    return cache.get(i);
+  };
+
+  function draw(s, y, w, h) {
+    fit(renderer, w, h);
+    cam.aspect = w / h;
+    aim(cam, s.m.center, s.m.fit * 1.05, y, s.floating ? -0.12 : 0.3);
+    cam.updateProjectionMatrix();
+    s.lights.light(y);
+    renderer.render(s.sc, cam);
+  }
+
+  // 止めた絵：板の右と同じ大きさで描いて画像にし、今の板の絵に描き戻す
+  async function still(i) {
+    const s = await prepare(i);
+    const img = pics[i]?.querySelector("img");
+    const w = pics[i].clientWidth, h = pics[i].clientHeight;
+    if (!img || !w || !h || img.classList.contains("ready")) return;
+    draw(s, STILL_YAW, w, h);
+    img.onload = () => img.classList.add("ready");
+    img.src = canvas.toDataURL("image/webp", 0.9);
+    last = null;
+    frame(performance.now());
+  }
+
+  async function show(i) {
+    want = i;
+    pics[i].prepend(canvas);
+    const s = await prepare(i);
+    if (want !== i) return;
+    cur = s;
+    wake();
+  }
+
+  function frame(now) {
+    const dt = last == null ? 0 : Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (!cur) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    if (!reduced) yaw += dt * 0.3;
+    draw(cur, yaw, w, h);
+  }
+
+  let visible = false, raf = 0, stills = false;
+  const loop = (now) => {
+    raf = 0;
+    frame(now);
+    if (visible && !document.hidden && !reduced) raf = requestAnimationFrame(loop);
+  };
+  const wake = () => { if (!raf) raf = requestAnimationFrame(loop); };
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    if (!visible) return;
+    wake();
+    if (stills) return;
+    stills = true;
+    (async () => { for (let i = 0; i < list.length; i++) { try { await still(i); } catch { /* その板の右は空けておく */ } } })();
+  }, { rootMargin: "200px 0px" }).observe($("gal"));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+  new ResizeObserver(wake).observe(canvas);
+  return { show };
 }
 
 /** 公開中の発明品の行。 */
@@ -154,7 +380,7 @@ function fillFailed(x, retry) {
   const ul = $("newest");
   ul.removeAttribute("aria-busy");
   $("newest-meta").textContent = "読み込めませんでした";
-  const li = el("li");
+  const li = el("li", "fail");
   li.append(failBox(msg, retry));
   ul.replaceChildren(li);
   $("others-count").textContent = "読み込めませんでした";
@@ -344,20 +570,24 @@ async function storyStage(item, inv) {
     ring.traverse((n) => { if (n.material) n.material.opacity = r; });
   }
 
-  // 画面の中で試作品の中心を置く位置（画面の左上を 0,0 とした割合）と、画面の高さに占める割合
+  // 画面の中で試作品の中心を置く位置（画面の左上を 0,0 とした割合）と、画面の高さに占める割合。
+  // 最初の画面は高さいっぱいで真ん中（見出しは左下、ボタンは右下）。スマホは見出しより上の真ん中。
+  // 分解は見出しの下の真ん中、実験は左寄り（文は真ん中から右）
   function layout(s, w, vh) {
     const phone = NARROW.matches;
     const barh = bar.offsetHeight;
-    const heroY = barh + (phone ? 0.235 : 0.48) * (vh - barh);
-    const heroShare = (phone ? 0.4 : 0.82) * (vh - barh) / vh;
-    const sceneY = phone ? 0.25 * vh : 0.52 * vh;
-    const sceneShare = phone ? 0.36 : lerp(0.6, 0.72, s.test);
+    const a = barh + 16, b = phone ? barh + heroH.offsetTop - 12 : barh + hero.offsetHeight - 16;
+    const room = Math.max(140, b - a);
+    const heroY = a + room / 2;
+    const heroShare = room * 0.92 / vh;
+    const sceneY = phone ? 0.25 * vh : lerp(0.7, 0.56, s.test) * vh;
+    const sceneShare = phone ? 0.36 : lerp(0.48, 0.66, s.test);
     return {
-      x: phone ? 0.5 : lerp(0.66, 0.33, s.test),
+      x: phone ? 0.5 : lerp(0.5, 0.3, s.test),
       y: lerp(heroY, sceneY, s.toScene) / vh,
       share: lerp(heroShare, sceneShare, s.toScene) / (1 + 0.45 * s.explode),
       pitch: 0.2 + 0.12 * s.explode,
-      side: phone ? 0.8 : 0.42,
+      side: phone ? 0.8 : lerp(0.6, 0.42, s.test),
     };
   }
 
@@ -372,13 +602,12 @@ async function storyStage(item, inv) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     const s = scrollState();
+    fit(renderer, w, h);
     if (partsText) partsText.style.opacity = !NARROW.matches && !reduced ? String(1 - s.leave) : "";
     // 組み上がる間に正面へ回り込み、その後はゆっくり回る。分解の間は止め、実験の場面では少し速く回る
     if (still == null) yaw += dt * (t < SETTLE ? 0.9 / SETTLE : 0.08 + 0.2 * s.test) * (1 - s.explode);
     pivot.rotation.y = still != null && !reduced ? -0.9 + 0.9 * ease(t / SETTLE) + 0.08 * Math.max(0, t - SETTLE) : yaw;
 
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(w, h, false);
     cam.aspect = w / h;
     const vh = innerHeight;
     const L = layout(s, w, vh);
@@ -414,7 +643,7 @@ async function storyStage(item, inv) {
       let floorY = -Infinity;
       for (const q of list) { q.y = Math.max(q.y, floorY + 38); floorY = q.y; }
       for (const q of list) {
-        const n = q.t.node, tw = n.offsetWidth;
+        const n = q.t.node, tw = (q.t.w ??= n.offsetWidth);
         const gap = 34;
         const x = q.right ? Math.min(w - tw - 16, q.x + gap) : Math.max(16, q.x - gap - tw);
         n.style.transform = `translate(${Math.round(x)}px, ${Math.round(q.y - 16)}px)`;
@@ -494,8 +723,7 @@ async function shelf(items) {
     if (!cur) return;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(w, h, false);
+    fit(renderer, w, h);
     cam.aspect = w / h;
     if (!reduced) yaw += dt * 0.35;
     // 入れ替わった頭の上の試作品は、少し下から上がって止まる（床に置いたものは床から動かさない）
@@ -555,8 +783,14 @@ const page = await loadShowcase();
 async function loadLists() {
   let got;
   try { got = await loadItems(); } catch (x) { fillFailed(x, () => loadLists()); return null; }
-  fillNewest(got.items, got.sample);
+  const newest = fillNewest(got.items, got.sample);
   fillShelf(got.items, got.sample);
+  // 板の試作品は 3D、使えなければ研究所の写真
+  if (newest.length) {
+    let stage = null;
+    try { stage = await galleryStage(newest); } catch { stage = null; slidePhotos(newest); }
+    gallery(newest, (i) => stage?.show(i).catch(() => {}));
+  } else document.querySelector(".gal")?.remove();
   if (got.items.length === 0) { document.querySelector(".others")?.remove(); return got; }
   // 3D が使えないときは、行の写真をそのまま左に出す
   let picker = null;

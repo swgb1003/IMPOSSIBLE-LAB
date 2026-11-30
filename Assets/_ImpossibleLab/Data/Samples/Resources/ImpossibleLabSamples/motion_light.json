@@ -4,6 +4,8 @@
   "name": "近づくと点く足元灯",
   "purpose": "夜の廊下や玄関で、人が近づいたときだけ足元を照らし、離れると消える置き型のライト。",
   "overview": "夜の廊下や玄関に置き、人が近づいたときだけ足元を照らし、離れると消えるライト。",
+  "scenes": ["life"],
+  "users": "夜に廊下や玄関を歩く人",
   "tags": ["lighting", "safety", "daily"],
   "mount": "fixed",
   "appearance": "lab_white",

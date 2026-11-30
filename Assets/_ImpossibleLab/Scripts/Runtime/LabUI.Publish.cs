@@ -87,13 +87,23 @@ namespace ImpossibleLab
                 ("採用されると、相手とあなただけが読める連絡の場ができます。", ink),
                 ("18歳未満の人は、保護者の同意を得てから公開してください。", LabTheme.ConInk),
             }, 17f);
-            c.Plate(RX, 78f, PW, 468f, "公開する内容");
-            ConParasJa(RX + 20f, 130f, 414f, 540f, new[]
+            c.Plate(RX, 78f, PW, 190f, "公開する内容");
+            ConParasJa(RX + 20f, 130f, 414f, 262f, new[]
             {
                 ($"{dna.Name} Rev.{dna.Revision}", LabTheme.ConCy),
                 ("発案者の表示：" + (App.PublishAnonymous ? "匿名" : App.PublishName), ink),
                 ($"実験 {experiments} 回・試作品の3D・写真1枚", ink),
             }, 18f);
+            // 製品にするときの希望：開発者が連絡の前に読む（許諾ではない）
+            c.Plate(RX, 280f, PW, 266f, "製品にするときの希望");
+            float ty = 326f;
+            foreach (var (id, label) in PublishTerms.All)
+            {
+                bool on = App.PublishTermsChoice == id;
+                string termId = id;
+                c.Row(RX, ty, PW, 50f, label, sel: on, onClick: on ? (UnityAction)null : () => App.SetPublishTerms(termId), size: 18f, name: "PubTerms_" + id);
+                ty += 54f;
+            }
             c.Plate(RX, 558f, PW, 190f, "利用規約");
             ConParasJa(RX + 20f, 606f, 414f, 742f, new[] { ("全文は PC のサイトの利用規約にあります", ink), (LabApp.SiteAddress, mut) });
             ConFrame(new List<ConBtn> { new ConBtn("やめる", App.CancelPublish, ConKind.Quiet, 140f), new ConBtn("戻る", App.PublishBack, ConKind.Normal, 120f) },
@@ -203,23 +213,9 @@ namespace ImpossibleLab
             if (dna == null) return null;
             if (_product == null) _product = ProductPreview.Create(App.Assets);
             _product.Show(dna, -1);
-            if (!_product.Shown || !(_product.Texture is RenderTexture rt)) return null;
-            _product.RenderNow();
-            var prev = RenderTexture.active;
-            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-            try
-            {
-                RenderTexture.active = rt;
-                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-                tex.Apply();
-                var jpg = tex.EncodeToJPG(85);
-                return jpg.Length <= LibraryProtocol.MaxJpegBytes ? jpg : tex.EncodeToJPG(60);
-            }
-            finally
-            {
-                RenderTexture.active = prev;
-                Destroy(tex);
-            }
+            if (!_product.Shown) return null;
+            // サイトの写真の枠と同じ地の色（#0e1519）で、画面用の 2 倍の大きさに撮る
+            return _product.CaptureJpg(ProductPreview.Width * 2, ProductPreview.Height * 2, new Color32(0x0e, 0x15, 0x19, 0xff), LibraryProtocol.MaxJpegBytes);
         }
     }
 }

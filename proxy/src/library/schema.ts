@@ -35,9 +35,13 @@ const part = z.object({
   material: line(40),
   sizeM: z.tuple([num(0, 10), num(0, 10), num(0, 10)]),
   massKg: optNum(0, 1000),
-  /** 品番（任意）：名前と価格の目安（円）。 */
+  /** 品番（任意）の名前と、推定価格（円。品番の無い部品・計算で仮定した部品にもある。アプリの CostModel）。 */
   model: line(60).optional(),
   priceJpy: optNum(0, 10000000).optional(),
+  /** design：設計の部品 / function：機能の値から決まる部品（雨よけの側面カバー）/ assumed：設計に無いが計算で仮定した部品。 */
+  origin: z.enum(["design", "function", "assumed"]).default("design"),
+  /** 重さの出し方（仮定の部品・機能が足す部品）。 */
+  basis: text(200).default(""),
 });
 
 const experiment = z.object({
@@ -79,8 +83,10 @@ export const Invention = z.object({
   summary: text(400),
   purpose: text(200),
   tags: z.array(labeled).max(6),
-  /** 使う場面のタグ（9章の8で足す。今は空でよい）。 */
+  /** 使う場面のタグ（9章の8）。設計に無い前の発明は、アプリが機能のタグから仮に決める。 */
   sceneTags: z.array(labeled).max(6).default([]),
+  /** 使う人（短い文）。前の発明では空。 */
+  users: line(60).default(""),
   mount: labeled,
   /** 最初の依頼文の原文。前に保存した発明では空（ページには「記録なし」）。 */
   request: text(400),
@@ -99,6 +105,8 @@ export const Invention = z.object({
     tipAngleDeg: optNum(0, 90),
     powerW: optNum(0, 1e7),
     runtimeMin: optNum(0, 1e6),
+    /** 仕様の要約：大きさ・付け方・重さ・電力・使える時間と、実験ごとの主な結果（幅は良い場合〜悪い場合）。 */
+    spec: z.array(z.object({ label: line(40), value: line(80), range: line(40).default(""), note: text(120).default("") })).max(12).default([]),
     challenges: z.array(text(200)).max(12),
   }),
 });
@@ -118,6 +126,8 @@ export const Publication = z.object({
     /** 表示名。匿名なら空でよい。 */
     displayName: line(40),
     anonymous: z.boolean(),
+    /** 製品にするときの発案者の希望（許諾ではない）。 */
+    terms: z.enum(["free", "royalty", "codevelop", "undecided"]).default("undecided"),
   }),
   consent: z.object({
     version: z.enum(CONSENT_VERSIONS),
@@ -205,6 +215,8 @@ const FIELD_NAMES: Record<string, string> = {
   images: "写真", parts: "部品", experiments: "実験", revisions: "改良の履歴", needs: "要望", metrics: "計測", summary: "説明",
   request: "依頼の文", id: "ID", label: "名前", tags: "分類", sceneTags: "使う場面", mount: "付ける所",
   conditions: "条件", criteria: "目安", notes: "注記", caption: "写真の説明", kind: "種類", revision: "版", version: "版",
+  users: "使う人", spec: "仕様", origin: "部品の出どころ", basis: "重さの出し方", terms: "製品にするときの希望", range: "幅", value: "値",
+  developer: "開発者向けの情報", challenges: "課題", research: "計算の前提",
 };
 
 /**

@@ -22,6 +22,7 @@ namespace ImpossibleLab
 
         [NonSerialized] public PublishStep Publish = PublishStep.None;
         [NonSerialized] public bool PublishAnonymous = true;
+        [NonSerialized] public string PublishTermsChoice = PublishTerms.Undecided;
         [NonSerialized] public string PublishName = "";
         /// <summary>最後に失敗した理由（保存の画面に出す。次に公開を始めると消える）。</summary>
         [NonSerialized] public string PublishError;
@@ -73,7 +74,7 @@ namespace ImpossibleLab
 
         /// <summary>画面の作り直しの判定に使う（状態・数・知らせが変わったら描き直す）。</summary>
         public string LibrarySignature =>
-            $"{Publish}{PublishAnonymous}{PublishError}|{MineLoaded}|{string.Join(",", Mine.Select(m => $"{m.Id}{m.Status}{m.WantsTotal}{m.Adoptions.Count}"))}|{AdoptionNotices.Count}|{PairCodeNow}{PairError}{_pairBusy}";
+            $"{Publish}{PublishAnonymous}{PublishTermsChoice}{PublishError}|{MineLoaded}|{string.Join(",", Mine.Select(m => $"{m.Id}{m.Status}{m.WantsTotal}{m.Adoptions.Count}"))}|{AdoptionNotices.Count}|{PairCodeNow}{PairError}{_pairBusy}";
 
         // ---------------- 公開の流れ ----------------
         public void StartPublish()
@@ -84,11 +85,14 @@ namespace ImpossibleLab
             PublishError = null;
             PublishName = Library.DisplayName ?? "";
             PublishAnonymous = string.IsNullOrWhiteSpace(PublishName);
+            PublishTermsChoice = PublishTerms.Normalize(Library.Terms);
             Publish = PublishStep.Confirm;
             Notify();
         }
 
         public void SetPublishAnonymous(bool anonymous) { if (Publish != PublishStep.Confirm) return; PublishAnonymous = anonymous; Notify(); }
+        /// <summary>製品にするときの発案者の希望（同意の段で選ぶ）。</summary>
+        public void SetPublishTerms(string terms) { if (Publish != PublishStep.Consent) return; PublishTermsChoice = PublishTerms.Normalize(terms); Notify(); }
         public void SetPublishName(string name) { PublishName = (name ?? "").Replace("\n", " ").Trim(); }
 
         public void PublishToConsent()
@@ -111,7 +115,7 @@ namespace ImpossibleLab
             Publish = PublishStep.Sending;
             Notify();
             var dna = Current.Current;
-            var opt = new PublishOptions { Anonymous = PublishAnonymous, DisplayName = PublishAnonymous ? "" : PublishName, AgreedAt = LabClock.NowIso() };
+            var opt = new PublishOptions { Anonymous = PublishAnonymous, DisplayName = PublishAnonymous ? "" : PublishName, AgreedAt = LabClock.NowIso(), Terms = PublishTermsChoice };
             string body;
             try
             {
@@ -122,6 +126,12 @@ namespace ImpossibleLab
                 try { jpg = CaptureProduct?.Invoke(dna); } catch (Exception e) { Debug.LogWarning("[ILAB] 試作品の写真を撮れません: " + e.Message); }
                 if (jpg != null) images.Add(("stage", $"IMPOSSIBLE LAB で組み立てた Rev.{dna.Revision} の試作品", dna.Revision, jpg));
                 body = LibraryProtocol.PublishBody(pub, glb, images);
+            }
+            catch (PublicationInconsistentException e)
+            {
+                Debug.LogWarning("[ILAB] publish blocked: " + e.Message);
+                PublishFailed("数値が食い違っています（" + e.Problems[0] + "）");
+                return;
             }
             catch (Exception e)
             {
@@ -135,6 +145,7 @@ namespace ImpossibleLab
             if (id == null) { PublishFailed(error); return; }
             Library.Published[dna.Id] = id;
             if (!opt.Anonymous) Library.DisplayName = opt.DisplayName;
+            Library.Terms = opt.Terms;
             SaveLibrary();
             Publish = PublishStep.None;
             ShowToast("発明ライブラリーに公開しました。PC のサイトで見られます");

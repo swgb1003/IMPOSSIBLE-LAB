@@ -188,21 +188,49 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual("1日使う", std.Title);
         }
 
-        [Test] public void Cost_SumsModelPrices_UsesTypeMedians_AndSkipsUnknownTypes()
+        [Test] public void Cost_PricesEveryLine_AndTheExperimentUsesTheSameSum()
         {
             var dna = Lantern();
             dna.Parts.Add(P("w", "wheel"));
             var c = CostModel.Evaluate(dna);
-            float models = new[] { "led-spot1w", "sen-pir", "mot-gear-tt", "bat-18650x1" }.Sum(id => PartModels.Find(id).PriceJpy);
-            Assert.AreEqual(models + CostModel.TypeMedianJpy("wheel").Value, c.Jpy, 1e-2f);
-            Assert.AreEqual(4, c.FromModel);
-            Assert.AreEqual(1, c.FromMedian);
-            CollectionAssert.AreEqual(new[] { "本体" }, c.Uncounted, "本体は品番がないので数えない");
+            foreach (var l in c.Lines.Where(l => l.Item.Part?.ModelInfo != null))
+            {
+                var m = l.Item.Part.ModelInfo;
+                Assert.AreEqual(CostModel.Basis.Model, l.Basis);
+                Assert.AreEqual(Mathf.Round(m.PriceJpy * PartModels.SizeRatio(l.Item.Part, m)), l.Jpy, 1e-3f, m.Id);
+            }
+            var wheel = c.Lines.Single(l => l.Item.Id == "w");
+            Assert.AreEqual(CostModel.Basis.TypeMedian, wheel.Basis);
+            Assert.AreEqual(Mathf.Round(CostModel.TypeMedianJpy("wheel").Value), wheel.Jpy, 1e-3f);
+            var body = c.Lines.Single(l => l.Item.Id == "body");
+            Assert.AreEqual(CostModel.Basis.Made, body.Basis, "品番の無い種類は重さと素材から");
+            Assert.AreEqual(Mathf.Round(body.Item.Kg * LabCatalog.Material("plastic").PriceJpyPerKg), body.Jpy, 1e-3f);
+            Assert.Greater(body.Jpy, 0f);
+            CollectionAssert.IsEmpty(c.Uncounted.ToList());
+            Assert.AreEqual(c.Lines.Sum(l => l.Jpy), c.Jpy, 1e-3f, "1行ずつ丸めてから足す");
 
             var real = ScenarioRunner.RunPlan(dna, Daily(mode: LabModes.Reality)).Result;
             Assert.AreEqual(c.Jpy, real.Metric("partsCostJpy").Value, 1e-2f);
-            Assert.IsTrue(real.Assumptions.Any(a => a.StartsWith("部品代") && a.Contains("本体")), string.Join(" / ", real.Assumptions));
+            Assert.IsTrue(real.Assumptions.Any(a => a.StartsWith("部品代") && a.Contains("形に合わせて作る")), string.Join(" / ", real.Assumptions));
             Assert.IsNotNull(real.Metric("totalMassKg"), "1日使う実験でも総質量を出す");
+        }
+
+        [Test] public void Cost_AssumedPartsUseFlyingModels_AndTheStabilizerCarriesItsSensor()
+        {
+            var dna = DnaJson.Parse(Resources.Load<TextAsset>("ImpossibleLabSamples/handsfree_rain").text).Dna;
+            var c = CostModel.Evaluate(dna);
+            foreach (var id in new[] { MassBudget.PropulsionId, MassBudget.BatteryId })
+            {
+                var l = c.Lines.Single(x => x.Item.Id == id);
+                Assert.AreEqual(CostModel.Basis.Assumed, l.Basis, id);
+                Assert.AreEqual(Mathf.Round(CostModel.AssumedJpyPerKg(l.Item.Type).Value * l.Item.Kg), l.Jpy, 1e-3f, id);
+            }
+            float drone = PartModels.OfType("battery").Where(m => m.Tags.Contains("飛ぶ")).Min(m => m.PriceJpy / m.MassKg);
+            Assert.GreaterOrEqual(CostModel.AssumedJpyPerKg("battery").Value, drone, "電池は飛ぶ用の品番から");
+            var stab = c.Lines.Single(x => x.Item.Type == "stabilizer");
+            Assert.AreEqual(CostModel.Basis.Made, stab.Basis);
+            Assert.GreaterOrEqual(stab.Jpy, PartModels.Find("sen-imu9").PriceJpy, "姿勢安定ユニットは傾きセンサーの値段を含む");
+            Assert.IsTrue(c.Lines.All(l => l.Jpy > 0f), string.Join(" / ", c.Lines.Select(l => $"{l.Item.LabelJa} {l.Jpy}")));
         }
 
         [Test] public void FunctionMap_MetricsLinkANeedToThePlanThatMeasuresIt()

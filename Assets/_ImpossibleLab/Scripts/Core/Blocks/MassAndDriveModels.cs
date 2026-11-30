@@ -36,6 +36,11 @@ namespace ImpossibleLab.Core
             var model = p.ModelInfo;
             if (model != null && model.MassKg > 0f) kg = model.MassKg * PartModels.SizeRatio(p, model); // 品番の重さ（大きさの違いは体積の比）
             else if (p.Type == "battery") kg = solid * Coef("batteryDensity", c);
+            else if (p.Type == "canopy" && p.MaterialOrDefault != "foam")
+            {
+                // 覆いは骨組み付きの膜（傘・日よけと同じ）：上から見た面積 × 面密度（骨組み込み）。雨の実験と同じ係数を使う
+                kg = MassBudget.Footprint(p) * MassBudget.Reality("canopyArealDensity", 0.45f, c);
+            }
             else
             {
                 string mat = p.MaterialOrDefault;
@@ -48,12 +53,11 @@ namespace ImpossibleLab.Core
         }
 
         /// <summary>発明の総質量（kg）。悲観＝重い側、楽観＝軽い側。</summary>
-        public static float TotalKg(InventionDna dna, RealityCase c = RealityCase.Nominal)
-        {
-            float sum = 0f;
-            foreach (var p in dna.Parts) sum += Part(p, c).Kg;
-            return sum;
-        }
+        /// <summary>
+        /// 発明の総質量（kg）。悲観＝重い側、楽観＝軽い側。部品表の合計と同じ（MassBudget：設計の部品・機能が足す部品・計算で仮定した部品）。
+        /// 実験・部品表・サイトの重さは、すべてここから取る（2通りの重さを出さない。D-61）。
+        /// </summary>
+        public static float TotalKg(InventionDna dna, RealityCase c = RealityCase.Nominal) => MassBudget.Of(dna, c).TotalKg;
 
         /// <summary>
         /// この発明が体に載せる重さの目安（kg）。体に付けないもの、頭の上に浮いてついていくもの（頭上追従）は null。

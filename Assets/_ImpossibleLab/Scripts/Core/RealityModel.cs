@@ -139,7 +139,9 @@ namespace ImpossibleLab.Core
         static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         // ---------- 計算 ----------
-        public RealityEstimate Estimate(float radius, float skirtLength, float stabilization, float windSpeed, RealityCase c)
+        /// <param name="massKg">総重量（部品表の合計。MassBudget）。null のときは半径から近似する（係数の確かめ用）。</param>
+        /// <param name="batteryKg">電池の重さ。null のときは係数 batteryMassKg。</param>
+        public RealityEstimate Estimate(float radius, float skirtLength, float stabilization, float windSpeed, RealityCase c, float? massKg = null, float? batteryKg = null)
         {
             radius = Mathf.Max(0f, radius);
             skirtLength = Mathf.Max(0f, skirtLength);
@@ -149,9 +151,9 @@ namespace ImpossibleLab.Core
             float rho = V("airDensity", c);
             float canopyArea = Mathf.PI * radius * radius;
             float skirtArea = 2f * Mathf.PI * radius * skirtLength;
-            float batteryKg = V("batteryMassKg", c);
+            float battery = batteryKg ?? V("batteryMassKg", c);
             var e = new RealityEstimate();
-            e.MassKg = V("baseMassKg", c) + canopyArea * V("canopyArealDensity", c) + skirtArea * V("skirtArealDensity", c) + batteryKg;
+            e.MassKg = massKg ?? V("baseMassKg", c) + canopyArea * V("canopyArealDensity", c) + skirtArea * V("skirtArealDensity", c) + battery;
             e.WeightN = e.MassKg * Gravity;
 
             // 横から見た投影面積：直径 ×（キャノピーの側面高さ + 側面カバー長）
@@ -164,7 +166,7 @@ namespace ImpossibleLab.Core
             // 運動量理論の理想ホバー電力（風中の前進飛行による誘導電力の低下は無視＝保守側）
             e.IdealPowerW = Mathf.Pow(e.ThrustN, 1.5f) / Mathf.Sqrt(2f * rho * V("rotorDiscArea", c));
             e.PowerW = e.IdealPowerW / (V("figureOfMerit", c) * V("driveEfficiency", c)) + V("avionicsPowerW", c);
-            e.BatteryWh = batteryKg * V("batteryEnergyDensity", c) * V("usableFraction", c);
+            e.BatteryWh = battery * V("batteryEnergyDensity", c) * V("usableFraction", c);
             e.RuntimeMinutes = e.PowerW > 0f ? e.BatteryWh / e.PowerW * 60f : 0f;
 
             float stiffness = V("holdStiffnessNPerM", c) * (1f + V("stiffnessGainPerStab", c) * stabilization);

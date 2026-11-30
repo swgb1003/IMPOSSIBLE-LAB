@@ -4,12 +4,13 @@
  "sample": true,
  "detail": false,
  "publishedAt": "2026-11-25T11:14:25.711Z",
- "updatedAt": "2026-11-29T04:07:33.415Z",
+ "updatedAt": "2026-11-30T03:21:53.885Z",
  "consentVersion": "2026-11-26",
  "creator": {
   "name": "見本の発案者",
   "publicId": "c-79093c5a51eb"
  },
+ "terms": "undecided",
  "wants": 0,
  "wantsVr": 0,
  "wantsSite": 0,
@@ -61,7 +62,20 @@
     "label": "屋外"
    }
   ],
-  "sceneTags": [],
+  "sceneTags": [
+   {
+    "id": "health",
+    "label": "健康"
+   },
+   {
+    "id": "life",
+    "label": "生活"
+   },
+   {
+    "id": "outdoor",
+    "label": "屋外"
+   }
+  ],
   "mount": {
    "id": "back",
    "label": "背中"

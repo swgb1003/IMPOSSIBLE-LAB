@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using UnityEngine;
 
 namespace ImpossibleLab.Core
@@ -150,17 +151,20 @@ namespace ImpossibleLab.Core
                 }
                 else
                 {
-                    var n = model.Estimate(e.Radius, e.SkirtLength, e.Stabilization, cfg.WindSpeed, RealityCase.Nominal);
+                    // 重さは部品表の合計（計算で仮定した推進と電池を含む。MassBudget）
+                    RealityEstimate Case(RealityCase rc) { var b = MassBudget.Of(dna, rc); return model.Estimate(e.Radius, e.SkirtLength, e.Stabilization, cfg.WindSpeed, rc, b.TotalKg, b.BatteryKg); }
+                    var n = Case(RealityCase.Nominal);
                     e.Nominal = n;
-                    e.Optimistic = model.Estimate(e.Radius, e.SkirtLength, e.Stabilization, cfg.WindSpeed, RealityCase.Optimistic);
-                    e.Pessimistic = model.Estimate(e.Radius, e.SkirtLength, e.Stabilization, cfg.WindSpeed, RealityCase.Pessimistic);
+                    e.Optimistic = Case(RealityCase.Optimistic);
+                    e.Pessimistic = Case(RealityCase.Pessimistic);
                     e.Drift = WindDir(cfg) * n.DriftM;
                     if (!n.CanHoldPosition)
                         e.Limits.Add($"風荷重 {n.WindForceN:0.0} N に対し必要な傾き {n.TiltDeg:0}° が上限 {model.Get("maxTiltDeg").Value:0}° を超え、位置を保てない");
-                    e.Assumptions.Add($"総重量 約 {n.MassKg:0.00} kg：本体・キャノピー・側面カバー・電池の重さを面積に比例させて計算");
+                    var assumed = MassBudget.Of(dna).Assumed.Select(a => a.LabelJa).ToList();
+                    e.Assumptions.Add($"総重量 約 {n.MassKg:0.00} kg：部品表の重さの合計" + (assumed.Count > 0 ? $"（設計に無い{string.Join("と", assumed)}は計算で仮定）" : ""));
                     e.Assumptions.Add($"ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 {n.PowerW:0} W");
                     e.Assumptions.Add($"風荷重 F = ½ρ Cd A v² = {n.WindForceN:0.0} N。位置ずれ = F ÷ 位置保持の強さ");
-                    e.Assumptions.Add($"電池 {model.Get("batteryMassKg").Value:0.00} kg × エネルギー密度 × 使用可能割合 = 約 {n.BatteryWh:0} Wh");
+                    e.Assumptions.Add($"電池 {MassBudget.Of(dna).BatteryKg:0.00} kg × エネルギー密度 × 使用可能割合 = 約 {n.BatteryWh:0} Wh");
                     e.Assumptions.Add($"係数 {model.Coefficients.Count} 件のうち、要調査 {model.CountStatus("estimate")} 件・調整用 {model.CountStatus("tuning")} 件。幅は各係数の上下限で計算");
                 }
                 e.Assumptions.Add("簡易モデルによる参考値。現実の性能・安全性は保証しない");
@@ -206,7 +210,7 @@ namespace ImpossibleLab.Core
         /// 計算モデルと係数の版。係数や式を変えたら 1 つ上げる。版が違う結果どうしを比べるときは、画面で知らせる
         /// （同じ発明の改良前後の比較が、違う計算どうしの比較にならないように）。0 は版を記録する前の記録。
         /// </summary>
-        public const int CurrentModelVersion = 1;
+        public const int CurrentModelVersion = 3; // 3：部品代を部品表の推定価格の合計にした（2026-11-30）
         /// <summary>重さと電力を入れた計算の記録か（前の版で残っている空想の条件の記録は false）。</summary>
         public bool IsReality => (Plan?.Mode ?? Config?.Mode) == LabModes.Reality;
         public int ModelVersion = CurrentModelVersion;

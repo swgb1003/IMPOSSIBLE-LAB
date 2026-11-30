@@ -29,6 +29,8 @@ namespace ImpossibleLab.Core
     {
         public string Id, LabelJa;
         public float DensityKgM3;
+        /// <summary>形に合わせて作る部品の 1 kg あたりの推定価格（円）。少量で作るときの材料と加工を合わせた設計上の仮定（2026-11-30）。</summary>
+        public float PriceJpyPerKg;
     }
 
     public sealed class ParameterInfo
@@ -89,7 +91,7 @@ namespace ImpossibleLab.Core
         public const int MaxNameLength = 40;
         public const int MaxPurposeLength = 200;
         /// <summary>説明の文の長さ（製品の概要・部品の役割・しくみ）。超えた分は切り詰める（設計は拒否しない）。</summary>
-        public const int MaxOverviewLength = 160, MaxRoleLength = 50, MaxHowLength = 100;
+        public const int MaxOverviewLength = 160, MaxRoleLength = 50, MaxHowLength = 100, MaxUsersLength = 40, MaxScenes = 3;
 
         public static readonly PartTypeInfo[] PartTypes =
         {
@@ -192,13 +194,13 @@ namespace ImpossibleLab.Core
 
         public static readonly MaterialInfo[] Materials =
         {
-            new MaterialInfo { Id = "plastic", LabelJa = "樹脂", DensityKgM3 = 1050f },
-            new MaterialInfo { Id = "aluminum", LabelJa = "アルミ", DensityKgM3 = 2700f },
-            new MaterialInfo { Id = "steel", LabelJa = "鉄", DensityKgM3 = 7850f },
-            new MaterialInfo { Id = "fabric", LabelJa = "布", DensityKgM3 = 400f },
-            new MaterialInfo { Id = "foam", LabelJa = "発泡材", DensityKgM3 = 30f },
-            new MaterialInfo { Id = "rubber", LabelJa = "ゴム", DensityKgM3 = 1100f },
-            new MaterialInfo { Id = "glass", LabelJa = "ガラス", DensityKgM3 = 2500f },
+            new MaterialInfo { Id = "plastic", LabelJa = "樹脂", DensityKgM3 = 1050f, PriceJpyPerKg = 5000f },
+            new MaterialInfo { Id = "aluminum", LabelJa = "アルミ", DensityKgM3 = 2700f, PriceJpyPerKg = 8000f },
+            new MaterialInfo { Id = "steel", LabelJa = "鉄", DensityKgM3 = 7850f, PriceJpyPerKg = 3000f },
+            new MaterialInfo { Id = "fabric", LabelJa = "布", DensityKgM3 = 400f, PriceJpyPerKg = 4000f },
+            new MaterialInfo { Id = "foam", LabelJa = "発泡材", DensityKgM3 = 30f, PriceJpyPerKg = 20000f },
+            new MaterialInfo { Id = "rubber", LabelJa = "ゴム", DensityKgM3 = 1100f, PriceJpyPerKg = 4000f },
+            new MaterialInfo { Id = "glass", LabelJa = "ガラス", DensityKgM3 = 2500f, PriceJpyPerKg = 6000f },
         };
 
         /// <summary>分類用のタグ（実験場とは結び付けない）。最初の3つは DNA v1 のカテゴリと同じ。</summary>
@@ -209,6 +211,15 @@ namespace ImpossibleLab.Core
             new NamedOption("assist", "身体補助"), new NamedOption("sensing", "検知・通知"), new NamedOption("daily", "生活"),
             new NamedOption("outdoor", "屋外"),
         };
+
+        /// <summary>使う場面のタグ（発明ライブラリーの絞り込み。docs/PUBLISH_LIBRARY.md 9章の8）。</summary>
+        public static readonly NamedOption[] Scenes =
+        {
+            new NamedOption("life", "生活"), new NamedOption("work", "仕事"), new NamedOption("leisure", "娯楽"),
+            new NamedOption("travel", "移動"), new NamedOption("health", "健康"), new NamedOption("outdoor", "屋外"),
+        };
+
+        public static NamedOption Scene(string id) => Scenes.FirstOrDefault(x => x.Id == id);
 
         /// <summary>取り付け位置（人型モデルのどこに付くか、または自走・飛行・設置）。</summary>
         public static readonly NamedOption[] Mounts =
@@ -401,9 +412,9 @@ namespace ImpossibleLab.Core
                 ["generatedBy"] = "ImpossibleLab.Core.LabCatalog.ToProxyJson (Unity で再生成すること。手で編集しない)",
                 ["schemaVersion"] = InventionDna.CurrentSchemaVersion,
                 ["partTypes"] = parts, ["behaviors"] = behaviors, ["categories"] = cats,
-                ["tags"] = Named(Tags), ["mounts"] = Named(Mounts), ["shapes"] = Named(Shapes), ["partGroups"] = Named(PartGroups),
+                ["tags"] = Named(Tags), ["scenes"] = Named(Scenes), ["mounts"] = Named(Mounts), ["shapes"] = Named(Shapes), ["partGroups"] = Named(PartGroups),
                 ["partModels"] = PartModels.ToProxyJson(),
-                ["materials"] = new Newtonsoft.Json.Linq.JArray(Materials.Select(m => new Newtonsoft.Json.Linq.JObject { ["id"] = m.Id, ["labelJa"] = m.LabelJa, ["densityKgM3"] = m.DensityKgM3 })),
+                ["materials"] = new Newtonsoft.Json.Linq.JArray(Materials.Select(m => new Newtonsoft.Json.Linq.JObject { ["id"] = m.Id, ["labelJa"] = m.LabelJa, ["densityKgM3"] = m.DensityKgM3, ["priceJpyPerKg"] = m.PriceJpyPerKg })),
                 ["functionStatuses"] = Strs(FunctionStatuses),
                 ["experiments"] = experiments,
                 ["program"] = program,
@@ -415,6 +426,7 @@ namespace ImpossibleLab.Core
                     ["maxNameLength"] = MaxNameLength, ["maxPurposeLength"] = MaxPurposeLength, ["maxRequestLength"] = RequestRules.MaxRequestLength,
                     ["maxTags"] = MaxTags, ["maxFunctionNeeds"] = MaxFunctionNeeds, ["maxNeedLength"] = MaxNeedLength, ["maxNoteLength"] = MaxNoteLength,
                     ["maxOverviewLength"] = MaxOverviewLength, ["maxRoleLength"] = MaxRoleLength, ["maxHowLength"] = MaxHowLength,
+                    ["maxUsersLength"] = MaxUsersLength, ["maxScenes"] = MaxScenes,
                     ["maxPlans"] = ProxyProtocol.MaxPlans, ["maxModules"] = ExperimentCatalog.MaxModules, ["maxMetrics"] = ExperimentCatalog.MaxMetrics,
                     ["maxCriteria"] = ExperimentCatalog.MaxCriteria, ["maxReasonLength"] = ExperimentCatalog.MaxReasonLength,
                     ["minDurationSec"] = RainExperimentConfig.MinDuration, ["maxDurationSec"] = RainExperimentConfig.MaxDuration,

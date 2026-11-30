@@ -26,6 +26,8 @@ namespace ImpossibleLab
             switch (kitKey)
             {
                 case "KIT_canopy_cylinder": case "KIT_cushion_box": case "KIT_wheel_cylinder": case "KIT_thruster_cylinder": return false;
+                // 作り込んだ品番の部品（2026-11-30）：形の比率そのものが見た目なので、帯の処理をせずそのまま縮める
+                case "KIT_motor_cylinder": return false;
                 default: return true;
             }
         }
@@ -149,8 +151,10 @@ namespace ImpossibleLab
                 Piece(holder, "Screw", PrimitiveType.Cylinder, at + Vector3.down * 0.0004f, new Vector3(0.008f, 0.0012f, 0.008f), steel);
             }
 
-            // 通気口：箱の左右の面の後ろ寄りに、長さ 5 cm・高さ 4 mm の溝を4本（面の高さ 10 cm・奥行き 15 cm 以上のとき）
-            if (!cylinder && f.Half.y * 2f >= 0.1f && f.Half.z * 2f >= MinFootprint)
+            // 通気口：箱の左右の面の後ろ寄りに、長さ 5 cm・高さ 4 mm の溝を4本（面の高さ 10 cm・奥行き 15 cm 以上のとき）。
+            // 側面がくぼんだ側板のキット（銘板 PLATE を持つ作り込んだ外装）には付けない（くぼんだ面の手前に浮いてしまうため）
+            bool ownSides = part.Find("PLATE") != null;
+            if (!cylinder && !ownSides && f.Half.y * 2f >= 0.1f && f.Half.z * 2f >= MinFootprint)
             {
                 float z0 = -f.Half.z * 0.4f;
                 for (int side = -1; side <= 1; side += 2)

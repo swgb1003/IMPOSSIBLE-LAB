@@ -239,18 +239,36 @@ namespace ImpossibleLab.Core
     }
 
     /// <summary>
-    /// 部品代（推定）：品番の値段の合計。品番のない部品は同じ種類の品番の中央値で見積もり、種類に品番が 1 つもない部品（本体・骨組みなど）は数えない。
-    /// 加工・組み立ての費用、送料、税は入れない。
+    /// 推定価格（2026-11-30、D-62）。部品表の1行ごとの値段と、その合計（実験の部品代）。部品表・実験・サイトの値段はすべてここから取る。
+    /// ・品番のある部品：品番の値段 × 大きさの比（重さと同じ決まり）。
+    /// ・品番を選んでいない部品：同じ種類の品番の値段の中央値。
+    /// ・形に合わせて作る部品（種類に品番が無い本体・覆い・骨組みなど。機能が足す側面カバーも）：重さ × 素材の 1 kg あたりの推定価格。
+    ///   中に市販の部品が入る種類（姿勢安定ユニットの傾きセンサー）は、その品番の値段を足す。
+    /// ・計算で仮定した部品：同じ種類で「飛ぶ」の付いた品番の 1 kg あたりの値段の中央値 × 重さ。
+    /// 1行ずつ円に丸めてから足すので、部品表の合計と実験の部品代は必ず同じになる。組み立て・送料・税は入れない。
     /// </summary>
     public static class CostModel
     {
+        public enum Basis { Model, TypeMedian, Made, Assumed, None }
+
+        public sealed class Line
+        {
+            public BudgetItem Item;
+            public float Jpy;
+            public Basis Basis;
+        }
+
         public sealed class Result
         {
-            public float Jpy;
-            public int FromModel, FromMedian;
-            /// <summary>数えなかった部品の種類（日本語）。</summary>
-            public readonly List<string> Uncounted = new List<string>();
+            public readonly List<Line> Lines = new List<Line>();
+            public float Jpy => Lines.Sum(l => l.Jpy);
+            public int Count(Basis b) => Lines.Count(l => l.Basis == b);
+            /// <summary>値段を出せなかった部品（日本語）。</summary>
+            public IEnumerable<string> Uncounted => Lines.Where(l => l.Basis == Basis.None).Select(l => l.Item.LabelJa);
         }
+
+        /// <summary>形に合わせて作る種類のうち、中に市販の部品が入るもの（種類 → 品番）。</summary>
+        static readonly Dictionary<string, string> Inside = new Dictionary<string, string> { ["stabilizer"] = "sen-imu9" };
 
         static readonly Dictionary<string, float> _median = new Dictionary<string, float>();
 
@@ -258,25 +276,70 @@ namespace ImpossibleLab.Core
         {
             if (!_median.TryGetValue(type, out var med))
             {
-                var v = PartModels.OfType(type).Select(m => m.PriceJpy).Where(x => x > 0f).OrderBy(x => x).ToList();
-                med = v.Count == 0 ? 0f : v.Count % 2 == 1 ? v[v.Count / 2] : 0.5f * (v[v.Count / 2 - 1] + v[v.Count / 2]);
+                med = Median(PartModels.OfType(type).Select(m => m.PriceJpy).Where(x => x > 0f)) ?? 0f;
                 _median[type] = med;
             }
             return med > 0f ? med : (float?)null;
         }
 
+        /// <summary>計算で仮定した部品の 1 kg あたりの値段（同じ種類で「飛ぶ」の付いた品番の中央値。無ければその種類の全品番）。</summary>
+        public static float? AssumedJpyPerKg(string type)
+        {
+            var all = PartModels.OfType(type).Where(m => m.PriceJpy > 0f && m.MassKg > 0f).ToList();
+            var fly = all.Where(m => m.Tags.Contains("飛ぶ")).ToList();
+            return Median((fly.Count > 0 ? fly : all).Select(m => m.PriceJpy / m.MassKg));
+        }
+
+        static float? Median(IEnumerable<float> xs)
+        {
+            var v = xs.OrderBy(x => x).ToList();
+            if (v.Count == 0) return null;
+            return v.Count % 2 == 1 ? v[v.Count / 2] : 0.5f * (v[v.Count / 2 - 1] + v[v.Count / 2]);
+        }
+
+        public static Line Of(BudgetItem i)
+        {
+            var line = new Line { Item = i, Basis = Basis.None };
+            float raw = 0f;
+            var p = i.Part;
+            var model = p?.ModelInfo;
+            if (model != null && model.PriceJpy > 0f) { raw = model.PriceJpy * PartModels.SizeRatio(p, model); line.Basis = Basis.Model; }
+            else if (i.Assumed)
+            {
+                var perKg = AssumedJpyPerKg(i.Type);
+                if (perKg.HasValue) { raw = perKg.Value * i.Kg; line.Basis = Basis.Assumed; }
+            }
+            else if (TypeMedianJpy(i.Type) is float med) { raw = med; line.Basis = Basis.TypeMedian; }
+            else
+            {
+                float perKg = LabCatalog.Material(i.MaterialId)?.PriceJpyPerKg ?? 0f;
+                if (perKg > 0f)
+                {
+                    raw = perKg * i.Kg;
+                    if (Inside.TryGetValue(i.Type, out var id)) raw += PartModels.Find(id)?.PriceJpy ?? 0f;
+                    line.Basis = Basis.Made;
+                }
+            }
+            line.Jpy = float.IsNaN(raw) || float.IsInfinity(raw) ? 0f : Mathf.Round(Mathf.Clamp(raw, 0f, 10000000f));
+            return line;
+        }
+
         public static Result Evaluate(InventionDna dna)
         {
             var r = new Result();
-            foreach (var p in dna.Parts)
-            {
-                var m = p.ModelInfo;
-                if (m != null && m.PriceJpy > 0f) { r.Jpy += m.PriceJpy; r.FromModel++; continue; }
-                var med = TypeMedianJpy(p.Type);
-                if (med.HasValue) { r.Jpy += med.Value; r.FromMedian++; continue; }
-                r.Uncounted.Add(LabCatalog.Part(p.Type)?.LabelJa ?? p.Type);
-            }
+            foreach (var i in MassBudget.Of(dna).Items) r.Lines.Add(Of(i));
             return r;
+        }
+
+        /// <summary>出し方の短い説明（実験の前提・部品表の注記）。</summary>
+        public static string HowJa(Result r)
+        {
+            var parts = new List<string>();
+            if (r.Count(Basis.Model) > 0) parts.Add($"品番の {r.Count(Basis.Model)} 個は品番の値段");
+            if (r.Count(Basis.TypeMedian) > 0) parts.Add($"品番を選んでいない {r.Count(Basis.TypeMedian)} 個は同じ種類の品番の中央値");
+            if (r.Count(Basis.Made) > 0) parts.Add($"形に合わせて作る {r.Count(Basis.Made)} 個は重さ × 素材の 1 kg あたりの値段");
+            if (r.Count(Basis.Assumed) > 0) parts.Add($"計算で仮定した {r.Count(Basis.Assumed)} 個は近い品番の 1 kg あたりの値段 × 重さ");
+            return string.Join("、", parts);
         }
     }
 }

@@ -19,7 +19,7 @@ export interface BehaviorInfo {
 }
 export interface CategoryInfo { id: string; labelJa: string; experimentAvailable: boolean }
 export interface NamedOption { id: string; labelJa: string }
-export interface MaterialInfo { id: string; labelJa: string; densityKgM3: number }
+export interface MaterialInfo { id: string; labelJa: string; densityKgM3: number; priceJpyPerKg?: number }
 export type AppearanceInfo = NamedOption;
 export interface ScenarioInfo { id: string; labelJa: string; description: string; allowedModules: string[] }
 export interface ModuleInfo { id: string; labelJa: string; params: ParameterInfo[] }
@@ -53,6 +53,8 @@ export interface Catalog {
   /** 外観プリセット（色の組み合わせ）。古い catalog.json には無い。 */
   appearances?: AppearanceInfo[];
   tags: NamedOption[];
+  /** 使う場面のタグ。古い catalog.json には無い。 */
+  scenes?: NamedOption[];
   mounts: NamedOption[];
   shapes: NamedOption[];
   /** 部品のまとまり・品番。古い catalog.json には無い。 */
@@ -68,6 +70,8 @@ export interface Catalog {
     maxTags: number; maxFunctionNeeds: number; maxNeedLength: number; maxNoteLength: number;
     /** 説明の文（製品の概要・部品の役割・しくみ）。古い catalog.json には無いので既定値で補う。 */
     maxOverviewLength: number; maxRoleLength: number; maxHowLength: number;
+    /** 使う人の文の長さ・場面のタグの数。古い catalog.json には無い。 */
+    maxUsersLength?: number; maxScenes?: number;
     maxPlans: number; maxModules: number; maxMetrics: number; maxCriteria: number; maxReasonLength: number;
     minDurationSec: number; maxDurationSec: number;
   };

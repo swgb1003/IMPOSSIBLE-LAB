@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createServer, request, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdtempSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { LibraryStore } from "../src/library/store.ts";
@@ -238,6 +239,14 @@ test("pages: clean addresses, login gates, old addresses move, unknown pages say
     let r = await get(base, `/inventions/${pubId}`);
     assert.equal(r.status, 200);
     assert.match(r.headers.get("content-security-policy") ?? "", /script-src 'self' 'sha256-/);
+    // 中に書いた台本（importmap など）は、ブラウザと同じく改行を LF にして計算したハッシュで許されている（Windows の CRLF で 3D が止まった）
+    const csp = r.headers.get("content-security-policy") ?? "";
+    const body = await r.text();
+    assert.ok(!body.includes("\r"), "改行は LF にそろえて出す");
+    for (const m of body.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+      const h = createHash("sha256").update(m[1].replace(/\r\n?/g, "\n")).digest("base64");
+      assert.ok(csp.includes(`'sha256-${h}'`), `中の台本のハッシュが CSP にある：${m[1].slice(0, 30)}`);
+    }
     assert.equal(r.headers.get("x-frame-options"), "DENY");
     r = await get(base, "/me");
     assert.deepEqual([r.status, r.headers.get("location")], [302, "/login?next=%2Fme"]);

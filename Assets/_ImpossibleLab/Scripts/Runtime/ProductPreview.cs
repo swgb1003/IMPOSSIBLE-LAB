@@ -213,6 +213,62 @@ namespace ImpossibleLab
             Draw();
         }
 
+        /// <summary>
+        /// 公開する写真を撮る：画面用の小さい画像とは別に、大きい画像へ全体が見える向きで描いて JPEG にする（撮れなければ null）。
+        /// Quest（Vulkan）では MSAA の描画先を直接読むと真っ黒になるので、MSAA なしの画像へ解決してから読む。
+        /// 真っ黒など一色の画像は送らない。
+        /// </summary>
+        public byte[] CaptureJpg(int width, int height, Color background, int maxBytes)
+        {
+            if (!_shown || _copy == null) return null;
+            float yaw = _yaw, pitch = _pitch; var center = _center; float dist = _dist;
+            var bg = _cam.backgroundColor;
+            var msaa = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { name = "ProductPhotoMsaa", antiAliasing = 4 };
+            var flat = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32) { name = "ProductPhoto", antiAliasing = 1 };
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            var prev = RenderTexture.active;
+            try
+            {
+                msaa.Create(); flat.Create();
+                _yaw = 26.6f; _pitch = 15f;
+                _center = _centerGoal;
+                _dist = _distGoal * 0.92f; // 写真は画面より少し寄せる
+                _cam.backgroundColor = background;
+                _cam.targetTexture = msaa;
+                Draw();
+                Graphics.Blit(msaa, flat); // MSAA を解決する
+                RenderTexture.active = flat;
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                if (Blank(tex)) { Debug.LogWarning("[ILAB] 試作品の写真が一色になったので送りません"); return null; }
+                var jpg = tex.EncodeToJPG(88);
+                return jpg.Length <= maxBytes ? jpg : tex.EncodeToJPG(70);
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                _cam.targetTexture = _rt;
+                _cam.backgroundColor = bg;
+                _yaw = yaw; _pitch = pitch; _center = center; _dist = dist;
+                msaa.Release(); flat.Release();
+                Destroy(msaa); Destroy(flat); Destroy(tex);
+            }
+        }
+
+        /// <summary>ほぼ一色か（明るさの幅が小さい）。</summary>
+        public static bool Blank(Texture2D tex)
+        {
+            var px = tex.GetPixels32();
+            int min = 255, max = 0;
+            for (int i = 0; i < px.Length; i += 7)
+            {
+                int l = (px[i].r * 3 + px[i].g * 6 + px[i].b) / 10;
+                if (l < min) min = l;
+                if (l > max) max = l;
+            }
+            return max - min < 12;
+        }
+
         void OnDestroy()
         {
             if (_rt != null) { _rt.Release(); Destroy(_rt); }

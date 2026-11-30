@@ -11,7 +11,16 @@
      "label": "防護"
     }
    ],
-   "sceneTags": [],
+   "sceneTags": [
+    {
+     "id": "outdoor",
+     "label": "屋外"
+    },
+    {
+     "id": "travel",
+     "label": "移動"
+    }
+   ],
    "mount": {
     "id": "head",
     "label": "頭"
@@ -29,7 +38,7 @@
    "adoptions": 1,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.792Z",
-   "updatedAt": "2026-11-29T04:07:33.556Z",
+   "updatedAt": "2026-11-30T03:21:53.961Z",
    "sample": true,
    "result": {
     "title": "雨と風の実験場",
@@ -71,7 +80,16 @@
      "label": "防護"
     }
    ],
-   "sceneTags": [],
+   "sceneTags": [
+    {
+     "id": "outdoor",
+     "label": "屋外"
+    },
+    {
+     "id": "life",
+     "label": "生活"
+    }
+   ],
    "mount": {
     "id": "head",
     "label": "頭"
@@ -89,7 +107,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.771Z",
-   "updatedAt": "2026-11-29T04:07:33.521Z",
+   "updatedAt": "2026-11-30T03:21:53.941Z",
    "sample": true,
    "result": {
     "title": "その場に立つ（日差し）",
@@ -131,7 +149,16 @@
      "label": "生活"
     }
    ],
-   "sceneTags": [],
+   "sceneTags": [
+    {
+     "id": "life",
+     "label": "生活"
+    },
+    {
+     "id": "work",
+     "label": "仕事"
+    }
+   ],
    "mount": {
     "id": "waist",
     "label": "腰"
@@ -149,7 +176,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.751Z",
-   "updatedAt": "2026-11-29T04:07:33.485Z",
+   "updatedAt": "2026-11-30T03:21:53.924Z",
    "sample": true,
    "result": {
     "title": "その場に立つ（暗さ）",
@@ -191,7 +218,16 @@
      "label": "生活"
     }
    ],
-   "sceneTags": [],
+   "sceneTags": [
+    {
+     "id": "work",
+     "label": "仕事"
+    },
+    {
+     "id": "life",
+     "label": "生活"
+    }
+   ],
    "mount": {
     "id": "back",
     "label": "背中"
@@ -209,7 +245,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.731Z",
-   "updatedAt": "2026-11-29T04:07:33.449Z",
+   "updatedAt": "2026-11-30T03:21:53.906Z",
    "sample": true,
    "result": {
     "title": "その場に立つ（検知対象）",
@@ -251,7 +287,20 @@
      "label": "屋外"
     }
    ],
-   "sceneTags": [],
+   "sceneTags": [
+    {
+     "id": "health",
+     "label": "健康"
+    },
+    {
+     "id": "life",
+     "label": "生活"
+    },
+    {
+     "id": "outdoor",
+     "label": "屋外"
+    }
+   ],
    "mount": {
     "id": "back",
     "label": "背中"
@@ -269,7 +318,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.711Z",
-   "updatedAt": "2026-11-29T04:07:33.415Z",
+   "updatedAt": "2026-11-30T03:21:53.885Z",
    "sample": true,
    "result": {
     "title": "座って過ごす（気温）",
@@ -311,7 +360,20 @@
      "label": "生活"
     }
    ],
-   "sceneTags": [],
+   "sceneTags": [
+    {
+     "id": "health",
+     "label": "健康"
+    },
+    {
+     "id": "work",
+     "label": "仕事"
+    },
+    {
+     "id": "life",
+     "label": "生活"
+    }
+   ],
    "mount": {
     "id": "ground",
     "label": "床"
@@ -329,7 +391,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.690Z",
-   "updatedAt": "2026-11-29T04:07:33.383Z",
+   "updatedAt": "2026-11-30T03:21:53.863Z",
    "sample": true,
    "result": {
     "title": "持ち上げて置く（積荷）",
@@ -363,7 +425,16 @@
      "label": "生活"
     }
    ],
-   "sceneTags": [],
+   "sceneTags": [
+    {
+     "id": "work",
+     "label": "仕事"
+    },
+    {
+     "id": "life",
+     "label": "生活"
+    }
+   ],
    "mount": {
     "id": "hand",
     "label": "手"
@@ -381,7 +452,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.664Z",
-   "updatedAt": "2026-11-29T04:07:33.340Z",
+   "updatedAt": "2026-11-30T03:21:53.832Z",
    "sample": true,
    "result": {
     "title": "落とす（落下）",

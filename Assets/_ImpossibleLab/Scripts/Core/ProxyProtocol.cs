@@ -66,6 +66,7 @@ namespace ImpossibleLab.Core
             // 頭上追従の形（頭に付ける・浮かぶ）に合わない部品を外し、頭上からの高さの値を形に合わせる
             int dropped = HeadForm.FixParts(report.Dna);
             HeadForm.SyncHeight(report.Dna);
+            MassBudget.SyncCanopy(report.Dna);
             var outcome = new DesignOutcome
             {
                 Status = DesignStatus.Success, Dna = report.Dna, Report = report, Source = "ai",

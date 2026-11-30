@@ -12,8 +12,12 @@ namespace ImpossibleLab
     /// </summary>
     public static class ProductExport
     {
-        /// <summary>1件の大きさの目安（Quest から USB 経由で送る）。</summary>
-        public const int TargetBytes = 600 * 1024;
+        /// <summary>
+        /// 1件の大きさの目安（Quest から USB 経由で送る）。PC 側が受け取る上限は 1 MB（proxy の maxGlbBytes）。
+        /// 2026-11-30：部品の 3D を作り込んだので 600 KB → 900 KB に上げた。部品の作り直しが進んで超えそうになったら、
+        /// 座標を小さい整数で持つ形（KHR_mesh_quantization）で書き出して小さくする。
+        /// </summary>
+        public const int TargetBytes = 900 * 1024;
         /// <summary>部品に属さない見た目（あれば）をまとめるノードの名前。</summary>
         public const string ExtraNode = "_extra";
 

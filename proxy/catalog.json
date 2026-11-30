@@ -1032,6 +1032,32 @@
       "labelJa": "屋外"
     }
   ],
+  "scenes": [
+    {
+      "id": "life",
+      "labelJa": "生活"
+    },
+    {
+      "id": "work",
+      "labelJa": "仕事"
+    },
+    {
+      "id": "leisure",
+      "labelJa": "娯楽"
+    },
+    {
+      "id": "travel",
+      "labelJa": "移動"
+    },
+    {
+      "id": "health",
+      "labelJa": "健康"
+    },
+    {
+      "id": "outdoor",
+      "labelJa": "屋外"
+    }
+  ],
   "mounts": [
     {
       "id": "head",
@@ -7192,37 +7218,44 @@
     {
       "id": "plastic",
       "labelJa": "樹脂",
-      "densityKgM3": 1050.0
+      "densityKgM3": 1050.0,
+      "priceJpyPerKg": 5000.0
     },
     {
       "id": "aluminum",
       "labelJa": "アルミ",
-      "densityKgM3": 2700.0
+      "densityKgM3": 2700.0,
+      "priceJpyPerKg": 8000.0
     },
     {
       "id": "steel",
       "labelJa": "鉄",
-      "densityKgM3": 7850.0
+      "densityKgM3": 7850.0,
+      "priceJpyPerKg": 3000.0
     },
     {
       "id": "fabric",
       "labelJa": "布",
-      "densityKgM3": 400.0
+      "densityKgM3": 400.0,
+      "priceJpyPerKg": 4000.0
     },
     {
       "id": "foam",
       "labelJa": "発泡材",
-      "densityKgM3": 30.0
+      "densityKgM3": 30.0,
+      "priceJpyPerKg": 20000.0
     },
     {
       "id": "rubber",
       "labelJa": "ゴム",
-      "densityKgM3": 1100.0
+      "densityKgM3": 1100.0,
+      "priceJpyPerKg": 4000.0
     },
     {
       "id": "glass",
       "labelJa": "ガラス",
-      "densityKgM3": 2500.0
+      "densityKgM3": 2500.0,
+      "priceJpyPerKg": 6000.0
     }
   ],
   "functionStatuses": [
@@ -9277,6 +9310,8 @@
     "maxOverviewLength": 160,
     "maxRoleLength": 50,
     "maxHowLength": 100,
+    "maxUsersLength": 40,
+    "maxScenes": 3,
     "maxPlans": 3,
     "maxModules": 6,
     "maxMetrics": 8,

@@ -1,6 +1,7 @@
 // 発明ライブラリの保存と操作（docs/PUBLISH_LIBRARY.md 3・7章）。PC の中だけで動かし、ネットには出さない。
 // 保存先：<dir>/db.json（状態・数・登録・やりとり）と <dir>/pubs/<公開ID>.json・.glb（公開データと 3D）。
 // 発案者の端末の鍵（creatorKey）はそのまま保存せず、ハッシュだけを持つ。依頼文などの本文はログに書かない。
+import { consistencyProblems } from "./consistency.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -304,6 +305,9 @@ export class LibraryStore {
     const inv = publication.invention;
     const partIds = new Set(inv.parts.map((p) => p.id));
     if (partIds.size !== inv.parts.length) throw new HttpError(400, "bad_publication", "部品の ID が重なっています");
+    // 部品表と実験の重さなどが食い違う公開は受け付けない（アプリでも同じ検査をしてから送る。D-61）
+    const problems = consistencyProblems(inv);
+    if (problems.length) throw new HttpError(400, "inconsistent", `数値が食い違っています：${problems.slice(0, 2).join(" / ")}`);
     let rec = this.db.pubs.find((p) => p.creatorHash === creatorHash && p.inventionId === inv.id);
     const now = this.now();
     const created = !rec;
@@ -410,6 +414,8 @@ export class LibraryStore {
       id: rec.id, status: this.status(rec), sample: rec.sample, detail: false,
       publishedAt: rec.publishedAt, updatedAt: rec.updatedAt, consentVersion: rec.consentVersion,
       creator: this.creatorPublic(rec),
+      // 製品にするときの発案者の希望（許諾ではない）。前の公開には無い
+      terms: this.pubData.get(rec.id)!.creator.terms ?? null,
       wants: w.total, wantsVr: w.vr, wantsSite: w.site, adoptions: rec.adoptions.length, considering: rec.considering.length,
       images: this.shownImages(rec),
       invention: publicInvention(this.pubData.get(rec.id)!.invention),

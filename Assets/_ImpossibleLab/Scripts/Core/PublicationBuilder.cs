@@ -15,6 +15,27 @@ namespace ImpossibleLab.Core
         public bool Anonymous = true;
         /// <summary>同意した時刻（端末の時刻、ISO 形式）。</summary>
         public string AgreedAt = "";
+        /// <summary>製品にするときの発案者の希望（PublishTerms）。</summary>
+        public string Terms = PublishTerms.Undecided;
+    }
+
+    /// <summary>製品にするときの発案者の希望（2026-11-29、D-61）。許諾ではなく、連絡の前に開発者が読む希望。</summary>
+    public static class PublishTerms
+    {
+        public const string Free = "free", Royalty = "royalty", Codevelop = "codevelop", Undecided = "undecided";
+        public static readonly (string id, string labelJa)[] All =
+        {
+            (Free, "無償で使ってほしい"), (Royalty, "使用料を相談したい"), (Codevelop, "一緒に開発したい"), (Undecided, "まだ決めていない"),
+        };
+        public static string Normalize(string id) => All.Any(t => t.id == id) ? id : Undecided;
+        public static string LabelJa(string id) => All.First(t => t.id == Normalize(id)).labelJa;
+    }
+
+    /// <summary>公開データに食い違いがある（公開しない）。</summary>
+    public sealed class PublicationInconsistentException : Exception
+    {
+        public readonly List<string> Problems;
+        public PublicationInconsistentException(List<string> problems) : base("公開データの食い違い：" + string.Join(" / ", problems)) { Problems = problems; }
     }
 
     /// <summary>
@@ -35,12 +56,20 @@ namespace ImpossibleLab.Core
             if (inv?.Current == null) throw new ArgumentNullException(nameof(inv));
             opt = opt ?? new PublishOptions();
             bool anonymous = opt.Anonymous || string.IsNullOrWhiteSpace(opt.DisplayName);
+            var invention = Invention(inv);
+            // 食い違いのある公開データは送らない（部品表と実験の重さ・電力と電源・前提の重なり・課題。D-61）
+            var problems = PublicationCheck.Problems(invention);
+            if (problems.Count > 0) throw new PublicationInconsistentException(problems);
             return new JObject
             {
                 ["format"] = Format,
-                ["creator"] = new JObject { ["displayName"] = anonymous ? "" : Line(opt.DisplayName.Trim(), 40), ["anonymous"] = anonymous },
+                ["creator"] = new JObject
+                {
+                    ["displayName"] = anonymous ? "" : Line(opt.DisplayName.Trim(), 40), ["anonymous"] = anonymous,
+                    ["terms"] = PublishTerms.Normalize(opt.Terms),
+                },
                 ["consent"] = new JObject { ["version"] = ConsentVersion, ["agreed"] = true, ["agreedAt"] = Line(opt.AgreedAt, 32) },
-                ["invention"] = Invention(inv),
+                ["invention"] = invention,
             };
         }
 
@@ -51,6 +80,7 @@ namespace ImpossibleLab.Core
             // 公開するのは重さと電力を入れた計算の記録だけ（前の版で残っている空想の条件の記録は出さない）
             var real = inv.Experiments.Where(e => e.IsReality).ToList();
             var experiments = real.Skip(Math.Max(0, real.Count - 40)).ToList();
+            var current = DeveloperInfo.CurrentExperiments(inv);
             return new JObject
             {
                 ["id"] = dna.Id,
@@ -59,7 +89,8 @@ namespace ImpossibleLab.Core
                 ["summary"] = Text(ProductExplain.Overview(dna).Value, 400),
                 ["purpose"] = Text(dna.Purpose, 200),
                 ["tags"] = new JArray(dna.Tags.Take(6).Select(t => Labeled(t, LabCatalog.Tag(t)?.LabelJa ?? t))),
-                ["sceneTags"] = new JArray(),
+                ["sceneTags"] = new JArray(SceneTags.Of(dna).Select(t => Labeled(t, LabCatalog.Scene(t)?.LabelJa ?? t))),
+                ["users"] = Line(dna.Users, 60),
                 ["mount"] = Labeled(dna.Mount, LabCatalog.Mount(dna.Mount)?.LabelJa ?? dna.Mount),
                 ["request"] = Text(inv.RequestText, 400),
                 ["designSource"] = inv.DesignSource == "ai" || inv.DesignSource == "offline" ? inv.DesignSource : "",
@@ -71,11 +102,11 @@ namespace ImpossibleLab.Core
                     ["how"] = Text(ProductExplain.How(dna, n).Value, 300),
                     ["note"] = Text(n.Note, 300),
                 })),
-                ["parts"] = new JArray(dna.Parts.Take(24).Select(p => Part(dna, p))),
+                ["parts"] = new JArray(MassBudget.Of(dna).Items.Take(24).Select(i => Part(dna, i))),
                 ["experiments"] = new JArray(experiments.Select(Experiment)),
                 ["revisions"] = new JArray(Revisions(inv).Take(40)),
-                ["research"] = Research(dna, needs, experiments),
-                ["developer"] = Developer(dna, needs, experiments),
+                ["research"] = Research(dna, needs, current),
+                ["developer"] = Developer(dna, needs, current),
             };
         }
 
@@ -88,27 +119,30 @@ namespace ImpossibleLab.Core
             return rows.Select(r => new FunctionNeed { Need = r.Need, Status = r.Status, Blocks = new List<string>(r.Blocks), Note = r.Note }).ToList();
         }
 
-        static JObject Part(InventionDna dna, PartSpec p)
+        /// <summary>部品表の1行（MassBudget）。設計の部品・機能が足す部品（側面カバー）・計算で仮定した部品（推進と電池）。</summary>
+        static JObject Part(InventionDna dna, BudgetItem i)
         {
-            var mass = MassModel.Part(p).Kg;
-            var model = p.ModelInfo;
+            var p = i.Part;
+            var mass = i.Kg;
             var o = new JObject
             {
-                ["id"] = p.Id,
-                ["type"] = Line(p.Type, 32),
-                ["label"] = Line(LabCatalog.Part(p.Type)?.LabelJa ?? p.Type, 40),
-                ["role"] = Text(ProductExplain.Role(dna, p).Value, 300),
-                ["shape"] = Line(LabCatalog.Shape(p.ShapeOrDefault)?.LabelJa ?? p.ShapeOrDefault, 40),
-                ["material"] = Line(LabCatalog.Material(p.MaterialOrDefault)?.LabelJa ?? p.MaterialOrDefault, 40),
-                ["sizeM"] = new JArray(Size(p.Scale.x), Size(p.Scale.y), Size(p.Scale.z)),
-                ["massKg"] = float.IsNaN(mass) || float.IsInfinity(mass) ? null : new JValue(Math.Round(Mathf.Clamp(mass, 0f, 1000f), 3)),
+                ["id"] = i.Id,
+                ["type"] = Line(i.Type, 32),
+                ["label"] = Line(i.LabelJa, 40),
+                ["role"] = Text(p != null ? ProductExplain.Role(dna, p).Value : i.RoleJa, 300),
+                ["shape"] = Line(i.Shape, 40),
+                ["material"] = Line(i.Material, 40),
+                ["sizeM"] = new JArray(Size(i.SizeM.x), Size(i.SizeM.y), Size(i.SizeM.z)),
+                // 小さい部品の重さが 0 に丸まって合計とずれないように、0.1 g の桁まで残す
+                ["massKg"] = float.IsNaN(mass) || float.IsInfinity(mass) ? null : new JValue(Math.Round(Mathf.Clamp(mass, 0f, 1000f), 4)),
+                ["origin"] = i.Origin,
+                ["basis"] = Text(i.BasisJa, 200),
             };
-            // 品番（あれば）：名前と価格の目安
-            if (model != null)
-            {
-                o["model"] = Line(model.LabelJa, 60);
-                o["priceJpy"] = Math.Round(Mathf.Clamp(model.PriceJpy * PartModels.SizeRatio(p, model), 0f, 10000000f));
-            }
+            var model = p?.ModelInfo;
+            if (model != null) o["model"] = Line(model.LabelJa, 60);
+            // 推定価格：品番の無い部品・計算で仮定した部品も出す（CostModel。実験の部品代と同じ値）
+            var price = CostModel.Of(i);
+            if (price.Basis != CostModel.Basis.None) o["priceJpy"] = (long)price.Jpy;
             return o;
         }
 
@@ -170,7 +204,7 @@ namespace ImpossibleLab.Core
         }
 
         /// <summary>計測：組み立て式の計測の一覧。雨の実験場（一覧が無い）は防いだ割合などをここで作る。</summary>
-        static List<JObject> Metrics(RainExperimentResult r)
+        public static List<JObject> Metrics(RainExperimentResult r)
         {
             var list = new List<JObject>();
             if (r.Metrics.Count > 0)
@@ -306,6 +340,9 @@ namespace ImpossibleLab.Core
             var models = dna.Behaviors.Select(b => LabCatalog.Behavior(b.Type)).Where(i => i != null && !string.IsNullOrEmpty(i.ModelJa))
                 .Select(i => $"{i.LabelJa}：{i.ModelJa}");
             var notes = exps.SelectMany(e => e.Assumptions.Concat(e.Limits));
+            // 同じ前提の値違い（版や条件で数字だけ違う）は1つにする
+            var seen = new HashSet<string>();
+            var assumptions = models.Concat(notes).Where(a => seen.Add(PublicationCheck.Shape(a))).ToList();
             return new JObject
             {
                 ["unverifiable"] = new JArray(needs.Where(n => n.Status == "unverifiable").Take(12).Select(n => new JObject
@@ -313,35 +350,29 @@ namespace ImpossibleLab.Core
                     ["need"] = Line(n.Need, 120),
                     ["reason"] = Text(string.IsNullOrEmpty(n.Note) ? "この版の機能と実験では確かめられない" : n.Note, 300),
                 })),
-                ["assumptions"] = new JArray(models.Concat(notes).Distinct().Take(20).Select(s => Text(s, 200))),
+                ["assumptions"] = new JArray(assumptions.Take(20).Select(s => Text(s, 200))),
                 ["simplified"] = new JArray(needs.Where(n => n.Status == "simplified").Take(20)
                     .Select(n => Text(string.IsNullOrEmpty(n.Note) ? n.Need : $"{n.Need}：{n.Note}", 200))),
             };
         }
 
-        static JObject Developer(InventionDna dna, List<FunctionNeed> needs, List<RainExperimentResult> exps)
+        static JObject Developer(InventionDna dna, List<FunctionNeed> needs, List<RainExperimentResult> current)
         {
             float total = MassModel.TotalKg(dna);
             float? tip = null;
             if (StabilityModel.Applies(dna)) { var st = StabilityModel.Evaluate(dna); if (st.Valid) tip = Mathf.Clamp(st.TipBackDeg, 0f, 90f); }
-            var reality = exps.LastOrDefault(e => e.Revision == dna.Revision && (e.Config?.Mode == LabModes.Reality || e.Plan?.Mode == LabModes.Reality));
-            var challenges = needs.Where(n => n.Status == "unverifiable").Select(n => string.IsNullOrEmpty(n.Note) ? $"{n.Need}は確かめられていない" : $"{n.Need}：{n.Note}").ToList();
-            if (reality != null && !reality.Success)
-            {
-                var m = Metrics(reality).FirstOrDefault(x => x.Value<bool>("primary"));
-                if (m != null)
-                {
-                    string unit = m.Value<string>("unit");
-                    challenges.Add($"{m.Value<string>("label")}が {m.Value<string>("display")}{(string.IsNullOrEmpty(unit) ? "" : " " + unit)} で、目安に届かない");
-                }
-            }
+            var rain = current.LastOrDefault(e => e.IsRain && e.PowerW.HasValue);
             return new JObject
             {
-                ["totalMassKg"] = float.IsNaN(total) ? null : new JValue(Math.Round(Mathf.Clamp(total, 0f, 10000f), 3)),
+                ["totalMassKg"] = float.IsNaN(total) ? null : new JValue(Math.Round(Mathf.Clamp(total, 0f, 10000f), 4)),
                 ["tipAngleDeg"] = tip.HasValue ? new JValue(Math.Round(tip.Value, 1)) : JValue.CreateNull(),
-                ["powerW"] = reality?.PowerW is float pw ? new JValue(Math.Round(Mathf.Clamp(pw, 0f, 1e7f), 1)) : JValue.CreateNull(),
-                ["runtimeMin"] = reality?.RuntimeMinutes is float rm ? new JValue(Math.Round(Mathf.Clamp(rm, 0f, 1e6f), 1)) : JValue.CreateNull(),
-                ["challenges"] = new JArray(challenges.Take(12).Select(s => Text(s, 200))),
+                ["powerW"] = rain?.PowerW is float pw ? new JValue(Math.Round(Mathf.Clamp(pw, 0f, 1e7f), 1)) : JValue.CreateNull(),
+                ["runtimeMin"] = rain?.RuntimeMinutes is float rm ? new JValue(Math.Round(Mathf.Clamp(rm, 0f, 1e6f), 1)) : JValue.CreateNull(),
+                ["spec"] = new JArray(DeveloperInfo.Spec(dna, current).Select(r => new JObject
+                {
+                    ["label"] = Line(r.Label, 40), ["value"] = Line(r.Value, 80), ["range"] = Line(r.Range, 40), ["note"] = Text(r.Note, 120),
+                })),
+                ["challenges"] = new JArray(DeveloperInfo.Challenges(dna, needs, current).Take(12).Select(s => Text(s, 200))),
             };
         }
 

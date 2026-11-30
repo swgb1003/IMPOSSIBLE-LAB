@@ -124,6 +124,10 @@ namespace ImpossibleLab
             _app.PublishToConsent();
             yield return null;
             Check(_app.Publish == PublishStep.Consent, "publish: consent step");
+            _app.SetPublishTerms(PublishTerms.Royalty);
+            _app.Notify();
+            yield return null;
+            Check(_app.PublishTermsChoice == PublishTerms.Royalty, "publish: the creator picks what they want when it becomes a product");
             yield return Shot("S06_publish_consent_face", facePanel: "MainConsole");
             _app.AgreeAndPublish();
             float t0 = Time.realtimeSinceStartup;
@@ -135,11 +139,26 @@ namespace ImpossibleLab
                 var pub = body["publication"];
                 Check((int)pub["format"] == 1 && (string)pub["creator"]["displayName"] == "あおい" && !(bool)pub["creator"]["anonymous"] && (bool)pub["consent"]["agreed"],
                     "publish: publication carries the display name and the consent");
+                Check((string)pub["creator"]["terms"] == "royalty", "publish: publication carries the creator's wish for a product");
+                var problems = PublicationCheck.Problems((JObject)pub["invention"]);
+                Check(problems.Count == 0, "publish: no contradictions in the publication " + string.Join(" / ", problems));
+                var parts = (JArray)pub["invention"]["parts"];
+                double partsKg = parts.Sum(p => (double)p["massKg"]);
+                Check(Math.Abs(partsKg - (double)pub["invention"]["developer"]["totalMassKg"]) < 0.01 && ((JArray)pub["invention"]["developer"]["spec"]).Count >= 3,
+                    $"publish: the parts list adds up to the total mass ({partsKg:0.00} kg) and the spec summary is filled");
                 var glb = Convert.FromBase64String((string)body["glbBase64"]);
                 Check(GlbWriter.Inspect(glb, out var gErr) != null && gErr == null && glb.Length <= ProductExport.TargetBytes, $"publish: model {glb.Length / 1024} KB {gErr}");
                 var images = (JArray)body["images"];
                 byte[] jpg = images.Count == 1 ? Convert.FromBase64String((string)images[0]["jpgBase64"]) : null;
                 Check(jpg != null && jpg.Length > 2000 && jpg[0] == 0xff && jpg[1] == 0xd8 && jpg.Length <= LibraryProtocol.MaxJpegBytes, $"publish: one product photo {(jpg?.Length ?? 0) / 1024} KB");
+                if (jpg != null)
+                {
+                    var photo = new Texture2D(2, 2);
+                    bool ok = photo.LoadImage(jpg);
+                    Check(ok && photo.width == ProductPreview.Width * 2 && photo.height == ProductPreview.Height * 2 && !ProductPreview.Blank(photo),
+                        $"publish: the product photo is {photo.width}x{photo.height} and not one flat color");
+                    Destroy(photo);
+                }
                 // PC 側の形で確かめるために残す（proxy の tools/check-publish.ts）
                 Directory.CreateDirectory(Path.Combine(OutputDir, "library"));
                 File.WriteAllText(Path.Combine(OutputDir, "library-publish-body.json"), library.LastBody);

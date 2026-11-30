@@ -1,4 +1,5 @@
 // 発明ライブラリ（公開・一覧・ほしい・採用・登録・やりとり・取り下げ）のテスト。API は呼ばない。 npm test
+import { consistencyProblems } from "../src/library/consistency.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
@@ -630,7 +631,10 @@ test("http: photos come with the publish request and are served as JPEG", async 
 test("site view: DREAM records stay in the stored data but never reach the pages", () => {
   const { dir, store } = freshStore();
   // アプリが前の版で作った雨よけの公開データ（DREAM の Rev.1・Rev.3、REALITY の Rev.3）
-  const raw = Publication.parse(JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "publication-rain.json"), "utf8")));
+  const raw = Publication.parse(JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "publication-rain-legacy.json"), "utf8")));
+  // 前の版のアプリの公開は重さが食い違う（部品表と実験。D-61）ので、重さの欄を外して DREAM の扱いだけを確かめる
+  raw.invention.developer.totalMassKg = null;
+  raw.invention.parts.push({ id: "legacy-battery", type: "battery", label: "電池", role: "", shape: "", material: "", sizeM: [0, 0, 0], massKg: null, origin: "assumed", basis: "前の版の計算" });
   const { id } = store.publish(KEY_A, raw, tinyGlb(), [
     { kind: "stage", caption: "発明台に置いた Rev.3", revision: 3, jpg: tinyJpeg() },
     { kind: "experiment", caption: "Rev.1 の実験", revision: 1, jpg: tinyJpeg() },
@@ -675,8 +679,35 @@ test("contract: a publication built by the app passes the library schema", () =>
   const s = resultSummary(inv)!;
   assert.equal(s.mode, "reality");
   assert.equal(s.after.revision, 3);
-  assert.equal(s.after.display, "30.7");
+  assert.equal(s.after.display, "81.0");
   assert.ok(s.criteria.length > 0);
+  // 数値が食い違わない（部品表の合計＝全体の重さ＝今の版の実験の重さ、仮定の部品も載る。D-61）
+  assert.deepEqual(consistencyProblems(inv), []);
+  assert.ok(inv.parts.some((p) => p.origin === "assumed" && p.type === "battery" && p.basis.length > 0));
+  // 推定価格は品番の無い部品・仮定の部品にもある（CostModel。2026-11-30）
+  assert.ok(inv.parts.every((p) => p.priceJpy != null && p.priceJpy > 0));
+  assert.ok(inv.developer.spec.some((r) => r.label === "重さ" && r.range.includes("〜")));
+  assert.ok(inv.developer.challenges.some((c) => c.includes("航空法")));
+  assert.equal(r.data!.creator.terms, "royalty");
+  assert.ok(inv.sceneTags.length > 0 && inv.users.length > 0);
+});
+
+test("consistency: contradicting numbers are refused when publishing", () => {
+  const { store } = freshStore();
+  const raw = Publication.parse(JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "publication-rain.json"), "utf8")));
+  raw.invention.developer.totalMassKg = 13.17;
+  assert.throws(() => store.publish(KEY_A, raw, tinyGlb()), /部品表の重さの合計/);
+  const dup = Publication.parse(JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "publication-rain.json"), "utf8")));
+  dup.invention.research.assumptions.push("風上への寄せ：風上へ 0.29 m 寄る", "風上への寄せ：風上へ 0.44 m 寄る");
+  assert.throws(() => store.publish(KEY_A, dup, tinyGlb()), /数字だけ違う/);
+  const empty = Publication.parse(JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "publication-rain.json"), "utf8")));
+  empty.invention.developer.challenges = [];
+  assert.throws(() => store.publish(KEY_A, empty, tinyGlb()), /課題が空/);
+  const cost = Publication.parse(JSON.parse(readFileSync(path.join(import.meta.dirname, "fixtures", "publication-rain.json"), "utf8")));
+  const cur = cost.invention.experiments.find((e) => e.revision === cost.invention.revision)!;
+  const sum = cost.invention.parts.reduce((t, p) => t + (p.priceJpy ?? 0), 0);
+  cur.metrics.push({ ...cur.metrics[0], key: "partsCostJpy", label: "部品代", value: sum + 5000 });
+  assert.throws(() => store.publish(KEY_A, cost, tinyGlb()), /部品代/);
 });
 
 test("operator's account list carries adoption counts; creators list only named, live creators", () => {

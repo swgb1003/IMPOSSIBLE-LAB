@@ -44,9 +44,12 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual(0.2f * 0.001f * 0.2f * 1050f, MassModel.Part(thin).Kg, 1e-5f, "殻より薄い部品は中身が詰まった体積");
             var foam = new PartSpec { Type = "cushion", Scale = new Vector3(0.1f, 0.1f, 0.1f), Shape = "box", Material = "foam" };
             Assert.AreEqual(0.001f * 30f, MassModel.Part(foam).Kg, 1e-5f);
-            var cloth = new PartSpec { Type = "canopy", Scale = new Vector3(1f, 0.02f, 1f), Shape = "cylinder", Material = "fabric" };
+            var cloth = new PartSpec { Type = "panel", Scale = new Vector3(1f, 0.02f, 1f), Shape = "cylinder", Material = "fabric" };
             float face = Mathf.PI / 4f;
             Assert.AreEqual(face * BlockCoefficients.V("fabricArealDensity"), MassModel.Part(cloth).Kg, 0.02f, "布は片面の面積×面密度（縁の分だけ多め）");
+            // 覆い（キャノピー）は素材によらず骨組み付きの膜：上から見た面積×面密度（雨の実験と同じ係数。D-61）
+            var canopy = new PartSpec { Type = "canopy", Scale = new Vector3(1f, 0.03f, 1f), Shape = "cylinder", Material = "aluminum" };
+            Assert.AreEqual(face * RealityModel.Default.Get("canopyArealDensity").Value, MassModel.Part(canopy).Kg, 1e-4f);
             var bat = new PartSpec { Type = "battery", Scale = new Vector3(0.1f, 0.05f, 0.02f), Shape = "box" };
             Assert.AreEqual(0.0001f * BlockCoefficients.V("batteryDensity"), MassModel.Part(bat).Kg, 1e-4f);
         }

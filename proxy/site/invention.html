@@ -54,6 +54,7 @@
     <figure class="t w6 h2 ask">
       <blockquote data-slot="request"></blockquote>
       <figcaption>発案者が AI に送った依頼文を、原文のまま載せています。</figcaption>
+      <p class="users" data-slot="users" hidden></p>
     </figure>
 
     <div class="t stage" data-slot="stage" tabindex="0" role="group" aria-label="試作品の 3D。左右の矢印キーで回し、上下の矢印キーで傾け、プラスとマイナスで大きさを変えられます">
@@ -82,9 +83,31 @@
 
     <div class="t w3 h2 act" data-slot="act">
       <h2>開発に使う</h2>
+      <p class="terms" data-slot="terms" hidden></p>
       <p data-slot="act-text">採用は、発案者との連絡を始める宣言です。製品にしてよいという許諾ではありません。</p>
       <div class="acts" data-slot="act-acts"><button class="btn" type="button" data-slot="adopt">採用する</button></div>
       <p class="act-note" data-slot="act-note" role="status"></p>
+    </div>
+  </section>
+
+  <section class="board" aria-labelledby="spec-h" data-slot="board-spec" hidden>
+    <div class="t w8 spec">
+      <div class="blk-h"><h2 id="spec-h">仕様の目安</h2><span class="num" data-slot="spec-rev"></span></div>
+      <div class="tbl-wrap" data-slot="spec"></div>
+    </div>
+    <div class="t w4 alt cad">
+      <h2>図面と 3D を保存</h2>
+      <p>三面図は単位 mm・第三角法で、隠れた線も描いています。形の確認と寸法の目安に使えます。</p>
+      <figure class="cad-pic" data-slot="cad-pic">
+        <img data-slot="cad-img" alt="" width="640" height="480" hidden>
+        <figcaption data-slot="cad-cap">図を作っています</figcaption>
+      </figure>
+      <div class="cad-acts">
+        <button class="btn s sm" type="button" data-slot="cad-dxf">三面図（DXF）</button>
+        <button class="btn s sm" type="button" data-slot="cad-stl">形（STL）</button>
+        <a class="txt" data-slot="cad-glb" download>3D（GLB）</a>
+      </div>
+      <p class="note" data-slot="cad-note" role="status">STEP などの面のデータは、まだ書き出せません。</p>
     </div>
   </section>
 
@@ -120,7 +143,6 @@
     </div>
     <div class="t w6 notes alt">
       <h2>現実にするための課題</h2>
-      <dl class="kv" data-slot="estimates"></dl>
       <ul data-slot="challenges"></ul>
     </div>
   </section>

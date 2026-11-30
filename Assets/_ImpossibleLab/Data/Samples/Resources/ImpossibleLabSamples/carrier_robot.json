@@ -5,6 +5,8 @@
   "category": "carrier",
   "purpose": "重い荷物を載せて、持ち主の後ろを自動でついてくる",
   "overview": "買い物や引っ越しで重い荷物を載せ、持ち主の後ろを自動でついてくる運搬ロボット。",
+  "scenes": ["life", "travel"],
+  "users": "重い荷物を運んで歩く人",
   "mode": "dream",
   "parts": [
     { "id": "chassis", "type": "body", "position": [0, 0.22, 0], "scale": [0.5, 0.16, 0.62], "role": "車輪と荷台を支える車体" },

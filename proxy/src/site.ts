@@ -127,7 +127,9 @@ export function createSite(siteDir: string, threeDir: string, sessionOf: (req: I
     if (hit && hit.deps.every(([f, m]) => { try { return statSync(f).mtimeMs === m; } catch { return false; } })) return hit;
     const src = asset(file);
     const deps: [string, number][] = [[file, src.mtime]];
-    const html = src.body.toString("utf8")
+    // 改行は LF にそろえる：ブラウザは CSP のハッシュを改行を LF にしてから計算するので、Windows で取り出した CRLF のままだと
+    // 中に書いた台本（importmap）が止められ、three.js を読めない（3D と図面の書き出しが動かない）
+    const html = src.body.toString("utf8").replace(/\r\n?/g, "\n")
       .replace(/(href|src)="(\/site\/[A-Za-z0-9_./-]+\.(?:css|js|svg|jpg|png))"/g, (all, attr: string, url: string) => {
         const f = resolveInside(site, url.slice("/site/".length));
         if (!f) return all;

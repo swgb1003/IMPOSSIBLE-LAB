@@ -29,9 +29,9 @@ namespace ImpossibleLab.Core
         public const int MaxJsonLength = 32 * 1024;
         static readonly Regex IdPattern = new Regex("^[a-z0-9][a-z0-9_-]{0,47}$");
         static readonly HashSet<string> RootFieldsV1 = new HashSet<string>
-        { "schemaVersion", "id", "name", "category", "purpose", "mode", "appearance", "parts", "behaviors", "constraints", "revision", "parentRevision", "overview" };
+        { "schemaVersion", "id", "name", "category", "purpose", "mode", "appearance", "parts", "behaviors", "constraints", "revision", "parentRevision", "overview", "scenes", "users" };
         static readonly HashSet<string> RootFieldsV2 = new HashSet<string>
-        { "schemaVersion", "id", "name", "purpose", "tags", "mount", "appearance", "mode", "parts", "behaviors", "functionMap", "constraints", "revision", "parentRevision", "overview" };
+        { "schemaVersion", "id", "name", "purpose", "tags", "mount", "appearance", "mode", "parts", "behaviors", "functionMap", "constraints", "revision", "parentRevision", "overview", "scenes", "users" };
         static readonly HashSet<string> RootFieldsV3 = new HashSet<string>(RootFieldsV2) { "program" };
         // role（部品の役割の説明）はどの版でも書ける（表示だけの文。見本の設計図にも書く）
         static readonly HashSet<string> PartFieldsV1 = new HashSet<string> { "id", "type", "position", "scale", "role" };
@@ -80,6 +80,8 @@ namespace ImpossibleLab.Core
             dna.Name = Str(root, "name", r, true, LabCatalog.MaxNameLength) ?? "";
             dna.Purpose = Str(root, "purpose", r, true, LabCatalog.MaxPurposeLength) ?? "";
             dna.Overview = Explain(root, "overview", LabCatalog.MaxOverviewLength, r);
+            dna.Users = Explain(root, "users", LabCatalog.MaxUsersLength, r);
+            ParseScenes(root, dna, r);
             if (version == 1)
             {
                 string cat = Str(root, "category", r, true, 32) ?? "";
@@ -133,7 +135,7 @@ namespace ImpossibleLab.Core
                 if (r.Errors.Count == 0 && root.TryGetValue("program", out var prog)) dna.Program = MotionProgramJson.ParseProgram(prog, dna, r);
             }
             dna.SchemaVersion = InventionDna.CurrentSchemaVersion; // v1・v2 は読み込み時に v3 へ変換する（追加の項目は空）
-            if (r.Errors.Count == 0) { HeadForm.SyncHeight(dna); r.Dna = dna; }
+            if (r.Errors.Count == 0) { HeadForm.SyncHeight(dna); MassBudget.SyncCanopy(dna); r.Dna = dna; }
             return r;
         }
 
@@ -144,6 +146,20 @@ namespace ImpossibleLab.Core
             if (dna.FindBehavior("follow_user") != null) return "ground";
             if (dna.FindBehavior("hover") != null) return dna.Category == "mobility" ? "foot" : "air";
             return "fixed";
+        }
+
+        /// <summary>使う場面のタグ（任意）。知らない場面・重なりは警告して外す（表示だけに使うので、設計は止めない）。</summary>
+        static void ParseScenes(JObject root, InventionDna dna, ValidationReport r)
+        {
+            if (!root.TryGetValue("scenes", out var t) || t.Type == JTokenType.Null) return;
+            if (!(t is JArray arr)) { r.Errors.Add("scenes は配列です"); return; }
+            foreach (var x in arr)
+            {
+                var id = x.Type == JTokenType.String ? x.Value<string>() : null;
+                if (id == null || LabCatalog.Scene(id) == null) { r.Warnings.Add($"未対応の場面を外しました: {Shorten(id ?? x.ToString())}"); continue; }
+                if (dna.Scenes.Contains(id) || dna.Scenes.Count >= LabCatalog.MaxScenes) continue;
+                dna.Scenes.Add(id);
+            }
         }
 
         static void ParseTags(JObject root, InventionDna dna, ValidationReport r)
@@ -380,6 +396,8 @@ namespace ImpossibleLab.Core
             };
             if (dna.Program != null) root["program"] = MotionProgramJson.ProgramToJson(dna.Program);
             if (!string.IsNullOrEmpty(dna.Overview)) root["overview"] = dna.Overview;
+            if (dna.Scenes.Count > 0) root["scenes"] = new JArray(dna.Scenes);
+            if (!string.IsNullOrEmpty(dna.Users)) root["users"] = dna.Users;
             return root;
         }
 

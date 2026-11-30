@@ -33,6 +33,7 @@ const nightLight = {
   ],
   program: "",
   explain: JSON.stringify({
+    users: "夜道を歩いて帰る人", scenes: ["travel", "life", "travel", "space"],
     overview: "夜に歩いて帰る人が背負い、\n足元を照らす。",
     roles: { "Pack Body": "", lamp: "背中の下から足元を照らす灯り。夜道で車からも見えるように光で知らせる役目もある。電池が減ると暗くなるので、帰る前に充電しておく" },
     how: ["灯り（lamp）が照明の機能で足元を照らす", 3],
@@ -101,6 +102,8 @@ test("design output converts to DNA v3 with safe ids and a repaired function map
   assert.ok(!("joint" in dna.parts[0]), "関節がなければ出さない");
   assert.equal(dna.id, "ai-test");
   assert.deepEqual(dna.tags, ["lighting", "safety"], "重複タグは1つに");
+  assert.deepEqual(dna.scenes, ["travel", "life"], "場面は説明の中から読み、重複と知らない場面は外す");
+  assert.equal(dna.users, "夜道を歩いて帰る人");
   assert.equal(dna.mount, "back");
   assert.equal(dna.parts[0].id, "pack-body");
   assert.equal(dna.parts[0].shape, "box");
@@ -362,4 +365,12 @@ test("part models: candidates follow the request, and the AI's model is checked"
   const bad = toDna(schemas.design.parse({ status: "ok", message: "", suggestions: [], design: wrong }).design!, catalog, "ai-test");
   assert.ok(!("model" in bad.dna.parts[1]));
   assert.ok(bad.fixes.some((f) => f.includes("種類が違う")));
+});
+
+// 設計の答えの形は API の文法の大きさの上限の近くにある。項目や配列を1つ足すだけで全件断られる（2026-11-27・11-29 に起きた）。
+// 足したい情報は explain（JSON の文字列）の中に書かせる。項目を変えるときは、出力 1 トークンの呼び出しで上限に収まるか確かめてから、この一覧を直す
+test("design schema keeps its fields (one more field or array exceeds the API grammar limit)", () => {
+  const inner = (schemas.design.shape.design as unknown as { unwrap: () => { shape: Record<string, unknown> } }).unwrap();
+  assert.deepEqual(Object.keys(inner.shape), ["name", "tags", "mount", "appearance", "purpose", "parts", "behaviors", "functionMap", "program", "explain", "plans"]);
+  assert.deepEqual(Object.keys(schemas.design.shape), ["status", "message", "suggestions", "design"]);
 });

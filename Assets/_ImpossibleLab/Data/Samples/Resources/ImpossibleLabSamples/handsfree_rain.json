@@ -5,6 +5,8 @@
   "category": "protection",
   "purpose": "両手がふさがっていても、傘を持たずに頭上の雨を防ぐ",
   "overview": "荷物で両手がふさがっている人の頭上に浮かび、傘を持たなくても雨を防ぐ装置。",
+  "scenes": ["outdoor", "travel"],
+  "users": "荷物で両手がふさがったまま雨の中を歩く人",
   "mode": "dream",
   "parts": [
     { "id": "core", "type": "body", "position": [0, -0.053, 0], "scale": [0.22, 0.08, 0.22], "role": "頭上の位置を保ち、ほかの部品をまとめる本体" },

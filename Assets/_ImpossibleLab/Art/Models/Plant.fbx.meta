@@ -47,6 +47,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MAT_Rubber
+    second: {fileID: 2100000, guid: 0ab4a569eee85c54c997a88f90fa099d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MAT_Screen
     second: {fileID: 2100000, guid: d9a767308ff1d9c48bac6416104cd1e6, type: 2}
   - first:

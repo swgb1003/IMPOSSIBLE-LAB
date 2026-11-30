@@ -272,7 +272,7 @@ namespace ImpossibleLab.EditorTools
             {
                 ("MAT_White", a.RobotWhite), ("MAT_Dark", a.DarkMetal), ("MAT_Metal", a.MatteMetal), ("MAT_Blue", a.AccentBlue),
                 ("MAT_Orange", a.GlowOrange), ("MAT_Glass", a.Glass), ("MAT_LightWhite", a.LightPanel),
-                ("MAT_Floor", a.FloorConcrete), ("MAT_Wall", a.Concrete), ("MAT_Screen", a.Screen), ("MAT_PlantLeaves", a.PlantLeaves),
+                ("MAT_Rubber", a.PartRubber), ("MAT_Floor", a.FloorConcrete), ("MAT_Wall", a.Concrete), ("MAT_Screen", a.Screen), ("MAT_PlantLeaves", a.PlantLeaves),
             };
             foreach (var (src, m) in map)
                 if (m != null) mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src), m);

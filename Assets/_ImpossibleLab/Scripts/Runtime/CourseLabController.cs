@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ImpossibleLab.Core;
 using TMPro;
 using UnityEngine;
@@ -105,13 +106,14 @@ namespace ImpossibleLab
             string scenario = plan?.Scenario ?? run.Result.Scenario;
             if (_sign != null) _sign.text = PlanCandidates.ScenarioLabel(scenario);
             // 人型モデル（雨の判定用マネキン）は、物を落とす実験以外では立たせておく。近づいて離れる実験では、動く人型モデルを別に置く
-            SetMannequin(scenario != ExperimentCatalog.DropTest && scenario != ExperimentCatalog.ApproachDevice && scenario != ExperimentCatalog.StepOver);
+            SetMannequin(scenario != ExperimentCatalog.DropTest && scenario != ExperimentCatalog.ApproachDevice && scenario != ExperimentCatalog.StepOver
+                && scenario != ExperimentCatalog.LiftTask);
             if (scenario == ExperimentCatalog.ApproachDevice) _leader = Figure("Approacher", _assets != null ? _assets.Mannequin : null);
             _mountOffset = Vector3.zero;
             bool check = System.Array.IndexOf(ExperimentCatalog.CheckScenarioIds, scenario) >= 0 && scenario != ExperimentCatalog.StepOver;
             if (scenario == ExperimentCatalog.Stand || scenario == ExperimentCatalog.SitStill || scenario == ExperimentCatalog.DailyUse || check)
                 _mountOffset = mount == "back" ? new Vector3(0f, 0f, -0.22f) : mount == "head" || mount == "air" ? Vector3.zero : new Vector3(0f, 0f, 0.28f);
-            else if (scenario == ExperimentCatalog.LiftTask) _mountOffset = new Vector3(0.35f, 0f, 0.35f); // 荷物と一緒に動く
+            // 持ち上げ：発明は床に置いたまま（記録の Device.y は持ち上げた高さで、発明の位置ではない）
             var L = run.Layout;
             if (L != null)
             {
@@ -124,13 +126,7 @@ namespace ImpossibleLab
                     _obstacleRenderers.Add(go.GetComponent<Renderer>());
                 }
             }
-            if (scenario == ExperimentCatalog.LiftTask && plan != null)
-            {
-                float h = plan.Get("shelf", "heightM");
-                Prim(PrimitiveType.Cube, "Shelf", new Vector3(0.9f, h * 0.5f, 0.6f), new Vector3(0.8f, h, 0.5f), _assets != null ? _assets.DarkMetal : null);
-                float size = plan.Get("payload", "sizeM");
-                _payload = Prim(PrimitiveType.Cube, "Payload", new Vector3(0.9f, size * 0.5f, 0.6f), Vector3.one * size, _assets != null ? _assets.AccentOrange : null).transform;
-            }
+            if (scenario == ExperimentCatalog.LiftTask && plan != null) BeginLift(plan);
             if (scenario == ExperimentCatalog.ClimbSlope && plan != null)
             {
                 // 坂：中央を x = 0 に置き、z 軸まわりに傾けた板（計算と同じ寸法）
@@ -162,10 +158,98 @@ namespace ImpossibleLab
 
         Transform _payload;
 
+        // ---- 持ち上げの実験の見た目（2026-11-30）----
+        // 発明は床に置いたまま、持ち上げる部分（アーム・つかみ具）だけが荷物を挟んで上がり、棚の高さで荷物を棚へ押し出す。
+        // 記録の Device.y（0 → 棚の高さ）を、荷物の底の高さ（持ち上げる部分の上の位置 → 棚の高さ）に読み替える。計測の値は変えない。
+        readonly List<(Transform t, Vector3 at)> _carriage = new List<(Transform, Vector3)>();
+        Vector3 _holdAt;        // 荷物の中心の位置（発明の中、持ち上げる前）
+        float _holdBottom;      // 持ち上げる前の荷物の底の高さ（発明の中）
+        float _shelfNearZ;      // 棚の手前の端（発明の中の z）
+        float _topAt = -1f;     // 棚の高さに着いた時刻
+        const float PushSec = 0.6f;
+        /// <summary>持ち上げの実験では発明を横向きにする（前を見る人から右へ向け、上がる様子と棚へ押し出す様子を横から見せる）。</summary>
+        static readonly Quaternion LiftFace = Quaternion.Euler(0f, 90f, 0f);
+
+        void BeginLift(ExperimentPlan plan)
+        {
+            _carriage.Clear();
+            _topAt = -1f;
+            float h = plan.Get("shelf", "heightM"), size = plan.Get("payload", "sizeM");
+            var dna = _view != null ? _view.Dna : null;
+            var lifted = new List<PartSpec>();
+            Vector3 front = new Vector3(0f, 0f, 0.3f);
+            if (dna != null)
+            {
+                string gripTarget = dna.FindBehavior("grip")?.TargetPart;
+                foreach (var p in dna.Parts)
+                {
+                    if (p.Type == "arm" || p.Type == "gripper" || p.Id == gripTarget) lifted.Add(p);
+                    float halfZ = Mathf.Abs(p.Scale.z) * 0.5f;
+                    front.z = Mathf.Max(front.z, p.Position.z + halfZ);
+                }
+            }
+            var grips = lifted.Where(p => p.Type == "gripper").ToList();
+            var arm = lifted.FirstOrDefault(p => p.Type == "arm");
+            if (grips.Count > 0)
+            {
+                var c = grips.Aggregate(Vector3.zero, (a, p) => a + p.Position) / grips.Count;
+                float low = grips.Min(p => p.Position.y - Mathf.Abs(p.Scale.y) * 0.5f);
+                if (arm != null) low = Mathf.Max(low, arm.Position.y + Mathf.Abs(arm.Scale.y) * 0.5f);
+                _holdBottom = low;
+                _holdAt = new Vector3(c.x, low + size * 0.5f, c.z);
+            }
+            else if (arm != null)
+            {
+                _holdBottom = arm.Position.y + Mathf.Abs(arm.Scale.y) * 0.5f;
+                _holdAt = new Vector3(arm.Position.x, _holdBottom + size * 0.5f, arm.Position.z);
+            }
+            else
+            {
+                // 持ち上げる部分が無い発明：荷物だけを発明の前で上げる
+                _holdBottom = 0f;
+                _holdAt = new Vector3(0f, size * 0.5f, front.z + size * 0.5f + 0.05f);
+            }
+            if (_view != null)
+                foreach (var p in lifted)
+                    if (_view.Parts.TryGetValue(p.Id, out var t)) _carriage.Add((t, t.localPosition));
+            // 棚は荷物の前。発明の前の端より手前には置かない（土台とぶつからないように）
+            _shelfNearZ = Mathf.Max(_holdAt.z + size * 0.5f + 0.02f, front.z + 0.02f);
+            var shelfGo = Prim(PrimitiveType.Cube, "Shelf", LiftFace * new Vector3(_holdAt.x, h * 0.5f, _shelfNearZ + 0.25f), new Vector3(0.8f, h, 0.5f), _assets != null ? _assets.DarkMetal : null);
+            shelfGo.transform.localRotation = LiftFace;
+            _payload = Prim(PrimitiveType.Cube, "Payload", Vector3.zero, Vector3.one * size, _assets != null ? _assets.AccentOrange : null).transform;
+        }
+
+        /// <summary>持ち上げの実験の1こま：持ち上げる部分と荷物を上げ、棚の高さに着いたら荷物を棚の真ん中へ押し出す。</summary>
+        void ApplyLift(CourseFrame f, Vector3 origin, Quaternion rot)
+        {
+            var plan = _run.Result.Plan;
+            float shelf = plan != null ? plan.Get("shelf", "heightM") : 0.8f;
+            float k = shelf > 1e-4f ? Mathf.Clamp01(f.Device.y / shelf) : 0f;
+            float bottomLocal = _holdBottom + _floorLift;                       // 持ち上げる前の荷物の底（床から）
+            float rise = Mathf.Max(0f, shelf - bottomLocal) * k;                // 持ち上げる部分が上がった量
+            foreach (var (t, at) in _carriage) if (t != null) t.localPosition = at + Vector3.up * rise;
+            if (k >= 1f - 1e-4f && _topAt < 0f) _topAt = _elapsed;
+            float push = _topAt < 0f ? 0f : Mathf.SmoothStep(0f, 1f, (_elapsed - _topAt) / PushSec);
+            float size = _payload.localScale.y;
+            var local = _holdAt + Vector3.up * rise;
+            local.z = Mathf.Lerp(_holdAt.z, _shelfNearZ + 0.25f, push);
+            if (push > 0f) local.y = Mathf.Max(local.y, shelf - _floorLift + size * 0.5f); // 棚の上に載せる（origin に床からの持ち上げが入っている分を引く）
+            _payload.localPosition = origin + rot * local;
+            _payload.localRotation = rot;
+        }
+
+        void RestoreLift()
+        {
+            foreach (var (t, at) in _carriage) if (t != null) t.localPosition = at;
+            _carriage.Clear();
+            _topAt = -1f;
+        }
+
         public void Abort() { Cleanup(); }
 
         public void Cleanup()
         {
+            RestoreLift();
             _run = null;
             if (_props != null) Destroy(_props.gameObject);
             _props = null; _leader = null; _pilot = null; _payload = null;
@@ -215,8 +299,11 @@ namespace ImpossibleLab
                 bool slope = _run.Result.Scenario == ExperimentCatalog.ClimbSlope;
                 var tilt = slope ? SlopeTilt(_run.Result.Plan) : Quaternion.identity;
                 // 坂は +x へ上るので、前（+Z：車輪の転がる向き）を坂の上へ向け、坂の傾きに合わせる
-                var face = slope ? tilt * Quaternion.Euler(0f, 90f, 0f) : Quaternion.Euler(0f, f.YawDeg, 0f); // 確かめる実験は回して全体を見せる
-                var origin = f.Device + _mountOffset + tilt * Vector3.up * _floorLift; // 発明の原点
+                var face = slope ? tilt * Quaternion.Euler(0f, 90f, 0f)
+                    : _run.Result.Scenario == ExperimentCatalog.LiftTask ? LiftFace
+                    : Quaternion.Euler(0f, f.YawDeg, 0f); // 確かめる実験は回して全体を見せる
+                var device = _run.Result.Scenario == ExperimentCatalog.LiftTask ? Vector3.zero : f.Device; // 持ち上げの Device.y は荷物の高さ
+                var origin = device + _mountOffset + tilt * Vector3.up * _floorLift; // 発明の原点
                 var rot = face;
                 if (slope && f.TipDeg > 0f)
                 {
@@ -233,14 +320,7 @@ namespace ImpossibleLab
                     _payload.localPosition = origin + rot * at;
                     _payload.localRotation = rot;
                 }
-                else if (_payload != null)
-                {
-                    // 持ち上げ：荷物は記録した高さ（床から棚の高さまで）。棚の前で持ち上げ、上がりきったら棚に載せる
-                    var plan = _run.Result.Plan;
-                    float shelf = plan != null ? plan.Get("shelf", "heightM") : 0.8f, size = _payload.localScale.y;
-                    bool onShelf = f.Device.y >= shelf - 1e-3f;
-                    _payload.localPosition = new Vector3(onShelf ? 0.9f : 0.35f, f.Device.y + size * 0.5f, onShelf ? 0.6f : 0.35f);
-                }
+                else if (_payload != null) ApplyLift(f, origin, rot);
                 if (_leader != null && _run.Result.Scenario == ExperimentCatalog.ApproachDevice)
                 {
                     _leader.localPosition = f.Leader;

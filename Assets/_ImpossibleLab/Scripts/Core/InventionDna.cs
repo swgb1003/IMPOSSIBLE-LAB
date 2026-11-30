@@ -39,6 +39,10 @@ namespace ImpossibleLab.Core
         public string Purpose = "";
         /// <summary>製品の概要（誰が・どんな場面で・どう使うか）。説明の表示だけに使う（任意）。</summary>
         public string Overview = "";
+        /// <summary>使う場面のタグ（LabCatalog.Scenes、0〜3個、任意）。空なら機能のタグから仮に決める（SceneTags.Of）。</summary>
+        public List<string> Scenes = new List<string>();
+        /// <summary>使う人（短い文、任意）。例：両手がふさがったまま雨の中を歩く人。</summary>
+        public string Users = "";
         public string Mode = LabModes.Dream;
         /// <summary>外観プリセットID（LabCatalog.Appearances）。性能には影響しない。</summary>
         public string Appearance = LabCatalog.DefaultAppearance;
@@ -65,6 +69,7 @@ namespace ImpossibleLab.Core
             c.Parts = Parts.ConvertAll(p => p.Clone());
             c.Behaviors = Behaviors.ConvertAll(b => b.Clone());
             c.Tags = new List<string>(Tags);
+            c.Scenes = new List<string>(Scenes);
             c.FunctionMap = FunctionMap.ConvertAll(f => f.Clone());
             c.Constraints = new InventionConstraints { MaxParts = Constraints.MaxParts, MaxSpeed = Constraints.MaxSpeed };
             c.Program = Program?.Clone();

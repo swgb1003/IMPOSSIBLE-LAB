@@ -77,7 +77,8 @@ export function buildSchemas(c: Catalog) {
         functionMap: z.array(need),
         program: jsonText("Motion program (with its joints), only when the request needs conditions or an order of movements;"),
         // 構造化出力の文法の大きさの上限に収めるため、製品の説明は1つの JSON 文字列で受け取る（読めなければ説明なしで続ける）
-        explain: z.string().describe('Product description as JSON text: {"overview": text, "roles": {partId: text}, "how": [text for each functionMap item, same order], "points": [2-4 short reasons for the design choices]}'),
+        // 使う人と使う場面も、文法の大きさを増やさないようにこの中に書かせる（項目や配列を足すと API の上限を超える。2026-11-29 に再発）
+        explain: z.string().describe('Product description as JSON text: {"overview": text, "roles": {partId: text}, "how": [text for each functionMap item, same order], "points": [2-4 short reasons for the design choices], "users": text, "scenes": [1-3 scene ids]}'),
         plans: z.array(plan).describe("1-3 experiment plans"),
       })
       .nullable(),
@@ -210,6 +211,11 @@ export function toDna(d: NonNullable<DesignOutput["design"]>, c: Catalog, id = n
     return { need: clip(n.need, c.limits.maxNeedLength) || "（要望）", blocks, ...(metrics.length ? { metrics } : {}), status, ...(note ? { note } : {}), ...(how ? { how } : {}) };
   });
   const tags = [...new Set(d.tags)].slice(0, c.limits.maxTags);
+  // 使う場面：説明の中の scenes。カタログに無い場面は外す
+  const sceneIds = new Set((c.scenes ?? []).map((x) => x.id));
+  const rawScenes = Array.isArray(ex?.scenes) ? (ex!.scenes as unknown[]).filter((x): x is string => typeof x === "string") : [];
+  const scenes = [...new Set(rawScenes.filter((x) => sceneIds.has(x)))].slice(0, c.limits.maxScenes ?? 3);
+  const users = clip(text(ex, "users"), c.limits.maxUsersLength ?? 40);
   const prog = toProgram(d.program, idMap, c, fixes);
   const program = prog?.program;
   for (const [pid, j] of Object.entries(prog?.joints ?? {})) {
@@ -225,6 +231,8 @@ export function toDna(d: NonNullable<DesignOutput["design"]>, c: Catalog, id = n
       purpose: clip(d.purpose, c.limits.maxPurposeLength) || "（目的未記入）",
       ...(explain(text(ex, "overview"), lim(c).overview) ? { overview: explain(text(ex, "overview"), lim(c).overview) } : {}),
       tags: tags.length ? tags : ["daily"],
+      ...(scenes.length ? { scenes } : {}),
+      ...(users ? { users } : {}),
       mount: d.mount,
       appearance: d.appearance,
       mode: "dream",

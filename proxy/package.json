@@ -10,7 +10,8 @@
     "typecheck": "tsc -p .",
     "eval": "node eval/run-eval.ts",
     "samples": "node tools/load-samples.ts",
-    "check-publish": "node tools/check-publish.ts"
+    "check-publish": "node tools/check-publish.ts",
+    "part-prices": "node --env-file-if-exists=.env tools/part-prices.ts"
   },
   "engines": {
     "node": ">=22.18"

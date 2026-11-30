@@ -215,7 +215,7 @@ namespace ImpossibleLab.Core
             var dna = ctx.Dna; var r = ctx.Result;
             float kg = MassModel.TotalKg(dna), lo = MassModel.TotalKg(dna, RealityCase.Optimistic), hi = MassModel.TotalKg(dna, RealityCase.Pessimistic);
             ctx.AddMetric("totalMassKg", kg);
-            r.Assumptions.Add($"総質量 約 {kg:0.00} kg（{lo:0.00}〜{hi:0.00} kg）：部品を中空の殻とみなし、表面積×殻の厚み×密度で推定。布は面密度で、発泡材と電池は中身を詰めて計算");
+            r.Assumptions.Add($"総質量 約 {kg:0.00} kg（{lo:0.00}〜{hi:0.00} kg）：部品表の重さの合計。部品を中空の殻とみなし、表面積×殻の厚み×密度で推定。覆いは骨組み付きの膜、布は面密度で、発泡材と電池は中身を詰めて計算");
             var limit = MassModel.BodyLoadLimitKg(dna);
             if (limit == null) return;
             ctx.AddMetric("mountLoadRatio", kg / limit.Value);
@@ -223,16 +223,16 @@ namespace ImpossibleLab.Core
             if (kg > limit.Value) r.Limits.Add($"{where}に付けるには重い：約 {kg:0.00} kg で、目安は {limit.Value:0.0} kg");
         }
 
-        /// <summary>REALITY の共通層：部品代（推定。CostModel）。</summary>
+        /// <summary>REALITY の共通層：部品代（推定価格の合計。CostModel。部品表の値段と同じ）。</summary>
         static void AddCost(SimContext ctx)
         {
             var c = CostModel.Evaluate(ctx.Dna);
             int before = ctx.Result.Metrics.Count;
             ctx.AddMetric("partsCostJpy", c.Jpy);
             if (ctx.Result.Metrics.Count == before) return;
-            string how = c.FromMedian > 0 ? $"品番 {c.FromModel} 個は品番の値段、品番のない {c.FromMedian} 個は同じ種類の品番の中央値" : $"品番 {c.FromModel} 個の値段";
-            string skip = c.Uncounted.Count > 0 ? $"。{string.Join("・", c.Uncounted.Distinct())}の {c.Uncounted.Count} 個は値段の目安がなく数えていない" : "";
-            ctx.Result.Assumptions.Add($"部品代 約 {c.Jpy:#,0} 円：{how}{skip}。加工・組み立て・送料・税は入れない");
+            var skipped = c.Uncounted.ToList();
+            string skip = skipped.Count > 0 ? $"。{string.Join("・", skipped.Distinct())}の {skipped.Count} 個は値段を出せず数えていない" : "";
+            ctx.Result.Assumptions.Add($"部品代（推定価格の合計） 約 {c.Jpy:#,0} 円：{CostModel.HowJa(c)}{skip}。組み立て・送料・税は入れない");
         }
     }
 

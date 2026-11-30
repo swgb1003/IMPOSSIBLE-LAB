@@ -15,6 +15,8 @@ import { api, failBox, idOf, loadError, markInvalid, mountAccount, stamp } from 
 const STATE = { simulated: "実験で測る", simplified: "単純化して測る", demonstrated: "動きで見せる", unverifiable: "確かめられない" };
 const SOURCE = { ai: "AI の改良案", offline: "用意した改良案", manual: "手で直した", unknown: "記録なし" };
 const SAFETY_NOTE = "安全に関わる計測のため合否なし";
+// 製品にするときの発案者の希望（Quest の公開の画面で選ぶ。許諾ではない）
+const TERMS = { free: "無償で使ってほしい", royalty: "使用料を相談したい", codevelop: "一緒に開発したい", undecided: "まだ決めていない" };
 
 const id = /^\/inventions\/([a-z0-9-]{3,40})$/.exec(location.pathname)?.[1] ?? "";
 const enc = encodeURIComponent;
@@ -75,7 +77,8 @@ function render(page, me, live) {
     meta.append(a);
   } else meta.append(page.creator.publicId ? `発案者 ${page.creator.name}` : "発案者は匿名");
   // 項目ごとに折り返さない（「実験 3 回」が行をまたがないように）
-  for (const t of [inv.tags.map((x) => x.label).join("・"), `${inv.mount.label}に付ける`, `Rev.${inv.revision}`,
+  const scenes = (inv.sceneTags ?? []).map((x) => x.label).join("・");
+  for (const t of [inv.tags.map((x) => x.label).join("・"), scenes ? `${scenes}で使う` : "", `${inv.mount.label}に付ける`, `Rev.${inv.revision}`,
     `部品 ${inv.partCount} 点`, `実験 ${inv.experiments.length} 回`, `${date(page.publishedAt)} 公開`].filter(Boolean)) meta.append("　", el("span", "nw", t));
 
   figures(page, inv);
@@ -157,19 +160,71 @@ function demand(page, me, live) {
   }
   if (me.kind === "operator") return;
   if (page.own) { act.append(el("p", "w-note", "自分の発明のほしいは数えません。")); return; }
-  const b = el("button", "btn s sm", page.wanted ? "ほしいを押しました" : "ほしい");
+  const b = el("button", `btn s sm want${page.wanted ? " on" : ""}`);
+  b.append(heart(), el("span", null, page.wanted ? "ほしいを押しました" : "ほしい"));
   b.type = "button";
   b.disabled = Boolean(page.wanted);
   b.addEventListener("click", async () => {
     b.disabled = true; note.textContent = "";
+    b.classList.add("on");
+    burst(b.querySelector("svg"));
     try {
       const r = await api(`/api/library/${enc(page.id)}/want`, { method: "POST", body: {} });
       Object.assign(page, { wants: r.wants, wanted: !r.own });
-      demand(page, me, live);
-      phraseBreaks($("wants"));
-    } catch (x) { note.textContent = x.message; b.disabled = false; }
+      const v = $("wants").querySelector(".w-big .v");
+      v.textContent = String(page.wants ?? 0);
+      // 粒が消えてから「押しました」に描き直す（先に描き直すとボタンの幅が変わり、ハートが粒から離れる）
+      const redraw = () => { demand(page, me, live); phraseBreaks($("wants")); };
+      if (calm()) { redraw(); return; }
+      v.animate([{ transform: "scale(1.3)" }, { transform: "scale(1)" }], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.4)" });
+      setTimeout(redraw, 800);
+    } catch (x) { note.textContent = x.message; b.classList.remove("on"); b.disabled = false; }
   });
   act.append(b, note);
+}
+
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** ほしいのハート。押す前は線だけ、押したら水色で塗る（.want.on）。 */
+function heart() {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 20 20");
+  s.setAttribute("aria-hidden", "true");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", "M10 17s-6.5-4.1-6.5-8.6A3.6 3.6 0 0 1 10 6.2a3.6 3.6 0 0 1 6.5 2.2C16.5 12.9 10 17 10 17Z");
+  s.append(p);
+  return s;
+}
+
+/** ハートから粒がはじける。粒はボタンの中に置き、ハートの中心から飛ばす。 */
+function burst(at) {
+  if (!at || calm()) return;
+  at.animate([{ transform: "scale(1)" }, { transform: "scale(.6)" }, { transform: "scale(1.35)" }, { transform: "scale(1)" }],
+    { duration: 520, easing: "ease-out" });
+  const host = at.parentElement, r = at.getBoundingClientRect(), h = host.getBoundingClientRect();
+  const layer = el("span", "burst");
+  layer.setAttribute("aria-hidden", "true");
+  layer.style.left = `${r.left - h.left + r.width / 2}px`;
+  layer.style.top = `${r.top - h.top + r.height / 2}px`;
+  const ring = el("span", "burst-ring");
+  layer.append(ring);
+  ring.animate([{ transform: "scale(.2)", opacity: 0.9 }, { transform: "scale(1.6)", opacity: 0 }], { duration: 480, easing: "ease-out", fill: "forwards" });
+  const n = 12;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+    const d = 30 + Math.random() * 20, size = i % 3 === 0 ? 8 : 6;
+    const dot = el("span", `burst-dot${i % 2 ? " ink" : ""}`);
+    dot.style.width = dot.style.height = `${size}px`;
+    layer.append(dot);
+    const x = Math.cos(a) * d, y = Math.sin(a) * d;
+    dot.animate([
+      { transform: "translate(-50%,-50%) translate(0,0) scale(1)", opacity: 1 },
+      { transform: `translate(-50%,-50%) translate(${x * 0.8}px,${y * 0.8}px) scale(.9)`, opacity: 1, offset: 0.6 },
+      { transform: `translate(-50%,-50%) translate(${x}px,${y + 6}px) scale(0)`, opacity: 0 },
+    ], { duration: 620 + Math.random() * 160, easing: "cubic-bezier(.15,.7,.3,1)", fill: "forwards" });
+  }
+  host.append(layer);
+  setTimeout(() => layer.remove(), 900);
 }
 
 // ---------------- 採用（登録した開発者が、目的と理由を書いて採用する） ----------------
@@ -180,6 +235,9 @@ function actions(page, me, live) {
   acts.replaceChildren();
   note.textContent = "";
   text.textContent = "採用は、発案者との連絡を始める宣言です。製品にしてよいという許諾ではありません。";
+  const terms = $("terms");
+  terms.hidden = !TERMS[page.terms];
+  if (TERMS[page.terms]) { terms.replaceChildren(el("span", "terms-l", "発案者の希望"), el("b", null, TERMS[page.terms])); }
   if (!live) { text.textContent = "見本の発明は採用できません。採用は、公開された発明のページでできます。"; return; }
   if (!me) {
     const login = el("a", "btn", "ログインして採用する");
@@ -488,12 +546,14 @@ function details(inv) {
     b.setAttribute("aria-pressed", "false");
     b.append(el("b", null, g.parts.length > 1 ? `${g.label} ×${g.parts.length}` : g.label));
     if (g.role) b.append(el("span", "sub", g.role));
+    if (p.origin === "assumed") b.append(el("span", "sub assumed", `計算で仮定した部品${p.basis ? `。重さは${p.basis}` : ""}`));
+    else if (p.origin === "function") b.append(el("span", "sub", `機能の値から決まる部品${p.basis ? `。重さは${p.basis}` : ""}`));
     b.addEventListener("click", () => select(b.getAttribute("aria-pressed") === "true" ? null : g.parts.map((x) => x.id)));
     tr.append(
-      cell(b), cell(g.model || "—", { label: "品番" }), cell(`${p.shape}・${p.material}`, { label: "形と素材" }),
-      cell(`${p.sizeM.map(cm).join(" × ")} cm`, { cls: "num nw", label: "幅×高さ×奥行" }),
+      cell(b), cell(g.model || "—", { label: "品番" }), cell([p.shape, p.material].filter(Boolean).join("・") || "—", { cls: "nw", label: "形と素材" }),
+      cell(p.sizeM.some((v) => v > 0) ? `${p.sizeM.map(cm).join(" × ")} cm` : "—", { cls: "num nw", label: "幅×高さ×奥行" }),
       cell(p.massKg != null ? `${p.massKg.toFixed(2)} kg` : "—", { cls: "num nw", label: "1点の重さ" }),
-      cell(p.priceJpy != null ? yen(p.priceJpy) : "—", { cls: "num nw", label: "1点の価格の目安" }),
+      cell(p.priceJpy != null ? yen(p.priceJpy) : "—", { cls: "num nw", label: "1点の推定価格" }),
     );
     return tr;
   });
@@ -502,13 +562,15 @@ function details(inv) {
   total.append(
     cell(`合計 ${inv.parts.length} 点`), cell(""), cell(""), cell(""),
     cell(mass.length ? `${mass.reduce((s, p) => s + p.massKg, 0).toFixed(2)} kg` : "—", { cls: "num nw", label: `分かる ${mass.length} 点の重さ` }),
-    cell(price.length ? yen(price.reduce((s, p) => s + p.priceJpy, 0)) : "—", { cls: "num nw", label: `分かる ${price.length} 点の価格の目安` }),
+    cell(price.length ? yen(price.reduce((s, p) => s + p.priceJpy, 0)) : "—", { cls: "num nw", label: `分かる ${price.length} 点の推定価格` }),
   );
   $("part-count").textContent = `${inv.parts.length} 点`;
-  const pt = table([["部品", false], ["品番", false], ["形と素材", false], ["幅×高さ×奥行", true], ["1点の重さ", true], ["1点の価格の目安", true]], [...rows, total]);
+  const pt = table([["部品", false], ["品番", false], ["形と素材", false], ["幅×高さ×奥行", true], ["1点の重さ", true], ["1点の推定価格", true]], [...rows, total]);
   $("parts").append(pt);
-  const gaps = [mass.length < inv.parts.length ? `重さの分からない部品 ${inv.parts.length - mass.length} 点` : "", price.length < inv.parts.length ? `価格の目安の無い部品 ${inv.parts.length - price.length} 点` : ""].filter(Boolean);
+  const gaps = [mass.length < inv.parts.length ? `重さの分からない部品 ${inv.parts.length - mass.length} 点` : "", price.length < inv.parts.length ? `推定価格の無い部品 ${inv.parts.length - price.length} 点` : ""].filter(Boolean);
   if (gaps.length) $("parts").append(el("p", "note", `合計に入れていないもの：${gaps.join("・")}。`));
+  const assumed = inv.parts.filter((p) => p.origin === "assumed");
+  if (assumed.length) $("parts").append(el("p", "note", `${assumed.map((p) => p.label).join("・")}は設計に無く、実験の計算のために仮定した部品です。重さと推定価格の合計、実験の値には入っています。`));
   collapse($("parts"), rows, 8, "部品");
 
   // しくみ（要望ごと）。部品の ID は出さない
@@ -554,14 +616,121 @@ function details(inv) {
   const cItems = lines.map((c) => el("li", null, noIds(c)));
   if (cItems.length === 0) cItems.push(el("li", "note", "記録なし"));
   $("challenges").append(...cItems);
-  const d = inv.developer, kv = $("estimates");
-  const row = (k, v) => { const x = el("div"); x.append(el("dt", null, k), el("dd", "num", v)); kv.append(x); };
-  if (d.totalMassKg != null) row("全体の重さの推定", `${d.totalMassKg.toFixed(2)} kg`);
-  if (d.powerW != null) row("必要な電力の推定", `${Math.round(d.powerW)} W`);
-  if (d.runtimeMin != null) row("電池で使える時間の推定", `${Math.round(d.runtimeMin)} 分`);
-  if (d.tipAngleDeg != null) row("後ろに倒れずに上れる坂", `${d.tipAngleDeg.toFixed(1)}°`);
-  if (!kv.children.length) kv.remove();
-  for (const k of ["board-parts", "board-revs", "board-notes"]) $(k).hidden = false;
+  spec(inv);
+  if (inv.users) { const u = $("users"); u.hidden = false; u.textContent = `使う人：${inv.users}`; }
+  for (const k of ["board-spec", "board-parts", "board-revs", "board-notes"]) $(k).hidden = false;
+}
+
+/** 読んだ発明（3D の場所を、図面の書き出しで使う）。 */
+let source = { model: "" };
+
+// ---------------- 仕様の目安と、図面・3D の保存（ログインした開発者など） ----------------
+/**
+ * 仕様の目安：大きさ・付け方・重さ・電力・使える時間と、実験ごとの主な結果。幅は係数の良い場合〜悪い場合。
+ * 前の版のアプリの公開には無いので、そのときは分かる数だけを並べる。
+ */
+function spec(inv) {
+  const d = inv.developer;
+  let rows = d.spec ?? [];
+  if (!rows.length) {
+    rows = [
+      d.totalMassKg != null ? { label: "重さ", value: `${d.totalMassKg.toFixed(2)} kg` } : null,
+      d.powerW != null ? { label: "使う電力", value: `${Math.round(d.powerW)} W` } : null,
+      d.runtimeMin != null ? { label: "電池で使える時間", value: `${Math.round(d.runtimeMin)} 分` } : null,
+      d.tipAngleDeg != null ? { label: "後ろに倒れずに上れる坂", value: `${d.tipAngleDeg.toFixed(1)}°` } : null,
+    ].filter(Boolean);
+  }
+  $("spec-rev").textContent = `Rev.${inv.revision}`;
+  const box = $("spec");
+  if (!rows.length) box.append(el("p", "note", "記録なし"));
+  else {
+    const trs = rows.map((r) => {
+      const tr = el("tr");
+      tr.append(cell(el("b", null, r.label)), cell(r.value, { cls: "nw", label: "値" }), cell(r.range || "—", { cls: "num nw", label: "幅" }), cell(r.note || "—", { label: "補足" }));
+      return tr;
+    });
+    box.append(table([["項目", false], ["値", false], ["幅（良い場合〜悪い場合）", true], ["補足", false]], trs));
+    box.append(el("p", "note", "今の版を測った実験と部品表から出した参考値です。"));
+  }
+  cad(inv);
+}
+
+/** 仕様の目安の大きさ：試作品の 3D から測った外形（三面図の寸法と同じ）。3D を読んだときに先頭に足す。 */
+function specSize(size) {
+  const body = $("spec")?.querySelector("tbody");
+  if (!body || body.querySelector("[data-size]")) return;
+  const tr = el("tr");
+  tr.dataset.size = "";
+  tr.append(cell(el("b", null, "大きさ")), cell(`幅 ${size.x.toFixed(2)} × 高さ ${size.y.toFixed(2)} × 奥行 ${size.z.toFixed(2)} m`, { cls: "nw", label: "値" }),
+    cell("—", { cls: "num nw", label: "幅" }), cell("試作品の 3D から測った外形", { label: "補足" }));
+  body.prepend(tr);
+}
+
+/** 図面と 3D の保存：三面図（DXF）と形（STL）はこのブラウザで GLB から作る。 */
+function cad(inv) {
+  const base = `${inv.id}-rev${inv.revision}`;
+  const glb = $("cad-glb");
+  glb.href = source.model;
+  glb.setAttribute("download", `${base}.glb`);
+  const note = $("cad-note");
+  const run = (btn, kind) => btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    const was = note.textContent;
+    note.textContent = "書き出しています";
+    try {
+      const m = await import("./cad.js");
+      const { blob, ext } = kind === "dxf" ? await m.dxfOf(source.model, `${inv.id} Rev.${inv.revision}`) : await m.stlOf(source.model);
+      const a = el("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${base}.${ext}`;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      note.textContent = was;
+    } catch (x) { note.textContent = `書き出せませんでした：${x.message}`; }
+    btn.disabled = false;
+  });
+  run($("cad-dxf"), "dxf");
+  run($("cad-stl"), "stl");
+  cadPreview();
+}
+
+/**
+ * 見本の図：板が見えたら GLB から三面図・形・3D の図を作り、ボタンにカーソルを当てる（フォーカスする）と切り替える。
+ * 離れると三面図に戻る。立体が描けない画面では三面図だけ。
+ */
+function cadPreview() {
+  const tile = $("cad-pic").closest(".t"), img = $("cad-img"), cap = $("cad-cap");
+  const CAP = {
+    dxf: "三面図：正面・平面・右側面と、幅・高さ・奥行の寸法",
+    stl: "形：色の無い立体。3D プリンタや CAD で読めます",
+    glb: "3D：色と質感のある立体。このページの試作品と同じです",
+  };
+  let thumbs = null;
+  const show = (kind) => {
+    const k = thumbs?.[kind] ? kind : "dxf";
+    if (!thumbs?.[k]) return;
+    img.src = thumbs[k]; img.alt = CAP[k]; img.hidden = false;
+    cap.textContent = CAP[k];
+  };
+  for (const [slot, kind] of [["cad-dxf", "dxf"], ["cad-stl", "stl"], ["cad-glb", "glb"]]) {
+    const b = $(slot);
+    b.addEventListener("pointerenter", () => show(kind));
+    b.addEventListener("focus", () => show(kind));
+  }
+  const acts = tile.querySelector(".cad-acts");
+  acts.addEventListener("pointerleave", () => show("dxf"));
+  acts.addEventListener("focusout", (e) => { if (!acts.contains(e.relatedTarget)) show("dxf"); });
+  const css = getComputedStyle(document.documentElement);
+  const io = new IntersectionObserver(async ([e]) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    try {
+      const m = await import("./cad.js");
+      thumbs = await m.thumbsOf(source.model, { ink: css.getPropertyValue("--ink").trim() || "#e7eef0", dim: css.getPropertyValue("--mut").trim() || "#8b989d" });
+      show("dxf");
+    } catch { $("cad-pic").hidden = true; }
+  }, { rootMargin: "200px" });
+  io.observe(tile);
 }
 
 /** だれでも見られる形：依頼の原文の板を、詳しい内容はログインした開発者が読めるという板に替える。 */
@@ -578,7 +747,7 @@ function locked(page, me, live) {
   tile.append(head, el("p", null, "依頼文、部品表としくみ、実験の条件、改良の履歴です。"));
   if (me?.kind === "creator") tile.append(el("p", "note", "発案者のアカウントでは、ほかの人の発明の詳しい内容は読めません。"));
   $("request").closest(".t").replaceWith(tile);
-  for (const k of ["board-parts", "board-revs", "board-notes"]) $(k).remove();
+  for (const k of ["board-spec", "board-parts", "board-revs", "board-notes"]) $(k).remove();
 }
 
 // ---------------- 回せる試作品 ----------------
@@ -644,6 +813,7 @@ async function start3d(src, inv, lite) {
     const m = measure(root);
     center = m.center; radius = m.fit;
     $("size").textContent = `幅 ${(m.halfWidth * 2).toFixed(2)} m　高さ ${m.size.y.toFixed(2)} m`;
+    specSize(m.size);
     canvas.setAttribute("aria-label", `${altText(inv)}幅 ${(m.halfWidth * 2).toFixed(2)} m、高さ ${m.size.y.toFixed(2)} m。`);
     if (!floating) scene.add(stageRing(m.center, m.floor, m.halfWidth));
     dress(scene, root, m, { floating, lite }).then((l) => { lights = l; invalidate(); });
@@ -785,7 +955,7 @@ function failed(x) {
   const main = document.querySelector("main");
   main.classList.remove("is-loading");
   for (const t of document.querySelectorAll('[data-slot="board-first"] > .t:not(.name)')) t.remove();
-  for (const k of ["board-exp", "board-parts", "board-revs", "board-notes"]) $(k)?.remove();
+  for (const k of ["board-spec", "board-exp", "board-parts", "board-revs", "board-notes"]) $(k)?.remove();
   $("wants").replaceChildren();
   $("meta").replaceChildren(failBox(loadError("この発明", x), () => location.reload()));
 }
@@ -795,6 +965,7 @@ const { user } = await mountAccount();
 try {
   const src = await load(user);
   onlyShown(src.page);
+  source = src;
   document.querySelector("main").classList.remove("is-loading");
   render(src.page, user, src.live);
   stage(src, src.page.invention);
