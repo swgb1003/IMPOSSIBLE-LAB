@@ -26,10 +26,10 @@ namespace ImpossibleLab.Core
         /// <summary>電気を使う・ためる部品か。</summary>
         public static bool IsElectric(PartSpec p) =>
             EnergyModel.Continuous.Contains(p.Type) || EnergyModel.Intermittent.Contains(p.Type) || EnergyModel.Unmodeled.Contains(p.Type)
-            || EnergyModel.Storage.Contains(p.Type) || p.Type == EnergyModel.Solar || p.Type == "switch" || p.Type == "charger";
+            || EnergyModel.Storage.Contains(p.Type) || p.Type == EnergyModel.Solar || p.Type == "switch" || p.Type == "charger" || EnergyModel.Sources.Contains(p.Type);
 
         /// <summary>この発明の中で電気部品か。脚は歩く・走るなど動かす機能があるときだけ（いすや机の脚は電気を使わない。2026-12-01）。</summary>
-        public static bool IsElectric(InventionDna dna, PartSpec p) => IsElectric(p) && (p.Type != "leg" || EnergyModel.IsMoved(dna, p));
+        public static bool IsElectric(InventionDna dna, PartSpec p) => IsElectric(p) && !EnergyModel.IsManual(p) && (p.Type != "leg" || EnergyModel.IsMoved(dna, p));
 
         /// <summary>体に付ける取り付け位置（頭の上に浮いてついていく物は除く）。</summary>
         public static bool WornOnBody(InventionDna dna) => MassModel.BodyLoadLimitKg(dna).HasValue;
@@ -479,6 +479,10 @@ namespace ImpossibleLab.Core
                         if (p.Type == "motor" && !EnergyModel.IsMoved(dna, p)) break;
                         db = p.ModelInfo?.Spec("noiseDb") ?? Median(p.Type, "noiseDb"); break;
                     case "thruster": db = BlockCoefficients.V("thrusterNoiseDb"); break;
+                    // 2026-12-01：機能 第3弾。モーターで動く部品は、動かす機能があるときモーターと同じ音で数える
+                    case "winch": case "conveyor": case "turntable": case "scissor_lift":
+                        if (!EnergyModel.IsMoved(dna, p)) break;
+                        db = p.ModelInfo?.Spec("noiseDb") ?? Median("motor", "noiseDb"); break;
                     case "pump": db = BlockCoefficients.V("pumpNoiseDb"); break;
                 }
                 if (!db.HasValue || db.Value <= 0f) continue;

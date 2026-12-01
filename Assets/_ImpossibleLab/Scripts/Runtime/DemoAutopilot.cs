@@ -918,6 +918,7 @@ namespace ImpossibleLab
             yield return CheckFlows();
             yield return EverydayFlows();
             yield return EverydayFlows2();
+            yield return EverydayFlows3();
             yield return SampleRequestFlows();
             yield return FixFlow();
             // 2026-11-27：1日使う（品番の消費電力と電池の容量から、電池の持ちを見る）
@@ -1449,12 +1450,14 @@ namespace ImpossibleLab
              { ""id"": ""pump"", ""type"": ""pump"", ""shape"": ""box"", ""position"": [0, 0.03, 0.06], ""scale"": [0.04, 0.035, 0.09] },
              { ""id"": ""noz"", ""type"": ""nozzle"", ""position"": [0, 0.07, 0.11], ""scale"": [0.02, 0.025, 0.02] } ],
   ""behaviors"": [ { ""type"": ""spray_water"", ""targetPart"": ""noz"", ""parameters"": { ""flowLpm"": 2, ""pressureKPa"": 150, ""sprayDeg"": 30, ""aimDeg"": 20 } } ], ""revision"": 1, ""parentRevision"": null }",
-                ExperimentCatalog.Stand, "gardenCoverRatio", addModule: null, stepModule: "garden", stepKey: "distanceM");
+                ExperimentCatalog.Stand, "gardenCoverRatio", addModule: null, stepModule: "garden", stepKey: "distanceM",
+                motionAt: new[] { 2.5f, 6f }, eye: new Vector3(1.6f, 1.3f, -1.4f), look: new Vector3(0.3f, 0.2f, 1.6f));
             yield return PlanLabFlow("breeze", @"{ ""schemaVersion"": 3, ""id"": ""verify-desk-breeze"", ""name"": ""卓上の送風機"", ""purpose"": ""机から人に風を当てる"", ""tags"": [""thermal""], ""mount"": ""fixed"",
   ""parts"": [ { ""id"": ""base"", ""type"": ""body"", ""position"": [0, 0.025, 0], ""scale"": [0.15, 0.05, 0.15] },
              { ""id"": ""fan"", ""type"": ""fan"", ""position"": [0, 0.13, 0], ""scale"": [0.12, 0.12, 0.04] } ],
   ""behaviors"": [ { ""type"": ""blow_air"", ""targetPart"": ""fan"", ""parameters"": { ""airSpeed"": 4 } } ], ""revision"": 1, ""parentRevision"": null }",
-                ExperimentCatalog.Stand, "breezeAtTargetMs", addModule: null, stepModule: "breeze", stepKey: "distanceM");
+                ExperimentCatalog.Stand, "breezeAtTargetMs", addModule: null, stepModule: "breeze", stepKey: "distanceM",
+                motionAt: new[] { 2.5f, 6f }, eye: new Vector3(-1.3f, 0.9f, -0.8f), look: new Vector3(-0.1f, 0.5f, 1.0f));
             yield return PlanLabFlow("screen", @"{ ""schemaVersion"": 3, ""id"": ""verify-door-sign"", ""name"": ""玄関の案内画面"", ""purpose"": ""玄関で来た人に文字で案内する"", ""tags"": [""daily""], ""mount"": ""fixed"",
   ""parts"": [ { ""id"": ""case"", ""type"": ""body"", ""position"": [0, 1.4, 0], ""scale"": [0.2, 0.14, 0.03] },
              { ""id"": ""disp"", ""type"": ""display"", ""position"": [0, 1.4, 0.016], ""scale"": [0.17, 0.11, 0.006] } ],
@@ -1487,33 +1490,39 @@ namespace ImpossibleLab
              { ""id"": ""brush"", ""type"": ""brush"", ""model"": ""brs-rotary"", ""position"": [0, 0.025, 0.08], ""scale"": [0.2, 0.05, 0.05] },
              { ""id"": ""fan"", ""type"": ""fan"", ""position"": [0, 0.08, -0.05], ""scale"": [0.08, 0.025, 0.08] } ],
   ""behaviors"": [ { ""type"": ""vacuum"", ""targetPart"": ""inlet"", ""parameters"": { ""airflowM3h"": 40, ""sweepSpeed"": 0.3 } } ], ""revision"": 1, ""parentRevision"": null }",
-                ExperimentCatalog.Stand, "pickedRatio", addModule: null, stepModule: "floor", stepKey: "minutes");
+                ExperimentCatalog.Stand, "pickedRatio", addModule: null, stepModule: "floor", stepKey: "minutes",
+                motionAt: new[] { 2f, 5f, 8.5f }, eye: new Vector3(1.6f, 1.5f, -1.2f), look: new Vector3(0f, 0f, 0.3f));
             yield return PlanLabFlow("scrub", @"{ ""schemaVersion"": 3, ""id"": ""verify-floor-mop"", ""name"": ""床を拭くモップ"", ""purpose"": ""床の汚れを拭き取る"", ""tags"": [""daily""], ""mount"": ""ground"",
   ""parts"": [ { ""id"": ""mop"", ""type"": ""wiper"", ""model"": ""wip-mop"", ""position"": [0, 0.015, 0], ""scale"": [0.3, 0.03, 0.12] },
              { ""id"": ""pole"", ""type"": ""telescopic"", ""position"": [0, 0.55, -0.02], ""scale"": [0.025, 1.0, 0.025] } ],
   ""behaviors"": [ { ""type"": ""scrub"", ""targetPart"": ""mop"", ""parameters"": { ""pressN"": 10, ""sweepSpeed"": 0.3 } } ], ""revision"": 1, ""parentRevision"": null }",
-                ExperimentCatalog.Stand, "stainLeft", addModule: null, stepModule: "floor", stepKey: "stainLevel");
+                ExperimentCatalog.Stand, "stainLeft", addModule: null, stepModule: "floor", stepKey: "stainLevel",
+                motionAt: new[] { 3f, 8.5f }, eye: new Vector3(1.6f, 1.5f, -1.2f), look: new Vector3(0f, 0f, 0.3f));
             yield return PlanLabFlow("purify", @"{ ""schemaVersion"": 3, ""id"": ""verify-air-purifier"", ""name"": ""部屋の空気清浄機"", ""purpose"": ""部屋の空気のほこりを取る"", ""tags"": [""daily""], ""mount"": ""ground"",
   ""parts"": [ { ""id"": ""case"", ""type"": ""body"", ""position"": [0, 0.25, 0], ""scale"": [0.3, 0.5, 0.2] },
              { ""id"": ""flt"", ""type"": ""filter"", ""model"": ""flt-hepa"", ""position"": [0, 0.25, 0.12], ""scale"": [0.25, 0.25, 0.04] },
              { ""id"": ""fan"", ""type"": ""fan"", ""position"": [0, 0.45, 0], ""scale"": [0.14, 0.04, 0.14] } ],
   ""behaviors"": [ { ""type"": ""purify_air"", ""targetPart"": ""flt"", ""parameters"": { ""airflowM3h"": 150 } } ], ""revision"": 1, ""parentRevision"": null }",
-                ExperimentCatalog.Stand, "airChangesH", addModule: null, stepModule: "room", stepKey: "areaM2");
+                ExperimentCatalog.Stand, "airChangesH", addModule: null, stepModule: "room", stepKey: "areaM2",
+                motionAt: new[] { 1.5f, 6f }, eye: new Vector3(-1.4f, 1.7f, -1.6f), look: new Vector3(-0.2f, 0.9f, 1.4f));
             yield return PlanLabFlow("humidify", @"{ ""schemaVersion"": 3, ""id"": ""verify-humidifier"", ""name"": ""卓上の加湿器"", ""purpose"": ""部屋を加湿する"", ""tags"": [""daily""], ""mount"": ""ground"",
   ""parts"": [ { ""id"": ""tank"", ""type"": ""tank"", ""position"": [0, 0.1, 0], ""scale"": [0.16, 0.2, 0.16] },
              { ""id"": ""mist"", ""type"": ""atomizer"", ""model"": ""mist-unit"", ""position"": [0, 0.23, 0], ""scale"": [0.08, 0.06, 0.08] } ],
   ""behaviors"": [ { ""type"": ""humidify"", ""targetPart"": ""mist"", ""parameters"": { ""mistMlH"": 300 } } ], ""revision"": 1, ""parentRevision"": null }",
-                ExperimentCatalog.Stand, "humidityPct", addModule: null, stepModule: "room", stepKey: "startRH");
+                ExperimentCatalog.Stand, "humidityPct", addModule: null, stepModule: "room", stepKey: "startRH",
+                motionAt: new[] { 3f }, eye: new Vector3(0.7f, 0.8f, -0.9f), look: new Vector3(0f, 0.4f, 0f));
             yield return PlanLabFlow("dispense", @"{ ""schemaVersion"": 3, ""id"": ""verify-pet-feeder"", ""name"": ""決まった量のえさやり機"", ""purpose"": ""決まった量のえさを出す"", ""tags"": [""daily""], ""mount"": ""ground"",
   ""parts"": [ { ""id"": ""dsp"", ""type"": ""dispenser"", ""model"": ""dsp-auger"", ""position"": [0, 0.05, 0], ""scale"": [0.08, 0.1, 0.18] },
              { ""id"": ""hop"", ""type"": ""hopper"", ""model"": ""hop-3l"", ""position"": [0, 0.2, -0.02], ""scale"": [0.18, 0.2, 0.18] } ],
   ""behaviors"": [ { ""type"": ""dispense"", ""targetPart"": ""dsp"", ""parameters"": { ""portionG"": 20, ""timesPerDay"": 2 } } ], ""revision"": 1, ""parentRevision"": null }",
-                ExperimentCatalog.Stand, "doseCvPct", addModule: null, stepModule: "dispense", stepKey: "count");
+                ExperimentCatalog.Stand, "doseCvPct", addModule: null, stepModule: "dispense", stepKey: "count",
+                motionAt: new[] { 0.75f, 8.5f }, eye: new Vector3(-0.6f, 0.5f, -0.5f), look: new Vector3(0f, 0.08f, 0.1f));
             yield return PlanLabFlow("massage", @"{ ""schemaVersion"": 3, ""id"": ""verify-shoulder-massager"", ""name"": ""肩をもむ背当て"", ""purpose"": ""座ったまま肩をもむ"", ""tags"": [""assist""], ""mount"": ""back"",
   ""parts"": [ { ""id"": ""pad"", ""type"": ""cushion"", ""position"": [0, 0, 0], ""scale"": [0.3, 0.3, 0.05] },
              { ""id"": ""ball"", ""type"": ""massage_ball"", ""model"": ""msg-ball40"", ""position"": [0.06, 0.1, 0.04], ""scale"": [0.04, 0.04, 0.04] } ],
   ""behaviors"": [ { ""type"": ""massage"", ""targetPart"": ""ball"", ""parameters"": { ""pressN"": 30, ""minutes"": 15 } } ], ""revision"": 1, ""parentRevision"": null }",
-                ExperimentCatalog.SitStill, "massageKPa", addModule: null, stepModule: "temperature", stepKey: "ambientC");
+                ExperimentCatalog.SitStill, "massageKPa", addModule: null, stepModule: "temperature", stepKey: "ambientC",
+                motionAt: new[] { 2f }, eye: new Vector3(0.7f, 0.3f, -0.9f), look: new Vector3(0f, 0f, 0f));
             yield return PlanLabFlow("seat", @"{ ""schemaVersion"": 3, ""id"": ""verify-stool-chair"", ""name"": ""背もたれ付きのスツール"", ""purpose"": ""座って体を支える"", ""tags"": [""daily""], ""mount"": ""ground"",
   ""parts"": [ { ""id"": ""leg1"", ""type"": ""leg"", ""position"": [0.17, 0.215, 0.17], ""scale"": [0.03, 0.43, 0.03] },
              { ""id"": ""leg2"", ""type"": ""leg"", ""position"": [-0.17, 0.215, 0.17], ""scale"": [0.03, 0.43, 0.03] },
@@ -1522,7 +1531,67 @@ namespace ImpossibleLab
              { ""id"": ""seat"", ""type"": ""seat"", ""model"": ""seat-cushion"", ""position"": [0, 0.46, 0], ""scale"": [0.4, 0.06, 0.4] },
              { ""id"": ""back"", ""type"": ""backrest"", ""model"": ""back-cushion"", ""position"": [0, 0.68, -0.19], ""scale"": [0.4, 0.35, 0.06] } ],
   ""behaviors"": [ { ""type"": ""support_body"", ""targetPart"": ""seat"", ""parameters"": { ""userKg"": 70 } } ], ""revision"": 1, ""parentRevision"": null }",
-                ExperimentCatalog.SafetyCheck, "seatLoadRatio", addModule: null, stepModule: null, stepKey: null);
+                ExperimentCatalog.SafetyCheck, "seatLoadRatio", addModule: null, stepModule: null, stepKey: null,
+                motionAt: new[] { 0.6f, 2f }, eye: new Vector3(1.0f, 1.2f, -1.2f), look: new Vector3(0f, 0.4f, 0f));
+        }
+
+        /// <summary>
+        /// 機能 第3弾（2026-12-01）：巻き上げる（持ち上げて置く）・ベルトで運ぶ・台を回す・折りたたむ（その場に立つ）・ふくらませる（落とす）・
+        /// 発電する（1日使う）・止める（坂）。標準の候補で実験し、結果に計測が出ること、動きの途中の写真を撮る。
+        /// </summary>
+        IEnumerator EverydayFlows3()
+        {
+            yield return PlanLabFlow("hoist", @"{ ""schemaVersion"": 3, ""id"": ""verify-hoist"", ""name"": ""荷物を吊り上げるウインチ"", ""purpose"": ""ロープで荷物を吊り上げる"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""base"", ""type"": ""body"", ""shape"": ""box"", ""position"": [0, 0.015, 0], ""scale"": [0.3, 0.03, 0.22] },
+             { ""id"": ""winch"", ""type"": ""winch"", ""model"": ""winch-mini"", ""position"": [0, 0.075, 0], ""scale"": [0.16, 0.09, 0.08] } ],
+  ""behaviors"": [ { ""type"": ""hoist"", ""targetPart"": ""winch"", ""parameters"": { ""maxLoadKg"": 20, ""speed"": 0.1 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.LiftTask, "ropeSafetyRatio", addModule: null, stepModule: "shelf", stepKey: "heightM",
+                motionAt: new[] { 2f, 9f }, eye: new Vector3(0.5f, 1.3f, -2.8f), look: new Vector3(0.5f, 0.8f, 0f));
+            yield return PlanLabFlow("hoist_ceiling", Resources.Load<TextAsset>("ImpossibleLabSamples/ceiling_bike_hoist").text.Replace(JsonId("ceiling_bike_hoist"), "\"verify-hoist-ceiling\""), ExperimentCatalog.LiftTask, "ropeSafetyRatio", addModule: null, stepModule: null, stepKey: null,
+                motionAt: new[] { 2f, 14f }, eye: new Vector3(1.2f, -0.6f, -3.6f), look: new Vector3(0.3f, -1.4f, 0f));
+            yield return PlanLabFlow("convey", @"{ ""schemaVersion"": 3, ""id"": ""verify-conveyor"", ""name"": ""食器を流すコンベア"", ""purpose"": ""物をベルトで運ぶ"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""belt"", ""type"": ""conveyor"", ""model"": ""cnv-mini"", ""position"": [0, 0.05, 0], ""scale"": [0.15, 0.1, 0.6] } ],
+  ""behaviors"": [ { ""type"": ""convey"", ""targetPart"": ""belt"", ""parameters"": { ""beltSpeed"": 0.2, ""inclineDeg"": 0 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "conveyRatio", addModule: null, stepModule: "items", stepKey: "perMin",
+                motionAt: new[] { 2.5f, 6f }, eye: new Vector3(-0.9f, 0.8f, -0.9f), look: new Vector3(0f, 0.05f, 0.1f));
+            yield return PlanLabFlow("spin", @"{ ""schemaVersion"": 3, ""id"": ""verify-turntable"", ""name"": ""商品を回す台"", ""purpose"": ""載せた物を回して見せる"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""tt"", ""type"": ""turntable"", ""model"": ""tt-photo"", ""position"": [0, 0.025, 0], ""scale"": [0.4, 0.05, 0.4] } ],
+  ""behaviors"": [ { ""type"": ""rotate_table"", ""targetPart"": ""tt"", ""parameters"": { ""rpm"": 8 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "slideMargin", addModule: null, stepModule: "payload", stepKey: "kg",
+                motionAt: new[] { 2f, 5f }, eye: new Vector3(-0.6f, 0.6f, -0.6f), look: new Vector3(0f, 0.05f, 0f));
+            yield return PlanLabFlow("fold", @"{ ""schemaVersion"": 3, ""id"": ""verify-fold-shade"", ""name"": ""折りたたみの日よけ"", ""purpose"": ""頭の上の日よけをたたんでかばんに入れる"", ""tags"": [""daily""], ""mount"": ""head"",
+  ""parts"": [ { ""id"": ""band"", ""type"": ""body"", ""shape"": ""cylinder"", ""position"": [0, 0.025, 0], ""scale"": [0.2, 0.05, 0.2] },
+             { ""id"": ""pole"", ""type"": ""connector"", ""shape"": ""cylinder"", ""position"": [0, 0.11, 0], ""scale"": [0.025, 0.12, 0.025] },
+             { ""id"": ""frame"", ""type"": ""umbrella_frame"", ""model"": ""umb-fold3a"", ""position"": [0, 0.24, 0], ""scale"": [0.8, 0.14, 0.8] },
+             { ""id"": ""canopy"", ""type"": ""canopy"", ""shape"": ""dome"", ""material"": ""fabric"", ""position"": [0, 0.25, 0], ""scale"": [0.82, 0.15, 0.82] } ],
+  ""behaviors"": [ { ""type"": ""fold"", ""targetPart"": ""frame"", ""parameters"": { ""sections"": 3, ""openSec"": 1 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.Stand, "bagFitRatio", addModule: null, stepModule: "bag", stepKey: "lengthM",
+                motionAt: new[] { 0.3f, 1.1f, 4f, 9.5f }, eye: new Vector3(1.6f, 0.4f, -1.8f), look: new Vector3(0f, 0f, 0.2f));
+            yield return PlanLabFlow("inflate", @"{ ""schemaVersion"": 3, ""id"": ""verify-airbag-case"", ""name"": ""ふくらむスマホケース"", ""purpose"": ""落ちたときにふくらんで守る"", ""tags"": [""safety""], ""mount"": ""hand"",
+  ""parts"": [ { ""id"": ""case"", ""type"": ""body"", ""shape"": ""box"", ""position"": [0, 0.09, 0], ""scale"": [0.08, 0.16, 0.012] },
+             { ""id"": ""bag"", ""type"": ""airbag"", ""model"": ""bag-gas"", ""position"": [0, -0.05, 0], ""scale"": [0.2, 0.1, 0.2] } ],
+  ""behaviors"": [ { ""type"": ""inflate"", ""targetPart"": ""bag"", ""parameters"": { ""pressureKPa"": 2, ""inflateSec"": 0.06 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.DropTest, "inflateMarginSec", addModule: null, stepModule: "drop", stepKey: "heightM",
+                motionAt: new[] { 0.06f, 0.3f, 0.62f }, eye: new Vector3(0.5f, 0.1f, -0.6f), look: new Vector3(0f, 0f, 0f));
+            yield return PlanLabFlow("generate", @"{ ""schemaVersion"": 3, ""id"": ""verify-crank-light"", ""name"": ""手回しで充電するライト"", ""purpose"": ""停電のとき手で回して電気を作る"", ""tags"": [""lighting""], ""mount"": ""hand"",
+  ""parts"": [ { ""id"": ""case"", ""type"": ""body"", ""shape"": ""box"", ""position"": [0, 0, 0], ""scale"": [0.06, 0.06, 0.14] },
+             { ""id"": ""gen"", ""type"": ""hand_generator"", ""model"": ""gen-crank5"", ""position"": [0.06, 0, -0.02], ""scale"": [0.06, 0.05, 0.05] },
+             { ""id"": ""bat"", ""type"": ""battery"", ""position"": [0, 0, -0.03], ""scale"": [0.04, 0.02, 0.05] },
+             { ""id"": ""lamp"", ""type"": ""light"", ""position"": [0, 0, 0.075], ""scale"": [0.04, 0.04, 0.02] } ],
+  ""behaviors"": [ { ""type"": ""illuminate"", ""targetPart"": ""lamp"", ""parameters"": { ""lumens"": 60, ""beamAngleDeg"": 40, ""tiltDeg"": 30 } },
+                   { ""type"": ""generate_power"", ""targetPart"": ""gen"", ""parameters"": { ""useMinutes"": 15 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.DailyUse, "selfPowerRatio", addModule: null, stepModule: "usage", stepKey: "hoursPerDay",
+                motionAt: new[] { 2.95f }, eye: new Vector3(0.35f, 0.15f, 0.45f), look: new Vector3(0f, 0f, 0f));
+            yield return PlanLabFlow("brake", @"{ ""schemaVersion"": 3, ""id"": ""verify-brake-cart"", ""name"": ""ブレーキ付きの買い物カート"", ""purpose"": ""坂で手を離しても止まる"", ""tags"": [""daily""], ""mount"": ""ground"",
+  ""parts"": [ { ""id"": ""basket"", ""type"": ""container"", ""position"": [0, 0.4, 0], ""scale"": [0.4, 0.3, 0.5] },
+             { ""id"": ""c1"", ""type"": ""caster"", ""position"": [0.17, 0.05, 0.22], ""scale"": [0.075, 0.1, 0.075] },
+             { ""id"": ""c2"", ""type"": ""caster"", ""position"": [-0.17, 0.05, 0.22], ""scale"": [0.075, 0.1, 0.075] },
+             { ""id"": ""c3"", ""type"": ""caster"", ""position"": [0.17, 0.05, -0.22], ""scale"": [0.075, 0.1, 0.075] },
+             { ""id"": ""c4"", ""type"": ""caster"", ""position"": [-0.17, 0.05, -0.22], ""scale"": [0.075, 0.1, 0.075] },
+             { ""id"": ""frame"", ""type"": ""frame"", ""position"": [0, 0.17, 0], ""scale"": [0.38, 0.14, 0.48] },
+             { ""id"": ""brk"", ""type"": ""brake"", ""model"": ""brk-caster"", ""position"": [0.17, 0.12, -0.22], ""scale"": [0.03, 0.04, 0.05] } ],
+  ""behaviors"": [ { ""type"": ""brake_stop"", ""targetPart"": ""brk"", ""parameters"": { ""brakeForceN"": 150 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.ClimbSlope, "slopeHoldRatio", addModule: null, stepModule: "slope", stepKey: "angleDeg");
         }
 
         /// <summary>
@@ -1549,7 +1618,15 @@ namespace ImpossibleLab
                 ("留守の間も、決まった時間に決まった量のえさを出すペットの給餌機", "pet_feeder", "dispense"),
                 ("仕事の合間にいすに付けて、肩をもんでくれる背当て", "shoulder_massager", "massage"),
                 ("台所で料理しながら座れる、背もたれ付きの軽いスツール", "kitchen_stool", "support_body"),
-                ("暗い寝室の天井に、時刻を大きく映してくれる時計", "ceiling_clock", "show_display") })
+                ("暗い寝室の天井に、時刻を大きく映してくれる時計", "ceiling_clock", "show_display"),
+                // 機能 第3弾の見本（D-69）
+                ("ガレージの天井から、自転車をロープで吊り上げてしまっておける道具", "ceiling_bike_hoist", "hoist"),
+                ("台所のカウンターの端から端へ、食器を流して運ぶ小さなベルトコンベア", "kitchen_conveyor", "convey"),
+                ("撮影のときに、置いた商品をゆっくり回して見せる回転台", "photo_turntable", "rotate_table"),
+                ("スマホを落としたときに、床に当たる前にふくらんで守るケース", "airbag_phone_case", "inflate"),
+                ("停電のときに、手で回して電気を作れるライト", "crank_lantern", "generate_power"),
+                ("かばんに入る大きさに折りたためる、頭の上の日よけ", "folding_head_shade", "fold"),
+                ("坂道で手を離しても転がっていかない、ブレーキ付きの買い物カート", "brake_cart", "brake_stop") })
             {
                 yield return NewInventionDiscarding();
                 _app.SetRequestText(req);
@@ -1616,7 +1693,31 @@ namespace ImpossibleLab
             return $"\"{(string)o["id"]}\"";
         }
 
-        IEnumerator PlanLabFlow(string tag, string dnaJson, string scenario, string metric, string addModule, string stepModule, string stepKey)
+        /// <summary>実験の経過時間が at 秒になるまで待つ（終わったら待たない）。</summary>
+        IEnumerator WaitCourse(float at)
+        {
+            var course = FindFirstObjectByType<CourseLabController>();
+            float guard = 0f;
+            while (course != null && course.Running && course.Elapsed < at && guard < 30f) { guard += Time.unscaledDeltaTime; yield return null; }
+        }
+
+        /// <summary>動きの確認の写真（実験中、発明の位置からの向きで撮る。2026-12-01）。eye・look は発明からのずれ（m）。</summary>
+        IEnumerator MotionShots(string tag, float[] at, Vector3 eye, Vector3 look)
+        {
+            var course = FindFirstObjectByType<CourseLabController>();
+            for (int i = 0; i < at.Length; i++)
+            {
+                yield return WaitCourse(at[i]);
+                var dv = course != null ? course.DeviceView : null;
+                if (dv == null) yield break;
+                var c = course.transform;
+                var basePos = c.InverseTransformPoint(dv.position);
+                yield return Shot($"S05_motion_{tag}_{i + 1}", eyeAt: c.TransformPoint(basePos + eye), lookAt: c.TransformPoint(basePos + look));
+            }
+        }
+
+        IEnumerator PlanLabFlow(string tag, string dnaJson, string scenario, string metric, string addModule, string stepModule, string stepKey,
+            float[] motionAt = null, Vector3? eye = null, Vector3? look = null)
         {
             var rep = DnaJson.Parse(dnaJson);
             Check(rep.IsValid, $"plan-{tag}: verify DNA is valid {rep.Summary}");
@@ -1654,11 +1755,23 @@ namespace ImpossibleLab
             // 前の流れの画面移動（フェード）が終わるまで待つ（その間の「実験開始」は受け付けない仕様）
             float tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
             _app.StartExperiment();
-            yield return WaitState(LabState.RunningTest);
-            yield return new WaitForSeconds(2f);
+            if (motionAt != null)
+            {
+                // 動きの写真は実験場の経過時間に合わせる（落とす実験は 2 秒ほどで終わるので、画面の切り替えを待たない）
+                var course = FindFirstObjectByType<CourseLabController>();
+                float cw = 0f;
+                while ((course == null || !course.Running) && cw < 15f) { cw += Time.unscaledDeltaTime; yield return null; course = FindFirstObjectByType<CourseLabController>(); }
+                yield return MotionShots(tag, motionAt, eye ?? new Vector3(1.2f, 1.0f, -1.4f), look ?? new Vector3(0f, 0.2f, 0.4f));
+                if (_app.Sm.State != LabState.ReviewingResult) yield return WaitState(LabState.RunningTest);
+            }
+            else
+            {
+                yield return WaitState(LabState.RunningTest);
+                yield return new WaitForSeconds(2f);
+            }
             Check(!FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.text.StartsWith("実験中 — RainLab", StringComparison.Ordinal) || t.text.Contains("処理した雨粒")),
                 $"plan-{tag}: running screen shows the plan, not the rain lab");
-            yield return Shot($"S05_running_plan_{tag}", rainLab: true);
+            if (_app.Sm.State == LabState.RunningTest) yield return Shot($"S05_running_plan_{tag}", rainLab: true);
             if (scenario == ExperimentCatalog.ClimbSlope)
             {
                 // 坂を上る向き：前（+Z）が坂の上（+x）を向き、坂に合わせて上を向いている

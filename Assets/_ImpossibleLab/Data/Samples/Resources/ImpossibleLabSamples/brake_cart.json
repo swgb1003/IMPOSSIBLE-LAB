@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-brake-cart",
+  "name": "手を離すと止まる坂道ブレーキカート",
+  "purpose": "坂道で手を離しても後輪のブレーキで止まり、転がっていかない買い物カート。",
+  "overview": "坂の多い町で買い物する人が、手を離してもカートが転がらないよう、握りを離すと後輪にブレーキがかかるカートです。",
+  "tags": ["carrier", "safety", "daily"],
+  "scenes": ["life", "outdoor"],
+  "users": "坂道の多い町で重い買い物を運ぶ人",
+  "mount": "ground",
+  "appearance": "safety_orange",
+  "mode": "dream",
+  "parts": [
+    {"id": "basket", "type": "container", "shape": "box", "material": "fabric", "position": [0, 0.04, 0], "scale": [0.42, 0.38, 0.5], "role": "買った物を入れる布のかご"},
+    {"id": "base", "type": "frame", "shape": "box", "material": "aluminum", "position": [0, -0.4, 0], "scale": [0.4, 0.03, 0.55], "role": "車輪とかごを支える土台の枠"},
+    {"id": "post-fl", "type": "frame", "shape": "box", "material": "aluminum", "position": [0.19, -0.27, 0.23], "scale": [0.03, 0.24, 0.03], "role": "土台とかごをつなぐ前の柱"},
+    {"id": "post-fr", "type": "frame", "shape": "box", "material": "aluminum", "position": [-0.19, -0.27, 0.23], "scale": [0.03, 0.24, 0.03], "role": "土台とかごをつなぐ前の柱"},
+    {"id": "post-rl", "type": "frame", "shape": "box", "material": "aluminum", "position": [0.19, -0.27, -0.23], "scale": [0.03, 0.24, 0.03], "role": "土台とかごをつなぐ後ろの柱"},
+    {"id": "post-rr", "type": "frame", "shape": "box", "material": "aluminum", "position": [-0.19, -0.27, -0.23], "scale": [0.03, 0.24, 0.03], "role": "土台とかごをつなぐ後ろの柱"},
+    {"id": "up-l", "type": "frame", "shape": "box", "material": "aluminum", "position": [0.19, 0.335, -0.26], "scale": [0.03, 0.23, 0.03], "role": "持ち手を高く支える柱"},
+    {"id": "up-r", "type": "frame", "shape": "box", "material": "aluminum", "position": [-0.19, 0.335, -0.26], "scale": [0.03, 0.23, 0.03], "role": "持ち手を高く支える柱"},
+    {"id": "bar", "type": "frame", "shape": "box", "material": "aluminum", "position": [0, 0.46, -0.26], "scale": [0.44, 0.035, 0.035], "role": "押すときに握る持ち手の棒"},
+    {"id": "lever", "type": "handle", "shape": "box", "material": "plastic", "position": [0, 0.43, -0.26], "scale": [0.12, 0.03, 0.04], "role": "握るとブレーキがゆるむレバー"},
+    {"id": "spring", "type": "spring", "shape": "cylinder", "material": "steel", "position": [0.05, 0.39, -0.26], "scale": [0.03, 0.06, 0.03], "role": "手を離すとブレーキを戻してかける"},
+    {"id": "wheel-fl", "type": "wheel", "shape": "cylinder", "material": "rubber", "position": [0.225, -0.45, 0.22], "scale": [0.2, 0.05, 0.2], "role": "カートを転がして運ぶ前輪"},
+    {"id": "wheel-fr", "type": "wheel", "shape": "cylinder", "material": "rubber", "position": [-0.225, -0.45, 0.22], "scale": [0.2, 0.05, 0.2], "role": "カートを転がして運ぶ前輪"},
+    {"id": "wheel-rl", "type": "wheel", "shape": "cylinder", "material": "rubber", "position": [0.225, -0.45, -0.22], "scale": [0.2, 0.05, 0.2], "role": "ブレーキで止められる後輪"},
+    {"id": "wheel-rr", "type": "wheel", "shape": "cylinder", "material": "rubber", "position": [-0.225, -0.45, -0.22], "scale": [0.2, 0.05, 0.2], "role": "ブレーキで止められる後輪"},
+    {"id": "brake-l", "type": "brake", "shape": "box", "material": "steel", "position": [0.185, -0.45, -0.22], "scale": [0.03, 0.16, 0.16], "role": "後輪をはさんで止めるブレーキ", "model": "brk-disc"},
+    {"id": "brake-r", "type": "brake", "shape": "box", "material": "steel", "position": [-0.185, -0.45, -0.22], "scale": [0.03, 0.16, 0.16], "role": "後輪をはさんで止めるブレーキ", "model": "brk-disc"}
+  ],
+  "behaviors": [
+    {"type": "brake_stop", "targetPart": "brake-l", "parameters": {"brakeForceN": 800}},
+    {"type": "carry_load", "parameters": {"capacity": 20}}
+  ],
+  "functionMap": [
+    {"need": "坂で転がらない", "blocks": ["brake_stop"], "status": "simulated", "how": "左右の後輪のブレーキが車輪をはさみ、坂で下へ引かれる力より強く止めます。"},
+    {"need": "手を離すと自動でブレーキ", "blocks": ["brake_stop"], "status": "simplified", "note": "レバーを離すとばねでブレーキがかかる動き自体は動かさず、かかった後の止める力だけを計算します。", "how": "レバーを離すとばねが戻りブレーキがかかる想定で、止める力を計算します。"},
+    {"need": "買った物を運べる", "blocks": ["carry_load"], "status": "simplified", "note": "積める重さの設定のみ。坂の実験で荷物の重さを含めて止まれるかを見ます。", "how": "布のかごに最大20kgまで積み、その重さを含めて坂で止まれるかを見ます。"},
+    {"need": "置いても倒れにくい", "blocks": [], "metrics": ["standTipDeg"], "status": "simplified", "note": "部品の形と重さから倒れない傾きを計算するだけで、押したときの揺れは見ません。", "how": "車輪の幅と重心の高さから、置いたときに倒れない傾きを計算します。"}
+  ]
+}

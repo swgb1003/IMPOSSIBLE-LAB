@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-kitchen-conveyor",
+  "name": "キッチン食器はこびベルト",
+  "purpose": "台所のカウンターの端から端へ、食器をベルトに載せてゆっくり運ぶ。",
+  "overview": "台所で食器を片付ける人が、カウンターの片側でベルトに載せると、反対側までゆっくり運ばれます。",
+  "tags": ["daily", "carrier"],
+  "scenes": ["life"],
+  "users": "台所で食器を運び片付ける家族",
+  "mount": "fixed",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "belt", "type": "conveyor", "shape": "box", "material": "aluminum", "position": [0, 0, 0], "scale": [0.3, 0.12, 1], "role": "食器を載せて端から端へ動かす", "model": "cnv-100"},
+    {"id": "guard-l", "type": "panel", "shape": "box", "material": "plastic", "position": [-0.155, 0.08, 0], "scale": [0.01, 0.06, 1], "role": "左側から食器が落ちないよう囲う"},
+    {"id": "guard-r", "type": "panel", "shape": "box", "material": "plastic", "position": [0.155, 0.08, 0], "scale": [0.01, 0.06, 1], "role": "右側から食器が落ちないよう囲う"},
+    {"id": "stopper", "type": "panel", "shape": "box", "material": "rubber", "position": [0, 0.08, 0.505], "scale": [0.3, 0.06, 0.02], "role": "運び終えた食器を端で受け止める"},
+    {"id": "pad-fl", "type": "cushion", "shape": "box", "material": "rubber", "position": [-0.1, -0.07, 0.4], "scale": [0.06, 0.02, 0.06], "role": "カウンターの上で滑らないよう支える"},
+    {"id": "pad-fr", "type": "cushion", "shape": "box", "material": "rubber", "position": [0.1, -0.07, 0.4], "scale": [0.06, 0.02, 0.06], "role": "カウンターの上で滑らないよう支える"},
+    {"id": "pad-bl", "type": "cushion", "shape": "box", "material": "rubber", "position": [-0.1, -0.07, -0.4], "scale": [0.06, 0.02, 0.06], "role": "カウンターの上で滑らないよう支える"},
+    {"id": "pad-br", "type": "cushion", "shape": "box", "material": "rubber", "position": [0.1, -0.07, -0.4], "scale": [0.06, 0.02, 0.06], "role": "カウンターの上で滑らないよう支える"},
+    {"id": "plug", "type": "power_plug", "shape": "box", "material": "plastic", "position": [0.17, -0.02, -0.4], "scale": [0.05, 0.03, 0.04], "role": "コンセントから電気をもらう"},
+    {"id": "button", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [-0.16, 0, -0.4], "scale": [0.03, 0.02, 0.03], "role": "ベルトを動かしたり止めたりする", "model": "sw-big"}
+  ],
+  "behaviors": [
+    {"type": "convey", "targetPart": "belt", "parameters": {"beltSpeed": 0.15, "inclineDeg": 0}}
+  ],
+  "functionMap": [
+    {"need": "食器を端から端へ運ぶ", "blocks": ["convey"], "status": "simulated", "how": "ベルトコンベアが秒速15cmで食器を運び、1分に運べる数を確かめます。"},
+    {"need": "重い食器も載せられる", "blocks": ["convey"], "status": "simulated", "how": "ベルトに載る食器の重さを、コンベアの耐荷重と比べます。"},
+    {"need": "食器が割れない・落ちない", "blocks": [], "status": "unverifiable", "note": "食器が端の止め板に当たる衝撃や、ガードからはみ出すかは、この実験室では測れません。", "how": "割れないかは止め板とガードで工夫していますが、この実験室では試せません。"}
+  ]
+}

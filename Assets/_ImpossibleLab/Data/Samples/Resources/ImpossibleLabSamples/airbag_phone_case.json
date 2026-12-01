@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-airbag-phone-case",
+  "name": "ふくらむエアバッグ・スマホケース",
+  "purpose": "スマホが手から落ちたとき、床に当たる前に背面のエアバッグをふくらませて衝撃をやわらげる。",
+  "overview": "スマホをよく落とす人が普段使うケース。落ちると背面の袋がふくらみ、床との間でクッションになる。",
+  "tags": ["protection", "safety", "daily"],
+  "scenes": ["life", "travel"],
+  "users": "スマホをよく手から落としてしまう人",
+  "mount": "hand",
+  "appearance": "safety_orange",
+  "mode": "dream",
+  "parts": [
+    {"id": "case-back", "type": "panel", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.08, 0.16, 0.006], "role": "スマホをはめる背面の板で、全体の土台"},
+    {"id": "airbag", "type": "airbag", "shape": "box", "material": "fabric", "position": [0, 0, -0.033], "scale": [0.08, 0.16, 0.06], "role": "落ちたときにふくらんで床との間に入る袋", "model": "bag-gas"},
+    {"id": "battery", "type": "battery", "shape": "box", "material": "plastic", "position": [-0.02, 0.07, -0.008], "scale": [0.03, 0.03, 0.01], "role": "ポンプとセンサーに電気を送る"},
+    {"id": "fall-sensor", "type": "sensor", "shape": "sphere", "material": "plastic", "position": [0.02, 0.07, -0.009], "scale": [0.012, 0.012, 0.012], "role": "手から落ちた動きを感じ取る役"},
+    {"id": "bumper-top", "type": "cushion", "shape": "box", "material": "rubber", "position": [0, 0.0875, 0], "scale": [0.06, 0.015, 0.015], "role": "上の角が当たったときの衝撃を吸う"},
+    {"id": "bumper-bottom", "type": "cushion", "shape": "box", "material": "rubber", "position": [0, -0.0875, 0], "scale": [0.06, 0.015, 0.015], "role": "下の角が当たったときの衝撃を吸う"}
+  ],
+  "behaviors": [
+    {"type": "inflate", "targetPart": "airbag", "parameters": {"pressureKPa": 12, "inflateSec": 0.06}},
+    {"type": "impact_cushion", "targetPart": "bumper-top", "parameters": {"thicknessM": 0.015, "stiffness": 20000}}
+  ],
+  "functionMap": [
+    {"need": "床に当たる前にふくらむ", "blocks": ["inflate"], "status": "simulated", "how": "ポンプが0.15秒で背面の袋をふくらませ、床に着く前に間に合わせる。"},
+    {"need": "落下の衝撃からスマホを守る", "blocks": ["inflate", "impact_cushion"], "status": "simplified", "note": "ばね・ダンパーと袋の圧力の簡単な落下モデルで最大の衝撃を見るだけで、画面が割れるかは判定しない。", "how": "ふくらんだ袋の圧力と上下のゴムの緩衝材で、当たる衝撃をやわらげる。"},
+    {"need": "落ちたことを感知する", "blocks": [], "status": "unverifiable", "note": "落下を感じ取る判定はカタログにない。実験では落ち始めと同時にふくらみ始めると仮定している。", "how": "センサーで落下を感じる想定だが、この判定は本ラボでは試せない。"},
+    {"need": "持ち歩ける軽さ", "blocks": [], "metrics": ["walkLoadRatio"], "status": "simplified", "note": "部品の形と材料から出した重さを、手に持つ目安と比べるだけ。持ちやすさの感覚は見ない。", "how": "板と小さな部品だけで組み、手に持つ重さの目安と比べる。"}
+  ]
+}

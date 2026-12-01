@@ -83,8 +83,9 @@ namespace ImpossibleLab.Core
         // ---------------- 現実にするための課題 ----------------
         /// <summary>電気で動く部品（電池・電源が要る）。</summary>
         static readonly HashSet<string> Powered = new HashSet<string>
-        { "motor", "light", "heater", "cooler", "fan", "pump", "display", "speaker", "vibrator", "radio", "thruster", "valve", "atomizer", "projector", "dispenser" };
-        static readonly HashSet<string> PowerSources = new HashSet<string> { "battery", "solar", "charger", "capacitor" };
+        { "motor", "light", "heater", "cooler", "fan", "pump", "display", "speaker", "vibrator", "radio", "thruster", "valve", "atomizer", "projector", "dispenser",
+          "winch", "conveyor", "turntable", "solenoid", "scissor_lift" };
+        static readonly HashSet<string> PowerSources = new HashSet<string> { "battery", "solar", "charger", "capacitor", "hand_generator", "piezo", "power_plug" };
 
         /// <summary>
         /// 現実にするための課題：確かめられない要望・目安に届かない実験に加えて、形と使い方から決まる課題

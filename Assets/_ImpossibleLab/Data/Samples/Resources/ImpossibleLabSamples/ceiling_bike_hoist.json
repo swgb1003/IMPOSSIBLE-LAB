@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-ceiling-bike-hoist",
+  "name": "天井つり下げ自転車リフト",
+  "purpose": "ガレージの天井に付けたホイストで自転車をロープで吊り上げ、床を広く使えるようにする。",
+  "overview": "ガレージで自転車を置き場に困る人が、ボタンひとつで自転車を天井近くまで吊り上げてしまえる道具です。",
+  "tags": ["carrier", "daily"],
+  "scenes": ["life", "leisure"],
+  "users": "狭いガレージで自転車をしまいたい人",
+  "mount": "fixed",
+  "appearance": "graphite",
+  "mode": "dream",
+  "parts": [
+    {"id": "plate", "type": "frame", "shape": "box", "material": "steel", "position": [0, 0, 0], "scale": [0.6, 0.03, 0.2], "role": "天井に固定し、全部の部品を支える土台"},
+    {"id": "hoist", "type": "winch", "shape": "box", "material": "steel", "position": [0, -0.095, 0], "scale": [0.3, 0.16, 0.14], "role": "ロープを巻いて自転車を持ち上げる", "model": "winch-hoist"},
+    {"id": "pulley-l", "type": "gear", "shape": "cylinder", "material": "aluminum", "position": [-0.25, -0.0225, 0], "scale": [0.05, 0.015, 0.05], "role": "ロープの向きを下へ変え左側を吊る", "model": "gear-pulley"},
+    {"id": "pulley-r", "type": "gear", "shape": "cylinder", "material": "aluminum", "position": [0.25, -0.0225, 0], "scale": [0.05, 0.015, 0.05], "role": "ロープの向きを下へ変え右側を吊る", "model": "gear-pulley"},
+    {"id": "rope-l", "type": "rope", "shape": "cylinder", "material": "steel", "position": [-0.25, -0.48, 0], "scale": [0.006, 0.9, 0.006], "role": "自転車の前側を吊るワイヤー"},
+    {"id": "rope-r", "type": "rope", "shape": "cylinder", "material": "steel", "position": [0.25, -0.48, 0], "scale": [0.006, 0.9, 0.006], "role": "自転車の後ろ側を吊るワイヤー"},
+    {"id": "hook-l", "type": "hook", "shape": "box", "material": "steel", "position": [-0.25, -0.965, 0], "scale": [0.04, 0.08, 0.03], "role": "ハンドル側に掛けて自転車を支える"},
+    {"id": "hook-r", "type": "hook", "shape": "box", "material": "steel", "position": [0.25, -0.965, 0], "scale": [0.04, 0.08, 0.03], "role": "サドル側に掛けて自転車を支える"},
+    {"id": "plug", "type": "power_plug", "shape": "box", "material": "plastic", "position": [0.18, -0.035, 0], "scale": [0.06, 0.04, 0.03], "role": "コンセントからホイストに電気を送る"},
+    {"id": "button", "type": "switch", "shape": "box", "material": "plastic", "position": [0, -0.095, 0.085], "scale": [0.05, 0.08, 0.03], "role": "上げ下げを手で操作する"}
+  ],
+  "behaviors": [
+    {"type": "hoist", "targetPart": "hoist", "parameters": {"maxLoadKg": 40, "speed": 0.1}},
+    {"type": "attach", "targetPart": "hook-l", "parameters": {"holdForceN": 600}}
+  ],
+  "functionMap": [
+    {"need": "自転車を吊り上げる", "blocks": ["hoist"], "status": "simulated", "how": "ホイストがロープを巻き上げ、滑車を通して自転車を棚の高さへ上げます。"},
+    {"need": "ロープが切れない", "blocks": ["hoist"], "status": "simulated", "how": "鉄のワイヤーの切れる力を、重さの5倍の安全率と比べて確かめます。"},
+    {"need": "フックから外れない", "blocks": ["attach"], "status": "simulated", "how": "左右のフックが自転車を掛けて、揺れても外れないかを確かめます。"},
+    {"need": "天井にしっかり付く", "blocks": [], "status": "unverifiable", "note": "天井の材質や下地、ねじの効き方はこのラボでは調べられません。", "how": "天井の下地に合ったねじ止めが必要ですが、このラボでは調べません。"}
+  ]
+}

@@ -359,6 +359,75 @@ for mm, (kg, yen) in {30: (0.015, 200), 40: (0.03, 300), 60: (0.06, 500)}.items(
     add(f"msg-ball{mm}", "massage_ball", f"もみ玉（直径 {mm / 10:.0f} cm）", "sphere", (mm / 1000, mm / 1000, mm / 1000), kg, yen, variant="", tags=("もむ", "肩", "ほぐす"))
 
 
+# ---------------- 部品の拡充 第3弾（2026-12-01、機能 第3弾と部品の表の残り。D-69） ----------------
+# specs の追加キー：speedMs（巻き上げ・ベルトの速さ）・breakN（ロープが切れる力）・inflateSec（ガスでふくらむ時間）・genW（手回しの発電の電力）・
+#   mjPerStep（圧電の 1 歩の電気）・outW（電源プラグの出せる電力）・sections（たためる段数）・autoOpen（ワンタッチで開く 1）・manual（手で動かす 1。電気を使わない）。
+# 動き
+add("winch-mini", "winch", "小型電動ウインチ（12V・吊り 20 kg）", "box", (0.16, 0.09, 0.08), 1.2, 6000, variant="", tags=("吊る", "巻く", "ロープ"), loadKg=20, speedMs=0.1, powerW=60, breakN=4500, noiseDb=55)
+add("winch-hoist", "winch", "電動ホイスト（100V・吊り 60 kg）", "box", (0.3, 0.16, 0.14), 6.5, 18000, variant="", tags=("吊る", "天井", "重い"), loadKg=60, speedMs=0.17, powerW=250, breakN=12000, noiseDb=62)
+add("winch-hand", "winch", "手巻きウインチ（吊り 80 kg）", "box", (0.18, 0.12, 0.1), 1.8, 3500, variant="", tags=("吊る", "手で", "電気なし"), loadKg=80, speedMs=0.05, breakN=9000, manual=1)
+add("rope-nylon6", "rope", "ナイロンロープ（太さ 6 mm・10 m）", "cylinder", (0.006, 1.0, 0.006), 0.25, 800, variant="", tags=("吊る", "結ぶ", "引く"), breakN=6000)
+add("rope-wire3", "rope", "ステンレスワイヤー（太さ 3 mm・10 m）", "cylinder", (0.003, 1.0, 0.003), 0.35, 1500, ip=8, variant="", tags=("吊る", "強い", "錆びない"), breakN=5000)
+add("rope-cord2", "rope", "細いひも（太さ 2 mm・10 m）", "cylinder", (0.002, 1.0, 0.002), 0.03, 300, variant="", tags=("軽い", "結ぶ", "引く"), breakN=600)
+add("cnv-mini", "conveyor", "小型ベルトコンベア（長さ 60 cm）", "box", (0.15, 0.1, 0.6), 4.0, 25000, variant="", tags=("運ぶ", "流す", "台所"), loadKg=5, speedMs=0.3, powerW=15, noiseDb=48)
+add("cnv-100", "conveyor", "ベルトコンベア（長さ 1 m）", "box", (0.3, 0.12, 1.0), 9.0, 45000, variant="", tags=("運ぶ", "流す", "倉庫"), loadKg=20, speedMs=0.5, powerW=40, noiseDb=52)
+add("cnv-roller", "conveyor", "動力つきローラーコンベア（長さ 1.5 m）", "box", (0.4, 0.15, 1.5), 18.0, 90000, variant="", tags=("運ぶ", "箱", "重い"), loadKg=50, speedMs=0.4, powerW=90, noiseDb=55)
+add("tt-display", "turntable", "展示用の電動回転台（直径 20 cm）", "cylinder", (0.2, 0.03, 0.2), 0.4, 2500, variant="", tags=("回す", "見せる", "撮影"), loadKg=3, rpm=6, powerW=2)
+add("tt-photo", "turntable", "撮影用の回転台（直径 40 cm・速さを変えられる）", "cylinder", (0.4, 0.05, 0.4), 2.0, 9000, variant="", tags=("回す", "撮影", "重い"), loadKg=20, rpm=10, powerW=6)
+add("tt-heavy", "turntable", "重い物用の回転台（直径 60 cm）", "cylinder", (0.6, 0.08, 0.6), 7.0, 30000, variant="", tags=("回す", "重い", "台"), loadKg=100, rpm=4, powerW=25)
+add("brk-caster", "brake", "キャスターのストッパー（足で踏む）", "box", (0.03, 0.04, 0.05), 0.05, 400, variant="", tags=("止める", "台車", "キャスター"), forceN=150)
+add("brk-disc", "brake", "ディスクブレーキ（自転車用・機械式）", "box", (0.03, 0.16, 0.16), 0.3, 3500, variant="", tags=("止める", "車輪", "坂"), forceN=800)
+add("brk-em", "brake", "電磁ブレーキ（電気を切ると止まる）", "box", (0.06, 0.06, 0.04), 0.3, 6000, variant="", tags=("止める", "自動", "安全"), forceN=400, powerW=6)
+add("sol-push", "solenoid", "押すソレノイド（ストローク 10 mm）", "box", (0.02, 0.016, 0.03), 0.03, 500, variant="", tags=("押す", "短く", "動かす"), forceN=5, strokeM=0.01, powerW=6)
+add("sol-pull", "solenoid", "引くソレノイド（ストローク 20 mm・強い）", "box", (0.03, 0.025, 0.05), 0.12, 1500, variant="", tags=("引く", "鍵", "動かす"), forceN=25, strokeM=0.02, powerW=18)
+add("sol-mini", "solenoid", "小型ソレノイド（ボタンを押す）", "box", (0.012, 0.01, 0.02), 0.01, 400, variant="", tags=("押す", "小さい", "ボタン"), forceN=2, strokeM=0.005, powerW=3)
+add("scl-table", "scissor_lift", "電動のはさみ型リフト台（耐荷重 50 kg）", "box", (0.5, 0.2, 0.7), 15.0, 40000, variant="", tags=("持ち上げ", "台", "高さ"), loadKg=50, strokeM=0.5, powerW=80)
+add("scl-mini", "scissor_lift", "小型の電動はさみ型リフト（耐荷重 10 kg）", "box", (0.2, 0.08, 0.2), 2.5, 12000, variant="", tags=("持ち上げ", "小さい", "机"), loadKg=10, strokeM=0.2, powerW=20)
+add("scl-heavy", "scissor_lift", "はさみ型リフト台（耐荷重 150 kg）", "box", (0.8, 0.25, 1.0), 40.0, 90000, variant="", tags=("持ち上げ", "重い", "作業"), loadKg=150, strokeM=0.7, powerW=300)
+for kg, (x, y, z, yen) in {0.5: (0.06, 0.02, 0.05, 300), 1: (0.08, 0.025, 0.065, 500), 2: (0.1, 0.03, 0.085, 800), 5: (0.14, 0.04, 0.115, 1500)}.items():
+    add(f"wt-{str(kg).replace('.', '_')}kg", "weight", f"鉄のおもり（{kg} kg）", "box", (x, y, z), kg, yen, variant="", tags=("倒れない", "重心", "重く"))
+# 流体・風
+add("bag-air20", "airbag", "空気でふくらむクッション（20 L）", "box", (0.4, 0.15, 0.4), 0.25, 2500, variant="", tags=("ふくらむ", "守る", "クッション"), volumeL=20)
+add("bag-gas", "airbag", "ガスでふくらむエアバッグ（落下保護・10 L）", "box", (0.3, 0.12, 0.3), 0.4, 15000, variant="", tags=("ふくらむ", "落ちる", "すぐ", "守る"), volumeL=10, inflateSec=0.06)
+add("bag-balloon", "airbag", "風船（直径 30 cm）", "box", (0.3, 0.3, 0.3), 0.01, 100, variant="", tags=("ふくらむ", "軽い", "浮く"), volumeL=14)
+# 入れる・出す
+add("tray-a4", "tray", "トレイ（A4）", "box", (0.32, 0.03, 0.24), 0.15, 500, variant="", tags=("載せる", "まとめる", "机"), loadKg=5)
+add("tray-shelf60", "tray", "棚板（60 cm）", "box", (0.6, 0.018, 0.3), 1.2, 1500, variant="", tags=("棚", "載せる", "壁"), loadKg=15)
+add("tray-div", "tray", "仕切り付きトレイ", "box", (0.25, 0.04, 0.18), 0.1, 400, variant="", tags=("分ける", "小物", "整理"), loadKg=2)
+add("pch-small", "pouch", "小さなポーチ（0.5 L）", "box", (0.15, 0.08, 0.04), 0.04, 600, variant="", tags=("入れる", "小物", "持ち歩く"), volumeL=0.5)
+add("pch-waist", "pouch", "ウエストポーチ（2 L）", "box", (0.25, 0.13, 0.07), 0.15, 1500, variant="", tags=("腰", "入れる", "出かける"), volumeL=2)
+add("pch-dry", "pouch", "防水の袋（5 L）", "box", (0.25, 0.3, 0.1), 0.1, 1200, ip=7, variant="", tags=("防水", "入れる", "雨"), volumeL=5)
+# 電気
+add("gen-crank2", "hand_generator", "手回し発電機（小型・2 W）", "box", (0.06, 0.05, 0.04), 0.12, 1500, variant="", tags=("発電", "手で回す", "停電"), genW=2)
+add("gen-crank5", "hand_generator", "手回し発電機（5 W・USB 出力）", "box", (0.1, 0.07, 0.06), 0.35, 4000, variant="", tags=("発電", "手で回す", "防災"), genW=5)
+add("gen-pedal", "hand_generator", "足踏み発電機（20 W）", "box", (0.3, 0.25, 0.35), 4.0, 15000, variant="", tags=("発電", "足でこぐ", "運動"), genW=20)
+add("pz-27", "piezo", "圧電素子（直径 27 mm）", "cylinder", (0.027, 0.0005, 0.027), 0.002, 100, variant="", tags=("押す", "発電", "小さい"), mjPerStep=0.1)
+add("pz-35", "piezo", "圧電素子（直径 35 mm）", "cylinder", (0.035, 0.0005, 0.035), 0.003, 150, variant="", tags=("押す", "発電", "センサー"), mjPerStep=0.3)
+add("pz-insole", "piezo", "靴の中敷き用の圧電シート", "cylinder", (0.08, 0.002, 0.08), 0.03, 3000, variant="", tags=("歩く", "発電", "靴"), mjPerStep=3)
+add("plug-5v", "power_plug", "USB 電源アダプター（5V・10 W）", "box", (0.04, 0.035, 0.03), 0.05, 1000, variant="", tags=("コンセント", "充電", "USB"), outW=10)
+add("plug-12v", "power_plug", "AC アダプター（12V・36 W）", "box", (0.08, 0.035, 0.05), 0.2, 2000, variant="", tags=("コンセント", "電源", "モーター"), outW=36)
+add("plug-24v", "power_plug", "AC アダプター（24V・120 W）", "box", (0.15, 0.04, 0.07), 0.6, 4500, variant="", tags=("コンセント", "電源", "強い"), outW=120)
+# 体と暮らし
+add("hel-bike", "helmet_shell", "自転車用ヘルメットの殻", "box", (0.21, 0.15, 0.27), 0.25, 3500, variant="", tags=("頭", "守る", "自転車"))
+add("hel-work", "helmet_shell", "作業用ヘルメット（保護帽）の殻", "box", (0.22, 0.16, 0.28), 0.4, 2500, variant="", tags=("頭", "守る", "工事", "落下物"))
+add("hel-kid", "helmet_shell", "子ども用ヘルメットの殻", "box", (0.19, 0.14, 0.24), 0.2, 3000, variant="", tags=("頭", "守る", "子ども"))
+add("glv-work", "glove", "作業用手袋", "box", (0.1, 0.03, 0.2), 0.05, 300, variant="", tags=("手", "守る", "作業"))
+add("glv-warm", "glove", "防寒手袋", "box", (0.11, 0.04, 0.21), 0.08, 1500, variant="", tags=("手", "温かい", "冬"))
+add("glv-touch", "glove", "タッチパネルが使える手袋", "box", (0.1, 0.02, 0.19), 0.04, 1000, variant="", tags=("手", "スマホ", "薄い"))
+add("sole-sneaker", "shoe_sole", "スニーカーの靴底", "box", (0.1, 0.03, 0.27), 0.15, 1000, variant="", tags=("足", "歩く", "靴"))
+add("sole-cushion", "shoe_sole", "クッションの厚い靴底", "box", (0.1, 0.045, 0.28), 0.2, 2000, variant="", tags=("足", "やわらかい", "走る"))
+add("sole-grip", "shoe_sole", "すべりにくい靴底", "box", (0.1, 0.03, 0.27), 0.18, 1800, variant="", tags=("足", "すべらない", "雨"))
+add("fab-quilt", "garment", "ベストの生地（キルト・50 cm 角）", "box", (0.5, 0.5, 0.012), 0.08, 800, variant="", tags=("服", "温かい", "体"))
+add("fab-rain", "garment", "防水の生地（雨具用・50 cm 角）", "box", (0.5, 0.5, 0.002), 0.05, 600, ip=6, variant="", tags=("服", "防水", "雨"))
+add("fab-mesh", "garment", "メッシュの生地（涼しい・50 cm 角）", "box", (0.5, 0.5, 0.003), 0.03, 500, variant="", tags=("服", "涼しい", "夏"))
+add("plt-65", "planter", "プランター（65 cm）", "box", (0.65, 0.2, 0.22), 1.2, 1200, variant="", tags=("植える", "花", "ベランダ"), volumeL=20)
+add("plt-40", "planter", "プランター（40 cm）", "box", (0.4, 0.15, 0.17), 0.6, 700, variant="", tags=("植える", "花", "窓"), volumeL=8)
+add("plt-deep", "planter", "野菜用の深いプランター", "box", (0.6, 0.3, 0.3), 2.0, 2000, variant="", tags=("植える", "野菜", "深い"), volumeL=40)
+add("umb-long", "umbrella_frame", "長傘の骨（親骨 60 cm）", "cylinder", (1.0, 0.8, 1.0), 0.35, 1500, variant="", tags=("傘", "日よけ", "雨"), sections=1)
+add("umb-fold2", "umbrella_frame", "2 段折りたたみ傘の骨", "cylinder", (0.95, 0.6, 0.95), 0.28, 2000, variant="", tags=("傘", "折りたたむ", "持ち歩く"), sections=2)
+add("umb-fold3a", "umbrella_frame", "3 段折りたたみ傘の骨（ボタンで開く）", "cylinder", (0.95, 0.55, 0.95), 0.33, 3500, variant="", tags=("傘", "折りたたむ", "すぐ開く"), sections=3, autoOpen=1)
+
+
 def check():
     ids = [m["id"] for m in M]
     dup = {i for i in ids if ids.count(i) > 1}

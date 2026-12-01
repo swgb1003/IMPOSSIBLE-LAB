@@ -116,7 +116,9 @@ namespace ImpossibleLab.Core
                 case "chargeDays": return BiggerBattery(dna, plan);
                 case "detectionRate": return Stronger(dna, "detect", ("rangeM", 1.5f), ("fovDeg", 1.5f));
                 case "shadeRatio": return Stronger(dna, "sun_shade", ("radius", 1.3f), ("opacity", 1.2f));
-                case "peakImpactG": return Stronger(dna, "impact_cushion", ("thicknessM", 2f));
+                case "peakImpactG": return dna.FindBehavior("inflate") != null
+                        ? Toward(dna, "inflate", "pressureKPa", now => new[] { now * 1.5f, now * 2f, now * 3f, now * 0.7f, now * 0.5f }).Concat(Toward(dna, "inflate", "inflateSec", now => new[] { now * 0.5f, 0f }))
+                        : Stronger(dna, "impact_cushion", ("thicknessM", 2f));
                 // 2026-12-01：機能 第1弾の追加
                 // 届かなければ圧力を上げ、飛び越すなら下げる（どちらも計算し直して花壇にかかる値だけが残る）
                 case "gardenCoverRatio": return Toward(dna, "spray_water", "pressureKPa", now => new[] { now * 2f, now * 4f, now * 8f, now * 0.5f, now * 0.25f, 150f })
@@ -144,6 +146,23 @@ namespace ImpossibleLab.Core
                 case "massageMin": return Toward(dna, "massage", "minutes", now => new[] { BlockCoefficients.V("massageMaxMin") });
                 case "seatLoadRatio": return StrongerSeat(dna);
                 case "backTipRatio": return Wider(dna);
+                // 2026-12-01：機能 第3弾
+                case "ropeSafetyRatio": return StrongerRope(dna);
+                case "conveyRatio": return Stronger(dna, "convey", ("beltSpeed", 1.5f)).Concat(Toward(dna, "convey", "inclineDeg", now => new[] { 0f }));
+                case "beltLoadRatio": return BetterModel(dna, "convey", "loadKg", true);
+                case "spinLoadRatio": return BetterModel(dna, "rotate_table", "loadKg", true);
+                case "slideMargin":
+                {
+                    // 滑らない余裕は回る速さの二乗に比例して下がる：余裕が 1.1 になる速さを先に試す
+                    float sm = Mathf.Max(1e-3f, r.Metric("slideMargin")?.Value ?? 1f);
+                    return Toward(dna, "rotate_table", "rpm", now => new[] { now * Mathf.Sqrt(sm / 1.1f), now * 0.5f, now * 0.25f });
+                }
+                case "inflateMarginSec": return Toward(dna, "inflate", "inflateSec", now => new[] { now * 0.5f, now * 0.25f, 0f })
+                        .Concat(BetterModel(dna, "inflate", "inflateSec", false));
+                case "selfPowerRatio": return Stronger(dna, "generate_power", ("useMinutes", 2f));
+                case "bagFitRatio": return FoldSmaller(dna);
+                case "deploySec": return Toward(dna, "fold", "openSec", now => new[] { now * 0.5f, 0f }).Concat(BetterModel(dna, "fold", "autoOpen", true));
+                case "slopeHoldRatio": return Stronger(dna, "brake_stop", ("brakeForceN", 2f));
                 default: return Enumerable.Empty<(string, RevisionProposal)>();
             }
         }
@@ -438,6 +457,38 @@ namespace ImpossibleLab.Core
             var info = LabCatalog.Part(ball.Type);
             if (info != null && (Mathf.Min(s.x, Mathf.Min(s.y, s.z)) < info.MinScale || Mathf.Max(s.x, Mathf.Max(s.y, s.z)) > info.MaxScale)) yield break;
             yield return ($"{Name(ball)}を直径 {Cm(MassageModel.BallDiameter(ball) * k)} cm にする", P(Update(ball, scale: s)));
+        }
+
+        // ---------- 機能 第3弾（2026-12-01） ----------
+        /// <summary>たたむ段数を仕組みの上限まで増やす・段数の多い傘の骨の品番にする（品番を替えるときは段数も合わせる）。</summary>
+        static IEnumerable<(string, RevisionProposal)> FoldSmaller(InventionDna dna)
+        {
+            var b = dna.FindBehavior("fold");
+            var part = dna.FindPart(b?.TargetPart ?? "");
+            if (b == null || part == null) yield break;
+            var info = LabCatalog.Behavior("fold").Param("sections");
+            float now = dna.GetParameter("fold", "sections", 3f);
+            var r = FoldModel.Evaluate(dna, part, now, dna.GetParameter("fold", "openSec", 2f));
+            if (r.MaxSections > Mathf.RoundToInt(now))
+                yield return ($"{info.LabelJa}を {r.MaxSections} 段にする", P(Param("fold", "sections", r.MaxSections)));
+            if (part.Type != "umbrella_frame") yield break;
+            foreach (var m in PartModels.OfType(part.Type).Where(m => (m.Spec("sections") ?? 0f) > r.MaxSections).OrderBy(m => m.Spec("sections")))
+                yield return ($"{Name(part)}を {m.LabelJa} にする", P(Update(part, model: m.Id), Param("fold", "sections", m.Spec("sections").Value)));
+        }
+
+        /// <summary>ロープを太くする・ワイヤーにする・切れる力の大きい品番にする。</summary>
+        static IEnumerable<(string, RevisionProposal)> StrongerRope(InventionDna dna)
+        {
+            var rope = dna.Parts.FirstOrDefault(p => p.Type == "rope");
+            if (rope == null) yield break;
+            foreach (var m in PartModels.OfType("rope").Where(m => (m.Spec("breakN") ?? 0f) > (rope.ModelInfo?.Spec("breakN") ?? 0f)).OrderBy(m => m.Spec("breakN")))
+                yield return ($"{Name(rope)}を {m.LabelJa} にする", P(Update(rope, model: m.Id)));
+            if (rope.Model == null || rope.ModelInfo == null)
+            {
+                if (rope.MaterialOrDefault != "steel") yield return ($"{Name(rope)}をワイヤー（鉄）にする", P(Update(rope, material: "steel")));
+                foreach (float k in new[] { 1.5f, 2f })
+                    yield return ($"{Name(rope)}を {k.ToString("0.0", Ci)} 倍の太さにする", P(Update(rope, scale: new Vector3(rope.Scale.x * k, rope.Scale.y, rope.Scale.z * k))));
+            }
         }
 
         /// <summary>座面を厚くする・強い素材にする。</summary>

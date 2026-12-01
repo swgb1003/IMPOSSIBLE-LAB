@@ -631,6 +631,186 @@
       "group": "living",
       "defaultShape": "sphere",
       "defaultMaterial": "rubber"
+    },
+    {
+      "type": "winch",
+      "labelJa": "ウインチ",
+      "minScale": 0.02,
+      "maxScale": 0.6,
+      "group": "motion",
+      "defaultShape": "box",
+      "defaultMaterial": "steel"
+    },
+    {
+      "type": "rope",
+      "labelJa": "ロープ・ワイヤー",
+      "minScale": 0.001,
+      "maxScale": 3.0,
+      "group": "motion",
+      "defaultShape": "cylinder",
+      "defaultMaterial": "fabric"
+    },
+    {
+      "type": "conveyor",
+      "labelJa": "コンベア",
+      "minScale": 0.03,
+      "maxScale": 3.0,
+      "group": "motion",
+      "defaultShape": "box",
+      "defaultMaterial": "rubber"
+    },
+    {
+      "type": "turntable",
+      "labelJa": "ターンテーブル",
+      "minScale": 0.005,
+      "maxScale": 1.5,
+      "group": "motion",
+      "defaultShape": "cylinder",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "brake",
+      "labelJa": "ブレーキ",
+      "minScale": 0.005,
+      "maxScale": 0.4,
+      "group": "motion",
+      "defaultShape": "box",
+      "defaultMaterial": "steel"
+    },
+    {
+      "type": "solenoid",
+      "labelJa": "ソレノイド",
+      "minScale": 0.005,
+      "maxScale": 0.15,
+      "group": "motion",
+      "defaultShape": "box",
+      "defaultMaterial": "steel"
+    },
+    {
+      "type": "scissor_lift",
+      "labelJa": "はさみ型リフト",
+      "minScale": 0.02,
+      "maxScale": 2.0,
+      "group": "motion",
+      "defaultShape": "box",
+      "defaultMaterial": "steel"
+    },
+    {
+      "type": "weight",
+      "labelJa": "おもり",
+      "minScale": 0.01,
+      "maxScale": 0.6,
+      "group": "motion",
+      "defaultShape": "box",
+      "defaultMaterial": "steel"
+    },
+    {
+      "type": "airbag",
+      "labelJa": "エアバッグ・風船",
+      "minScale": 0.01,
+      "maxScale": 2.0,
+      "group": "fluid",
+      "defaultShape": "box",
+      "defaultMaterial": "fabric"
+    },
+    {
+      "type": "tray",
+      "labelJa": "トレイ・棚板",
+      "minScale": 0.003,
+      "maxScale": 1.5,
+      "group": "storage",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "pouch",
+      "labelJa": "袋・ポーチ",
+      "minScale": 0.02,
+      "maxScale": 0.8,
+      "group": "storage",
+      "defaultShape": "box",
+      "defaultMaterial": "fabric"
+    },
+    {
+      "type": "hand_generator",
+      "labelJa": "手回し発電機",
+      "minScale": 0.02,
+      "maxScale": 0.4,
+      "group": "power",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "piezo",
+      "labelJa": "圧電板",
+      "minScale": 0.0003,
+      "maxScale": 0.5,
+      "group": "power",
+      "defaultShape": "cylinder",
+      "defaultMaterial": "steel"
+    },
+    {
+      "type": "power_plug",
+      "labelJa": "電源プラグ",
+      "minScale": 0.01,
+      "maxScale": 0.2,
+      "group": "power",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "helmet_shell",
+      "labelJa": "ヘルメットの殻",
+      "minScale": 0.05,
+      "maxScale": 0.5,
+      "group": "living",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "glove",
+      "labelJa": "手袋",
+      "minScale": 0.01,
+      "maxScale": 0.4,
+      "group": "living",
+      "defaultShape": "box",
+      "defaultMaterial": "fabric"
+    },
+    {
+      "type": "shoe_sole",
+      "labelJa": "靴底",
+      "minScale": 0.01,
+      "maxScale": 0.4,
+      "group": "living",
+      "defaultShape": "box",
+      "defaultMaterial": "rubber"
+    },
+    {
+      "type": "garment",
+      "labelJa": "服の生地",
+      "minScale": 0.002,
+      "maxScale": 2.0,
+      "group": "living",
+      "defaultShape": "box",
+      "defaultMaterial": "fabric"
+    },
+    {
+      "type": "planter",
+      "labelJa": "プランター",
+      "minScale": 0.05,
+      "maxScale": 1.5,
+      "group": "living",
+      "defaultShape": "box",
+      "defaultMaterial": "plastic"
+    },
+    {
+      "type": "umbrella_frame",
+      "labelJa": "傘の骨",
+      "minScale": 0.02,
+      "maxScale": 1.6,
+      "group": "living",
+      "defaultShape": "cylinder",
+      "defaultMaterial": "steel"
     }
   ],
   "behaviors": [
@@ -933,7 +1113,9 @@
       "labelJa": "衝撃吸収",
       "requiresTargetPart": true,
       "allowedTargetTypes": [
-        "cushion"
+        "cushion",
+        "helmet_shell",
+        "shoe_sole"
       ],
       "parameters": [
         {
@@ -991,7 +1173,8 @@
         "arm",
         "motor",
         "telescopic",
-        "slide_rail"
+        "slide_rail",
+        "scissor_lift"
       ],
       "parameters": [
         {
@@ -1244,7 +1427,8 @@
         "latch",
         "slide_rail",
         "motor",
-        "drawer"
+        "drawer",
+        "solenoid"
       ],
       "parameters": [
         {
@@ -1515,6 +1699,179 @@
         }
       ],
       "modelJa": "座面を両端で支えた板とみなし、曲げの強さで支えられる重さを出す。もたれる力で後ろに倒れないかを見る"
+    },
+    {
+      "type": "hoist",
+      "labelJa": "巻き上げる",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "winch",
+        "motor"
+      ],
+      "parameters": [
+        {
+          "key": "maxLoadKg",
+          "labelJa": "巻き上げられる重さ",
+          "unit": "kg",
+          "min": 0.5,
+          "max": 500.0,
+          "default": 20.0
+        },
+        {
+          "key": "speed",
+          "labelJa": "巻き上げる速さ",
+          "unit": "m/s",
+          "min": 0.02,
+          "max": 1.0,
+          "default": 0.15
+        }
+      ],
+      "modelJa": "ロープで吊るして巻き上げる：電力 = 重さ × g × 速さ ÷ 効率。ロープが切れる力 ÷ 重さ を安全率 5 と比べる"
+    },
+    {
+      "type": "convey",
+      "labelJa": "ベルトで運ぶ",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "conveyor"
+      ],
+      "parameters": [
+        {
+          "key": "beltSpeed",
+          "labelJa": "ベルトの速さ",
+          "unit": "m/s",
+          "min": 0.02,
+          "max": 2.0,
+          "default": 0.2
+        },
+        {
+          "key": "inclineDeg",
+          "labelJa": "ベルトの傾き",
+          "unit": "°",
+          "min": 0.0,
+          "max": 30.0,
+          "default": 0.0
+        }
+      ],
+      "modelJa": "1 分に運べる数 = 速さ × 60 ÷ (物の長さ ＋ 間)。ベルトに載る重さを耐荷重と比べる。傾きが摩擦の角度を超えると物が滑り落ちる"
+    },
+    {
+      "type": "rotate_table",
+      "labelJa": "台を回す",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "turntable",
+        "motor"
+      ],
+      "parameters": [
+        {
+          "key": "rpm",
+          "labelJa": "回る速さ",
+          "unit": "回/分",
+          "min": 0.5,
+          "max": 60.0,
+          "default": 5.0
+        }
+      ],
+      "modelJa": "載せた物は 角速度² × 半径 の加速度で外へ押される。摩擦で支えられる μg を超えると滑る。台の耐荷重と比べる"
+    },
+    {
+      "type": "inflate",
+      "labelJa": "ふくらませる",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "airbag"
+      ],
+      "parameters": [
+        {
+          "key": "pressureKPa",
+          "labelJa": "中の圧力",
+          "unit": "kPa",
+          "min": 0.3,
+          "max": 60.0,
+          "default": 4.0
+        },
+        {
+          "key": "inflateSec",
+          "labelJa": "ふくらむまでの時間",
+          "unit": "秒",
+          "min": 0.03,
+          "max": 30.0,
+          "default": 0.5
+        }
+      ],
+      "modelJa": "床に当たる前にふくらめば、中の圧力 × 当たる面積の力で止める。つぶれる厚みの中で止まれば衝撃は小さい"
+    },
+    {
+      "type": "generate_power",
+      "labelJa": "発電する",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "hand_generator",
+        "piezo",
+        "solar"
+      ],
+      "parameters": [
+        {
+          "key": "useMinutes",
+          "labelJa": "1日に回す・踏む時間",
+          "unit": "分",
+          "min": 0.0,
+          "max": 240.0,
+          "default": 10.0
+        }
+      ],
+      "modelJa": "手回し：発電の電力 × 回す時間 × 充電の効率。圧電：1 歩の電気 × 歩数。太陽電池：定格 × 日なたの時間 × 割合"
+    },
+    {
+      "type": "fold",
+      "labelJa": "折りたたむ・広げる",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "umbrella_frame",
+        "hinge",
+        "telescopic"
+      ],
+      "parameters": [
+        {
+          "key": "sections",
+          "labelJa": "たたむ段数",
+          "unit": "段",
+          "min": 1.0,
+          "max": 6.0,
+          "default": 3.0
+        },
+        {
+          "key": "openSec",
+          "labelJa": "広げる時間",
+          "unit": "秒",
+          "min": 0.3,
+          "max": 30.0,
+          "default": 2.0
+        }
+      ],
+      "modelJa": "たたんだ長さ = 広げた長さ ÷ 段数 ＋ つなぎ目の分。広げる時間は仕組みの速さより短くできない"
+    },
+    {
+      "type": "brake_stop",
+      "labelJa": "止める",
+      "requiresTargetPart": true,
+      "allowedTargetTypes": [
+        "brake",
+        "wheel",
+        "caster"
+      ],
+      "parameters": [
+        {
+          "key": "brakeForceN",
+          "labelJa": "ブレーキの力",
+          "unit": "N",
+          "min": 5.0,
+          "max": 3000.0,
+          "default": 150.0
+        }
+      ],
+      "modelJa": "止める力 = ブレーキの力とタイヤの摩擦の小さい方。坂で下へ引く力 m g sinθ より大きければ止まっていられる。止まるまでの距離 = 速さ² ÷ (2 × 減速)"
     }
   ],
   "categories": [
@@ -8791,6 +9148,1359 @@
         "ほぐす"
       ],
       "specs": {}
+    },
+    {
+      "id": "winch-mini",
+      "type": "winch",
+      "labelJa": "小型電動ウインチ（12V・吊り 20 kg）",
+      "shape": "box",
+      "size": [
+        0.16,
+        0.09,
+        0.08
+      ],
+      "massKg": 1.2,
+      "priceJpy": 6000.0,
+      "ip": -1,
+      "tags": [
+        "吊る",
+        "巻く",
+        "ロープ"
+      ],
+      "specs": {
+        "loadKg": 20.0,
+        "speedMs": 0.1,
+        "powerW": 60.0,
+        "breakN": 4500.0,
+        "noiseDb": 55.0
+      }
+    },
+    {
+      "id": "winch-hoist",
+      "type": "winch",
+      "labelJa": "電動ホイスト（100V・吊り 60 kg）",
+      "shape": "box",
+      "size": [
+        0.3,
+        0.16,
+        0.14
+      ],
+      "massKg": 6.5,
+      "priceJpy": 18000.0,
+      "ip": -1,
+      "tags": [
+        "吊る",
+        "天井",
+        "重い"
+      ],
+      "specs": {
+        "loadKg": 60.0,
+        "speedMs": 0.17,
+        "powerW": 250.0,
+        "breakN": 12000.0,
+        "noiseDb": 62.0
+      }
+    },
+    {
+      "id": "winch-hand",
+      "type": "winch",
+      "labelJa": "手巻きウインチ（吊り 80 kg）",
+      "shape": "box",
+      "size": [
+        0.18,
+        0.12,
+        0.1
+      ],
+      "massKg": 1.8,
+      "priceJpy": 3500.0,
+      "ip": -1,
+      "tags": [
+        "吊る",
+        "手で",
+        "電気なし"
+      ],
+      "specs": {
+        "loadKg": 80.0,
+        "speedMs": 0.05,
+        "breakN": 9000.0,
+        "manual": 1.0
+      }
+    },
+    {
+      "id": "rope-nylon6",
+      "type": "rope",
+      "labelJa": "ナイロンロープ（太さ 6 mm・10 m）",
+      "shape": "cylinder",
+      "size": [
+        0.006,
+        1.0,
+        0.006
+      ],
+      "massKg": 0.25,
+      "priceJpy": 800.0,
+      "ip": -1,
+      "tags": [
+        "吊る",
+        "結ぶ",
+        "引く"
+      ],
+      "specs": {
+        "breakN": 6000.0
+      }
+    },
+    {
+      "id": "rope-wire3",
+      "type": "rope",
+      "labelJa": "ステンレスワイヤー（太さ 3 mm・10 m）",
+      "shape": "cylinder",
+      "size": [
+        0.003,
+        1.0,
+        0.003
+      ],
+      "massKg": 0.35,
+      "priceJpy": 1500.0,
+      "ip": 8,
+      "tags": [
+        "吊る",
+        "強い",
+        "錆びない"
+      ],
+      "specs": {
+        "breakN": 5000.0
+      }
+    },
+    {
+      "id": "rope-cord2",
+      "type": "rope",
+      "labelJa": "細いひも（太さ 2 mm・10 m）",
+      "shape": "cylinder",
+      "size": [
+        0.002,
+        1.0,
+        0.002
+      ],
+      "massKg": 0.03,
+      "priceJpy": 300.0,
+      "ip": -1,
+      "tags": [
+        "軽い",
+        "結ぶ",
+        "引く"
+      ],
+      "specs": {
+        "breakN": 600.0
+      }
+    },
+    {
+      "id": "cnv-mini",
+      "type": "conveyor",
+      "labelJa": "小型ベルトコンベア（長さ 60 cm）",
+      "shape": "box",
+      "size": [
+        0.15,
+        0.1,
+        0.6
+      ],
+      "massKg": 4.0,
+      "priceJpy": 25000.0,
+      "ip": -1,
+      "tags": [
+        "運ぶ",
+        "流す",
+        "台所"
+      ],
+      "specs": {
+        "loadKg": 5.0,
+        "speedMs": 0.3,
+        "powerW": 15.0,
+        "noiseDb": 48.0
+      }
+    },
+    {
+      "id": "cnv-100",
+      "type": "conveyor",
+      "labelJa": "ベルトコンベア（長さ 1 m）",
+      "shape": "box",
+      "size": [
+        0.3,
+        0.12,
+        1.0
+      ],
+      "massKg": 9.0,
+      "priceJpy": 45000.0,
+      "ip": -1,
+      "tags": [
+        "運ぶ",
+        "流す",
+        "倉庫"
+      ],
+      "specs": {
+        "loadKg": 20.0,
+        "speedMs": 0.5,
+        "powerW": 40.0,
+        "noiseDb": 52.0
+      }
+    },
+    {
+      "id": "cnv-roller",
+      "type": "conveyor",
+      "labelJa": "動力つきローラーコンベア（長さ 1.5 m）",
+      "shape": "box",
+      "size": [
+        0.4,
+        0.15,
+        1.5
+      ],
+      "massKg": 18.0,
+      "priceJpy": 90000.0,
+      "ip": -1,
+      "tags": [
+        "運ぶ",
+        "箱",
+        "重い"
+      ],
+      "specs": {
+        "loadKg": 50.0,
+        "speedMs": 0.4,
+        "powerW": 90.0,
+        "noiseDb": 55.0
+      }
+    },
+    {
+      "id": "tt-display",
+      "type": "turntable",
+      "labelJa": "展示用の電動回転台（直径 20 cm）",
+      "shape": "cylinder",
+      "size": [
+        0.2,
+        0.03,
+        0.2
+      ],
+      "massKg": 0.4,
+      "priceJpy": 2500.0,
+      "ip": -1,
+      "tags": [
+        "回す",
+        "見せる",
+        "撮影"
+      ],
+      "specs": {
+        "loadKg": 3.0,
+        "rpm": 6.0,
+        "powerW": 2.0
+      }
+    },
+    {
+      "id": "tt-photo",
+      "type": "turntable",
+      "labelJa": "撮影用の回転台（直径 40 cm・速さを変えられる）",
+      "shape": "cylinder",
+      "size": [
+        0.4,
+        0.05,
+        0.4
+      ],
+      "massKg": 2.0,
+      "priceJpy": 9000.0,
+      "ip": -1,
+      "tags": [
+        "回す",
+        "撮影",
+        "重い"
+      ],
+      "specs": {
+        "loadKg": 20.0,
+        "rpm": 10.0,
+        "powerW": 6.0
+      }
+    },
+    {
+      "id": "tt-heavy",
+      "type": "turntable",
+      "labelJa": "重い物用の回転台（直径 60 cm）",
+      "shape": "cylinder",
+      "size": [
+        0.6,
+        0.08,
+        0.6
+      ],
+      "massKg": 7.0,
+      "priceJpy": 30000.0,
+      "ip": -1,
+      "tags": [
+        "回す",
+        "重い",
+        "台"
+      ],
+      "specs": {
+        "loadKg": 100.0,
+        "rpm": 4.0,
+        "powerW": 25.0
+      }
+    },
+    {
+      "id": "brk-caster",
+      "type": "brake",
+      "labelJa": "キャスターのストッパー（足で踏む）",
+      "shape": "box",
+      "size": [
+        0.03,
+        0.04,
+        0.05
+      ],
+      "massKg": 0.05,
+      "priceJpy": 400.0,
+      "ip": -1,
+      "tags": [
+        "止める",
+        "台車",
+        "キャスター"
+      ],
+      "specs": {
+        "forceN": 150.0
+      }
+    },
+    {
+      "id": "brk-disc",
+      "type": "brake",
+      "labelJa": "ディスクブレーキ（自転車用・機械式）",
+      "shape": "box",
+      "size": [
+        0.03,
+        0.16,
+        0.16
+      ],
+      "massKg": 0.3,
+      "priceJpy": 3500.0,
+      "ip": -1,
+      "tags": [
+        "止める",
+        "車輪",
+        "坂"
+      ],
+      "specs": {
+        "forceN": 800.0
+      }
+    },
+    {
+      "id": "brk-em",
+      "type": "brake",
+      "labelJa": "電磁ブレーキ（電気を切ると止まる）",
+      "shape": "box",
+      "size": [
+        0.06,
+        0.06,
+        0.04
+      ],
+      "massKg": 0.3,
+      "priceJpy": 6000.0,
+      "ip": -1,
+      "tags": [
+        "止める",
+        "自動",
+        "安全"
+      ],
+      "specs": {
+        "forceN": 400.0,
+        "powerW": 6.0
+      }
+    },
+    {
+      "id": "sol-push",
+      "type": "solenoid",
+      "labelJa": "押すソレノイド（ストローク 10 mm）",
+      "shape": "box",
+      "size": [
+        0.02,
+        0.016,
+        0.03
+      ],
+      "massKg": 0.03,
+      "priceJpy": 500.0,
+      "ip": -1,
+      "tags": [
+        "押す",
+        "短く",
+        "動かす"
+      ],
+      "specs": {
+        "forceN": 5.0,
+        "strokeM": 0.01,
+        "powerW": 6.0
+      }
+    },
+    {
+      "id": "sol-pull",
+      "type": "solenoid",
+      "labelJa": "引くソレノイド（ストローク 20 mm・強い）",
+      "shape": "box",
+      "size": [
+        0.03,
+        0.025,
+        0.05
+      ],
+      "massKg": 0.12,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "引く",
+        "鍵",
+        "動かす"
+      ],
+      "specs": {
+        "forceN": 25.0,
+        "strokeM": 0.02,
+        "powerW": 18.0
+      }
+    },
+    {
+      "id": "sol-mini",
+      "type": "solenoid",
+      "labelJa": "小型ソレノイド（ボタンを押す）",
+      "shape": "box",
+      "size": [
+        0.012,
+        0.01,
+        0.02
+      ],
+      "massKg": 0.01,
+      "priceJpy": 400.0,
+      "ip": -1,
+      "tags": [
+        "押す",
+        "小さい",
+        "ボタン"
+      ],
+      "specs": {
+        "forceN": 2.0,
+        "strokeM": 0.005,
+        "powerW": 3.0
+      }
+    },
+    {
+      "id": "scl-table",
+      "type": "scissor_lift",
+      "labelJa": "電動のはさみ型リフト台（耐荷重 50 kg）",
+      "shape": "box",
+      "size": [
+        0.5,
+        0.2,
+        0.7
+      ],
+      "massKg": 15.0,
+      "priceJpy": 40000.0,
+      "ip": -1,
+      "tags": [
+        "持ち上げ",
+        "台",
+        "高さ"
+      ],
+      "specs": {
+        "loadKg": 50.0,
+        "strokeM": 0.5,
+        "powerW": 80.0
+      }
+    },
+    {
+      "id": "scl-mini",
+      "type": "scissor_lift",
+      "labelJa": "小型の電動はさみ型リフト（耐荷重 10 kg）",
+      "shape": "box",
+      "size": [
+        0.2,
+        0.08,
+        0.2
+      ],
+      "massKg": 2.5,
+      "priceJpy": 12000.0,
+      "ip": -1,
+      "tags": [
+        "持ち上げ",
+        "小さい",
+        "机"
+      ],
+      "specs": {
+        "loadKg": 10.0,
+        "strokeM": 0.2,
+        "powerW": 20.0
+      }
+    },
+    {
+      "id": "scl-heavy",
+      "type": "scissor_lift",
+      "labelJa": "はさみ型リフト台（耐荷重 150 kg）",
+      "shape": "box",
+      "size": [
+        0.8,
+        0.25,
+        1.0
+      ],
+      "massKg": 40.0,
+      "priceJpy": 90000.0,
+      "ip": -1,
+      "tags": [
+        "持ち上げ",
+        "重い",
+        "作業"
+      ],
+      "specs": {
+        "loadKg": 150.0,
+        "strokeM": 0.7,
+        "powerW": 300.0
+      }
+    },
+    {
+      "id": "wt-0_5kg",
+      "type": "weight",
+      "labelJa": "鉄のおもり（0.5 kg）",
+      "shape": "box",
+      "size": [
+        0.06,
+        0.02,
+        0.05
+      ],
+      "massKg": 0.5,
+      "priceJpy": 300.0,
+      "ip": -1,
+      "tags": [
+        "倒れない",
+        "重心",
+        "重く"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "wt-1kg",
+      "type": "weight",
+      "labelJa": "鉄のおもり（1 kg）",
+      "shape": "box",
+      "size": [
+        0.08,
+        0.025,
+        0.065
+      ],
+      "massKg": 1.0,
+      "priceJpy": 500.0,
+      "ip": -1,
+      "tags": [
+        "倒れない",
+        "重心",
+        "重く"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "wt-2kg",
+      "type": "weight",
+      "labelJa": "鉄のおもり（2 kg）",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.03,
+        0.085
+      ],
+      "massKg": 2.0,
+      "priceJpy": 800.0,
+      "ip": -1,
+      "tags": [
+        "倒れない",
+        "重心",
+        "重く"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "wt-5kg",
+      "type": "weight",
+      "labelJa": "鉄のおもり（5 kg）",
+      "shape": "box",
+      "size": [
+        0.14,
+        0.04,
+        0.115
+      ],
+      "massKg": 5.0,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "倒れない",
+        "重心",
+        "重く"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "bag-air20",
+      "type": "airbag",
+      "labelJa": "空気でふくらむクッション（20 L）",
+      "shape": "box",
+      "size": [
+        0.4,
+        0.15,
+        0.4
+      ],
+      "massKg": 0.25,
+      "priceJpy": 2500.0,
+      "ip": -1,
+      "tags": [
+        "ふくらむ",
+        "守る",
+        "クッション"
+      ],
+      "specs": {
+        "volumeL": 20.0
+      }
+    },
+    {
+      "id": "bag-gas",
+      "type": "airbag",
+      "labelJa": "ガスでふくらむエアバッグ（落下保護・10 L）",
+      "shape": "box",
+      "size": [
+        0.3,
+        0.12,
+        0.3
+      ],
+      "massKg": 0.4,
+      "priceJpy": 15000.0,
+      "ip": -1,
+      "tags": [
+        "ふくらむ",
+        "落ちる",
+        "すぐ",
+        "守る"
+      ],
+      "specs": {
+        "volumeL": 10.0,
+        "inflateSec": 0.06
+      }
+    },
+    {
+      "id": "bag-balloon",
+      "type": "airbag",
+      "labelJa": "風船（直径 30 cm）",
+      "shape": "box",
+      "size": [
+        0.3,
+        0.3,
+        0.3
+      ],
+      "massKg": 0.01,
+      "priceJpy": 100.0,
+      "ip": -1,
+      "tags": [
+        "ふくらむ",
+        "軽い",
+        "浮く"
+      ],
+      "specs": {
+        "volumeL": 14.0
+      }
+    },
+    {
+      "id": "tray-a4",
+      "type": "tray",
+      "labelJa": "トレイ（A4）",
+      "shape": "box",
+      "size": [
+        0.32,
+        0.03,
+        0.24
+      ],
+      "massKg": 0.15,
+      "priceJpy": 500.0,
+      "ip": -1,
+      "tags": [
+        "載せる",
+        "まとめる",
+        "机"
+      ],
+      "specs": {
+        "loadKg": 5.0
+      }
+    },
+    {
+      "id": "tray-shelf60",
+      "type": "tray",
+      "labelJa": "棚板（60 cm）",
+      "shape": "box",
+      "size": [
+        0.6,
+        0.018,
+        0.3
+      ],
+      "massKg": 1.2,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "棚",
+        "載せる",
+        "壁"
+      ],
+      "specs": {
+        "loadKg": 15.0
+      }
+    },
+    {
+      "id": "tray-div",
+      "type": "tray",
+      "labelJa": "仕切り付きトレイ",
+      "shape": "box",
+      "size": [
+        0.25,
+        0.04,
+        0.18
+      ],
+      "massKg": 0.1,
+      "priceJpy": 400.0,
+      "ip": -1,
+      "tags": [
+        "分ける",
+        "小物",
+        "整理"
+      ],
+      "specs": {
+        "loadKg": 2.0
+      }
+    },
+    {
+      "id": "pch-small",
+      "type": "pouch",
+      "labelJa": "小さなポーチ（0.5 L）",
+      "shape": "box",
+      "size": [
+        0.15,
+        0.08,
+        0.04
+      ],
+      "massKg": 0.04,
+      "priceJpy": 600.0,
+      "ip": -1,
+      "tags": [
+        "入れる",
+        "小物",
+        "持ち歩く"
+      ],
+      "specs": {
+        "volumeL": 0.5
+      }
+    },
+    {
+      "id": "pch-waist",
+      "type": "pouch",
+      "labelJa": "ウエストポーチ（2 L）",
+      "shape": "box",
+      "size": [
+        0.25,
+        0.13,
+        0.07
+      ],
+      "massKg": 0.15,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "腰",
+        "入れる",
+        "出かける"
+      ],
+      "specs": {
+        "volumeL": 2.0
+      }
+    },
+    {
+      "id": "pch-dry",
+      "type": "pouch",
+      "labelJa": "防水の袋（5 L）",
+      "shape": "box",
+      "size": [
+        0.25,
+        0.3,
+        0.1
+      ],
+      "massKg": 0.1,
+      "priceJpy": 1200.0,
+      "ip": 7,
+      "tags": [
+        "防水",
+        "入れる",
+        "雨"
+      ],
+      "specs": {
+        "volumeL": 5.0
+      }
+    },
+    {
+      "id": "gen-crank2",
+      "type": "hand_generator",
+      "labelJa": "手回し発電機（小型・2 W）",
+      "shape": "box",
+      "size": [
+        0.06,
+        0.05,
+        0.04
+      ],
+      "massKg": 0.12,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "発電",
+        "手で回す",
+        "停電"
+      ],
+      "specs": {
+        "genW": 2.0
+      }
+    },
+    {
+      "id": "gen-crank5",
+      "type": "hand_generator",
+      "labelJa": "手回し発電機（5 W・USB 出力）",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.07,
+        0.06
+      ],
+      "massKg": 0.35,
+      "priceJpy": 4000.0,
+      "ip": -1,
+      "tags": [
+        "発電",
+        "手で回す",
+        "防災"
+      ],
+      "specs": {
+        "genW": 5.0
+      }
+    },
+    {
+      "id": "gen-pedal",
+      "type": "hand_generator",
+      "labelJa": "足踏み発電機（20 W）",
+      "shape": "box",
+      "size": [
+        0.3,
+        0.25,
+        0.35
+      ],
+      "massKg": 4.0,
+      "priceJpy": 15000.0,
+      "ip": -1,
+      "tags": [
+        "発電",
+        "足でこぐ",
+        "運動"
+      ],
+      "specs": {
+        "genW": 20.0
+      }
+    },
+    {
+      "id": "pz-27",
+      "type": "piezo",
+      "labelJa": "圧電素子（直径 27 mm）",
+      "shape": "cylinder",
+      "size": [
+        0.027,
+        0.0005,
+        0.027
+      ],
+      "massKg": 0.002,
+      "priceJpy": 100.0,
+      "ip": -1,
+      "tags": [
+        "押す",
+        "発電",
+        "小さい"
+      ],
+      "specs": {
+        "mjPerStep": 0.1
+      }
+    },
+    {
+      "id": "pz-35",
+      "type": "piezo",
+      "labelJa": "圧電素子（直径 35 mm）",
+      "shape": "cylinder",
+      "size": [
+        0.035,
+        0.0005,
+        0.035
+      ],
+      "massKg": 0.003,
+      "priceJpy": 150.0,
+      "ip": -1,
+      "tags": [
+        "押す",
+        "発電",
+        "センサー"
+      ],
+      "specs": {
+        "mjPerStep": 0.3
+      }
+    },
+    {
+      "id": "pz-insole",
+      "type": "piezo",
+      "labelJa": "靴の中敷き用の圧電シート",
+      "shape": "cylinder",
+      "size": [
+        0.08,
+        0.002,
+        0.08
+      ],
+      "massKg": 0.03,
+      "priceJpy": 3000.0,
+      "ip": -1,
+      "tags": [
+        "歩く",
+        "発電",
+        "靴"
+      ],
+      "specs": {
+        "mjPerStep": 3.0
+      }
+    },
+    {
+      "id": "plug-5v",
+      "type": "power_plug",
+      "labelJa": "USB 電源アダプター（5V・10 W）",
+      "shape": "box",
+      "size": [
+        0.04,
+        0.035,
+        0.03
+      ],
+      "massKg": 0.05,
+      "priceJpy": 1000.0,
+      "ip": -1,
+      "tags": [
+        "コンセント",
+        "充電",
+        "USB"
+      ],
+      "specs": {
+        "outW": 10.0
+      }
+    },
+    {
+      "id": "plug-12v",
+      "type": "power_plug",
+      "labelJa": "AC アダプター（12V・36 W）",
+      "shape": "box",
+      "size": [
+        0.08,
+        0.035,
+        0.05
+      ],
+      "massKg": 0.2,
+      "priceJpy": 2000.0,
+      "ip": -1,
+      "tags": [
+        "コンセント",
+        "電源",
+        "モーター"
+      ],
+      "specs": {
+        "outW": 36.0
+      }
+    },
+    {
+      "id": "plug-24v",
+      "type": "power_plug",
+      "labelJa": "AC アダプター（24V・120 W）",
+      "shape": "box",
+      "size": [
+        0.15,
+        0.04,
+        0.07
+      ],
+      "massKg": 0.6,
+      "priceJpy": 4500.0,
+      "ip": -1,
+      "tags": [
+        "コンセント",
+        "電源",
+        "強い"
+      ],
+      "specs": {
+        "outW": 120.0
+      }
+    },
+    {
+      "id": "hel-bike",
+      "type": "helmet_shell",
+      "labelJa": "自転車用ヘルメットの殻",
+      "shape": "box",
+      "size": [
+        0.21,
+        0.15,
+        0.27
+      ],
+      "massKg": 0.25,
+      "priceJpy": 3500.0,
+      "ip": -1,
+      "tags": [
+        "頭",
+        "守る",
+        "自転車"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "hel-work",
+      "type": "helmet_shell",
+      "labelJa": "作業用ヘルメット（保護帽）の殻",
+      "shape": "box",
+      "size": [
+        0.22,
+        0.16,
+        0.28
+      ],
+      "massKg": 0.4,
+      "priceJpy": 2500.0,
+      "ip": -1,
+      "tags": [
+        "頭",
+        "守る",
+        "工事",
+        "落下物"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "hel-kid",
+      "type": "helmet_shell",
+      "labelJa": "子ども用ヘルメットの殻",
+      "shape": "box",
+      "size": [
+        0.19,
+        0.14,
+        0.24
+      ],
+      "massKg": 0.2,
+      "priceJpy": 3000.0,
+      "ip": -1,
+      "tags": [
+        "頭",
+        "守る",
+        "子ども"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "glv-work",
+      "type": "glove",
+      "labelJa": "作業用手袋",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.03,
+        0.2
+      ],
+      "massKg": 0.05,
+      "priceJpy": 300.0,
+      "ip": -1,
+      "tags": [
+        "手",
+        "守る",
+        "作業"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "glv-warm",
+      "type": "glove",
+      "labelJa": "防寒手袋",
+      "shape": "box",
+      "size": [
+        0.11,
+        0.04,
+        0.21
+      ],
+      "massKg": 0.08,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "手",
+        "温かい",
+        "冬"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "glv-touch",
+      "type": "glove",
+      "labelJa": "タッチパネルが使える手袋",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.02,
+        0.19
+      ],
+      "massKg": 0.04,
+      "priceJpy": 1000.0,
+      "ip": -1,
+      "tags": [
+        "手",
+        "スマホ",
+        "薄い"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "sole-sneaker",
+      "type": "shoe_sole",
+      "labelJa": "スニーカーの靴底",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.03,
+        0.27
+      ],
+      "massKg": 0.15,
+      "priceJpy": 1000.0,
+      "ip": -1,
+      "tags": [
+        "足",
+        "歩く",
+        "靴"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "sole-cushion",
+      "type": "shoe_sole",
+      "labelJa": "クッションの厚い靴底",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.045,
+        0.28
+      ],
+      "massKg": 0.2,
+      "priceJpy": 2000.0,
+      "ip": -1,
+      "tags": [
+        "足",
+        "やわらかい",
+        "走る"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "sole-grip",
+      "type": "shoe_sole",
+      "labelJa": "すべりにくい靴底",
+      "shape": "box",
+      "size": [
+        0.1,
+        0.03,
+        0.27
+      ],
+      "massKg": 0.18,
+      "priceJpy": 1800.0,
+      "ip": -1,
+      "tags": [
+        "足",
+        "すべらない",
+        "雨"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "fab-quilt",
+      "type": "garment",
+      "labelJa": "ベストの生地（キルト・50 cm 角）",
+      "shape": "box",
+      "size": [
+        0.5,
+        0.5,
+        0.012
+      ],
+      "massKg": 0.08,
+      "priceJpy": 800.0,
+      "ip": -1,
+      "tags": [
+        "服",
+        "温かい",
+        "体"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "fab-rain",
+      "type": "garment",
+      "labelJa": "防水の生地（雨具用・50 cm 角）",
+      "shape": "box",
+      "size": [
+        0.5,
+        0.5,
+        0.002
+      ],
+      "massKg": 0.05,
+      "priceJpy": 600.0,
+      "ip": 6,
+      "tags": [
+        "服",
+        "防水",
+        "雨"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "fab-mesh",
+      "type": "garment",
+      "labelJa": "メッシュの生地（涼しい・50 cm 角）",
+      "shape": "box",
+      "size": [
+        0.5,
+        0.5,
+        0.003
+      ],
+      "massKg": 0.03,
+      "priceJpy": 500.0,
+      "ip": -1,
+      "tags": [
+        "服",
+        "涼しい",
+        "夏"
+      ],
+      "specs": {}
+    },
+    {
+      "id": "plt-65",
+      "type": "planter",
+      "labelJa": "プランター（65 cm）",
+      "shape": "box",
+      "size": [
+        0.65,
+        0.2,
+        0.22
+      ],
+      "massKg": 1.2,
+      "priceJpy": 1200.0,
+      "ip": -1,
+      "tags": [
+        "植える",
+        "花",
+        "ベランダ"
+      ],
+      "specs": {
+        "volumeL": 20.0
+      }
+    },
+    {
+      "id": "plt-40",
+      "type": "planter",
+      "labelJa": "プランター（40 cm）",
+      "shape": "box",
+      "size": [
+        0.4,
+        0.15,
+        0.17
+      ],
+      "massKg": 0.6,
+      "priceJpy": 700.0,
+      "ip": -1,
+      "tags": [
+        "植える",
+        "花",
+        "窓"
+      ],
+      "specs": {
+        "volumeL": 8.0
+      }
+    },
+    {
+      "id": "plt-deep",
+      "type": "planter",
+      "labelJa": "野菜用の深いプランター",
+      "shape": "box",
+      "size": [
+        0.6,
+        0.3,
+        0.3
+      ],
+      "massKg": 2.0,
+      "priceJpy": 2000.0,
+      "ip": -1,
+      "tags": [
+        "植える",
+        "野菜",
+        "深い"
+      ],
+      "specs": {
+        "volumeL": 40.0
+      }
+    },
+    {
+      "id": "umb-long",
+      "type": "umbrella_frame",
+      "labelJa": "長傘の骨（親骨 60 cm）",
+      "shape": "cylinder",
+      "size": [
+        1.0,
+        0.8,
+        1.0
+      ],
+      "massKg": 0.35,
+      "priceJpy": 1500.0,
+      "ip": -1,
+      "tags": [
+        "傘",
+        "日よけ",
+        "雨"
+      ],
+      "specs": {
+        "sections": 1.0
+      }
+    },
+    {
+      "id": "umb-fold2",
+      "type": "umbrella_frame",
+      "labelJa": "2 段折りたたみ傘の骨",
+      "shape": "cylinder",
+      "size": [
+        0.95,
+        0.6,
+        0.95
+      ],
+      "massKg": 0.28,
+      "priceJpy": 2000.0,
+      "ip": -1,
+      "tags": [
+        "傘",
+        "折りたたむ",
+        "持ち歩く"
+      ],
+      "specs": {
+        "sections": 2.0
+      }
+    },
+    {
+      "id": "umb-fold3a",
+      "type": "umbrella_frame",
+      "labelJa": "3 段折りたたみ傘の骨（ボタンで開く）",
+      "shape": "cylinder",
+      "size": [
+        0.95,
+        0.55,
+        0.95
+      ],
+      "massKg": 0.33,
+      "priceJpy": 3500.0,
+      "ip": -1,
+      "tags": [
+        "傘",
+        "折りたたむ",
+        "すぐ開く"
+      ],
+      "specs": {
+        "sections": 3.0,
+        "autoOpen": 1.0
+      }
     }
   ],
   "materials": [
@@ -8862,7 +10572,10 @@
           "phone",
           "floor",
           "room",
-          "dispense"
+          "dispense",
+          "items",
+          "payload",
+          "bag"
         ]
       },
       {
@@ -9619,6 +11332,50 @@
             "default": 10.0
           }
         ]
+      },
+      {
+        "id": "items",
+        "labelJa": "運ぶ物",
+        "params": [
+          {
+            "key": "perMin",
+            "labelJa": "1分に運びたい数",
+            "unit": "個",
+            "min": 1.0,
+            "max": 120.0,
+            "default": 20.0
+          },
+          {
+            "key": "kg",
+            "labelJa": "1個の重さ",
+            "unit": "kg",
+            "min": 0.05,
+            "max": 20.0,
+            "default": 0.5
+          },
+          {
+            "key": "lengthM",
+            "labelJa": "1個の長さ",
+            "unit": "m",
+            "min": 0.03,
+            "max": 0.6,
+            "default": 0.15
+          }
+        ]
+      },
+      {
+        "id": "bag",
+        "labelJa": "しまうかばん",
+        "params": [
+          {
+            "key": "lengthM",
+            "labelJa": "かばんに入る長さ",
+            "unit": "m",
+            "min": 0.15,
+            "max": 1.0,
+            "default": 0.35
+          }
+        ]
       }
     ],
     "metrics": [
@@ -10119,7 +11876,8 @@
         ],
         "anyBlocks": [
           "grip",
-          "lift_load"
+          "lift_load",
+          "hoist"
         ],
         "modules": [],
         "standModules": [],
@@ -10139,7 +11897,8 @@
         ],
         "anyBlocks": [
           "grip",
-          "lift_load"
+          "lift_load",
+          "hoist"
         ],
         "modules": [],
         "standModules": [],
@@ -10158,7 +11917,8 @@
           "lift_task"
         ],
         "anyBlocks": [
-          "lift_load"
+          "lift_load",
+          "hoist"
         ],
         "modules": [],
         "standModules": [],
@@ -11609,6 +13369,319 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "backrest"
+      },
+      {
+        "key": "ropeSafetyRatio",
+        "labelJa": "ロープの強さの余裕",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "lift_task"
+        ],
+        "anyBlocks": [
+          "hoist"
+        ],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "conveyRatio",
+        "labelJa": "運べる数と運びたい数の比",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "convey"
+        ],
+        "modules": [
+          "items"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "conveyPerMin",
+        "labelJa": "1分に運べる数",
+        "unit": "個",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "convey"
+        ],
+        "modules": [
+          "items"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "beltLoadRatio",
+        "labelJa": "ベルトに載る重さと耐荷重の比",
+        "unit": "",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "convey"
+        ],
+        "modules": [
+          "items"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "spinLoadRatio",
+        "labelJa": "台が支えられる重さの余裕",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "rotate_table"
+        ],
+        "modules": [
+          "payload"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "slideMargin",
+        "labelJa": "載せた物が滑らない余裕",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "rotate_table"
+        ],
+        "modules": [
+          "payload"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "turnSec",
+        "labelJa": "1回りする時間",
+        "unit": "秒",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "rotate_table"
+        ],
+        "modules": [
+          "payload"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "inflateMarginSec",
+        "labelJa": "床に当たる前にふくらむ余裕",
+        "unit": "秒",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "drop_test"
+        ],
+        "anyBlocks": [
+          "inflate"
+        ],
+        "modules": [
+          "drop"
+        ],
+        "standModules": [],
+        "min": -1000.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "generatedWh",
+        "labelJa": "1日に作る電力量",
+        "unit": "Wh",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "daily_use"
+        ],
+        "anyBlocks": [
+          "generate_power"
+        ],
+        "modules": [
+          "usage"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000000.0,
+        "needsPower": true,
+        "needs": ""
+      },
+      {
+        "key": "selfPowerRatio",
+        "labelJa": "作る電気と使う電気の比",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "daily_use"
+        ],
+        "anyBlocks": [
+          "generate_power"
+        ],
+        "modules": [
+          "usage"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": true,
+        "needs": ""
+      },
+      {
+        "key": "foldedM",
+        "labelJa": "たたんだ長さ",
+        "unit": "m",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "fold"
+        ],
+        "modules": [
+          "bag"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "bagFitRatio",
+        "labelJa": "たたんだ長さとかばんの比",
+        "unit": "",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "fold"
+        ],
+        "modules": [
+          "bag"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "deploySec",
+        "labelJa": "広げるまでの時間",
+        "unit": "秒",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "stand"
+        ],
+        "anyBlocks": [
+          "fold"
+        ],
+        "modules": [
+          "bag"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 1000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "slopeHoldRatio",
+        "labelJa": "坂で止まっていられる余裕",
+        "unit": "",
+        "lowerIsBetter": false,
+        "realityOnly": false,
+        "scenarios": [
+          "climb_slope"
+        ],
+        "anyBlocks": [
+          "brake_stop"
+        ],
+        "modules": [
+          "slope"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100000.0,
+        "needsPower": false,
+        "needs": ""
+      },
+      {
+        "key": "stopDistanceM",
+        "labelJa": "下り坂で止まるまでの距離",
+        "unit": "m",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "climb_slope"
+        ],
+        "anyBlocks": [
+          "brake_stop"
+        ],
+        "modules": [
+          "slope"
+        ],
+        "standModules": [],
+        "min": 0.0,
+        "max": 10000.0,
+        "needsPower": false,
+        "needs": ""
       }
     ]
   },

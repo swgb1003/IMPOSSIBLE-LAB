@@ -70,6 +70,13 @@
     { "id": "g05", "group": "機能 第2弾", "request": "留守の間も、決まった時間に決まった量のえさを出すペットの給餌機", "expect": { "kind": "design", "blocks": ["dispense"] } },
     { "id": "g06", "group": "機能 第2弾", "request": "仕事の合間にいすに付けて、肩をもんでくれる背当て", "expect": { "kind": "design", "blocks": ["massage"] } },
     { "id": "g07", "group": "機能 第2弾", "request": "台所で料理しながら座れる、背もたれ付きの軽いスツール", "expect": { "kind": "design", "blocks": ["support_body"] } },
-    { "id": "g08", "group": "機能 第2弾", "request": "暗い寝室の天井に、時刻を大きく映してくれる時計", "expect": { "kind": "design", "blocks": ["show_display"] } }
+    { "id": "g08", "group": "機能 第2弾", "request": "暗い寝室の天井に、時刻を大きく映してくれる時計", "expect": { "kind": "design", "blocks": ["show_display"] } },
+    { "id": "h01", "group": "機能 第3弾", "request": "ガレージの天井から、自転車をロープで吊り上げてしまっておける道具", "expect": { "kind": "design", "blocks": ["hoist"] } },
+    { "id": "h02", "group": "機能 第3弾", "request": "台所のカウンターの端から端へ、食器を流して運ぶ小さなベルトコンベア", "expect": { "kind": "design", "blocks": ["convey"] } },
+    { "id": "h03", "group": "機能 第3弾", "request": "撮影のときに、置いた商品をゆっくり回して見せる回転台", "expect": { "kind": "design", "blocks": ["rotate_table"] } },
+    { "id": "h04", "group": "機能 第3弾", "request": "スマホを落としたときに、床に当たる前にふくらんで守るケース", "expect": { "kind": "design", "blocks": ["inflate"] } },
+    { "id": "h05", "group": "機能 第3弾", "request": "停電のときに、手で回して電気を作れるライト", "expect": { "kind": "design", "blocks": ["generate_power"] } },
+    { "id": "h06", "group": "機能 第3弾", "request": "かばんに入る大きさに折りたためる、頭の上の日よけ", "expect": { "kind": "design", "blocks": ["fold"] } },
+    { "id": "h07", "group": "機能 第3弾", "request": "坂道で手を離しても転がっていかない、ブレーキ付きの買い物カート", "expect": { "kind": "design", "blocks": ["brake_stop"] } }
   ]
 }

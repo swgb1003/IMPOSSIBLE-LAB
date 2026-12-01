@@ -36,6 +36,9 @@ namespace ImpossibleLab.Core
             var model = p.ModelInfo;
             if (model != null && model.MassKg > 0f) kg = model.MassKg * PartModels.SizeRatio(p, model); // 品番の重さ（大きさの違いは体積の比）
             else if (p.Type == "battery") kg = solid * Coef("batteryDensity", c);
+            // 2026-12-01：おもりは中の詰まった塊、傘の骨は細い骨の集まり（殻として数えると数 kg になる）
+            else if (p.Type == "weight") kg = solid * (LabCatalog.Material(p.MaterialOrDefault)?.DensityKgM3 ?? 7850f);
+            else if (p.Type == "umbrella_frame") kg = MassBudget.Footprint(p) * Coef("umbrellaFrameKgM2", c);
             else if (p.Type == "canopy" && p.MaterialOrDefault != "foam")
             {
                 // 覆いは骨組み付きの膜（傘・日よけと同じ）：上から見た面積 × 面密度（骨組み込み）。雨の実験と同じ係数を使う

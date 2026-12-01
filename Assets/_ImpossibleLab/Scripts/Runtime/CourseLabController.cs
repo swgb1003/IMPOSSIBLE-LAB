@@ -49,7 +49,9 @@ namespace ImpossibleLab
             Cleanup();
             _run = run; _view = view; _elapsed = 0f; _frame = 0; _collisionsShown = 0;
             // 地面を走る・置く発明は、発明の中心より下にある部品（車輪など）が床に埋まらないよう、いちばん下を床に合わせる
-            _floorLift = mount == "ground" || mount == "fixed" || (mount == null && run.Result.Environment == LabEnvironments.ObstacleCourse) ? FloorLift(view) : 0f;
+            // 落とす実験も、床に当たったとき発明のいちばん下（袋・緩衝材）が床に着くようにする（2026-12-01。前は原点より下の部品が床に沈んだ）
+            bool dropTest = run.Result.IsScenarioLab && (run.Result.Plan?.Scenario ?? run.Result.Scenario) == ExperimentCatalog.DropTest;
+            _floorLift = mount == "ground" || mount == "fixed" || dropTest || (mount == null && run.Result.Environment == LabEnvironments.ObstacleCourse) ? FloorLift(view) : 0f;
             SetMannequin(false);
             _props = new GameObject("CourseProps").transform;
             _props.SetParent(transform, false);
@@ -116,6 +118,22 @@ namespace ImpossibleLab
                     // 床に置く・設置する発明は、操作パネルから見て人型モデルの陰にならないよう左に置く（見た目だけ。2026-12-01）
                     : mount == "ground" || mount == "fixed" ? new Vector3(-0.55f, 0f, 0.28f)
                     : new Vector3(0f, 0f, 0.28f);
+            // 床に置く発明は床の上に、設置する発明は計算と同じ高さに置く（2026-12-01。前は取り付け位置の高さ 0.3 m・2.4 m に浮いていた）
+            _restY = null;
+            bool still = scenario == ExperimentCatalog.Stand || scenario == ExperimentCatalog.SitStill || scenario == ExperimentCatalog.DailyUse || (check && scenario != ExperimentCatalog.StepOver);
+            var sdna = _view != null ? _view.Dna : null;
+            if (still && sdna != null && sdna.Parts.Count > 0)
+            {
+                if (mount == "ground") _restY = 0f;
+                else if (mount == "fixed")
+                {
+                    // 部品を実際の高さに置いた設計（玄関の板など）と、高さを使わない機能（水を出す・風を送る・掃除など）は床から。
+                    // 照明・検知・知らせる・日よけ・画面は、計算が設置の高さ 2.4 m を使うので、その高さに置く
+                    float low = sdna.Parts.Min(p => p.Position.y - LayoutFixer.Half(p).y);
+                    bool high = sdna.Behaviors.Any(b => HighFixed.Contains(b.Type));
+                    if (low >= 0.3f || !high) _restY = 0f;
+                }
+            }
             // 持ち上げ：発明は床に置いたまま（記録の Device.y は持ち上げた高さで、発明の位置ではない）
             var L = run.Layout;
             if (L != null)
@@ -157,10 +175,16 @@ namespace ImpossibleLab
                 Prim(PrimitiveType.Cylinder, "DropPad", new Vector3(0f, 0.005f, 0f), new Vector3(0.9f, 0.005f, 0.9f), _assets != null ? _assets.AccentOrange : null);
             if (plan != null) BeginEverydayProps(plan, scenario);
             if (_view != null) { _view.SetActive(false); _view.ExtraOffset = Vector3.zero; }
+            // 実験中の動き（水・風・霧・掃除・回る部品など。2026-12-01）
+            if (_view != null && plan != null) { _motion = new LabMotion(_props, _assets, _mountOffset); _motion.Begin(run, _view); }
             Apply(run.Frames.Count > 0 ? run.Frames[0] : default);
         }
 
+        LabMotion _motion;
+
         Transform _payload;
+        float? _restY;
+        static readonly HashSet<string> HighFixed = new HashSet<string> { "illuminate", "detect", "alert", "sun_shade", "show_display" };
 
         /// <summary>見せる距離の上限（m）。これより遠い相手は、実験場の奥の壁の手前まで寄せて置く（計算の距離は変えない）。</summary>
         const float PropFarM = 3.5f;
@@ -341,6 +365,123 @@ namespace ImpossibleLab
             var shelfGo = Prim(PrimitiveType.Cube, "Shelf", LiftFace * new Vector3(_holdAt.x, h * 0.5f, _shelfNearZ + 0.25f), new Vector3(0.8f, h, 0.5f), _assets != null ? _assets.DarkMetal : null);
             shelfGo.transform.localRotation = LiftFace;
             _payload = Prim(PrimitiveType.Cube, "Payload", Vector3.zero, Vector3.one * size, _assets != null ? _assets.AccentOrange : null).transform;
+            _overhead = false;
+            if (dna != null && dna.FindBehavior("hoist") != null)
+            {
+                if (dna.Mount == "fixed" || dna.Mount == "air") BeginOverheadHoist(dna, h, size);
+                else BeginHoistRig(dna, h, size);
+            }
+        }
+
+        // ---- 天井に付けるウインチ（2026-12-01）：発明を実験の台の上に吊り、発明のロープとフックで荷物を真下から吊り上げる ----
+        bool _overhead;
+        float _overheadLift;    // 発明の原点の高さ（床から）
+        readonly List<(Transform t, Vector3 p, Vector3 s, float top)> _hangRopes = new List<(Transform, Vector3, Vector3, float)>();
+        readonly List<(Transform t, Vector3 p, float half)> _hangHooks = new List<(Transform, Vector3, float)>();
+        static readonly HashSet<string> HangTypes = new HashSet<string> { "rope", "hook", "gripper", "clip", "holder" };
+
+        void BeginOverheadHoist(InventionDna dna, float shelf, float size)
+        {
+            _overhead = true;
+            _hangRopes.Clear(); _hangHooks.Clear();
+            var body = dna.Parts.Where(p => !HangTypes.Contains(p.Type)).ToList();
+            if (body.Count == 0) body = dna.Parts.ToList();
+            float bodyBottom = body.Min(p => p.Position.y - LayoutFixer.Half(p).y), bodyTop = body.Max(p => p.Position.y + LayoutFixer.Half(p).y);
+            // 本体の底が、棚の高さに荷物が着いたときの荷物の上より 0.35 m 上になるように吊る
+            _overheadLift = shelf + size + 0.35f - bodyBottom;
+            var hooks = dna.Parts.Where(p => p.Type != "rope" && HangTypes.Contains(p.Type) && p.Position.y + LayoutFixer.Half(p).y <= bodyBottom + 1e-3f).ToList();
+            var winch = dna.Parts.FirstOrDefault(p => p.Type == "winch") ?? dna.FindPart(dna.FindBehavior("hoist").TargetPart ?? "");
+            var col = hooks.Count > 0 ? hooks.Aggregate(Vector3.zero, (a, p) => a + p.Position) / hooks.Count : winch != null ? winch.Position : Vector3.zero;
+            _holdAt = new Vector3(col.x, 0f, col.z);
+            // 棚（目標の高さの目印）は、吊った荷物のすぐ前へ
+            _shelfNearZ = _holdAt.z + size * 0.5f + 0.05f;
+            var shelfT = _props.Find("Shelf");
+            if (shelfT != null) shelfT.localPosition = LiftFace * new Vector3(_holdAt.x, shelf * 0.5f, _shelfNearZ + 0.25f);
+            if (_view != null)
+            {
+                foreach (var p in dna.Parts.Where(p => p.Type == "rope"))
+                    if (_view.Parts.TryGetValue(p.Id, out var t)) _hangRopes.Add((t, t.localPosition, t.localScale, p.Position.y + LayoutFixer.Half(p).y));
+                foreach (var p in hooks)
+                    if (_view.Parts.TryGetValue(p.Id, out var t)) _hangHooks.Add((t, t.localPosition, LayoutFixer.Half(p).y));
+            }
+            // 実験の台：発明の後ろ（パネルから見て左）に柱、その上から発明の上へ梁
+            var dark = _assets != null ? _assets.DarkMetal : null;
+            float topW = _overheadLift + bodyTop + 0.03f;
+            float back = dna.Parts.Min(p => p.Position.z - LayoutFixer.Half(p).z) - 0.15f;
+            Prim(PrimitiveType.Cylinder, "HoistPost", LiftFace * new Vector3(0f, topW * 0.5f, back), new Vector3(0.06f, topW * 0.5f, 0.06f), dark);
+            var beam = Prim(PrimitiveType.Cube, "HoistBeam", LiftFace * new Vector3(0f, topW + 0.02f, back * 0.5f), new Vector3(0.08f, 0.04f, Mathf.Abs(back) + 0.1f), dark);
+            beam.transform.localRotation = LiftFace;
+            // 発明にロープの部品がなければ、ウインチから荷物へ 1 本のロープを描く
+            if (_hangRopes.Count == 0 && winch != null && _view != null && _view.Parts.TryGetValue(winch.Id, out var wt))
+            {
+                _winch = wt;
+                _ropeB = Prim(PrimitiveType.Cylinder, "HoistRope", Vector3.zero, new Vector3(0.008f, 0.1f, 0.008f), dark).transform;
+            }
+        }
+
+        /// <summary>天井のウインチ：荷物の上（発明の座標）に合わせて、ロープを縮め、フックを動かす。</summary>
+        void ApplyOverhead(float topLocal, Vector3 origin, Quaternion rot)
+        {
+            float hookH = _hangHooks.Count > 0 ? _hangHooks.Max(h => h.half) * 2f : 0f;
+            foreach (var (t, p, half) in _hangHooks) if (t != null) t.localPosition = new Vector3(p.x, topLocal + half, p.z);
+            float bottom = topLocal + hookH;
+            foreach (var (t, p, sc, top) in _hangRopes)
+            {
+                if (t == null) continue;
+                float len = Mathf.Max(0.01f, top - bottom);
+                t.localPosition = new Vector3(p.x, (top + bottom) * 0.5f, p.z);
+                t.localScale = new Vector3(sc.x, len * 0.5f, sc.z); // 円柱のキットは高さ 2
+            }
+            if (_ropeB != null && _winch != null)
+            {
+                var b = new Bounds(_winch.position, Vector3.zero);
+                foreach (var r in _winch.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
+                Stretch(_ropeB, _props.InverseTransformPoint(new Vector3(b.center.x, b.min.y, b.center.z)), origin + rot * new Vector3(_holdAt.x, topLocal, _holdAt.z));
+            }
+        }
+
+        // ---- 巻き上げる（2026-12-01）：荷物の真上の滑車と、それを支える柱。ロープはウインチ → 滑車 → 荷物 ----
+        Transform _ropeA, _ropeB, _winch;
+        Vector3 _pulley;
+
+        void BeginHoistRig(InventionDna dna, float shelf, float size)
+        {
+            var dark = _assets != null ? _assets.DarkMetal : null;
+            var metal = _assets != null ? _assets.MatteMetal : null;
+            var o = Vector3.up * _floorLift;
+            float top = shelf + size + 0.3f;                       // 荷物を棚へ押し出せる高さより上
+            var post = new Vector3(_holdAt.x - 0.4f, 0f, _holdAt.z); // 操作パネルから見て荷物の奥に柱
+            var p = Prim(PrimitiveType.Cylinder, "HoistPost", o + LiftFace * (post + Vector3.up * (top * 0.5f)), new Vector3(0.05f, top * 0.5f, 0.05f), dark);
+            var beam = Prim(PrimitiveType.Cube, "HoistBeam", o + LiftFace * new Vector3(_holdAt.x - 0.2f, top + 0.02f, _holdAt.z), new Vector3(0.46f, 0.04f, 0.04f), dark);
+            beam.transform.localRotation = LiftFace;
+            _pulley = o + LiftFace * new Vector3(_holdAt.x, top - 0.03f, _holdAt.z);
+            var wheel = Prim(PrimitiveType.Cylinder, "HoistPulley", _pulley, new Vector3(0.09f, 0.012f, 0.09f), metal);
+            wheel.transform.localRotation = LiftFace * Quaternion.Euler(0f, 0f, 90f);
+            _ropeA = Prim(PrimitiveType.Cylinder, "HoistRope", _pulley, new Vector3(0.008f, 0.1f, 0.008f), dark).transform;
+            _ropeB = Prim(PrimitiveType.Cylinder, "HoistRope", _pulley, new Vector3(0.008f, 0.1f, 0.008f), dark).transform;
+            var w = dna.Parts.FirstOrDefault(x => x.Type == "winch") ?? dna.FindPart(dna.FindBehavior("hoist").TargetPart ?? "");
+            _winch = w != null && _view != null && _view.Parts.TryGetValue(w.Id, out var wt) ? wt : null;
+        }
+
+        static void Stretch(Transform rope, Vector3 a, Vector3 b)
+        {
+            var d = b - a;
+            rope.localPosition = (a + b) * 0.5f;
+            rope.localRotation = d.sqrMagnitude > 1e-8f ? Quaternion.FromToRotation(Vector3.up, d.normalized) : Quaternion.identity;
+            rope.localScale = new Vector3(0.008f, Mathf.Max(0.001f, d.magnitude * 0.5f), 0.008f); // Unity の円柱は高さ 2
+        }
+
+        void ApplyHoistRopes()
+        {
+            if (_ropeB == null || _payload == null) return;
+            Stretch(_ropeB, _pulley, _payload.localPosition + Vector3.up * (_payload.localScale.y * 0.5f));
+            if (_winch != null)
+            {
+                var b = new Bounds(_winch.position, Vector3.zero);
+                foreach (var r in _winch.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
+                Stretch(_ropeA, _props.InverseTransformPoint(new Vector3(b.center.x, b.max.y, b.center.z)), _pulley);
+            }
+            else _ropeA.gameObject.SetActive(false);
         }
 
         /// <summary>持ち上げの実験の1こま：持ち上げる部分と荷物を上げ、棚の高さに着いたら荷物を棚の真ん中へ押し出す。</summary>
@@ -349,6 +490,14 @@ namespace ImpossibleLab
             var plan = _run.Result.Plan;
             float shelf = plan != null ? plan.Get("shelf", "heightM") : 0.8f;
             float k = shelf > 1e-4f ? Mathf.Clamp01(f.Device.y / shelf) : 0f;
+            if (_overhead)
+            {
+                float sz = _payload.localScale.y, topW = sz + shelf * k;          // 荷物の上の高さ（床から）
+                _payload.localPosition = origin + rot * new Vector3(_holdAt.x, topW - sz * 0.5f - origin.y, _holdAt.z);
+                _payload.localRotation = rot;
+                ApplyOverhead(topW - origin.y, origin, rot);
+                return;
+            }
             float bottomLocal = _holdBottom + _floorLift;                       // 持ち上げる前の荷物の底（床から）
             float rise = Mathf.Max(0f, shelf - bottomLocal) * k;                // 持ち上げる部分が上がった量
             foreach (var (t, at) in _carriage) if (t != null) t.localPosition = at + Vector3.up * rise;
@@ -360,12 +509,17 @@ namespace ImpossibleLab
             if (push > 0f) local.y = Mathf.Max(local.y, shelf - _floorLift + size * 0.5f); // 棚の上に載せる（origin に床からの持ち上げが入っている分を引く）
             _payload.localPosition = origin + rot * local;
             _payload.localRotation = rot;
+            ApplyHoistRopes();
         }
 
         void RestoreLift()
         {
             foreach (var (t, at) in _carriage) if (t != null) t.localPosition = at;
             _carriage.Clear();
+            foreach (var (t, p, sc, _) in _hangRopes) if (t != null) { t.localPosition = p; t.localScale = sc; }
+            foreach (var (t, p, _) in _hangHooks) if (t != null) t.localPosition = p;
+            _hangRopes.Clear(); _hangHooks.Clear();
+            _overhead = false;
             _topAt = -1f;
         }
 
@@ -373,6 +527,9 @@ namespace ImpossibleLab
 
         public void Cleanup()
         {
+            _motion?.End();
+            _motion = null;
+            _ropeA = _ropeB = _winch = null;
             RestoreLift();
             _run = null;
             if (_props != null) Destroy(_props.gameObject);
@@ -396,6 +553,7 @@ namespace ImpossibleLab
             if (_elapsed >= _run.Duration)
             {
                 _frame = _run.Frames.Count;
+                _motion?.Finish();
                 Completed?.Invoke(_run.Result);
             }
         }
@@ -427,7 +585,9 @@ namespace ImpossibleLab
                     : _run.Result.Scenario == ExperimentCatalog.LiftTask ? LiftFace
                     : Quaternion.Euler(0f, f.YawDeg, 0f); // 確かめる実験は回して全体を見せる
                 var device = _run.Result.Scenario == ExperimentCatalog.LiftTask ? Vector3.zero : f.Device; // 持ち上げの Device.y は荷物の高さ
+                if (_restY.HasValue) device.y = _restY.Value;
                 var origin = device + _mountOffset + tilt * Vector3.up * _floorLift; // 発明の原点
+                if (_overhead) origin.y = _overheadLift;
                 var rot = face;
                 if (slope && f.TipDeg > 0f)
                 {
@@ -454,6 +614,7 @@ namespace ImpossibleLab
                 // 動作プログラムの関節（記録の並びは Result.JointIds）
                 if (_view != null && f.Joints != null)
                     for (int i = 0; i < f.Joints.Length && i < _run.Result.JointIds.Count; i++) _view.SetJoint(_run.Result.JointIds[i], f.Joints[i]);
+                _motion?.Tick(f.Time);
                 return;
             }
             if (_run.Result.Environment == LabEnvironments.ObstacleCourse)

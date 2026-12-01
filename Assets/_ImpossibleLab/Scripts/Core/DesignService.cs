@@ -99,7 +99,7 @@ namespace ImpossibleLab.Core
         static readonly string[] CarrierWords = { "運", "荷物", "ついてくる", "追従", "ロボット" };
 
         /// <summary>依頼文からサンプル設計図の種類を決める（上から順に判定）。機能ブロックの例は代表6件の AI 設計（評価セット r03・r15・r18・r09・r22・r05）と、
-        /// 機能 第1弾の 7 件（評価セット f01〜f04・f06〜f08）と第2弾の 8 件（g01〜g08）。見本の一覧には出さず、話した・書いた依頼で選ぶ。
+        /// 機能 第1弾の 7 件（評価セット f01〜f04・f06〜f08）、第2弾の 8 件（g01〜g08）、第3弾の 7 件（h01〜h07）。見本の一覧には出さず、話した・書いた依頼で選ぶ。
         /// 持ち上げは「荷物」を含むことがあるので運搬より先に見る。画面は「画面が割れない」（衝撃吸収）に当たらないよう「画面に」「画面で」だけを見る。</summary>
         public static readonly (string Key, string[] Words)[] Kinds =
         {
@@ -123,6 +123,14 @@ namespace ImpossibleLab.Core
             ("massage", new[] { "肩", "もんで", "もみ", "マッサージ", "ほぐ" }),
             ("seat", new[] { "スツール", "いす", "椅子", "座れ", "腰掛" }),
             ("projector", new[] { "プロジェクター", "映して", "映す" }),
+            // 機能 第3弾（D-69）。「ふくら」は「落と」（衝撃吸収）より、「発電」は「ライト」（照明）より、「折りたた」は「日よけ」より先に判定する
+            ("hoist", new[] { "吊り上げ", "吊るし", "巻き上げ", "ウインチ" }),
+            ("conveyor", new[] { "コンベア", "流して運" }),
+            ("turntable", new[] { "回転台", "ターンテーブル", "回して見せ" }),
+            ("airbag", new[] { "ふくら", "膨ら", "エアバッグ" }),
+            ("generator", new[] { "発電", "電気を作", "手回し" }),
+            ("folding", new[] { "折りたた", "たためる", "たたんで" }),
+            ("brake", new[] { "ブレーキ", "転がっていかない" }),
             ("sun_shade", new[] { "日陰", "日差し", "日よけ", "日傘", "暑" }),
             ("lighting", new[] { "照ら", "ライト", "暗く", "暗い", "夜道" }),
             ("heating", new[] { "温め", "あたため", "暖", "寒", "ヒーター" }),
@@ -278,6 +286,16 @@ namespace ImpossibleLab.Core
             new Rule { Words = new[] { "少なく", "減ら" }, Behavior = "dispense", Parameter = "portionG", Delta = -10f, Text = "1回の量を減らす" },
             new Rule { Words = new[] { "強く", "効" }, Unless = new[] { "弱く" }, Behavior = "massage", Parameter = "pressN", Delta = 10f, Text = "押す力を強くする" },
             new Rule { Words = new[] { "痛", "弱く", "やさし" }, Behavior = "massage", Parameter = "pressN", Delta = -10f, Text = "押す力を弱くする" },
+            // 2026-12-01：機能 第3弾
+            new Rule { Words = new[] { "重い", "吊" }, Behavior = "hoist", Parameter = "maxLoadKg", Delta = 10f, Text = "巻き上げられる重さを増やす" },
+            new Rule { Words = new[] { "速く巻", "早く巻", "巻き上げを速" }, Behavior = "hoist", Parameter = "speed", Delta = 0.1f, Text = "巻き上げる速さを上げる" },
+            new Rule { Words = new[] { "たくさん", "流" }, Behavior = "convey", Parameter = "beltSpeed", Delta = 0.1f, Text = "ベルトを速くして、たくさん運ぶ" },
+            new Rule { Words = new[] { "滑", "落ち", "ゆっくり" }, Behavior = "rotate_table", Parameter = "rpm", Delta = -2f, Text = "ゆっくり回して、載せた物を滑らせない" },
+            new Rule { Words = new[] { "早く", "間に合" }, Behavior = "inflate", Parameter = "inflateSec", Delta = -0.2f, Text = "早くふくらむようにする" },
+            new Rule { Words = new[] { "発電", "電気" }, Behavior = "generate_power", Parameter = "useMinutes", Delta = 10f, Text = "回す・踏む時間を延ばして、たくさん発電する" },
+            new Rule { Words = new[] { "小さく", "コンパクト", "入らな" }, Behavior = "fold", Parameter = "sections", Delta = 1f, Text = "たたむ段数を増やして小さくする" },
+            new Rule { Words = new[] { "すぐ広", "早く広", "早く開" }, Behavior = "fold", Parameter = "openSec", Delta = -1f, Text = "広げる時間を短くする" },
+            new Rule { Words = new[] { "止ま", "転が", "ブレーキ" }, Behavior = "brake_stop", Parameter = "brakeForceN", Delta = 100f, Text = "ブレーキの力を強くする" },
         };
 
         /// <summary>
@@ -294,6 +312,9 @@ namespace ImpossibleLab.Core
             ("notify_phone", "電波が遠くまで届くようにして"), ("navigate", "曲がり角を早めに知らせて"),
             ("vacuum", "もっと強く吸い込んで"), ("scrub", "汚れがよく落ちるようにして"), ("purify_air", "空気を早くきれいにして"),
             ("humidify", "もっと加湿して"), ("dispense", "1回の量を増やして"), ("massage", "もっと強くもんで"),
+            ("hoist", "もっと重い物も吊り上げて"), ("convey", "もっとたくさん流して運んで"), ("rotate_table", "載せた物が滑らないようにゆっくり回して"),
+            ("inflate", "もっと早くふくらませて"), ("generate_power", "もっと発電して"), ("fold", "もっと小さくたためるようにして"),
+            ("brake_stop", "坂でしっかり止まるようにして"),
         };
 
         /// <summary>計測項目 → その値を良くする依頼文（どの機能を変えるか）。</summary>
@@ -307,6 +328,8 @@ namespace ImpossibleLab.Core
             ("voiceClearM", "play_audio"), ("phoneMarginDb", "notify_phone"), ("phoneRangeM", "notify_phone"), ("turnRate", "navigate"), ("missedTurns", "navigate"),
             ("pickedRatio", "vacuum"), ("inletSpeedMs", "vacuum"), ("stainLeft", "scrub"), ("airChangesH", "purify_air"), ("cleanHalfMin", "purify_air"),
             ("humidityPct", "humidify"), ("massageKPa", "massage"),
+            ("conveyRatio", "convey"), ("conveyPerMin", "convey"), ("slideMargin", "rotate_table"), ("inflateMarginSec", "inflate"),
+            ("selfPowerRatio", "generate_power"), ("generatedWh", "generate_power"), ("bagFitRatio", "fold"), ("foldedM", "fold"), ("slopeHoldRatio", "brake_stop"),
         };
 
         /// <summary>機能ごとの依頼文とは別の言い方が必要な計測項目（同じ機能でも、変える値が違う）。</summary>
@@ -314,6 +337,8 @@ namespace ImpossibleLab.Core
         {
             ("cushionCompression", "impact_cushion", "緩衝材がつぶれ切らないように硬くして"),
             ("painRatio", "massage", "痛くないように弱くして"),
+            ("liftTime", "hoist", "もっと速く巻き上げて"),
+            ("deploySec", "fold", "すぐ広げられるようにして"),
         };
 
         /// <summary>この計測項目を良くするための依頼文（発明にその機能がなければ null）。加温・冷却は発明にある方を選ぶ。</summary>

@@ -90,7 +90,7 @@ namespace ImpossibleLab.Core
         public static readonly ScenarioInfo[] Scenarios =
         {
             new ScenarioInfo { Id = Stand, LabelJa = "その場に立つ", Description = "人型モデルが立ち、装置が頭上などで働く",
-                AllowedModules = new[] { "rain", "wind", "darkness", "sunlight", "targets", "obstacles", "garden", "breeze", "viewer", "phone", "floor", "room", "dispense" }, JudgedByCriteria = true },
+                AllowedModules = new[] { "rain", "wind", "darkness", "sunlight", "targets", "obstacles", "garden", "breeze", "viewer", "phone", "floor", "room", "dispense", "items", "payload", "bag" }, JudgedByCriteria = true },
             new ScenarioInfo { Id = WalkRoute, LabelJa = "ルートを歩く", Description = "案内役の人型モデルが決まったルートを歩き、装置がついていく",
                 AllowedModules = new[] { "obstacles", "payload" }, RequiredModules = new[] { "obstacles", "payload" } },
             new ScenarioInfo { Id = FlyToTarget, LabelJa = "目標まで飛ぶ", Description = "人型モデルが装置で目標地点まで飛ぶ",
@@ -203,6 +203,13 @@ namespace ImpossibleLab.Core
                 P("startRH", "初めの湿度", "%", 10f, 80f, 30f, step: 5f) } },
             new ModuleInfo { Id = "dispense", LabelJa = "出す回数", Params = new[] {
                 P("count", "続けて出す回数", "回", 3f, 30f, 10f, step: 1f, integer: true) } },
+            // 2026-12-01：機能 第3弾（ベルトで運ぶ・折りたたむ。台を回すは「積荷」を載せる）
+            new ModuleInfo { Id = "items", LabelJa = "運ぶ物", Params = new[] {
+                P("perMin", "1分に運びたい数", "個", 1f, 120f, 20f, step: 1f, integer: true),
+                P("kg", "1個の重さ", "kg", 0.05f, 20f, 0.5f, levels: new[] { 0.05f, 0.1f, 0.2f, 0.5f, 1f, 2f, 5f, 10f, 20f }),
+                P("lengthM", "1個の長さ", "m", 0.03f, 0.6f, 0.15f, step: 0.01f) } },
+            new ModuleInfo { Id = "bag", LabelJa = "しまうかばん", Params = new[] {
+                P("lengthM", "かばんに入る長さ", "m", 0.15f, 1f, 0.35f, step: 0.05f) } },
         };
 
         static readonly string[] Rain = { "rain" };
@@ -244,9 +251,9 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "timeToTarget", LabelJa = "目標の温度に届くまで", Unit = " 分", Format = "0.0", Scenarios = new[] { SitStill }, AnyBlocks = new[] { "heat", "cool" }, Modules = new[] { "temperature" }, Min = 0, Max = NotReached },
             new MetricInfo { Key = "peakImpactG", LabelJa = "最大の衝撃", Unit = " G", Format = "0", Scenarios = new[] { DropTest }, Modules = new[] { "drop" }, Min = 0, Max = 100000 },
             new MetricInfo { Key = "cushionCompression", LabelJa = "緩衝材のつぶれ", Unit = " m", Format = "0.000", Primary = false, Scenarios = new[] { DropTest }, AnyBlocks = new[] { "impact_cushion" }, Modules = new[] { "drop" }, Min = 0, Max = 10 },
-            new MetricInfo { Key = "dropCount", LabelJa = "落とした回数", Unit = " 回", Format = "0", Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "grip", "lift_load" }, Min = 0, Max = 100 },
-            new MetricInfo { Key = "liftTime", LabelJa = "持ち上げ時間", Unit = " 秒", Format = "0.0", Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "grip", "lift_load" }, Min = 0, Max = LiftTimeout },
-            new MetricInfo { Key = "liftPowerW", LabelJa = "持ち上げの電力", Unit = " W", Format = "0.0", Primary = false, Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "lift_load" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "dropCount", LabelJa = "落とした回数", Unit = " 回", Format = "0", Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "grip", "lift_load", "hoist" }, Min = 0, Max = 100 },
+            new MetricInfo { Key = "liftTime", LabelJa = "持ち上げ時間", Unit = " 秒", Format = "0.0", Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "grip", "lift_load", "hoist" }, Min = 0, Max = LiftTimeout },
+            new MetricInfo { Key = "liftPowerW", LabelJa = "持ち上げの電力", Unit = " W", Format = "0.0", Primary = false, Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "lift_load", "hoist" }, Min = 0, Max = 100000 },
             new MetricInfo { Key = "blockPowerW", LabelJa = "機能の消費電力", Unit = " W", Format = "0.0", Primary = false, RealityOnly = true, Scenarios = new[] { Stand, SitStill, LiftTask, ClimbSlope }, Min = 0, Max = 100000 },
             // 6週目：走行（坂）
             new MetricInfo { Key = "climbedRatio", LabelJa = "坂を上った割合", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { ClimbSlope }, AnyBlocks = new[] { "drive" }, Modules = new[] { "slope" }, Min = 0, Max = 1 },
@@ -327,6 +334,22 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "seatLoadKg", LabelJa = "座面が支えられる重さ", Unit = " kg", Format = "0", LowerIsBetter = false, Primary = false, Scenarios = new[] { SafetyCheck }, AnyBlocks = new[] { "support_body" }, Min = 0, Max = 100000 },
             new MetricInfo { Key = "seatLoadRatio", LabelJa = "座面の強さの余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { SafetyCheck }, AnyBlocks = new[] { "support_body" }, Min = 0, Max = 100000 },
             new MetricInfo { Key = "backTipRatio", LabelJa = "もたれても倒れない余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { SafetyCheck }, AnyBlocks = new[] { "support_body" }, Needs = "backrest", Min = 0, Max = 100000 },
+            // 2026-12-01：機能 第3弾（式は docs/blocks.md 17章）
+            new MetricInfo { Key = "ropeSafetyRatio", LabelJa = "ロープの強さの余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "hoist" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "conveyRatio", LabelJa = "運べる数と運びたい数の比", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "convey" }, Modules = new[] { "items" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "conveyPerMin", LabelJa = "1分に運べる数", Unit = " 個", Format = "0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "convey" }, Modules = new[] { "items" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "beltLoadRatio", LabelJa = "ベルトに載る重さと耐荷重の比", Format = "0.00", Scenarios = new[] { Stand }, AnyBlocks = new[] { "convey" }, Modules = new[] { "items" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "spinLoadRatio", LabelJa = "台が支えられる重さの余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "rotate_table" }, Modules = new[] { "payload" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "slideMargin", LabelJa = "載せた物が滑らない余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "rotate_table" }, Modules = new[] { "payload" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "turnSec", LabelJa = "1回りする時間", Unit = " 秒", Format = "0.0", Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "rotate_table" }, Modules = new[] { "payload" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "inflateMarginSec", LabelJa = "床に当たる前にふくらむ余裕", Unit = " 秒", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { DropTest }, AnyBlocks = new[] { "inflate" }, Modules = new[] { "drop" }, Min = -1000, Max = 1000 },
+            new MetricInfo { Key = "generatedWh", LabelJa = "1日に作る電力量", Unit = " Wh", Format = "0.00", LowerIsBetter = false, Primary = false, Scenarios = Daily, AnyBlocks = new[] { "generate_power" }, Modules = Usage, NeedsPower = true, Min = 0, Max = 1000000 },
+            new MetricInfo { Key = "selfPowerRatio", LabelJa = "作る電気と使う電気の比", Format = "0.00", LowerIsBetter = false, Scenarios = Daily, AnyBlocks = new[] { "generate_power" }, Modules = Usage, NeedsPower = true, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "foldedM", LabelJa = "たたんだ長さ", Unit = " m", Format = "0.00", Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "fold" }, Modules = new[] { "bag" }, Min = 0, Max = 100 },
+            new MetricInfo { Key = "bagFitRatio", LabelJa = "たたんだ長さとかばんの比", Format = "0.00", Scenarios = new[] { Stand }, AnyBlocks = new[] { "fold" }, Modules = new[] { "bag" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "deploySec", LabelJa = "広げるまでの時間", Unit = " 秒", Format = "0.0", Scenarios = new[] { Stand }, AnyBlocks = new[] { "fold" }, Modules = new[] { "bag" }, Min = 0, Max = 1000 },
+            new MetricInfo { Key = "slopeHoldRatio", LabelJa = "坂で止まっていられる余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { ClimbSlope }, AnyBlocks = new[] { "brake_stop" }, Modules = new[] { "slope" }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "stopDistanceM", LabelJa = "下り坂で止まるまでの距離", Unit = " m", Format = "0.00", Primary = false, Scenarios = new[] { ClimbSlope }, AnyBlocks = new[] { "brake_stop" }, Modules = new[] { "slope" }, Min = 0, Max = 10000 },
         };
 
         /// <summary>坂を上り切れなかったときの「坂を上り切る時間」の値（秒）。</summary>
@@ -390,6 +413,17 @@ namespace ImpossibleLab.Core
             new PlanCriterion { Metric = "massageMin", Op = "<=", Value = BlockCoefficients.V("massageMaxMin"), Reason = "同じ所を続けてもむのは15分まで" },
             new PlanCriterion { Metric = "seatLoadRatio", Op = ">=", Value = 1f, Reason = "座る人の重さを支えられる" },
             new PlanCriterion { Metric = "backTipRatio", Op = ">=", Value = 1f, Reason = "もたれても後ろに倒れない" },
+            // 2026-12-01：機能 第3弾
+            new PlanCriterion { Metric = "ropeSafetyRatio", Op = ">=", Value = 1f, Reason = "吊るすロープの安全率 5 を満たす" },
+            new PlanCriterion { Metric = "conveyRatio", Op = ">=", Value = 1f, Reason = "運びたい数を運べる" },
+            new PlanCriterion { Metric = "beltLoadRatio", Op = "<=", Value = 1f, Reason = "ベルトの耐荷重の中で運ぶ" },
+            new PlanCriterion { Metric = "spinLoadRatio", Op = ">=", Value = 1f, Reason = "載せる物の重さを支えられる" },
+            new PlanCriterion { Metric = "slideMargin", Op = ">=", Value = 1f, Reason = "回しても載せた物が滑らない" },
+            new PlanCriterion { Metric = "inflateMarginSec", Op = ">=", Value = 0f, Reason = "床に当たる前にふくらみ切る" },
+            new PlanCriterion { Metric = "selfPowerRatio", Op = ">=", Value = 1f, Reason = "作る電気で1日に使う分をまかなう" },
+            new PlanCriterion { Metric = "bagFitRatio", Op = "<=", Value = 1f, Reason = "たたむとかばんに入る" },
+            new PlanCriterion { Metric = "deploySec", Op = "<=", Value = BlockCoefficients.V("deployTargetSec"), Reason = "すぐに広げて使える" },
+            new PlanCriterion { Metric = "slopeHoldRatio", Op = ">=", Value = 1f, Reason = "手を離しても坂で止まっていられる" },
         };
 
         /// <summary>計画に合格条件がないときの条件。期待（動きの手順の実験）を決めた計画では、期待の達成率の基準を期待の時間の割合にする。</summary>

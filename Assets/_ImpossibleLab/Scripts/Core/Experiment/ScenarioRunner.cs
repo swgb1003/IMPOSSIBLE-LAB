@@ -181,14 +181,25 @@ namespace ImpossibleLab.Core
                     if (Has("purify_air") && plan.Has("room")) list.Add(new AirCleanBlock());
                     if (Has("humidify") && plan.Has("room")) list.Add(new HumidifyBlock());
                     if (Has("dispense") && plan.Has("dispense")) list.Add(new DispenseBlock());
+                    // 2026-12-01：機能 第3弾
+                    if (Has("convey") && plan.Has("items")) list.Add(new ConveyBlock());
+                    if (Has("rotate_table") && plan.Has("payload")) list.Add(new SpinBlock());
+                    if (Has("fold") && plan.Has("bag")) list.Add(new FoldBlock());
                     break;
                 case ExperimentCatalog.SitStill:
                     if ((Has("heat") || Has("cool")) && plan.Has("temperature")) list.Add(new ThermalBlock());
                     if (Has("massage")) list.Add(new MassageBlock());
                     break;
-                case ExperimentCatalog.DropTest: list.Add(new CushionBlock()); break;
-                case ExperimentCatalog.LiftTask: if (Has("lift_load") || Has("grip")) list.Add(new LiftBlock()); break;
-                case ExperimentCatalog.ClimbSlope: list.Add(new DriveBlock()); break; // 走行がなくても「上れない」と結果に出す
+                case ExperimentCatalog.DropTest: list.Add(Has("inflate") ? new InflateBlock() : (IBlockModel)new CushionBlock()); break;
+                case ExperimentCatalog.LiftTask:
+                    if (Has("hoist")) list.Add(new HoistBlock()); // ロープで吊るす（2026-12-01）
+                    else if (Has("lift_load") || Has("grip")) list.Add(new LiftBlock());
+                    break;
+                case ExperimentCatalog.ClimbSlope:
+                    // 走行がなくても「上れない」と結果に出す。止める機能だけの発明（押して使う台車など）は、坂の途中で止まっていられるかを見る
+                    if (Has("drive") || !Has("brake_stop")) list.Add(new DriveBlock());
+                    if (Has("brake_stop")) list.Add(new BrakeBlock());
+                    break;
                 case ExperimentCatalog.ApproachDevice:
                     if (Features.MotionProgram && dna.Program != null) list.Add(new ProgramModel());
                     if (Has("open_close")) list.Add(new OpenCloseBlock());

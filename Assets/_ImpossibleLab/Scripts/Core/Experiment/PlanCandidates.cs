@@ -104,7 +104,10 @@ namespace ImpossibleLab.Core
             else if (Has("cool"))
                 yield return C("暑い場所で座って過ごす", "気温 35 °C で、15 分以内に 5 °C 冷やせるか", ExperimentCatalog.SitStill,
                     M("temperature", ("ambientC", 35f), ("targetDeltaC", 5f), ("minutes", 15f)));
-            if (Has("impact_cushion"))
+            if (Has("inflate"))
+                yield return C("落ちる前にふくらむ", "1 m から落としても、床に当たる前にふくらんで衝撃を抑えられるか", ExperimentCatalog.DropTest,
+                    M("drop", ("heightM", 1f), ("massKg", 0.5f)));
+            else if (Has("impact_cushion"))
                 yield return C("落としたときの衝撃", "1 m から落としても、中身が壊れにくい衝撃に収まるか", ExperimentCatalog.DropTest,
                     M("drop", ("heightM", 1f), ("massKg", 0.5f)));
             if (Has("drive"))
@@ -117,7 +120,20 @@ namespace ImpossibleLab.Core
                 yield return C("スロープを上る", Has("carry_load") ? "車いす用スロープの上限、約 4.8° の坂を 5 kg の荷物を載せて上れるか" : "車いす用スロープの上限、約 4.8° の坂を上れるか",
                     ExperimentCatalog.ClimbSlope, mods.ToArray());
             }
-            if (Has("grip") || Has("lift_load"))
+            else if (Has("brake_stop"))
+                yield return C("坂で手を離す", "車いす用スロープの上限、約 4.8° の坂で手を離しても止まっていられるか", ExperimentCatalog.ClimbSlope,
+                    M("slope", ("angleDeg", BlockCoefficients.V("rampMaxSlopeDeg")), ("lengthM", 5f)));
+            if (Has("hoist"))
+            {
+                // ウインチは 1 分に 5〜10 m 巻くのがふつうなので、持ち上げの「10 秒以内」ではなく 30 秒を目安にする
+                var c = C("ロープで吊り上げる", "10 kg の荷物を、高さ 1.5 m まで安全に吊り上げられるか", ExperimentCatalog.LiftTask,
+                    M("payload", ("kg", 10f), ("sizeM", 0.3f)), M("shelf", ("heightM", 1.5f)));
+                c.Plan.Criteria.Add(new PlanCriterion { Metric = "ropeSafetyRatio", Op = ">=", Value = 1f, Reason = "吊るすロープの安全率 5 を満たす" });
+                c.Plan.Criteria.Add(new PlanCriterion { Metric = "dropCount", Op = "<=", Value = 0f, Reason = "落とさない" });
+                c.Plan.Criteria.Add(new PlanCriterion { Metric = "liftTime", Op = "<=", Value = 30f, Reason = "30 秒以内に吊り上げる（目安）" });
+                yield return c;
+            }
+            else if (Has("grip") || Has("lift_load"))
                 yield return C("荷物を棚へ上げる", "5 kg の荷物を落とさずに、高さ 0.8 m の棚へ上げられるか", ExperimentCatalog.LiftTask,
                     M("payload", ("kg", 5f), ("sizeM", 0.3f)), M("shelf", ("heightM", 0.8f)));
             // 2026-12-01：機能 第1弾の追加
@@ -158,8 +174,21 @@ namespace ImpossibleLab.Core
             if (Has("massage"))
                 yield return C("座ってもむ", "痛くなく、ほぐれる強さで、1 回 15 分までか", ExperimentCatalog.SitStill,
                     M("temperature", ("ambientC", 20f), ("targetDeltaC", 5f), ("minutes", 15f)));
-            // 電気を使う発明は、1日の使い方で電池がもつかを見る
-            if (EnergyModel.UsesPower(dna))
+            // 2026-12-01：機能 第3弾
+            if (Has("convey"))
+                yield return C("物を流して運ぶ", "0.5 kg・長さ 15 cm の物を、1 分に 20 個運べるか", ExperimentCatalog.Stand,
+                    M("items", ("perMin", 20f), ("kg", 0.5f), ("lengthM", 0.15f)));
+            if (Has("rotate_table"))
+                yield return C("載せて回す", "1 kg・幅 15 cm の物を載せて、滑らせずに回せるか", ExperimentCatalog.Stand,
+                    M("payload", ("kg", 1f), ("sizeM", 0.15f)));
+            if (Has("fold"))
+                yield return C("たたんでかばんにしまう", "たたむと長さ 35 cm のかばんに入り、5 秒以内に広げられるか", ExperimentCatalog.Stand,
+                    M("bag", ("lengthM", 0.35f)));
+            // 電気を使う発明は、1日の使い方で電池がもつかを見る。発電する発明は、作る電気でまかなえるかを見る
+            if (Has("generate_power") && EnergyModel.UsesPower(dna))
+                yield return C("作った電気で使う", "1日 1 時間使う分を、作る電気でまかなえるか", ExperimentCatalog.DailyUse,
+                    M("usage", ("hoursPerDay", 1f), ("activePercent", 50f), ("sunHours", 2f)));
+            else if (EnergyModel.UsesPower(dna))
                 yield return C("1日使う", "1日 4 時間使って、毎日の充電でもつか", ExperimentCatalog.DailyUse,
                     M("usage", ("hoursPerDay", 4f), ("activePercent", 20f), ("sunHours", 2f)));
             foreach (var c in CheckCandidates(dna)) yield return c;

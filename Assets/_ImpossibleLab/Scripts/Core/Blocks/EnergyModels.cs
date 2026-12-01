@@ -16,7 +16,10 @@ namespace ImpossibleLab.Core
         /// <summary>使っている間ずっと動く部品の種類。</summary>
         public static readonly HashSet<string> Continuous = new HashSet<string> { "light", "display", "sensor", "radio", "heater", "cooler", "fan", "pump", "atomizer", "projector" };
         /// <summary>必要なときだけ動く部品の種類。</summary>
-        public static readonly HashSet<string> Intermittent = new HashSet<string> { "motor", "leg", "thruster", "latch", "valve", "vibrator", "speaker", "dispenser" };
+        public static readonly HashSet<string> Intermittent = new HashSet<string> { "motor", "leg", "thruster", "latch", "valve", "vibrator", "speaker", "dispenser",
+            "winch", "conveyor", "turntable", "solenoid", "scissor_lift" };
+        /// <summary>電気を作る・取り込む部品の種類（手回し発電機・圧電板・電源プラグ。2026-12-01、機能 第3弾）。電気部品だが電力は使わない。</summary>
+        public static readonly HashSet<string> Sources = new HashSet<string> { "hand_generator", "piezo", "power_plug" };
         /// <summary>電気を使うが品番がなく、電力を見積もれない種類。</summary>
         public static readonly HashSet<string> Unmodeled = new HashSet<string> { "stabilizer" };
         /// <summary>電気をためる部品の種類。</summary>
@@ -25,11 +28,11 @@ namespace ImpossibleLab.Core
         /// <summary>電気を使う機能（部品の種類によらず、機能の値から電力が分かる）。</summary>
         static readonly string[] PoweredBehaviors = { "heat", "cool", "illuminate", "detect",
             "spray_water", "blow_air", "show_display", "play_audio", "notify_phone", "navigate", "open_close",
-            "vacuum", "scrub", "purify_air", "humidify", "dispense", "massage" };
+            "vacuum", "scrub", "purify_air", "humidify", "dispense", "massage", "hoist", "convey", "rotate_table" };
         /// <summary>電気を使うかが作りで決まる機能（手で開ける開け閉め・モーターのない拭き掃除は使わない）。</summary>
         static readonly HashSet<string> ConditionalPower = new HashSet<string> { "open_close", "scrub" };
         /// <summary>必要なときだけ電気を使う機能（話す・振動する・開け閉めする・出す間だけ）。</summary>
-        static readonly HashSet<string> IntermittentBehaviors = new HashSet<string> { "play_audio", "navigate", "open_close", "dispense" };
+        static readonly HashSet<string> IntermittentBehaviors = new HashSet<string> { "play_audio", "navigate", "open_close", "dispense", "hoist" };
         /// <summary>ファンで風を起こす機能（ファンの部品があれば、最初のファンの電力として数える）。</summary>
         static readonly HashSet<string> AirMoving = new HashSet<string> { "vacuum", "purify_air" };
         /// <summary>部品を動かす機能（対象の部品を決めなくても、モーター・脚・推進ユニットを使う）。</summary>
@@ -55,6 +58,11 @@ namespace ImpossibleLab.Core
             public float DailyWh;
             /// <summary>1日の発電量（Wh）。</summary>
             public float SolarWh, SolarRatedW;
+            /// <summary>手回し・圧電で 1 日に作る電力量（Wh。2026-12-01）。</summary>
+            public GenerateResult Gen;
+            public float GenWh => Gen.Wh;
+            /// <summary>電源プラグでコンセントから電気を取る（電池の持ちは制限にならない）。</summary>
+            public bool Plugged;
             /// <summary>電池の容量（Wh）と、そのうち使える分。</summary>
             public float NominalWh, UsableWh;
             /// <summary>電池で動ける時間（使っている間、時間）。</summary>
@@ -86,8 +94,8 @@ namespace ImpossibleLab.Core
 
         /// <summary>電気を使う部品か機能がある（1日使う実験で測れる）。</summary>
         public static bool UsesPower(InventionDna dna) =>
-            dna != null && (dna.Parts.Any(p => Continuous.Contains(p.Type) || (Intermittent.Contains(p.Type) && (p.Type != "leg" || IsMoved(dna, p))) || Unmodeled.Contains(p.Type))
-                            || dna.Behaviors.Any(b => PoweredBehaviors.Contains(b.Type) && (!ConditionalPower.Contains(b.Type) || BehaviorWatts(dna, b).HasValue)));
+            dna != null && (dna.Parts.Any(p => !IsManual(p) && (Continuous.Contains(p.Type) || (Intermittent.Contains(p.Type) && (p.Type != "leg" || IsMoved(dna, p))) || Unmodeled.Contains(p.Type)))
+                            || dna.Behaviors.Any(b => PoweredBehaviors.Contains(b.Type) && !IsManual(dna.FindPart(b.TargetPart ?? "")) && (!ConditionalPower.Contains(b.Type) || BehaviorWatts(dna, b).HasValue)));
 
         static Dictionary<string, float> _medianPower, _medianCapacity;
 
@@ -129,8 +137,12 @@ namespace ImpossibleLab.Core
             return v;
         }
 
+        /// <summary>手で動かす品番（手巻きウインチなど。電気を使わない。2026-12-01）。</summary>
+        public static bool IsManual(PartSpec p) => (p?.ModelInfo?.Spec("manual") ?? 0f) > 0.5f;
+
         static Consumer? PartPowerRaw(InventionDna dna, PartSpec p)
         {
+            if (IsManual(p)) return null;
             bool cont = Continuous.Contains(p.Type), inter = Intermittent.Contains(p.Type);
             if (inter && !IsMoved(dna, p)) return null;
             var targeting = dna.Behaviors.Where(b => b.TargetPart == p.Id).ToList();
@@ -206,6 +218,10 @@ namespace ImpossibleLab.Core
                 case "humidify": return HumidifyModel.Evaluate(Param(b, "mistMlH", 300f), 30f, 30f, 1f).PowerW;
                 case "dispense": return BlockCoefficients.V("jointMotorPowerW");
                 case "massage": return MassageModel.Evaluate(Param(b, "pressN", 30f), 0.04f).PowerW;
+                // 2026-12-01：機能 第3弾（docs/blocks.md 17章）
+                case "hoist": return Mathf.Max(0f, Param(b, "maxLoadKg", 20f)) * RealityModel.Gravity * Mathf.Max(0f, Param(b, "speed", 0.15f)) / BlockCoefficients.V("liftEfficiency");
+                case "convey": return ConveyModel.Evaluate(Param(b, "beltSpeed", 0.2f), Param(b, "inclineDeg", 0f), ConveyModel.LengthM(target), 0.5f, 0.15f, 20f, 10f).PowerW;
+                case "rotate_table": return TypeMedian("turntable", "powerW") ?? BlockCoefficients.V("jointMotorPowerW");
                 default: return null;
             }
         }
@@ -267,7 +283,7 @@ namespace ImpossibleLab.Core
             // 電気を使う部品の種類でない部品（本体など）に付いた機能の電力も数える
             foreach (var b in dna.Behaviors)
             {
-                if (!PoweredBehaviors.Contains(b.Type) || (b.TargetPart != null && counted.Contains(b.TargetPart))) continue;
+                if (!PoweredBehaviors.Contains(b.Type) || (b.TargetPart != null && (counted.Contains(b.TargetPart) || IsManual(dna.FindPart(b.TargetPart))))) continue;
                 float w = b.Type == "illuminate" ? LampWatts(b)
                         : b.Type == "detect" ? BlockCoefficients.V("detectPowerW")
                         : BehaviorWatts(dna, b) is float bw ? bw
@@ -281,13 +297,16 @@ namespace ImpossibleLab.Core
             r.UsePowerW = cont + inter * r.ActiveRatio;
             r.DailyWh = r.UsePowerW * r.HoursPerDay;
             r.SolarWh = r.SolarRatedW * r.SunHours * BlockCoefficients.V("solarDerate");
+            r.Gen = GenerateModel.Evaluate(dna, GenerateModel.Minutes(dna));
+            r.Plugged = dna.Parts.Any(p => p.Type == "power_plug");
             r.NominalWh = r.Stores.Sum(x => x.Wh);
             r.UsableWh = r.NominalWh * Reality("usableFraction", 0.8f, RealityCase.Nominal);
-            r.NoBattery = r.UsableWh <= 0f;
-            r.BatteryHours = r.UsePowerW > 0f ? Mathf.Min(MaxHours, r.UsableWh / r.UsePowerW) : (r.NoBattery ? 0f : MaxHours);
-            float net = r.DailyWh - r.SolarWh;
-            if (r.NoBattery) r.ChargeDays = 0f;
-            else if (net <= 1e-6f) { r.ChargeDays = MaxDays; r.SelfSufficient = r.SolarWh > 0f; }
+            r.NoBattery = r.UsableWh <= 0f && !r.Plugged;
+            r.BatteryHours = r.Plugged ? MaxHours : r.UsePowerW > 0f ? Mathf.Min(MaxHours, r.UsableWh / r.UsePowerW) : (r.NoBattery ? 0f : MaxHours);
+            float net = r.DailyWh - r.SolarWh - r.GenWh;
+            if (r.Plugged) r.ChargeDays = MaxDays;
+            else if (r.NoBattery) r.ChargeDays = 0f;
+            else if (net <= 1e-6f) { r.ChargeDays = MaxDays; r.SelfSufficient = r.SolarWh + r.GenWh > 0f; }
             else r.ChargeDays = Mathf.Min(MaxDays, r.UsableWh / net);
             r.PercentByTenthHour = Timeline(r);
             float start = UseStart(r.HoursPerDay);
@@ -303,14 +322,19 @@ namespace ImpossibleLab.Core
         static float[] Timeline(Result r)
         {
             var a = new float[241];
+            if (r.Plugged) { for (int i = 0; i < a.Length; i++) a[i] = 100f; return a; }
             if (r.NoBattery) return a;
             float e = r.UsableWh, use0 = UseStart(r.HoursPerDay), sun0 = Mathf.Min(SunStartHour, 24f - r.SunHours);
+            // 手回しは使い始める 1 時間前から回す時間だけ、圧電は使う時間に歩いて作る（0.1 時間ずつに分ける）
+            float crank0 = Mathf.Max(0f, use0 - 1f), crankH = Mathf.Max(0.1f, r.Gen.CrankW > 0f ? r.Gen.CrankWh / (r.Gen.CrankW * BlockCoefficients.V("chargeEfficiency")) : 0.1f);
             a[0] = 100f;
             for (int i = 1; i < a.Length; i++)
             {
                 float t = (i - 0.5f) / 10f;
                 if (t >= use0 && t < use0 + r.HoursPerDay) e -= r.UsePowerW * 0.1f;
                 if (t >= sun0 && t < sun0 + r.SunHours) e += r.SolarRatedW * BlockCoefficients.V("solarDerate") * 0.1f;
+                if (r.Gen.CrankWh > 0f && t >= crank0 && t < crank0 + crankH) e += r.Gen.CrankWh / crankH * 0.1f;
+                if (r.Gen.PiezoWh > 0f && r.HoursPerDay > 0f && t >= use0 && t < use0 + r.HoursPerDay) e += r.Gen.PiezoWh / r.HoursPerDay * 0.1f;
                 e = Mathf.Clamp(e, 0f, r.UsableWh);
                 a[i] = 100f * e / r.UsableWh;
             }

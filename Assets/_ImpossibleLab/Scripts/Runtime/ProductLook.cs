@@ -34,6 +34,11 @@ namespace ImpossibleLab
                 case "KIT_sprinkler_cylinder": case "KIT_suction_inlet_box": case "KIT_filter_box": case "KIT_atomizer_cylinder": case "KIT_brush_box":
                 case "KIT_wiper_box": case "KIT_roller_cylinder": case "KIT_dispenser_box": case "KIT_hopper_box": case "KIT_drawer_box": case "KIT_holder_box":
                 case "KIT_projector_box": case "KIT_seat_box": case "KIT_backrest_box": return false;
+                // 部品の拡充 第3弾（2026-12-01、part_kit_hq7.py）。ロープだけはキットの基準のまま作り、両端の口金に帯の処理を使う
+                case "KIT_winch_box": case "KIT_conveyor_box": case "KIT_turntable_cylinder": case "KIT_brake_box": case "KIT_solenoid_box":
+                case "KIT_scissor_lift_box": case "KIT_weight_box": case "KIT_tray_box": case "KIT_pouch_box": case "KIT_airbag_box":
+                case "KIT_hand_generator_box": case "KIT_piezo_cylinder": case "KIT_power_plug_box": case "KIT_helmet_shell_box": case "KIT_glove_box":
+                case "KIT_shoe_sole_box": case "KIT_garment_box": case "KIT_planter_box": case "KIT_umbrella_frame_cylinder": return false;
                 default: return true;
             }
         }

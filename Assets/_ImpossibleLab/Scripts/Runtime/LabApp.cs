@@ -114,7 +114,9 @@ namespace ImpossibleLab
                          ("spray", "garden_sprinkler"), ("breeze", "desk_fan"), ("display", "door_board"), ("attach", "fridge_holder"),
                          ("voice", "recipe_speaker"), ("phone", "mail_notifier"), ("guide", "nav_band"),
                          ("vacuum", "desk_vacuum"), ("scrub", "mop_robot"), ("purify", "air_purifier"), ("humidify", "aroma_humidifier"),
-                         ("dispense", "pet_feeder"), ("massage", "shoulder_massager"), ("seat", "kitchen_stool"), ("projector", "ceiling_clock") })
+                         ("dispense", "pet_feeder"), ("massage", "shoulder_massager"), ("seat", "kitchen_stool"), ("projector", "ceiling_clock"),
+                         ("hoist", "ceiling_bike_hoist"), ("conveyor", "kitchen_conveyor"), ("turntable", "photo_turntable"), ("airbag", "airbag_phone_case"),
+                         ("generator", "crank_lantern"), ("folding", "folding_head_shade"), ("brake", "brake_cart") })
             {
                 var ta = Resources.Load<TextAsset>("ImpossibleLabSamples/" + file);
                 if (ta != null) samples[cat] = ta.text; else Debug.LogWarning("[ILAB] sample missing: " + file);

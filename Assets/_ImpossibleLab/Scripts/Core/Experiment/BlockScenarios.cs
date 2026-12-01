@@ -465,22 +465,37 @@ namespace ImpossibleLab.Core
             if (r.Idle.Count > 0) res.Assumptions.Add($"{string.Join("・", r.Idle.Select(Name).Distinct())}は、動かす機能がないので電力を数えていない");
             string inter = r.Consumers.Any(c => c.Switched) ? "プログラムで入り切りする部品を含む、動くときだけの部品" : "動くときだけの部品";
             res.Assumptions.Add($"使っている間の電力 = ずっと動く部品の合計 ＋ {inter}の合計 × 動く時間の割合 {r.ActiveRatio * 100f:0}% = {Watts(r.UsePowerW)}。1日に {r.HoursPerDay:0.#} 時間使うと {r.DailyWh:0.0} Wh");
-            if (!r.NoBattery)
+            if (!r.NoBattery && r.NominalWh > 0f)
                 res.Assumptions.Add($"電池の容量 {r.NominalWh:0.0} Wh（{string.Join("・", r.Stores.Select(s => EnergyModel.SourceLabel(s.From)).Distinct())}）に使用可能な割合をかけ、使えるのは {r.UsableWh:0.0} Wh。電池で動ける時間 = 使える容量 ÷ 使っている間の電力");
             if (r.SolarRatedW > 0f)
                 res.Assumptions.Add($"太陽電池：定格 {r.SolarRatedW:0.#} W × 日なた {r.SunHours:0.#} 時間 × 発電の割合 {BlockCoefficients.V("solarDerate"):0.0} = 1日 {r.SolarWh:0.0} Wh をためる");
-            res.Assumptions.Add("充電1回で使える日数 = 使える容量 ÷ (1日に使う電力量 − 1日の発電量)。待機中の電力・寒さによる容量の低下・電池の劣化は扱わない");
+            // 2026-12-01：機能 第3弾（発電する・電源プラグ）
+            float eta = BlockCoefficients.V("chargeEfficiency"), minutes = GenerateModel.Minutes(dna);
+            if (r.Gen.CrankWh > 0f)
+                res.Assumptions.Add($"手回し発電：{Watts(r.Gen.CrankW)} で 1 日 {minutes:0} 分回し、ためる効率 {eta:0.0} → {r.Gen.CrankWh:0.00} Wh（使い始める 1 時間前に回す）");
+            if (r.Gen.PiezoWh > 0f)
+                res.Assumptions.Add($"圧電：1 歩 {r.Gen.PiezoMj:0.#} mJ × {r.Gen.Steps:0} 歩（{minutes:0} 分 × {BlockCoefficients.V("stepsPerMin"):0} 歩/分）× 効率 {eta:0.0} → {r.Gen.PiezoWh:0.000} Wh");
+            if (dna.FindBehavior("generate_power") != null)
+            {
+                float made = r.SolarWh + r.GenWh;
+                ctx.AddMetric("generatedWh", made);
+                ctx.AddMetric("selfPowerRatio", r.DailyWh > 1e-6f ? Mathf.Min(100000f, made / r.DailyWh) : 100000f);
+                if (made < r.DailyWh) res.Limits.Add($"作る電気 {made:0.00} Wh は、1 日に使う {r.DailyWh:0.00} Wh の {100f * made / Mathf.Max(1e-6f, r.DailyWh):0}%");
+            }
+            res.Assumptions.Add(r.Plugged ? "電源プラグでコンセントから電気を取るので、電池の持ちは制限にならない"
+                : "充電1回で使える日数 = 使える容量 ÷ (1日に使う電力量 − 1日の発電量)。待機中の電力・寒さによる容量の低下・電池の劣化は扱わない");
 
             if (r.UsePowerW <= 0f) res.Limits.Add("使っている間に電力を使う部品がない計算");
-            if (r.NoBattery) res.Limits.Add("電池がない：コンセントや別の電源につなぐ必要がある");
-            else if (r.SelfSufficient) res.Limits.Add("太陽電池の発電で 1 日の電力をまかなえる計算。曇りや雨の日は足りない");
+            if (r.Plugged) res.Limits.Add("コンセントのある場所で、コードの届く範囲でしか使えない");
+            else if (r.NoBattery) res.Limits.Add("電池がない：コンセントや別の電源につなぐ必要がある");
+            else if (r.SelfSufficient) res.Limits.Add(r.GenWh > 0f ? "作る電気で 1 日の電力をまかなえる計算。回す・歩く時間が減ると足りない" : "太陽電池の発電で 1 日の電力をまかなえる計算。曇りや雨の日は足りない");
             if (r.RunsOutAfterHours.HasValue) res.Limits.Add($"使い始めて {r.RunsOutAfterHours.Value:0.0} 時間で電池が切れる。1日に使う時間 {r.HoursPerDay:0.#} 時間より短い");
             if (r.Unknown.Count > 0) res.Limits.Add($"{string.Join("・", r.Unknown.Select(Name).Distinct())}の電力は見積もれないため数えていない");
             ctx.Aux = 100f;
         }
 
         public override void AfterTick(SimContext ctx) =>
-            ctx.Aux = _r.NoBattery ? 0f : _r.PercentAt(ctx.T / DailyUseScenario.PlaybackSec * 24f);
+            ctx.Aux = _r.Plugged ? 100f : _r.NoBattery ? 0f : _r.PercentAt(ctx.T / DailyUseScenario.PlaybackSec * 24f);
 
         static string Watts(float w) => w < 1f ? $"{w:0.00} W" : w < 10f ? $"{w:0.0} W" : $"{w:0} W";
     }

@@ -182,6 +182,33 @@ namespace ImpossibleLab.Core
             new PartTypeInfo { Type = "seat", LabelJa = "座面", MinScale = 0.01f, MaxScale = 1.2f, DefaultShape = "box", Group = "living" },
             new PartTypeInfo { Type = "backrest", LabelJa = "背もたれ", MinScale = 0.01f, MaxScale = 1.2f, DefaultShape = "box", Group = "living" },
             new PartTypeInfo { Type = "massage_ball", LabelJa = "もみ玉", MinScale = 0.01f, MaxScale = 0.15f, DefaultShape = "sphere", DefaultMaterial = "rubber", Group = "living" },
+
+            // 部品の拡充 第3弾（2026-12-01、機能 第3弾と、部品の表の残り。docs/DECISIONS.md D-69）
+            // 動き
+            new PartTypeInfo { Type = "winch", LabelJa = "ウインチ", MinScale = 0.02f, MaxScale = 0.6f, DefaultShape = "box", DefaultMaterial = "steel", Group = "motion" },
+            new PartTypeInfo { Type = "rope", LabelJa = "ロープ・ワイヤー", MinScale = 0.001f, MaxScale = 3.0f, DefaultShape = "cylinder", DefaultMaterial = "fabric", Group = "motion" },
+            new PartTypeInfo { Type = "conveyor", LabelJa = "コンベア", MinScale = 0.03f, MaxScale = 3.0f, DefaultShape = "box", DefaultMaterial = "rubber", Group = "motion" },
+            new PartTypeInfo { Type = "turntable", LabelJa = "ターンテーブル", MinScale = 0.005f, MaxScale = 1.5f, DefaultShape = "cylinder", Group = "motion" },
+            new PartTypeInfo { Type = "brake", LabelJa = "ブレーキ", MinScale = 0.005f, MaxScale = 0.4f, DefaultShape = "box", DefaultMaterial = "steel", Group = "motion" },
+            new PartTypeInfo { Type = "solenoid", LabelJa = "ソレノイド", MinScale = 0.005f, MaxScale = 0.15f, DefaultShape = "box", DefaultMaterial = "steel", Group = "motion" },
+            new PartTypeInfo { Type = "scissor_lift", LabelJa = "はさみ型リフト", MinScale = 0.02f, MaxScale = 2.0f, DefaultShape = "box", DefaultMaterial = "steel", Group = "motion" },
+            new PartTypeInfo { Type = "weight", LabelJa = "おもり", MinScale = 0.01f, MaxScale = 0.6f, DefaultShape = "box", DefaultMaterial = "steel", Group = "motion" },
+            // 流体・風
+            new PartTypeInfo { Type = "airbag", LabelJa = "エアバッグ・風船", MinScale = 0.01f, MaxScale = 2.0f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "fluid" },
+            // 入れる・出す
+            new PartTypeInfo { Type = "tray", LabelJa = "トレイ・棚板", MinScale = 0.003f, MaxScale = 1.5f, DefaultShape = "box", Group = "storage" },
+            new PartTypeInfo { Type = "pouch", LabelJa = "袋・ポーチ", MinScale = 0.02f, MaxScale = 0.8f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "storage" },
+            // 電気
+            new PartTypeInfo { Type = "hand_generator", LabelJa = "手回し発電機", MinScale = 0.02f, MaxScale = 0.4f, DefaultShape = "box", Group = "power" },
+            new PartTypeInfo { Type = "piezo", LabelJa = "圧電板", MinScale = 0.0003f, MaxScale = 0.5f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "power" },
+            new PartTypeInfo { Type = "power_plug", LabelJa = "電源プラグ", MinScale = 0.01f, MaxScale = 0.2f, DefaultShape = "box", Group = "power" },
+            // 体と暮らし
+            new PartTypeInfo { Type = "helmet_shell", LabelJa = "ヘルメットの殻", MinScale = 0.05f, MaxScale = 0.5f, DefaultShape = "box", Group = "living" },
+            new PartTypeInfo { Type = "glove", LabelJa = "手袋", MinScale = 0.01f, MaxScale = 0.4f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "living" },
+            new PartTypeInfo { Type = "shoe_sole", LabelJa = "靴底", MinScale = 0.01f, MaxScale = 0.4f, DefaultShape = "box", DefaultMaterial = "rubber", Group = "living" },
+            new PartTypeInfo { Type = "garment", LabelJa = "服の生地", MinScale = 0.002f, MaxScale = 2.0f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "living" },
+            new PartTypeInfo { Type = "planter", LabelJa = "プランター", MinScale = 0.05f, MaxScale = 1.5f, DefaultShape = "box", Group = "living" },
+            new PartTypeInfo { Type = "umbrella_frame", LabelJa = "傘の骨", MinScale = 0.02f, MaxScale = 1.6f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "living" },
         };
 
         /// <summary>部品のまとまり（AI への説明と画面の並び）。</summary>
@@ -260,9 +287,12 @@ namespace ImpossibleLab.Core
 
         /// <summary>
         /// 部品の種類に合わない形を直す。車輪の箱は円柱にする（車輪の scale は [直径, 幅, 直径] で、アプリが円柱を横倒しにして表す。
-        /// 箱のままだと寝かせた板になる。2026-12-01、AI の設計で 4 件あった）。直さないときは null。
+        /// 箱のままだと寝かせた板になる。2026-12-01、AI の設計で 4 件あった）。傘の骨は開いた骨の形（円柱のキット）だけにする
+        /// （ドームにすると骨が中の詰まった殻になる。2026-12-01、AI の設計で 1 件）。直さないときは null。
         /// </summary>
-        public static string FixShape(string type, string shape) => type == "wheel" && shape == "box" ? "cylinder" : null;
+        public static string FixShape(string type, string shape) =>
+            type == "wheel" && shape == "box" ? "cylinder"
+            : type == "umbrella_frame" && shape != "cylinder" ? "cylinder" : null;
         public static MaterialInfo Material(string id) => Materials.FirstOrDefault(x => x.Id == id);
         public static NamedOption Tag(string id) => Tags.FirstOrDefault(x => x.Id == id);
         public static NamedOption Mount(string id) => Mounts.FirstOrDefault(x => x.Id == id);
@@ -316,7 +346,7 @@ namespace ImpossibleLab.Core
                 P("radius", "日よけの半径", "m", 0.2f, 1.5f, 0.6f),
                 P("opacity", "遮光率", "", 0.1f, 1f, 0.9f) } },
             new BehaviorInfo { Type = "impact_cushion", LabelJa = "衝撃吸収", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "cushion" }, ModelJa = "ばね・ダンパーの落下モデル。厚みを使い切ると硬くなる", Parameters = new[] {
+                AllowedTargetTypes = new[] { "cushion", "helmet_shell", "shoe_sole" }, ModelJa = "ばね・ダンパーの落下モデル。厚みを使い切ると硬くなる", Parameters = new[] {
                 P("thicknessM", "緩衝材の厚み", "m", 0.005f, 0.2f, 0.03f, "0.000"),
                 P("stiffness", "緩衝材の硬さ", "N/m", 500f, 200000f, 20000f, "0") } },
             new BehaviorInfo { Type = "grip", LabelJa = "つかむ", RequiresTargetPart = true,
@@ -324,7 +354,7 @@ namespace ImpossibleLab.Core
                 P("gripForceN", "つかむ力", "N", 1f, 200f, 30f, "0"),
                 P("openingM", "開き幅", "m", 0.02f, 0.6f, 0.2f) } },
             new BehaviorInfo { Type = "lift_load", LabelJa = "持ち上げ", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "arm", "motor", "telescopic", "slide_rail" }, ModelJa = "一定の速さで持ち上げる：電力 = m g v ÷ 効率", Parameters = new[] {
+                AllowedTargetTypes = new[] { "arm", "motor", "telescopic", "slide_rail", "scissor_lift" }, ModelJa = "一定の速さで持ち上げる：電力 = m g v ÷ 効率", Parameters = new[] {
                 P("maxLoadKg", "持ち上げられる重さ", "kg", 0.5f, 30f, 5f, "0.0"),
                 P("liftHeightM", "持ち上げられる高さ", "m", 0.1f, 2f, 0.8f),
                 P("speed", "持ち上げる速さ", "m/s", 0.05f, 1f, 0.2f) } },
@@ -360,7 +390,7 @@ namespace ImpossibleLab.Core
                 AllowedTargetTypes = new[] { "magnet", "suction_cup", "clip", "hook", "velcro", "latch", "holder" }, ModelJa = "取り付けの力 ≥ 重さ × g × 揺れの倍率 なら外れない", Parameters = new[] {
                 P("holdForceN", "取り付けの力", "N", 1f, 2000f, 30f, "0") } },
             new BehaviorInfo { Type = "open_close", LabelJa = "開け閉め", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "hinge", "latch", "slide_rail", "motor", "drawer" }, ModelJa = "近づいて決めた距離に入ると開き始め、開き切るまでの時間がかかる。着くまでに開き切らなければ待つ", Parameters = new[] {
+                AllowedTargetTypes = new[] { "hinge", "latch", "slide_rail", "motor", "drawer", "solenoid" }, ModelJa = "近づいて決めた距離に入ると開き始め、開き切るまでの時間がかかる。着くまでに開き切らなければ待つ", Parameters = new[] {
                 P("openAngleDeg", "開く角度", "°", 10f, 180f, 90f, "0"),
                 P("openSec", "開き切るまでの時間", "秒", 0.2f, 10f, 1.5f, "0.0"),
                 P("triggerM", "近づくと開く距離（0 は手で開ける）", "m", 0f, 3f, 1f, "0.0") } },
@@ -401,6 +431,32 @@ namespace ImpossibleLab.Core
             new BehaviorInfo { Type = "support_body", LabelJa = "体を支える", RequiresTargetPart = true,
                 AllowedTargetTypes = new[] { "seat", "backrest" }, ModelJa = "座面を両端で支えた板とみなし、曲げの強さで支えられる重さを出す。もたれる力で後ろに倒れないかを見る", Parameters = new[] {
                 P("userKg", "支える人の重さ", "kg", 10f, 150f, 70f, "0") } },
+            // ---- 機能 第3弾（2026-12-01、動きと電気）。計算式は Core/Blocks/BlockModels4.cs・docs/blocks.md 17章 ----
+            new BehaviorInfo { Type = "hoist", LabelJa = "巻き上げる", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "winch", "motor" }, ModelJa = "ロープで吊るして巻き上げる：電力 = 重さ × g × 速さ ÷ 効率。ロープが切れる力 ÷ 重さ を安全率 5 と比べる", Parameters = new[] {
+                P("maxLoadKg", "巻き上げられる重さ", "kg", 0.5f, 500f, 20f, "0.#"),
+                P("speed", "巻き上げる速さ", "m/s", 0.02f, 1f, 0.15f) } },
+            new BehaviorInfo { Type = "convey", LabelJa = "ベルトで運ぶ", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "conveyor" }, ModelJa = "1 分に運べる数 = 速さ × 60 ÷ (物の長さ ＋ 間)。ベルトに載る重さを耐荷重と比べる。傾きが摩擦の角度を超えると物が滑り落ちる", Parameters = new[] {
+                P("beltSpeed", "ベルトの速さ", "m/s", 0.02f, 2f, 0.2f),
+                P("inclineDeg", "ベルトの傾き", "°", 0f, 30f, 0f, "0") } },
+            new BehaviorInfo { Type = "rotate_table", LabelJa = "台を回す", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "turntable", "motor" }, ModelJa = "載せた物は 角速度² × 半径 の加速度で外へ押される。摩擦で支えられる μg を超えると滑る。台の耐荷重と比べる", Parameters = new[] {
+                P("rpm", "回る速さ", "回/分", 0.5f, 60f, 5f, "0.#") } },
+            new BehaviorInfo { Type = "inflate", LabelJa = "ふくらませる", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "airbag" }, ModelJa = "床に当たる前にふくらめば、中の圧力 × 当たる面積の力で止める。つぶれる厚みの中で止まれば衝撃は小さい", Parameters = new[] {
+                P("pressureKPa", "中の圧力", "kPa", 0.3f, 60f, 4f, "0.#"),
+                P("inflateSec", "ふくらむまでの時間", "秒", 0.03f, 30f, 0.5f, "0.0#") } },
+            new BehaviorInfo { Type = "generate_power", LabelJa = "発電する", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "hand_generator", "piezo", "solar" }, ModelJa = "手回し：発電の電力 × 回す時間 × 充電の効率。圧電：1 歩の電気 × 歩数。太陽電池：定格 × 日なたの時間 × 割合", Parameters = new[] {
+                P("useMinutes", "1日に回す・踏む時間", "分", 0f, 240f, 10f, "0") } },
+            new BehaviorInfo { Type = "fold", LabelJa = "折りたたむ・広げる", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "umbrella_frame", "hinge", "telescopic" }, ModelJa = "たたんだ長さ = 広げた長さ ÷ 段数 ＋ つなぎ目の分。広げる時間は仕組みの速さより短くできない", Parameters = new[] {
+                P("sections", "たたむ段数", "段", 1f, 6f, 3f, "0"),
+                P("openSec", "広げる時間", "秒", 0.3f, 30f, 2f, "0.0") } },
+            new BehaviorInfo { Type = "brake_stop", LabelJa = "止める", RequiresTargetPart = true,
+                AllowedTargetTypes = new[] { "brake", "wheel", "caster" }, ModelJa = "止める力 = ブレーキの力とタイヤの摩擦の小さい方。坂で下へ引く力 m g sinθ より大きければ止まっていられる。止まるまでの距離 = 速さ² ÷ (2 × 減速)", Parameters = new[] {
+                P("brakeForceN", "ブレーキの力", "N", 5f, 3000f, 150f, "0") } },
         };
 
         public static readonly CategoryInfo[] Categories =

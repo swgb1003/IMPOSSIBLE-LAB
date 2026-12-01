@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-photo-turntable",
+  "name": "ゆっくり撮影ターンテーブル",
+  "purpose": "撮影のときに置いた商品を、滑らせずにゆっくり一定の速さで回して見せる。",
+  "overview": "商品撮影をする人が、台に商品を載せてボタンを押すと、ゆっくり一定の速さで回って全方向を見せられる。",
+  "tags": ["daily"],
+  "scenes": ["work", "leisure"],
+  "users": "ネットで売る商品を写真や動画に撮る人",
+  "mount": "ground",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "panel", "shape": "box", "material": "aluminum", "position": [0, -0.04, 0], "scale": [0.44, 0.02, 0.44], "role": "広い土台で台全体を安定させる"},
+    {"id": "hub", "type": "body", "shape": "cylinder", "material": "plastic", "position": [0, 0, 0], "scale": [0.16, 0.06, 0.16], "role": "回転台を支え、電池を中にしまう"},
+    {"id": "table", "type": "turntable", "shape": "cylinder", "material": "plastic", "position": [0, 0.053, 0], "scale": [0.4, 0.05, 0.4], "role": "商品を載せてゆっくり回す", "model": "tt-photo"},
+    {"id": "pack", "type": "battery", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.07, 0.016, 0.14], "role": "コードなしで回転台に電気を送る", "model": "bat-bank10000"},
+    {"id": "button", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0, -0.02, 0.19], "scale": [0.03, 0.02, 0.03], "role": "回す・止めるを手で切り替える", "model": "sw-big"}
+  ],
+  "behaviors": [
+    {"type": "rotate_table", "targetPart": "table", "parameters": {"rpm": 2}}
+  ],
+  "functionMap": [
+    {"need": "商品をゆっくり回す", "blocks": ["rotate_table"], "status": "simulated", "how": "回転台が1分に2回のゆっくりした速さで台を回す。"},
+    {"need": "回しても商品が滑らない", "blocks": ["rotate_table"], "status": "simulated", "how": "遅い回転で外へ押す力を小さくし、摩擦で商品を止めておく。"},
+    {"need": "コードなしで撮影中もつ", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "中のモバイルバッテリーで回転台を何時間も動かす。"},
+    {"need": "台が倒れない", "blocks": [], "metrics": ["standTipDeg"], "status": "simplified", "note": "形と重さから置いたときの倒れにくさだけを計算し、ぶつけたときなどは見ない。", "how": "広くて低い土台で重心を下げ、傾いても倒れにくくする。"},
+    {"need": "写真がきれいに撮れる", "blocks": [], "status": "unverifiable", "note": "写りの良さや回転のなめらかさ・揺れは、この実験室では試せない。", "how": "写りやなめらかさにはカメラ側の工夫が要り、ここでは試さない。"}
+  ]
+}

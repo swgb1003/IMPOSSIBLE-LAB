@@ -118,6 +118,12 @@ namespace ImpossibleLab.Core
             ("attach", "holdForceN", "forceN"),
             // 2026-12-01：機能 第2弾
             ("humidify", "mistMlH", "mistMlH"),
+            // 2026-12-01：機能 第3弾
+            ("hoist", "maxLoadKg", "loadKg"),
+            ("hoist", "speed", "speedMs"),
+            ("convey", "beltSpeed", "speedMs"),
+            ("rotate_table", "rpm", "rpm"),
+            ("brake_stop", "brakeForceN", "forceN"),
         };
 
         /// <summary>機能の値を、対象の部品の品番の仕様までに丸める。丸めたら警告を残す。</summary>

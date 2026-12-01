@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-folding-head-shade",
+  "name": "たためる頭上パラソル",
+  "purpose": "両手を空けたまま頭の上に日陰を作り、使わない時は小さくたたんでかばんにしまえる日よけ。",
+  "overview": "日差しの強い日に外を歩く人が、頭のバンドにのせた小さな傘で日陰を作り、使わない時はたたんでしまえる道具です。",
+  "tags": ["outdoor", "daily"],
+  "scenes": ["outdoor", "leisure", "travel"],
+  "users": "日差しの強い日に両手を使って外を歩く人",
+  "mount": "head",
+  "appearance": "field_green",
+  "mode": "dream",
+  "parts": [
+    {"id": "band", "type": "body", "shape": "cylinder", "material": "plastic", "position": [0, 0.025, 0], "scale": [0.2, 0.05, 0.2], "role": "頭にはめて傘全体を支える土台"},
+    {"id": "adjuster", "type": "strap", "shape": "box", "material": "fabric", "position": [0, 0.025, -0.105], "scale": [0.08, 0.03, 0.02], "role": "頭の大きさに合わせてバンドを締める"},
+    {"id": "pole", "type": "connector", "shape": "cylinder", "material": "aluminum", "position": [0, 0.11, 0], "scale": [0.03, 0.12, 0.03], "role": "バンドから傘を持ち上げて頭との間を空ける"},
+    {"id": "ribs", "type": "umbrella_frame", "shape": "cylinder", "material": "aluminum", "position": [0, 0.23, 0], "scale": [0.78, 0.12, 0.78], "role": "傘の布を広げ、4段にたたむ骨組み"},
+    {"id": "shade", "type": "canopy", "shape": "dome", "material": "fabric", "position": [0, 0.24, 0], "scale": [0.8, 0.14, 0.8], "role": "日差しをさえぎって頭と肩に影を落とす布"}
+  ],
+  "behaviors": [
+    {"type": "sun_shade", "targetPart": "shade", "parameters": {"radius": 0.4, "opacity": 0.95}},
+    {"type": "follow_head", "targetPart": "shade", "parameters": {"heightOffset": 0.15, "windLead": 0}},
+    {"type": "fold", "targetPart": "ribs", "parameters": {"sections": 4, "openSec": 3}}
+  ],
+  "functionMap": [
+    {"need": "頭の上に日陰を作る", "blocks": ["sun_shade"], "status": "simulated", "how": "傘の布が太陽の光をさえぎり、体に影を作ります。"},
+    {"need": "両手を空けて頭にのせる", "blocks": ["follow_head"], "status": "simplified", "note": "かぶった形で頭の上に傘が保たれるとみなし、ずれや揺れは簡単なモデルで扱う", "how": "バンドと支柱で傘を頭の真上に保ち、手を使わずに済みます。"},
+    {"need": "かばんに入るまでたためる", "blocks": ["fold"], "status": "simulated", "how": "傘の骨を4段にたたんで短くし、かばんに入る長さにします。"},
+    {"need": "軽くて首が疲れない", "blocks": [], "metrics": ["walkLoadRatio", "neckMomentNm"], "status": "simplified", "note": "部品の重さと位置から計算するだけで、かぶり心地や長時間の疲れは見ない", "how": "軽いアルミと布を使い、重さと首にかかる力を計算で確かめます。"}
+  ]
+}

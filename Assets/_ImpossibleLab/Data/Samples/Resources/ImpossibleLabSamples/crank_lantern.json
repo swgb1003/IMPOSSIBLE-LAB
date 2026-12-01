@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-crank-lantern",
+  "name": "手回し発電ランタンライト",
+  "purpose": "停電のときに、ハンドルを回して作った電気を電池にため、LEDで周りを照らす。",
+  "overview": "停電の夜に、横のハンドルを回して電気をため、上のLEDで部屋や足元を照らす手持ちライト。",
+  "tags": ["lighting", "daily", "safety"],
+  "scenes": ["life", "outdoor"],
+  "users": "停電した夜に家の中を歩く人",
+  "mount": "hand",
+  "appearance": "safety_orange",
+  "mode": "dream",
+  "parts": [
+    {"id": "body", "type": "body", "shape": "cylinder", "material": "plastic", "position": [0, 0, 0], "scale": [0.07, 0.16, 0.07], "role": "電池や配線を収め、手で握る筒"},
+    {"id": "lamp", "type": "light", "shape": "cylinder", "material": "plastic", "position": [0, 0.09, 0], "scale": [0.025, 0.02, 0.025], "role": "ためた電気で周りを明るく照らす", "model": "led-spot3w"},
+    {"id": "shade", "type": "reflector", "shape": "cone", "material": "aluminum", "position": [0, 0.1, 0], "scale": [0.08, 0.04, 0.08], "role": "光を前と下へ集めて明るくする"},
+    {"id": "gen", "type": "hand_generator", "shape": "box", "material": "plastic", "position": [0.06, 0, 0], "scale": [0.06, 0.05, 0.04], "role": "ハンドルの回転を電気に変える", "model": "gen-crank5"},
+    {"id": "crank", "type": "handle", "shape": "box", "material": "plastic", "position": [0.1, -0.02, 0], "scale": [0.02, 0.08, 0.03], "role": "手でつかんで回し、発電機を動かす"},
+    {"id": "cell", "type": "battery", "shape": "box", "material": "plastic", "position": [0, -0.03, 0], "scale": [0.038, 0.066, 0.019], "role": "作った電気をためて夜通し使えるようにする", "model": "bat-18650x2"},
+    {"id": "button", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0, 0.03, 0.04], "scale": [0.03, 0.02, 0.03], "role": "暗い中でも押しやすい点灯ボタン", "model": "sw-big"},
+    {"id": "grip-strap", "type": "strap", "shape": "box", "material": "fabric", "position": [0, 0.02, -0.04], "scale": [0.03, 0.1, 0.01], "role": "手首に通して落とさないようにする"}
+  ],
+  "behaviors": [
+    {"type": "illuminate", "targetPart": "lamp", "parameters": {"lumens": 300, "beamAngleDeg": 60, "tiltDeg": 45}},
+    {"type": "generate_power", "targetPart": "gen", "parameters": {"useMinutes": 60}}
+  ],
+  "functionMap": [
+    {"need": "停電中に周りを明るく照らす", "blocks": ["illuminate"], "status": "simulated", "how": "上のLEDと反射板が光を下向きに広げ、足元を照らす。"},
+    {"need": "手で回して電気を作る", "blocks": ["generate_power"], "status": "simplified", "note": "発電機の定格×回す時間×充電効率で計算し、回す疲れや手ごたえは見ない", "how": "ハンドルで発電機を回し、できた電気を電池にためる。"},
+    {"need": "ためた電気で長く使える", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "電池の容量と発電量から、1日使えるかを確かめる。"}
+  ]
+}
