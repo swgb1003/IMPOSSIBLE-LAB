@@ -14,12 +14,15 @@ import {
 import { creatorHashOf, publicCreatorId, type LibraryStore } from "./store.ts";
 import { isLoopback, originAllowed, readCookie, SESSION_COOKIE, setSessionCookie } from "./auth.ts";
 import type { Who } from "./members.ts";
+import type { PriceService } from "../prices.ts";
 
 export interface LibraryRouteOptions {
   /** 設定時、Quest の入口に x-ilab-token を要求する。 */
   token?: string;
   /** 書き込みの回数の上限（10分あたり）。 */
   writesPer10Min?: number;
+  /** 品番の Yahoo!ショッピングの今の価格（部品表で押したときだけ引く。prices.ts）。 */
+  prices?: PriceService;
 }
 
 const ID = "[a-z0-9-]{3,40}";
@@ -121,6 +124,14 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     ctx.res.statusCode = 201;
     return store.postMessage(ctx.params[0], questWho(ctx.req), b.text, "quest");
   });
+
+  // ---- サイト：部品表の品番の、Yahoo!ショッピングの今の価格（ログインした人。押したときだけ引き、ためない） ----
+  add("GET", "/api/prices", "api", ({ url }) => {
+    const label = (url.searchParams.get("model") ?? "").trim();
+    if (!label || label.length > 60) throw new HttpError(400, "bad_request", "品番を指定してください");
+    if (!opts.prices) throw new HttpError(503, "prices_off", "今の価格は、運営が Yahoo!デベロッパーネットワークの Client ID を設定すると見られます");
+    return opts.prices.lookup(label);
+  }, "any");
 
   // ---- サイト：ログイン ----
   add("GET", "/api/session", "api", ({ who }) => session(who));

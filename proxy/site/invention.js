@@ -525,6 +525,62 @@ function experiments(page, inv) {
 // ---------------- 詳しい内容（ログインした開発者・公開した発案者・運営） ----------------
 let partGroups = [];
 
+// ---- 部品表：Yahoo!ショッピングの今の価格（Yahoo!デベロッパーネットワークの決まりに合わせ、取得日時とクレジットを添える） ----
+
+function priceRow() {
+  const tr = el("tr", "price-row closed");
+  const td = el("td");
+  td.colSpan = 6;
+  td.dataset.l = "今の価格";
+  tr.append(td);
+  return tr;
+}
+
+async function togglePrice(btn, row, model) {
+  const open = btn.getAttribute("aria-expanded") !== "true";
+  btn.setAttribute("aria-expanded", String(open));
+  btn.textContent = open ? "今の価格を閉じる" : "今の価格を見る";
+  row.classList.toggle("closed", !open);
+  if (!open || row.dataset.loaded === "1") return;
+  const td = row.firstChild;
+  td.replaceChildren(el("p", "note", "Yahoo!ショッピングから今の価格を取っています…"));
+  try {
+    const r = await api(`/api/prices?model=${encodeURIComponent(model)}`);
+    row.dataset.loaded = "1";
+    td.replaceChildren(pricePanel(r));
+  } catch (x) {
+    td.replaceChildren(el("p", "note", x.message));
+  }
+}
+
+function pricePanel(r) {
+  const yen = (n) => `${Math.round(n).toLocaleString("ja-JP")} 円`;
+  const box = el("div", "prices");
+  box.append(el("p", "sub", `Yahoo!ショッピングの今の価格（${stamp(r.fetchedAt)} に取得）。推定価格 ${yen(r.estimateJpy)} の 1/4〜4 倍の商品から、検索の上位 ${r.items.length} 件`));
+  if (r.items.length) {
+    const ul = el("ul", "price-list");
+    for (const it of r.items) {
+      const li = el("li");
+      const a = el("a", null, it.name);
+      a.href = it.url; a.target = "_blank"; a.rel = "noopener";
+      li.append(el("span", "num", yen(it.priceJpy)), a, el("span", "sub", it.shop));
+      ul.append(li);
+    }
+    box.append(ul);
+  } else box.append(el("p", "note", "推定価格に近い商品が見つかりませんでした。"));
+  const more = el("a", "txt", `Yahoo!ショッピングで「${r.query}」を探す`);
+  more.href = r.searchUrl; more.target = "_blank"; more.rel = "noopener";
+  box.append(more);
+  box.append(el("p", "note", "価格と在庫は変わることがあります。買う前に、商品ページの価格を確かめてください。"));
+  // クレジット：Yahoo!デベロッパーネットワークが決めた HTML をそのまま、価格の下に出す（https://developer.yahoo.co.jp/attribution/）
+  const credit = el("p", "credit");
+  credit.innerHTML = `<!-- Begin Yahoo! JAPAN Web Services Attribution Snippet -->
+<span style="margin:15px 15px 15px 15px"><a href="https://developer.yahoo.co.jp/sitemap/">Webサービス by Yahoo! JAPAN</a></span>
+<!-- End Yahoo! JAPAN Web Services Attribution Snippet -->`;
+  box.append(credit);
+  return box;
+}
+
 function details(inv) {
   $("request").textContent = inv.request || "依頼文の記録なし";
   // 部品表：同じ品番（無ければ同じ名前と役割）をまとめ、重さと価格の合計を出す（分かるものだけを足す）
@@ -537,6 +593,7 @@ function details(inv) {
   }
   const cm = (m) => (m * 100 >= 10 ? Math.round(m * 100) : Math.round(m * 1000) / 10);
   const yen = (n) => `${Math.round(n).toLocaleString("ja-JP")} 円`;
+  const priceRows = new Map();
   const rows = partGroups.map((g) => {
     const p = g.parts[0];
     const tr = el("tr");
@@ -549,8 +606,23 @@ function details(inv) {
     if (p.origin === "assumed") b.append(el("span", "sub assumed", `計算で仮定した部品${p.basis ? `。重さは${p.basis}` : ""}`));
     else if (p.origin === "function") b.append(el("span", "sub", `機能の値から決まる部品${p.basis ? `。重さは${p.basis}` : ""}`));
     b.addEventListener("click", () => select(b.getAttribute("aria-pressed") === "true" ? null : g.parts.map((x) => x.id)));
+    // 品番のある部品は、Yahoo!ショッピングの今の価格を押したときだけ引く（prices.ts。ためない）
+    let modelCell = g.model || "—";
+    if (g.model) {
+      const box = el("span");
+      box.append(el("span", "line", g.model));
+      const pb = el("button", "txt", "今の価格を見る");
+      pb.type = "button";
+      pb.setAttribute("aria-expanded", "false");
+      const row = priceRow();
+      priceRows.set(tr, row);
+      pb.setAttribute("aria-controls", idOf(row, "price"));
+      pb.addEventListener("click", () => togglePrice(pb, row, g.model));
+      box.append(pb);
+      modelCell = box;
+    }
     tr.append(
-      cell(b), cell(g.model || "—", { label: "品番" }), cell([p.shape, p.material].filter(Boolean).join("・") || "—", { cls: "nw", label: "形と素材" }),
+      cell(b), cell(modelCell, { label: "品番" }), cell([p.shape, p.material].filter(Boolean).join("・") || "—", { cls: "nw", label: "形と素材" }),
       cell(p.sizeM.some((v) => v > 0) ? `${p.sizeM.map(cm).join(" × ")} cm` : "—", { cls: "num nw", label: "幅×高さ×奥行" }),
       cell(p.massKg != null ? `${p.massKg.toFixed(2)} kg` : "—", { cls: "num nw", label: "1点の重さ" }),
       cell(p.priceJpy != null ? yen(p.priceJpy) : "—", { cls: "num nw", label: "1点の推定価格" }),
@@ -565,13 +637,15 @@ function details(inv) {
     cell(price.length ? yen(price.reduce((s, p) => s + p.priceJpy, 0)) : "—", { cls: "num nw", label: `分かる ${price.length} 点の推定価格` }),
   );
   $("part-count").textContent = `${inv.parts.length} 点`;
-  const pt = table([["部品", false], ["品番", false], ["形と素材", false], ["幅×高さ×奥行", true], ["1点の重さ", true], ["1点の推定価格", true]], [...rows, total]);
+  // 部品の行のすぐ下に、今の価格の行（押すまで閉じている）。「すべて表示」では行と一緒に出し入れする
+  const pt = table([["部品", false], ["品番", false], ["形と素材", false], ["幅×高さ×奥行", true], ["1点の重さ", true], ["1点の推定価格", true]],
+    [...rows.flatMap((r) => (priceRows.has(r) ? [r, priceRows.get(r)] : [r])), total]);
   $("parts").append(pt);
   const gaps = [mass.length < inv.parts.length ? `重さの分からない部品 ${inv.parts.length - mass.length} 点` : "", price.length < inv.parts.length ? `推定価格の無い部品 ${inv.parts.length - price.length} 点` : ""].filter(Boolean);
   if (gaps.length) $("parts").append(el("p", "note", `合計に入れていないもの：${gaps.join("・")}。`));
   const assumed = inv.parts.filter((p) => p.origin === "assumed");
   if (assumed.length) $("parts").append(el("p", "note", `${assumed.map((p) => p.label).join("・")}は設計に無く、実験の計算のために仮定した部品です。重さと推定価格の合計、実験の値には入っています。`));
-  collapse($("parts"), rows, 8, "部品");
+  collapse($("parts"), rows.map((r) => (priceRows.has(r) ? [r, priceRows.get(r)] : r)), 8, "部品");
 
   // しくみ（要望ごと）。部品の ID は出さない
   const needs = $("needs");

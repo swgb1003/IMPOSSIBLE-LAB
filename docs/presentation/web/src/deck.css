@@ -139,30 +139,101 @@ body.presenter { overflow: hidden; background: #0b0c0e; cursor: default; }
 
 /* ---------- 7〜14 操作の録画 ---------- */
 .s-video .say { position: absolute; left: var(--m); top: 104px; }
-.s-video .flow { position: absolute; left: var(--m); top: 222px; display: flex; gap: 34px; list-style: none; }
-.s-video .flow li { font: 600 26px/1 var(--jp); color: var(--dim); }
-.s-video .flow li.on { color: var(--or); }
-.s-video .flow li.done { color: var(--mut); }
+.s-video .flow, .s-sys .flow { position: absolute; left: var(--m); top: 222px; display: flex; gap: 34px; list-style: none; }
+.s-video .flow li, .s-sys .flow li { font: 600 26px/1 var(--jp); color: var(--dim); transition: color 500ms var(--ease); }
+.s-video .flow li.on, .s-sys .flow li.on { color: var(--or); }
+.s-video .flow li.done, .s-sys .flow li.done { color: var(--mut); }
 .s-video .frame { position: absolute; left: var(--m); right: var(--m); top: 292px; bottom: 112px; border-radius: 24px; overflow: hidden; background: #0d0f11;
   opacity: 0; transform: translateY(40px); transition: opacity 900ms var(--ease), transform 1100ms var(--ease); }
 .s-video.active .frame { opacity: 1; transform: none; transition-delay: 120ms; }
 .s-video .vid { width: 100%; height: 100%; object-fit: cover; }
 
-/* ---------- 15 4つの機器 ---------- */
-.s-arch .say { position: absolute; left: var(--m); top: 104px; }
-.s-arch .arch { position: absolute; left: var(--m); top: 220px; overflow: visible; }
-.s-arch .links path { fill: none; stroke: #2a2f35; stroke-width: 3; }
-.s-arch .dots circle { fill: var(--cy); }
-.s-arch .arch-labels { position: absolute; inset: 0; }
-.s-arch .node-l { position: absolute; transform: translateX(-50%); text-align: center; display: grid; gap: 6px; opacity: 0; transition: opacity 800ms var(--ease); white-space: nowrap; }
-.s-arch.active .node-l { opacity: 1; }
-.s-arch .node-l b { font: 600 34px/1.2 var(--jp); }
-.s-arch .node-l span { font: 500 26px/1.35 var(--jp); color: var(--mut); }
-.s-arch .link-l { position: absolute; font: 500 26px/1 var(--jp); color: var(--mut); transform: translateX(-50%); opacity: 0; transition: opacity 800ms var(--ease) 600ms; }
-.s-arch.active .link-l { opacity: 1; }
-.s-arch .pkt { position: absolute; font: 600 24px/1 var(--jp); color: var(--cy); white-space: nowrap; transform: translate(-50%, -150%); pointer-events: none; }
+/* ---------- 15 技術スタック ----------
+   左に層の名前、右にロゴと名前。下の行は細かい部品（灰色）。枠と線は使わず、間だけで分ける。
+   ページに入ると、下の層から上から降りて着地する（--d は extras.js が層・項目ごとに入れる時間差） */
+.s-stack .say { position: absolute; left: var(--m); top: 104px; }
+.s-stack .stack { position: absolute; left: var(--m); right: var(--m); top: 284px; display: grid; gap: 20px; }
+.s-stack .layer { display: grid; grid-template-columns: 330px minmax(0, 1fr); grid-template-rows: 40px 28px; row-gap: 12px; align-items: center; }
+.s-stack .lay-n { grid-column: 1; grid-row: 1; font: 600 28px/1 var(--jp); color: var(--mut); white-space: nowrap; }
+.s-stack .lay-i { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 64px; list-style: none; }
+.s-stack .lay-i li { display: flex; align-items: center; gap: 16px; font: 600 32px/1 var(--jp); white-space: nowrap; }
+.s-stack .lay-s { grid-column: 2; grid-row: 2; font: 500 24px/1.2 var(--jp); color: var(--mut); white-space: nowrap; }
 
-/* ---------- 16 決めた形でだけ受け取る ---------- */
+.s-stack .lay-n, .s-stack .lay-i li, .s-stack .lay-s { opacity: 0; transform: translateY(-28px); }
+.s-stack.active .lay-n, .s-stack.active .lay-i li, .s-stack.active .lay-s {
+  opacity: 1; transform: none; transition: opacity 600ms var(--ease) var(--d, 0ms), transform 900ms var(--ease) var(--d, 0ms); }
+.s-stack.active .lay-s { transition-delay: calc(var(--d, 0ms) + 380ms); }
+
+
+/* ---------- ロゴ（15 と 16）：線で輪郭を描き、描き終わりで塗りに替わる ----------
+   pathLength=1 で線の長さをそろえる。--d は extras.js が項目ごとに入れる時間差。文字のロゴ（.mark）は名前を兼ねる */
+.lg { flex: none; overflow: visible; }
+.lg path { fill: var(--ink); fill-opacity: 0; stroke: var(--ink); stroke-width: var(--sw); stroke-linejoin: round;
+  stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+.slide.active .lg path { fill-opacity: 1; stroke-dashoffset: 0; stroke-opacity: 0;
+  transition: stroke-dashoffset 950ms var(--ease) var(--d, 0ms), fill-opacity 500ms var(--ease) calc(var(--d, 0ms) + 650ms),
+    stroke-opacity 400ms linear calc(var(--d, 0ms) + 950ms); }
+li.mark > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- 16 システム構成図 ----------
+   機器ごとの区画は枠線でなく地の色で分け、中に動く部品とロゴを置く。線は extras.js が部品の置き場所から引く。
+   段ごとに、通る部品と線だけ明るく（.hot）、ほかは沈める（.dim）。水色の点は動いているデータだけ */
+.s-sys .say { position: absolute; left: var(--m); top: 104px; }
+.s-sys .zone { position: absolute; top: 300px; height: 520px; padding: 28px 32px; background: var(--plate); border-radius: 24px; }
+.s-sys .z-quest { left: 120px; width: 360px; }
+.s-sys .z-pc { left: 580px; width: 660px; }
+.s-sys .z-net { left: 1360px; width: 440px; height: 260px; }
+.s-sys .z-web { left: 1360px; top: 584px; width: 440px; height: 236px; }
+.s-sys .z-h { display: flex; align-items: center; gap: 14px; height: 36px; font: 600 28px/1 var(--jp); white-space: nowrap; }
+.s-sys .z-i { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; list-style: none; }
+.s-sys .z-i li { display: flex; align-items: center; gap: 12px; font: 600 26px/1 var(--jp); white-space: nowrap; }
+.s-sys .z-col { flex-direction: column; align-items: flex-start; gap: 18px; margin-top: 28px; }
+.s-sys .z-s { font: 500 22px/1.5 var(--jp); color: var(--mut); }
+.s-sys .z-s span { white-space: nowrap; }
+.s-sys .z-quest .z-s { margin-top: 28px; }
+.s-sys .z-pc > .z-i { margin-top: 22px; }
+.s-sys .mods { display: grid; gap: 12px; margin: 28px 0 0 40px; }
+.s-sys .mod { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: center; height: 68px; padding: 0 22px; background: #15171a; border-radius: 14px; }
+.s-sys .mod b { font: 600 22px/1 var(--jp); color: var(--mut); white-space: nowrap; }
+.s-sys .mod .z-i { flex-wrap: nowrap; gap: 26px; }
+.s-sys .mod .z-i li { font-size: 24px; }
+.s-sys .node { margin-top: 24px; }
+.s-sys .z-n { display: flex; align-items: center; gap: 12px; height: 30px; font: 600 26px/1 var(--jp); white-space: nowrap; }
+.s-sys .node .z-s { margin-top: 6px; line-height: 1.2; }
+.s-sys .z-web .z-n { margin-top: 20px; }
+.s-sys .z-web .z-i { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 12px 36px; margin-top: 18px; }
+.s-sys .z-web .z-i li { font-size: 22px; }
+.s-sys .make { position: absolute; left: 120px; top: 868px; display: flex; align-items: center; gap: 28px; }
+.s-sys .make-n { font: 600 22px/1 var(--jp); color: var(--mut); margin-right: 8px; white-space: nowrap; }
+.s-sys .make .z-i li { font-size: 24px; }
+.s-sys .make-a { width: 180px; text-align: center; font: 600 20px/1 var(--nu); color: var(--mut); letter-spacing: .04em; transform: translateY(-22px); }
+
+.s-sys .wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.s-sys .wire { fill: none; stroke: #3a3f45; stroke-width: 3; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+.s-sys .wl { font: 600 20px/1 var(--nu); fill: var(--mut); text-anchor: middle; letter-spacing: .04em; opacity: 0; }
+.s-sys .legs path { fill: none; stroke: none; }
+.s-sys .dot { fill: var(--cy); opacity: 0; }
+.s-sys .pkt { position: absolute; left: 0; top: 0; font: 600 24px/1 var(--jp); color: var(--cy); white-space: nowrap; pointer-events: none; opacity: 0; }
+
+/* 入ってくる：区画が左から順に上がり、ロゴを描き、最後に線を引く */
+.s-sys .zone, .s-sys .make { opacity: 0; transform: translateY(28px); }
+.s-sys.active .zone, .s-sys.active .make { opacity: 1; transform: none;
+  transition: opacity 700ms var(--ease) var(--d, 0ms), transform 1000ms var(--ease) var(--d, 0ms); }
+.s-sys.active .wire { stroke-dashoffset: 0;
+  transition: stroke-dashoffset 900ms var(--ease) var(--d, 0ms), opacity 500ms var(--ease), stroke 500ms var(--ease); }
+.s-sys.active .wl { opacity: 1; transition: opacity 600ms var(--ease) 1500ms; }
+.s-sys .mod, .s-sys .node { transition: opacity 500ms var(--ease), background-color 500ms var(--ease); }
+.s-sys .mod b { transition: color 500ms var(--ease); }
+/* 段を進めたときは待たずに切り替える */
+.s-sys.active.stepped .zone, .s-sys.active.stepped .make, .s-sys.active.stepped .wl { transition-delay: 0ms; }
+
+/* 段ごとの明暗 */
+.s-sys.active .dim { opacity: .22; }
+.s-sys .mod.hot { background: #1f2328; }
+.s-sys .mod.hot b { color: var(--ink); }
+.s-sys .wire.hot { stroke: var(--mut); }
+
+/* ---------- 17 決めた形でだけ受け取る ---------- */
 .s-guard .say { position: absolute; left: var(--m); top: 104px; }
 .s-guard .code { position: absolute; left: var(--m); top: 400px; width: 820px; padding: 40px 44px; background: #0d0f11; border-radius: 24px;
   font: 500 28px/1.6 "Cascadia Mono", "Consolas", "Menlo", monospace; color: var(--mut); white-space: pre; }
@@ -173,7 +244,7 @@ body.presenter { overflow: hidden; background: #0b0c0e; cursor: default; }
 .s-guard .checks b { font: 700 44px/1.25 var(--jp); }
 .s-guard .checks span { font: 500 30px/1.5 var(--jp); color: var(--mut); }
 
-/* ---------- 17 重さの計算 ---------- */
+/* ---------- 18 重さの計算 ---------- */
 .s-weights .say { position: absolute; left: var(--m); top: 104px; }
 .s-weights .sum { position: absolute; left: var(--m); bottom: 150px; }
 .s-weights .sum-v { font: 600 180px/1 var(--nu); color: var(--cy); letter-spacing: -.01em; }
@@ -184,7 +255,7 @@ body.presenter { overflow: hidden; background: #0b0c0e; cursor: default; }
   background: rgba(13, 15, 17, .86); padding: 12px 18px; border-radius: 999px; }
 .s-weights .tag b { font: 600 28px/1 var(--nu); color: var(--cy); margin-left: 14px; }
 
-/* ---------- 18 数字 ---------- */
+/* ---------- 19 数字 ---------- */
 .s-stat .stat-a { position: absolute; left: var(--m); top: 180px; }
 .s-stat .stat-v { position: absolute; left: var(--m); top: 300px; display: flex; align-items: baseline; color: var(--cy); }
 .s-stat .stat-v .pre { font: 700 120px/1 var(--jp); margin-right: 18px; }
@@ -193,7 +264,7 @@ body.presenter { overflow: hidden; background: #0b0c0e; cursor: default; }
 .s-stat .stat-b { position: absolute; left: var(--m); top: 700px; }
 .s-stat .src { position: absolute; left: var(--m); bottom: 92px; }
 
-/* ---------- 19 流れ ---------- */
+/* ---------- 20 流れ ---------- */
 .s-approach .say { position: absolute; left: var(--m); top: 104px; }
 .s-approach .stream { position: absolute; left: var(--m); top: 420px; overflow: visible; }
 .s-approach .rings circle { fill: none; }
@@ -202,7 +273,7 @@ body.presenter { overflow: hidden; background: #0b0c0e; cursor: default; }
 .s-approach .stream-l b { font: 600 34px/1.2 var(--jp); }
 .s-approach .stream-l span { font: 500 26px/1.35 var(--jp); color: var(--mut); }
 
-/* ---------- 20 マネタイズ ---------- */
+/* ---------- 21 マネタイズ ---------- */
 .s-money .say { position: absolute; left: var(--m); top: 104px; }
 .s-money .road { position: absolute; left: var(--m); top: 470px; overflow: visible; }
 .s-money .road-l { fill: none; stroke: #2a2f35; stroke-width: 4; stroke-dasharray: 2400; stroke-dashoffset: 2400; transition: stroke-dashoffset 2200ms var(--ease) 300ms; }
@@ -219,7 +290,7 @@ body.presenter { overflow: hidden; background: #0b0c0e; cursor: default; }
 .s-money .stages li.pillar em { color: var(--or); }
 .s-money .road-note { position: absolute; left: var(--m); bottom: 92px; }
 
-/* ---------- 21 展望 ---------- */
+/* ---------- 22 展望 ---------- */
 .s-next .say { position: absolute; left: var(--m); top: 104px; }
 .s-next .grow { position: absolute; left: var(--m); top: 400px; display: grid; gap: 40px; }
 .s-next .grow dt { font: 500 30px/1 var(--jp); color: var(--mut); }
@@ -229,7 +300,7 @@ body.presenter { overflow: hidden; background: #0b0c0e; cursor: default; }
 .s-next .next-l { position: absolute; left: var(--m); top: 880px; }
 .s-next .lead .ln { display: block; white-space: nowrap; }
 
-/* ---------- 22 まとめ ---------- */
+/* ---------- 23 まとめ ---------- */
 .s-end .say { position: absolute; left: var(--m); bottom: 190px; }
 .s-end .thanks { position: absolute; left: var(--m); bottom: 112px; color: var(--mut); }
 

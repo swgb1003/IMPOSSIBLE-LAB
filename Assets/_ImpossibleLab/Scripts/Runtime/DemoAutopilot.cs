@@ -46,6 +46,7 @@ namespace ImpossibleLab
             yield return null;
             bool ok = true;
             IEnumerator run = string.IsNullOrEmpty(ShowcaseDir) ? Run() : Showcase(ShowcaseDir);
+            if (string.IsNullOrEmpty(ShowcaseDir)) StartCoroutine(HumanWatch());
             while (true)
             {
                 object cur;
@@ -309,6 +310,86 @@ namespace ImpossibleLab
             Check(bad.Count == 0, $"{screen}: all UI inside panels" + (bad.Count > 0 ? $" ({bad.Count} outside: {string.Join(", ", bad.GetRange(0, Mathf.Min(6, bad.Count)))})" : ""));
         }
 
+        // ---- 実験に出る人の動きを、実験ごとに撮る（2026-12-02）：スイッチを押す瞬間と、実験の 15%・50%・85% ----
+        // Logs/verify/human/ に小さな JPEG（番号_実験_発明_段.jpg）。見た目の確認用で、合否は決めない
+        Camera _hcam;
+        RenderTexture _hrt;
+
+        IEnumerator HumanWatch()
+        {
+            string dir = Path.Combine(OutputDir, "human");
+            // 前の回の画像を消す（フォルダが開かれていて消せなくても、撮るのは続ける）
+            try { if (Directory.Exists(dir)) foreach (var f in Directory.GetFiles(dir)) File.Delete(f); } catch (Exception e) { Log("HUMAN_SHOT cleanup skipped: " + e.Message); }
+            Directory.CreateDirectory(dir);
+            var go = new GameObject("HumanCaptureCamera");
+            _hcam = go.AddComponent<Camera>();
+            _hcam.enabled = false; _hcam.fieldOfView = 50f; _hcam.nearClipPlane = 0.05f;
+            _hcam.clearFlags = CameraClearFlags.SolidColor; _hcam.backgroundColor = new Color(0.62f, 0.70f, 0.78f);
+            _hrt = new RenderTexture(640, 480, 24);
+            CourseRun seen = null;
+            int idx = 0;
+            var taken = new System.Collections.Generic.HashSet<int>();
+            while (true)
+            {
+                var c = _app != null ? _app.Course : null;
+                var run = c != null ? c.Run : null;
+                if (run != null && c.Actor != null && c.DeviceView != null)
+                {
+                    if (!ReferenceEquals(run, seen)) { seen = run; idx++; taken.Clear(); }
+                    float dur = Mathf.Max(0.5f, run.Duration);
+                    int k = -1;
+                    string mo = c.HumanMoment;
+                    int mk = mo == "toss" ? 5 : mo == "crank" ? 6 : mo == "place" ? 7 : mo == "wrist" ? 8 : mo == "rub" ? 9 : -1;
+                    if (mk >= 0 && !taken.Contains(mk)) k = mk;
+                    else if (c.InPreRoll) { if (c.PreElapsed >= 0.68f && !taken.Contains(0)) k = 0; }
+                    else
+                    {
+                        float e = c.Elapsed;
+                        if (e > dur * 0.85f && !taken.Contains(3)) k = 3;
+                        else if (e > dur * 0.5f && !taken.Contains(2)) k = 2;
+                        else if (e > dur * 0.36f && !taken.Contains(4)) k = 4;
+                        else if (e > dur * 0.15f && !taken.Contains(1)) k = 1;
+                    }
+                    if (k >= 0)
+                    {
+                        taken.Add(k);
+                        string dev = _app.Current?.Current?.Id ?? "device";
+                        string name = $"{idx:000}_{run.Result.Scenario}_{dev}_{k}";
+                        HumanShot(Path.Combine(dir, name + ".jpg"), c);
+                        Log($"HUMAN_SHOT {name}");
+                    }
+                }
+                yield return null;
+            }
+        }
+
+        void HumanShot(string file, CourseLabController c)
+        {
+            var space = c.transform;
+            var h = c.Actor.transform;
+            var chest = h.position + Vector3.up * 1.05f;
+            Bounds b = default; bool any = false;
+            foreach (var r in c.DeviceView.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            var dev = any ? b.center : chest;
+            var mid = Vector3.Lerp(chest, dev, 0.4f);
+            float sep = Vector3.Distance(new Vector3(chest.x, 0f, chest.z), new Vector3(dev.x, 0f, dev.z));
+            float dist = Mathf.Max(2.6f, sep * 1.3f + 1.6f);
+            var dir = space.rotation * Quaternion.Euler(0f, 25f, 0f) * Vector3.back;
+            var eye = mid + dir * dist + Vector3.up * 0.55f;
+            _hcam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(mid - eye));
+            _hcam.targetTexture = _hrt; _hcam.Render();
+            var prev = RenderTexture.active; RenderTexture.active = _hrt;
+            var tex = new Texture2D(_hrt.width, _hrt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, _hrt.width, _hrt.height), 0, 0); tex.Apply();
+            RenderTexture.active = prev; _hcam.targetTexture = null;
+            File.WriteAllBytes(file, tex.EncodeToJPG(80));
+            Destroy(tex);
+        }
+
         IEnumerator Run()
         {
             yield return new WaitForSeconds(1f);
@@ -466,6 +547,7 @@ namespace ImpossibleLab
             yield return new WaitForSeconds(4f);
             yield return Shot("S05_running", rainLab: true);
             _rainRunningShot = _lastShot;
+            yield return HumanInRainCheck();
             yield return Shot("S05_running_face", facePanel: "MainConsole");
             yield return WaitState(LabState.ReviewingResult);
             var r1 = _app.LastResult;
@@ -921,6 +1003,7 @@ namespace ImpossibleLab
             yield return EverydayFlows3();
             yield return SampleRequestFlows();
             yield return FixFlow();
+            yield return SampleExperimentFlows();
             // 2026-11-27：1日使う（品番の消費電力と電池の容量から、電池の持ちを見る）
             yield return PlanLabFlow("daily", @"{ ""schemaVersion"": 3, ""id"": ""verify-daily-lantern"", ""name"": ""背負うランタン"", ""purpose"": ""夜道で足元を照らし、1日もつ"", ""tags"": [""lighting""], ""mount"": ""back"",
   ""parts"": [ { ""id"": ""body"", ""type"": ""body"", ""position"": [0, 0, 0], ""scale"": [0.12, 0.08, 0.05] },
@@ -1193,6 +1276,34 @@ namespace ImpossibleLab
         /// </summary>
         // 保存していない発明があると、新しい発明・別の発明を開く前に確認が出る。検証では最初の1回だけ画面を撮り、保存せずに進む
         bool _leaveShot;
+        /// <summary>
+        /// 雨の実験の人（2026-12-01、白い人型の模型の置き換え）：判定の円筒の中に立ち、頭のてっぺんが円筒の上の端（1.75 m）の近く、
+        /// 左手にスマホ・右手に紙袋を持つ。近くから撮る。
+        /// </summary>
+        IEnumerator HumanInRainCheck()
+        {
+            var h = _app.RainLab.Human;
+            Check(h != null && h.gameObject.activeInHierarchy && h.Mode == LabHuman.Act.HandsBusy, "human: stands in the rain lab, hands busy");
+            if (h == null) yield break;
+            var an = h.GetComponent<Animator>();
+            Transform B(HumanBodyBones b) => an.GetBoneTransform(b);
+            var phone = h.transform.Find("PROP_Phone"); var bag = h.transform.Find("PROP_Bag");
+            float floorY = _app.RainLab.transform.position.y;
+            var head = B(HumanBodyBones.Head).position;
+            float top = _app.RainLab.MannequinHeadTop.position.y;
+            var basePos = h.transform.position;
+            float off = new Vector2(head.x - basePos.x, head.z - basePos.z).magnitude;
+            Check(head.y > top - 0.3f && head.y < top && off < 0.22f, $"human: head inside the judgement cylinder (head bone y={head.y - floorY:0.00} off={off:0.00})");
+            Check(phone != null && phone.gameObject.activeSelf && Vector3.Distance(phone.position, B(HumanBodyBones.LeftHand).position) < 0.16f,
+                $"human: holds the phone in the left hand ({(phone != null ? Vector3.Distance(phone.position, B(HumanBodyBones.LeftHand).position) : -1f):0.00} m)");
+            Check(bag != null && bag.gameObject.activeSelf && Vector3.Distance(bag.position, B(HumanBodyBones.RightHand).position) < 0.16f,
+                $"human: holds the bag in the right hand ({(bag != null ? Vector3.Distance(bag.position, B(HumanBodyBones.RightHand).position) : -1f):0.00} m)");
+            var eye = basePos + h.transform.forward * 2.2f + Vector3.up * 1.55f - h.transform.right * 0.6f;
+            yield return Shot("S05_running_human", eyeAt: eye, lookAt: basePos + Vector3.up * 1.25f);
+            var eyeHigh = basePos + h.transform.forward * 2.6f + Vector3.up * 2.4f;
+            yield return Shot("S05_running_human_device", eyeAt: eyeHigh, lookAt: basePos + Vector3.up * 1.7f);
+        }
+
         IEnumerator NewInventionDiscarding()
         {
             _app.NewInvention();
@@ -1640,6 +1751,106 @@ namespace ImpossibleLab
                 _app.ApprovePreview();
                 yield return WaitState(LabState.Editing);
                 yield return Shot($"S03_device_sample_{file}", device: true);
+                yield return TrialInFront(file);
+            }
+            // 編集の画面の「指示に戻る」：保存していなければ確認が出て、保存せずに進むと指示の画面へ（2026-12-01 実機の要望）
+            Check(_app.Sm.State == LabState.Editing && _app.HasUnsavedChanges, "back-to-request: an unsaved sample is open in editing");
+            yield return Shot("S03_back_to_request_face", facePanel: "MainConsole");
+            _app.BackToRequest();
+            yield return null;
+            Check(_app.LeavePrompt == "指示に戻る" && _app.Sm.State == LabState.Editing && _app.Current != null, "back-to-request: asks before discarding");
+            yield return Shot("S03_back_to_request_confirm_face", facePanel: "MainConsole");
+            _app.LeaveDiscardAndGo();
+            yield return WaitState(LabState.Drafting);
+            Check(_app.Sm.State == LabState.Drafting && _app.Current == null && _app.View == null, "back-to-request: discards it and shows the request screen");
+            _app.SetDesignServiceForVerify(prevDesign);
+        }
+
+        /// <summary>
+        /// 試用（2026-12-01 実機の指摘）：頭上・あなたについてくる・動きの手順のある発明のほかは、あなたの前に実物の大きさで出る。
+        /// 床に置く発明はいちばん下が床、止めると発明台に戻る。
+        /// </summary>
+        IEnumerator TrialInFront(string file)
+        {
+            var v = _app.View;
+            if (v == null || v.Get<FollowHeadBehavior>() != null || v.Get<FollowUserBehavior>() != null || v.Get<ProgramRunner>() != null) yield break;
+            var eye = _app.Origin.Camera.transform.position;
+            float floorY = _app.WorkshopPlayerSpot.position.y;
+            _app.ToggleDevice();
+            yield return null;
+            var rs = v.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy).ToArray();
+            var b = rs.Length > 0 ? rs[0].bounds : new Bounds(v.transform.position, Vector3.zero);
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            float dist = new Vector2(b.center.x - eye.x, b.center.z - eye.z).magnitude;
+            float bench = new Vector2(_app.DisplayPoint.position.x - eye.x, _app.DisplayPoint.position.z - eye.z).magnitude;
+            string m = v.Dna.Mount;
+            bool floor = m == "ground" || m == "foot";
+            bool hang = LabApp.TrialHangsFromCeiling(v.Dna);
+            bool desk = m == "fixed" && !hang && !CourseLabController.PartsAtRealHeight(v.Dna);
+            Check(_app.DeviceRunning && dist < bench - 0.8f && b.min.y >= floorY - 0.02f && (!floor || b.min.y <= floorY + 0.02f)
+                    && (!desk || Mathf.Abs(b.min.y - floorY - LabApp.TrialDeskHeight) < 0.02f) && (!hang || Mathf.Abs(b.max.y - floorY - 2.4f) < 0.02f)
+                    && b.min.y < floorY + 1.6f,
+                $"sample-{file}: trial puts it in front of you (mount={m} dist={dist:0.00} bench={bench:0.00} bottom={b.min.y - floorY:0.00} top={b.max.y - floorY:0.00})");
+            yield return Shot($"S03_trial_{file}", eyeAt: eye, lookAt: b.center);
+            _app.ToggleDevice();
+            yield return null;
+            Check(!_app.DeviceRunning && (v.transform.position - _app.DisplayPoint.position).sqrMagnitude < 1e-4f, $"sample-{file}: stopping puts it back on the bench");
+        }
+
+        /// <summary>
+        /// 見本の設計図ごとに、実験の候補（先頭から 3 つまで）を実際に動かす（2026-12-02）。
+        /// 実験に出る人の動き（スイッチを押す・使う・座る・押すなど）を HumanWatch が撮る。人がいる実験では、人が発明の近くにいることを確かめる。
+        /// </summary>
+        IEnumerator SampleExperimentFlows()
+        {
+            var prevDesign = _app.Design;
+            _app.SetDesignServiceForVerify(_app.OfflineDesign);
+            var samples = Resources.LoadAll<TextAsset>("ImpossibleLabSamples").OrderBy(t => t.name).ToList();
+            foreach (var ta in samples)
+            {
+                var rep = DnaJson.Parse(ta.text);
+                if (!rep.IsValid) { Check(false, $"sample-run-{ta.name}: DNA is valid {rep.Summary}"); continue; }
+                rep.Dna.Id = "verify-run-" + ta.name.Replace('_', '-');
+                _app.Repo.Save(new SavedInvention { Current = rep.Dna });
+                _app.OpenGallery();
+                yield return WaitState(LabState.Gallery);
+                yield return LoadDiscarding(rep.Dna.Id);
+                yield return WaitState(LabState.Editing);
+                _app.TestConfig.Mode = LabModes.Reality;
+                _app.GoToTestSetup();
+                yield return WaitState(LabState.ConfiguringTest);
+                int n = Mathf.Min(3, _app.PlanOptions.Count);
+                for (int i = 0; i < n; i++)
+                {
+                    if (_app.Sm.State != LabState.ConfiguringTest)
+                    {
+                        _app.GoToTestSetup();
+                        yield return WaitState(LabState.ConfiguringTest);
+                    }
+                    _app.SelectPlan(i);
+                    yield return null;
+                    string sc = _app.ActivePlan()?.Scenario ?? "?";
+                    float tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
+                    _app.StartExperiment();
+                    yield return WaitState(LabState.RunningTest);
+                    // 人がいる実験（組み立て式の実験場）：始めの 1 秒ほどのうちに、人が発明から 4 m 以内にいる
+                    yield return new WaitForSeconds(1.2f);
+                    var course = _app.Course;
+                    if (course != null && course.Run != null && course.Actor != null && course.DeviceView != null)
+                    {
+                        float d = Vector3.Distance(course.Actor.transform.position, course.DeviceView.position);
+                        Check(d < 4.5f, $"sample-run-{ta.name}-{sc}: the person is near the invention ({d:0.00} m)");
+                    }
+                    yield return WaitState(LabState.ReviewingResult, 90f);
+                    Check(_app.Sm.State == LabState.ReviewingResult, $"sample-run-{ta.name}-{sc}: experiment finished");
+                    _app.BackToEditing();
+                    yield return WaitState(LabState.Editing, 20f);
+                    if (i + 1 < n)
+                    {
+                        _app.GoToTestSetup();
+                        yield return WaitState(LabState.ConfiguringTest);
+                    }
+                }
             }
             _app.SetDesignServiceForVerify(prevDesign);
         }

@@ -243,6 +243,7 @@ namespace ImpossibleLab.EditorTools
             a.Gate = ImportModel("Gate", a);
             a.Plant = ImportModel("Plant", a);
             a.PartKit = ImportModel("PartKit", a, bakeAxis: true);
+            LabHumanSetup.Setup(a);
             a.Fader = Transparent(Unlit("Fader", new Color(0, 0, 0, 0)));
             a.Fader.renderQueue = 4000;
             a.RainSample = AssetDatabase.LoadAssetAtPath<TextAsset>(Root + "/Data/Samples/Resources/ImpossibleLabSamples/handsfree_rain.json");

@@ -166,6 +166,7 @@ namespace ImpossibleLab
 
         void Start()
         {
+            if (RainLab != null) RainLab.SetupHuman(Assets); // 判定用マネキンの見た目を、実験に出る人に（2026-12-01）
             RecenterConsole(WorkshopPlayerSpot);
             StartCoroutine(AlignViewOnStartup());
             var subsystems = new List<UnityEngine.XR.XRInputSubsystem>();
@@ -693,14 +694,79 @@ namespace ImpossibleLab
             if (followUser != null) { followUser.Target = on ? Origin.Camera.transform : null; followUser.FloorY = WorkshopPlayerSpot != null ? WorkshopPlayerSpot.position.y : 0f; }
             var program = View.Get<ProgramRunner>();
             if (program != null) { program.Fired -= OnProgramFired; if (on) program.Fired += OnProgramFired; }
-            View.SetActive(on);
+            // 頭上・あなたについてくる発明と、動きの手順がある発明（人型モデルで試す）のほかは、発明台から下ろしてあなたの前に置く
+            // （2026-12-01 実機の指摘：水まき機・扇風機などは発明台の上で止まったままで、試用しても目の前に出なかった）
+            bool inFront = on && follow == null && followUser == null && program == null && PlaceTrialInFront();
+            View.SetActive(on); // 浮かぶ発明は、置いた場所から浮き上がる
             if (!on) View.transform.SetPositionAndRotation(DisplayPoint.position, DisplayRotation);
             // 動きの手順がある発明は、座ったままでも試せるよう人型モデルを 3m 先に立たせる（近づける／遠ざけるで動かす）
             if (on && program != null) { TrialPersonDistance = TrialPersonMax; PlaceTrialPerson(); }
             if (!on) ClearTrialPerson();
-            string what = follow != null ? "頭上に追従します" : followUser != null ? "床に降りて、あなたの後ろをついてきます" : View.Get<HoverBehavior>() != null ? "その場で浮き上がります"
+            bool hover = View.Get<HoverBehavior>() != null;
+            string what = follow != null ? "頭上に追従します" : followUser != null ? "床に降りて、あなたの後ろをついてきます"
+                : inFront ? (hover ? "あなたの前で浮き上がります" : "あなたの前に置きました")
+                : hover ? "その場で浮き上がります"
                 : program != null ? "「人を近づける」か、歩いて近づくと動きます" : "動作します";
             ShowToast(on ? $"試用を始めました：{what}" : "停止して発明台に戻しました");
+        }
+
+        /// <summary>
+        /// 試用：発明を、あなたと発明台のあいだ（右前のパネルを避けた正面）に実物の大きさで置き、前（+Z）をあなたに向ける。
+        /// 床に置く・足に付ける・浮かぶ発明はいちばん下を床に、部品を実際の高さに置いた設置する発明（玄関の板など）は原点を床に、
+        /// 天井から吊る発明（巻き上げる）は上の端を 2.4 m に、ほかの設置する発明（卓上の扇風機・郵便受けなど）は机の高さ 0.75 m に、
+        /// 手に持つ・体に付ける発明は胸の高さに出す。置けなければ false（発明台のまま）。
+        /// </summary>
+        bool PlaceTrialInFront()
+        {
+            var cam = Origin != null && Origin.Camera != null ? Origin.Camera.transform : null;
+            if (cam == null || View == null || DisplayPoint == null) return false;
+            Vector3 eye = cam.position, flat = DisplayPoint.position - eye;
+            flat.y = 0f;
+            float toBench = flat.magnitude;
+            var dir = toBench > 0.3f ? flat / toBench : Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
+            if (dir.sqrMagnitude < 0.5f) return false;
+            // 向きを決めてから大きさを測る（原点を目の位置に仮に置き、そこからの差で置き場所を決める）
+            View.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(-dir));
+            var bounds = RendererBounds(View);
+            if (!bounds.HasValue) return false;
+            var b = bounds.Value;
+            float reach = Mathf.Max(b.extents.x, b.extents.z);
+            string mount = View.Dna.Mount ?? "fixed";
+            bool overhead = TrialHangsFromCeiling(View.Dna);
+            bool real = !overhead && mount == "fixed" && CourseLabController.PartsAtRealHeight(View.Dna);
+            bool floor = real || mount == "ground" || mount == "foot" || mount == "air";
+            bool desk = mount == "fixed" && !real && !overhead;
+            float near = overhead ? 1.2f : floor ? 1.0f : desk ? 0.7f : 0.6f;
+            float far = Mathf.Max(near, toBench - 0.9f - reach); // 発明台（半径 約 0.8 m）の手前まで
+            float d = Mathf.Clamp((floor || overhead ? 0.75f : 0.45f) + reach, near, desk || floor || overhead ? far : Mathf.Min(far, 1.2f));
+            float floorY = WorkshopPlayerSpot != null ? WorkshopPlayerSpot.position.y : 0f;
+            Vector3 c = b.center - eye, at = eye + dir * d;
+            float low = b.min.y - eye.y, top = b.max.y - eye.y; // 原点から、いちばん下・いちばん上の見た目まで
+            float y = overhead ? floorY + BodyGeometry.MountHeight("fixed") - top // 天井から吊る：上の端を設置の高さ 2.4 m に
+                : real ? Mathf.Max(floorY, floorY - low) // 原点を床に（部品はその高さ）。床より下にはみ出す分だけ上げる
+                : floor ? floorY - low
+                : desk ? floorY + TrialDeskHeight - low
+                : Mathf.Max(eye.y - 0.35f - c.y, floorY - low);
+            View.transform.position = new Vector3(at.x - c.x, y, at.z - c.z);
+            return true;
+        }
+
+        /// <summary>試用で、設置する発明を置く机の高さ（m）。</summary>
+        public const float TrialDeskHeight = 0.75f;
+
+        /// <summary>試用で天井から吊って見せる発明か（設置する、巻き上げる機能のある発明。実験場の天井のウインチと同じ見分け方）。</summary>
+        public static bool TrialHangsFromCeiling(InventionDna dna) => dna != null && dna.Mount == "fixed" && dna.FindBehavior("hoist") != null;
+
+        static Bounds? RendererBounds(Component root)
+        {
+            Bounds? all = null;
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (all.HasValue) { var x = all.Value; x.Encapsulate(r.bounds); all = x; }
+                else all = r.bounds;
+            }
+            return all;
         }
 
         // ---- S03：動作プログラムの手順の編集（版の履歴に残す）と「動かしてみる」 ----
@@ -1213,7 +1279,16 @@ namespace ImpossibleLab
             if (plan.Scenario != ExperimentCatalog.Stand)
             {
                 LastResult = null;
-                var run = CourseSimulator.Run(dna, cfg, expId, LabClock.NowIso());
+                CourseRun run;
+                try { run = CourseSimulator.Run(dna, cfg, expId, LabClock.NowIso()); }
+                catch (ArgumentException e)
+                {
+                    // 実行できない組み合わせ：実験中のまま止まらないよう、設定の画面へ戻す
+                    Debug.LogWarning("[ILAB] course run failed: " + e.Message);
+                    Sm.Transition(LabState.Cancelled); Sm.Transition(LabState.ConfiguringTest);
+                    ShowToast("実験を実行できませんでした：" + e.Message);
+                    return;
+                }
                 Course.Begin(run, View, dna.Mount);
                 Fx.StartPulse(RainLab.transform.position, Assets != null ? Assets.Canopy : null);
                 Debug.Log($"[ILAB] course run env={cfg.Environment} mode={cfg.Mode} frames={run.Frames.Count} dur={run.Duration:F1}s passed={run.Result.Passed}");
@@ -1230,6 +1305,8 @@ namespace ImpossibleLab
             View.transform.position = RainLab.MannequinHeadTop.position + Vector3.up * (follow != null ? follow.RootAboveHead : dna.GetParameter("follow_head", "heightOffset", 0.35f)) + (follow != null && follow.Worn ? Vector3.zero : View.ExtraOffset);
             if (follow != null && follow.Worn) View.transform.rotation = follow.Lean * View.transform.rotation;
             View.SetActive(true);
+            // 実験に出る人：両手がふさがった状態（左手でスマホ、右手に紙袋）で雨の中に立つ。顔とスマホが見えるよう、あなたの方へ少し斜めに向く
+            RainLab.PoseHuman(LabHuman.Act.HandsBusy, 160f, headSteady: follow != null && follow.Worn);
             LastResult = null;
             RainLab.Begin(sim, cfg);
             Fx.StartPulse(RainLab.transform.position, Assets != null ? Assets.Canopy : null);
@@ -1548,10 +1625,19 @@ namespace ImpossibleLab
             NewInventionNow();
         }
 
+        /// <summary>編集の画面の「指示に戻る」：今の発明をやめて指示の画面へ。保存していなければ確認を出す（2026-12-01 実機の要望：保存しないと戻れなかった）。</summary>
+        public void BackToRequest()
+        {
+            if (Sm.Busy || Sm.State != LabState.Editing) return;
+            if (GuardLeave("指示に戻る", NewInventionNow)) return;
+            NewInventionNow();
+        }
+
         void NewInventionNow()
         {
             if (Sm.Busy) return;
             if (Sm.State != LabState.Saved && Sm.State != LabState.Editing && Sm.State != LabState.Gallery) return;
+            if (DeviceRunning) ToggleDevice(); // 試用中の人型モデルも片付ける
             ClearView();
             Current = null; LastResult = null; RequestText = "";
             ResetStages();

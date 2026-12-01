@@ -20,7 +20,7 @@ const options = {
   bundle: true,
   format: "iife",
   outfile: path.join(here, "dist", "deck.js"),
-  loader: { ".woff2": "file", ".woff": "file" },
+  loader: { ".woff2": "file", ".woff": "file", ".svg": "text" },
   assetNames: "fonts/[name]-[hash]",
   minify: true,
   sourcemap: false,

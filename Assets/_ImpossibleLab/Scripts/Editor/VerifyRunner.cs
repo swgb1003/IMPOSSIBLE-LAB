@@ -38,7 +38,7 @@ namespace ImpossibleLab.EditorTools
         static void OnPlayMode(PlayModeStateChange s)
         {
             if (s != PlayModeStateChange.EnteredPlayMode) return;
-            _deadline = EditorApplication.timeSinceStartup + 600; // 検証の流れが増えたため（2026-11-24：製品の見た目・製品の説明のページの画像を追加）
+            _deadline = EditorApplication.timeSinceStartup + 1800; // 2026-12-02：見本ごとに実験を動かす流れを足した // 検証の流れが増えたため（2026-11-24：製品の見た目・製品の説明のページの画像を追加）
             var go = new GameObject("DemoAutopilot");
             var ap = go.AddComponent<DemoAutopilot>();
             ap.OutputDir = OutDir;

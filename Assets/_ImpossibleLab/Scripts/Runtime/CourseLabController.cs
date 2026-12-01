@@ -34,6 +34,31 @@ namespace ImpossibleLab
         public Transform DeviceView => _view != null ? _view.transform : null;
         public event Action Collided;
 
+        // ---- 実験に出る人（2026-12-02）：段取り（LabHumanDirector）が、製品を使う動きを決める ----
+        LabHuman _actor;
+        LabHumanDirector _director;
+        float _pre;
+        /// <summary>実験に出ている人（確認用）。いなければ null。</summary>
+        public LabHuman Actor => _director != null ? _actor : null;
+        /// <summary>スイッチを押している間（実験の時計を進める前）か。</summary>
+        public bool InPreRoll => _director != null && _pre < _director.PreRoll;
+        /// <summary>人の今の細かい動き（確認用）。</summary>
+        public string HumanMoment => _director != null ? _director.Moment : "";
+        /// <summary>スイッチを押し始めてからの時間（確認用）。</summary>
+        public float PreElapsed => _pre;
+
+        /// <summary>人を用意して段取りを始める（発明を最初の位置に置いたあと）。人のモデルが無ければ何もしない（簡易の人型のまま）。</summary>
+        void StartDirector(string mount)
+        {
+            if (_assets == null || _assets.LabHuman == null) return;
+            if (_actor == null) _actor = LabHuman.Create(_assets, transform);
+            if (_actor == null) return;
+            _pre = 0f;
+            _director = LabHumanDirector.Begin(transform, _props, _assets, _actor, _view, _run, mount);
+        }
+
+        bool HasActorModel => _assets != null && _assets.LabHuman != null;
+
         public void Init(LabAssets assets, RainLabController rain)
         {
             _assets = assets; _rain = rain;
@@ -77,14 +102,18 @@ namespace ImpossibleLab
                 var go = Prim(PrimitiveType.Cylinder, "Obstacle", new Vector3(o.x, 0.35f, o.y), new Vector3(o.z * 2f, 0.35f, o.z * 2f), _assets != null ? _assets.AccentOrange : null);
                 _obstacleRenderers.Add(go.GetComponent<Renderer>());
             }
-            if (carrier) _leader = Figure("Leader", _assets != null ? _assets.Mannequin : null);
-            else _pilot = Figure("Pilot", _assets != null ? _assets.Mannequin : null);
+            if (!HasActorModel)
+            {
+                if (carrier) _leader = Figure("Leader", _assets != null ? _assets.Mannequin : null);
+                else _pilot = Figure("Pilot", _assets != null ? _assets.Mannequin : null);
+            }
             if (_view != null)
             {
                 _view.SetActive(false); // 試用の追従・浮遊は止め、軌跡で動かす
                 _view.ExtraOffset = Vector3.zero;
             }
             Apply(run.Frames.Count > 0 ? run.Frames[0] : default);
+            StartDirector(mount);
         }
 
         /// <summary>
@@ -108,9 +137,11 @@ namespace ImpossibleLab
             string scenario = plan?.Scenario ?? run.Result.Scenario;
             if (_sign != null) _sign.text = PlanCandidates.ScenarioLabel(scenario);
             // 人型モデル（雨の判定用マネキン）は、物を落とす実験以外では立たせておく。近づいて離れる実験では、動く人型モデルを別に置く
-            SetMannequin(scenario != ExperimentCatalog.DropTest && scenario != ExperimentCatalog.ApproachDevice && scenario != ExperimentCatalog.StepOver
+            if (_rain != null) _rain.PoseHuman(LabHuman.Act.Stand, 0f); // 前は +Z（取り付け位置の前後と同じ）
+            // 人のモデルがあるときは、雨の判定用マネキン（判定の円筒つき）は隠し、実験に出る人を段取りで動かす
+            SetMannequin(!HasActorModel && scenario != ExperimentCatalog.DropTest && scenario != ExperimentCatalog.ApproachDevice && scenario != ExperimentCatalog.StepOver
                 && scenario != ExperimentCatalog.LiftTask);
-            if (scenario == ExperimentCatalog.ApproachDevice) _leader = Figure("Approacher", _assets != null ? _assets.Mannequin : null);
+            if (scenario == ExperimentCatalog.ApproachDevice && !HasActorModel) _leader = Figure("Approacher", _assets != null ? _assets.Mannequin : null);
             _mountOffset = Vector3.zero;
             bool check = System.Array.IndexOf(ExperimentCatalog.CheckScenarioIds, scenario) >= 0 && scenario != ExperimentCatalog.StepOver;
             if (scenario == ExperimentCatalog.Stand || scenario == ExperimentCatalog.SitStill || scenario == ExperimentCatalog.DailyUse || check)
@@ -125,14 +156,7 @@ namespace ImpossibleLab
             if (still && sdna != null && sdna.Parts.Count > 0)
             {
                 if (mount == "ground") _restY = 0f;
-                else if (mount == "fixed")
-                {
-                    // 部品を実際の高さに置いた設計（玄関の板など）と、高さを使わない機能（水を出す・風を送る・掃除など）は床から。
-                    // 照明・検知・知らせる・日よけ・画面は、計算が設置の高さ 2.4 m を使うので、その高さに置く
-                    float low = sdna.Parts.Min(p => p.Position.y - LayoutFixer.Half(p).y);
-                    bool high = sdna.Behaviors.Any(b => HighFixed.Contains(b.Type));
-                    if (low >= 0.3f || !high) _restY = 0f;
-                }
+                else if (mount == "fixed" && FixedFromFloor(sdna)) _restY = 0f;
             }
             // 持ち上げ：発明は床に置いたまま（記録の Device.y は持ち上げた高さで、発明の位置ではない）
             var L = run.Layout;
@@ -178,6 +202,7 @@ namespace ImpossibleLab
             // 実験中の動き（水・風・霧・掃除・回る部品など。2026-12-01）
             if (_view != null && plan != null) { _motion = new LabMotion(_props, _assets, _mountOffset); _motion.Begin(run, _view); }
             Apply(run.Frames.Count > 0 ? run.Frames[0] : default);
+            StartDirector(mount);
         }
 
         LabMotion _motion;
@@ -185,6 +210,19 @@ namespace ImpossibleLab
         Transform _payload;
         float? _restY;
         static readonly HashSet<string> HighFixed = new HashSet<string> { "illuminate", "detect", "alert", "sun_shade", "show_display" };
+
+        /// <summary>設置する発明を、原点を床に置いて見せるか（false は設置の高さ 2.4 m に置く）。
+        /// 部品を実際の高さに置いた設計（玄関の板・天井の吊り上げなど）と、高さを使わない機能（水を出す・風を送る・掃除など）は床から。
+        /// 照明・検知・知らせる・日よけ・画面は、計算が設置の高さを使うので、その高さに置く。実験場と研究室の試用で同じ決まりを使う。</summary>
+        public static bool FixedFromFloor(InventionDna dna)
+        {
+            if (dna == null || dna.Parts.Count == 0) return true;
+            return PartsAtRealHeight(dna) || !dna.Behaviors.Any(b => HighFixed.Contains(b.Type));
+        }
+
+        /// <summary>部品を床からの実際の高さに置いた設計か（いちばん下の部品が 0.3 m 以上。玄関の板・天井の吊り上げなど）。</summary>
+        public static bool PartsAtRealHeight(InventionDna dna) =>
+            dna != null && dna.Parts.Count > 0 && dna.Parts.Min(p => p.Position.y - LayoutFixer.Half(p).y) >= 0.3f;
 
         /// <summary>見せる距離の上限（m）。これより遠い相手は、実験場の奥の壁の手前まで寄せて置く（計算の距離は変えない）。</summary>
         const float PropFarM = 3.5f;
@@ -527,6 +565,9 @@ namespace ImpossibleLab
 
         public void Cleanup()
         {
+            _director?.End();
+            _director = null;
+            if (_actor != null) _actor.gameObject.SetActive(false);
             _motion?.End();
             _motion = null;
             _ropeA = _ropeB = _winch = null;
@@ -543,6 +584,13 @@ namespace ImpossibleLab
         {
             if (_flash > 0f) { _flash -= Time.deltaTime; if (_flash <= 0f) Flash(false); }
             if (_run == null || _frame >= _run.Frames.Count) return;
+            // 人がスイッチを押す間は、実験の時計を進めない（発明は最初の位置のまま）
+            if (InPreRoll)
+            {
+                _pre += Time.deltaTime;
+                _director.Tick(_pre - _director.PreRoll, _run.Frames.Count > 0 ? _run.Frames[0] : default);
+                return;
+            }
             _elapsed += Time.deltaTime;
             while (_frame < _run.Frames.Count - 1 && _run.Frames[_frame + 1].Time <= _elapsed)
             {
@@ -615,6 +663,7 @@ namespace ImpossibleLab
                 if (_view != null && f.Joints != null)
                     for (int i = 0; i < f.Joints.Length && i < _run.Result.JointIds.Count; i++) _view.SetJoint(_run.Result.JointIds[i], f.Joints[i]);
                 _motion?.Tick(f.Time);
+                if (!InPreRoll) _director?.Tick(f.Time, f);
                 return;
             }
             if (_run.Result.Environment == LabEnvironments.ObstacleCourse)
@@ -635,6 +684,7 @@ namespace ImpossibleLab
                 if (_pilot != null) { _pilot.localPosition = f.Device; _pilot.rotation = rot; }
                 if (_view != null) _view.transform.SetPositionAndRotation(transform.TransformPoint(f.Device), rot);
             }
+            if (!InPreRoll) _director?.Tick(f.Time, f);
         }
 
         /// <summary>坂の板と同じ傾き（z 軸まわり。+x の端が上がる）。</summary>

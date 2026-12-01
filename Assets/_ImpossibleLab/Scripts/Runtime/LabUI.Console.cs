@@ -213,6 +213,7 @@ namespace ImpossibleLab
                 left.Add(new ConBtn(App.DeviceRunning ? "停止" : "試用する", App.ToggleDevice, App.DeviceRunning ? ConKind.On : ConKind.Normal, 140f));
                 left.Add(new ConBtn("保存", App.Save, ConKind.Normal, 120f));
                 right.Add(new ConBtn("製品の説明", OpenExplain, ConKind.Quiet, 170f));
+                right.Add(new ConBtn("指示に戻る", App.BackToRequest, ConKind.Quiet, 170f)); // 保存していなければ確認を出す
             }
             ConFrame(left, new ConBtn("実験へ進む", App.GoToTestSetup, App.PendingRevision != null ? ConKind.Normal : ConKind.Primary, 260f), right: right);
         }

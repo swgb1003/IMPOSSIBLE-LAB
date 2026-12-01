@@ -29,6 +29,44 @@ namespace ImpossibleLab
         public RainSimulator Simulator => _sim;
         public event Action<RainExperimentResult> Completed;
 
+        /// <summary>判定用マネキンの見た目：実験に出る人（LabHuman）。判定の円筒と計算は今までどおり（2026-12-01）。無ければ簡易の人型のまま。</summary>
+        public LabHuman Human { get; private set; }
+
+        /// <summary>簡易の人型（Torso・Head・Legs）を隠し、同じ場所に実験に出る人を立たせる。前は +Z（取り付け位置の前後と同じ）。</summary>
+        public void SetupHuman(LabAssets a)
+        {
+            if (Human != null || MannequinHeadTop == null || MannequinHeadTop.parent == null) return;
+            var man = MannequinHeadTop.parent;
+            Human = LabHuman.Create(a, man);
+            if (Human == null) return;
+            foreach (var n in new[] { "Torso", "Head", "Legs" })
+            {
+                var t = man.Find(n);
+                if (t != null) t.gameObject.SetActive(false);
+            }
+            // 判定の円筒は人の上に重なるので薄くする（当たったときの橙も、人の服や顔の色が分かる濃さに）
+            WetZoneNormal = Fainter(WetZoneNormal, 0.06f);
+            WetZoneHit = Fainter(WetZoneHit, 0.16f);
+            SetHit(false);
+        }
+
+        static Material Fainter(Material m, float alpha)
+        {
+            if (m == null) return null;
+            var c = new Material(m);
+            if (c.HasProperty("_BaseColor")) { var col = c.GetColor("_BaseColor"); col.a = alpha; c.SetColor("_BaseColor", col); }
+            return c;
+        }
+
+        /// <summary>人の動きと向き（yaw：+Z からの角度）。headSteady は頭に付ける発明のとき（頭を大きく動かさない）。</summary>
+        public void PoseHuman(LabHuman.Act act, float yawDeg, bool headSteady = false)
+        {
+            if (Human == null) return;
+            Human.transform.localRotation = Quaternion.Euler(0f, yawDeg, 0f);
+            Human.HeadSteady = headSteady;
+            Human.SetMode(act);
+        }
+
         public void Begin(RainSimulator sim, RainExperimentConfig cfg)
         {
             _sim = sim; _elapsed = 0f; _duration = cfg.Clamped().DurationSec;

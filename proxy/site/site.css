@@ -200,6 +200,21 @@ button { font: inherit; color: inherit; }
 .tbl tr.total td { font-weight: 500; }
 .tbl tr.sub-row td { border-top: 0; padding-top: 0; }
 .tbl tr[hidden] { display: none; }
+/* 部品表の今の価格（押すまで閉じている。「すべて表示」の hidden とは別に開け閉めする） */
+.tbl tr.price-row.closed { display: none; }
+.tbl tr.price-row td { border-top: 0; padding-top: 0; text-align: left; }
+.prices { display: grid; gap: 8px; max-width: 46em; }
+.prices a.txt { text-decoration: underline; justify-self: start; }
+.price-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.price-list li { display: grid; grid-template-columns: 7em minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; }
+.price-list .num { text-align: right; font-family: var(--nu); font-variant-numeric: tabular-nums; color: var(--ink); }
+.price-list a { overflow-wrap: anywhere; }
+.price-list .sub { display: inline; }
+/* クレジットは Yahoo の決まりで色と大きさを変えない */
+@media (max-width: 640px) {
+  .price-list li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .price-list .num { text-align: left; }
+}
 .tbl details summary { cursor: pointer; color: var(--mut); font-size: var(--s1); width: fit-content; padding: 4px 0; }
 .tbl details summary:hover { color: var(--ink); }
 .tbl details[open] summary { color: var(--ink); margin-bottom: 6px; }

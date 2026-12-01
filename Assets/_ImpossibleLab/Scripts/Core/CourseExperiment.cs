@@ -59,7 +59,10 @@ namespace ImpossibleLab.Core
         public static CourseRun Run(InventionDna dna, RainExperimentConfig config, string experimentId = null, string startTime = null)
         {
             var cfg = config.Clamped();
-            cfg.Environment = LabEnvironments.ForCategory(dna.Category);
+            // 実験の候補で選んだ実験場（障害物コース・飛行デッキ）はそのまま使う。雨の実験場のときだけ分類から決める
+            // （2026-12-02：浮かぶ日よけで「目標まで飛ぶ」を選ぶと、分類（雨・日差しよけ）から雨の実験場に戻されて例外になり、実験中のまま止まっていた）
+            if (cfg.Environment != LabEnvironments.ObstacleCourse && cfg.Environment != LabEnvironments.FlightDeck)
+                cfg.Environment = LabEnvironments.ForCategory(dna.Category);
             if (cfg.Environment == LabEnvironments.RainLab) throw new ArgumentException("RainLab は RainSimulator で実行してください");
             var result = new RainExperimentResult
             {

@@ -16,6 +16,7 @@ import { checkRequestText, pickExperiment, RateLimiter, readJsonBody, readWavBod
 import { estimateCostUsd, type Usage } from "./cost.ts";
 import { LibraryStore } from "./library/store.ts";
 import { createLibraryRoutes, sessionReader } from "./library/routes.ts";
+import { createPriceService } from "./prices.ts";
 import { hostAllowed } from "./library/auth.ts";
 import { createSite } from "./site.ts";
 import { cleanSpeech, synthesize, TtsError } from "./tts.ts";
@@ -98,7 +99,9 @@ async function handleSpeak(req: IncomingMessage, res: ServerResponse) {
 // 発明ライブラリ（IMPOSSIBLE LIBRARY）：公開データは proxy/library/ に保存する（git に入れない。PC の外へは出さない）
 const LIBRARY_DIR = process.env.ILAB_LIBRARY_DIR ?? path.join(here, "..", "library");
 const libraryStore = new LibraryStore({ dir: LIBRARY_DIR });
-const library = createLibraryRoutes(libraryStore, { token: TOKEN });
+// 部品表の品番の、Yahoo!ショッピングの今の価格（proxy/.env の YAHOO_CLIENT_ID）
+const prices = createPriceService({ clientId: process.env.YAHOO_CLIENT_ID, root: path.join(here, "..", "..") });
+const library = createLibraryRoutes(libraryStore, { token: TOKEN, prices });
 // サイトの画面（http://127.0.0.1:8787/ を PC のブラウザで開く）。ログインが要る画面は、ログインの記録を確かめてから出す。
 // 発明のページは、見つからなければ 404、取り下げなら 410。共有の札（OGP）のアドレスの元は ILAB_PUBLIC_URL（無ければ開いたアドレス）
 const site = createSite(path.join(here, "..", "site"), path.join(here, "..", "node_modules", "three"), sessionReader(libraryStore), {
@@ -257,6 +260,7 @@ function toHttpError(e: unknown): [number, string, string] {
 server.listen(PORT, HOST, () => {
   console.log(`IMPOSSIBLE LAB proxy listening on http://${HOST}:${PORT} model=${MODEL} effort=${EFFORT} apiKey=${hasKey ? "set" : "MISSING"}`);
   if (!hasKey) console.log("  proxy/.env に ANTHROPIC_API_KEY=... を書いてから再起動してください");
+  console.log(`  部品表の今の価格（Yahoo!ショッピング）：${prices.enabled ? "使える" : "proxy/.env に YAHOO_CLIENT_ID が無いため使えません"}`);
   startStt();
   keepAdbReverse();
 });
