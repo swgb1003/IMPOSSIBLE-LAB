@@ -10,10 +10,10 @@
 <div class="stage" id="stage">
   <canvas id="gl" class="off"></canvas>
 
-  <!-- 1 表紙：部品が集まって雨よけが組み上がり、輪の上に浮く -->
+  <!-- 1 表紙：発明台の輪の上で、Quest をかけた人がコントローラーで遊んでいる（人は実験に出る人。media/models/human.glb） -->
   <section class="slide s-cover" data-scene="cover" data-folio="off">
     <h1 class="title phrase"><span class="rise"><span>誰もが発明に</span></span><span class="rise"><span>携われる未来へ</span></span></h1>
-    <div class="by fade"><span class="note">IMPOSSIBLE LAB ／ IMPOSSIBLE LIBRARY</span><b>発表者名</b></div>
+    <div class="by fade"><span class="note">IMPOSSIBLE LAB ／ IMPOSSIBLE LIBRARY</span><b>AIシステム科 渡邊　英</b></div>
     <aside class="notes">IMPOSSIBLE LAB と IMPOSSIBLE LIBRARY について発表します。</aside>
   </section>
 
@@ -57,61 +57,38 @@
     <div class="shade"></div>
     <div class="say">
       <p class="brand"><span class="rise"><span>IMPOSSIBLE</span></span><span class="rise"><span>LIBRARY</span></span></p>
-      <p class="lead fade"><span class="ln">発明を開発者に届け、</span><span class="ln">製品化の窓口になる</span></p>
+      <p class="lead fade"><span class="ln">発明を開発者に公開し</span><span class="ln">製品化の窓口になる</span></p>
     </div>
     <aside class="notes">2 つ目が IMPOSSIBLE LIBRARY です。LAB で生まれた発明を、3D の模型や設計、実験の結果と一緒に公開して、技術者や開発者に届けます。</aside>
   </section>
 
-  <!-- 7〜11 LAB の操作（録画。録画が無いあいだはアプリの画面の写真） -->
-  <section class="slide s-video" data-flow="lab" data-at="0">
-    <h2 class="say phrase m"><span class="rise"><span>話しかけて頼む</span></span></h2>
+  <!-- 7 LAB の操作（1 本の録画。クリックごとに 1 工程ずつ流して、工程の終わりで止める。止める秒は data-ends） -->
+  <section class="slide s-video" data-flow="lab" data-title="LAB の使い方">
+    <h2 class="say phrase m">
+      <span class="rise on" data-ch="1"><span>話しかけて頼む</span></span>
+      <span class="rise" data-ch="2"><span>AI が部品から組み立てる</span></span>
+      <span class="rise" data-ch="3"><span>部品を選んで編集する</span></span>
+      <span class="rise" data-ch="4"><span>試作品を眺める</span></span>
+      <span class="rise" data-ch="5"><span>仮想の実験場で確かめる</span></span>
+      <span class="rise" data-ch="6"><span>結果を見て直す</span></span>
+      <span class="rise" data-ch="7"><span>ライブラリーに公開する</span></span>
+    </h2>
     <ol class="flow fade"></ol>
-    <div class="frame"><video class="vid" src="media/video/lab-ask.mp4" poster="media/poster/lab-ask.jpg" muted="" playsinline="" loop="" data-play="1"></video><i class="cue" data-step="1" hidden=""></i></div>
-    <aside class="notes">ここからは、IMPOSSIBLE LAB のアプリの画面で、使い方を順に見ていきます。（クリック）まず、作りたいものを声で頼みます。文字を打たなくても、話しかけるだけで大丈夫です。</aside>
-  </section>
-  <section class="slide s-video" data-flow="lab" data-at="1">
-    <h2 class="say phrase m"><span class="rise"><span>AI が部品から組み立てる</span></span></h2>
-    <ol class="flow fade"></ol>
-    <div class="frame"><video class="vid" src="media/video/lab-build.mp4" poster="media/poster/lab-build.jpg" muted="" playsinline="" loop="" data-play="1"></video><i class="cue" data-step="1" hidden=""></i></div>
-    <aside class="notes">頼むと、AI が、用意してある部品と機能を組み合わせて設計を考えます。（クリック）どの部品が何の役目をするのかを確かめて承認すると、発明台の上に試作品が組み上がります。</aside>
-  </section>
-  <section class="slide s-video" data-flow="lab" data-at="2">
-    <h2 class="say phrase m"><span class="rise"><span>仮想の実験場で試す</span></span></h2>
-    <ol class="flow fade"></ol>
-    <div class="frame"><video class="vid" src="media/video/lab-test.mp4" poster="media/poster/lab-test.jpg" muted="" playsinline="" loop="" data-play="1"></video><i class="cue" data-step="1" hidden=""></i></div>
-    <aside class="notes">できた試作品は、仮想の実験場で試せます。（クリック）今回は、横風を秒速 3 メートルに強めました。重さや電力も計算に入れるので、見た目だけでなく、本当に使えるかを数字で確かめられます。</aside>
-  </section>
-  <section class="slide s-video" data-flow="lab" data-at="3">
-    <h2 class="say phrase m"><span class="rise"><span>結果を見て直す</span></span></h2>
-    <ol class="flow fade"></ol>
-    <div class="frame"><video class="vid" src="media/video/lab-fix.mp4" poster="media/poster/lab-fix.jpg" muted="" playsinline="" loop="" data-play="1"></video><i class="cue" data-step="1" hidden=""></i></div>
-    <aside class="notes">次は、結果を見て直します。（クリック）雨を防げたのは 55 % で、目安の 80 % に届きませんでした。画面に、横からの雨が多いと出たので、風上に寄せてほしいと頼みます。2 回直して、同じ条件でもう一度試すと、90 % まで上がりました。</aside>
-  </section>
-  <section class="slide s-video" data-flow="lab" data-at="4">
-    <h2 class="say phrase m"><span class="rise"><span>ライブラリーに公開する</span></span></h2>
-    <ol class="flow fade"></ol>
-    <div class="frame"><video class="vid" src="media/video/lab-publish.mp4" poster="media/poster/lab-publish.jpg" muted="" playsinline="" loop="" data-play="1"></video><i class="cue" data-step="1" hidden=""></i></div>
-    <aside class="notes">納得できたら、ライブラリーに公開します。（クリック）公開の前に、何が公開されるのかを確かめて、製品にするときの希望を選べます。</aside>
+    <div class="frame"><video class="vid" src="media/video/lab.mp4" poster="media/poster/lab.jpg" muted="" playsinline="" preload="auto" data-ends="9.533,26.733,40.567,65.133,80.600,116.300,132.633"></video><i class="cue" data-step="1" hidden=""></i><i class="cue" data-step="2" hidden=""></i><i class="cue" data-step="3" hidden=""></i><i class="cue" data-step="4" hidden=""></i><i class="cue" data-step="5" hidden=""></i><i class="cue" data-step="6" hidden=""></i><i class="cue" data-step="7" hidden=""></i></div>
+    <aside class="notes">ここからは、IMPOSSIBLE LAB のアプリの画面で、使い方を順に見ていきます。（クリック）まず、作りたいものを音声入力でAIに依頼します。文字を打たなくても、話しかけるだけで大丈夫です。（クリック）依頼すると、AI が、用意してある部品と機能を組み合わせて設計を考えます。どの部品が何の役目をするのかを確かめて承認すると、発明台の上に試作品が組み上がります。（クリック）組み上がった試作品は、部品ごとに直せます。部品を選ぶと、真ん中の試作品がその部品に寄ります。今回は、頭を追うセンサーの品番を、小型カメラにしました。（クリック）試用を押すと、試作品が頭の上へ飛んできます。見上げると、頭の上に浮かんでいるのが分かります。コントローラーでつかめば、目の前に下ろして、回しながら眺められます。（クリック）次は、仮想の実験場で確かめます。今回は、横風を秒速 3 メートルに強めました。重さや電力も計算に入れるので、見た目だけでなく、本当に使えるかを数字で確かめられます。（クリック）雨を防げたのは 55 % で、目安の 80 % に届きませんでした。画面に、横からの雨が多いと出たので、風上に寄せてほしいと頼みます。2 回直して、同じ条件でもう一度試すと、90 % まで上がりました。（クリック）納得できたら、ライブラリーに公開します。公開の前に、何が公開されるのかを確かめて、製品にするときの希望を選べます。</aside>
   </section>
 
-  <!-- 12〜14 LIBRARY の操作（録画。録画が無いあいだはサイトの写真） -->
-  <section class="slide s-video" data-flow="library" data-at="0">
-    <h2 class="say phrase m"><span class="rise"><span>発明を見つける</span></span></h2>
+  <!-- 8 LIBRARY の操作（1 本の録画。LAB と同じく工程ごとに止める） -->
+  <section class="slide s-video" data-flow="library" data-title="LIBRARY の使い方">
+    <h2 class="say phrase m">
+      <span class="rise on" data-ch="1"><span>発明を見つける</span></span>
+      <span class="rise" data-ch="2"><span>発明品の概要を確かめる</span></span>
+      <span class="rise" data-ch="3"><span>部品の今の価格を調べる</span></span>
+      <span class="rise" data-ch="4"><span>採用して発案者と話す</span></span>
+    </h2>
     <ol class="flow fade"></ol>
-    <div class="frame"><video class="vid" src="media/video/lib-find.mp4" poster="media/poster/lib-find.jpg" muted="" playsinline="" loop="" data-play="1"></video><i class="cue" data-step="1" hidden=""></i></div>
-    <aside class="notes">こちらが IMPOSSIBLE LIBRARY です。（クリック）さっき LAB で公開した雨よけが、新着のいちばん前に並んでいます。試作品は 3D で、回しながら見られます。</aside>
-  </section>
-  <section class="slide s-video" data-flow="library" data-at="1">
-    <h2 class="say phrase m"><span class="rise"><span>発明品の概要を確かめる</span></span></h2>
-    <ol class="flow fade"></ol>
-    <div class="frame"><video class="vid" src="media/video/lib-check.mp4" poster="media/poster/lib-check.jpg" muted="" playsinline="" loop="" data-play="1"></video><i class="cue" data-step="1" hidden=""></i></div>
-    <aside class="notes">次は、開発者の立場で見てみます。（クリック）開発者として登録すると、実験の数字、部品表と推定価格、三面図や 3D のデータまで見られます。製品にするときに必要な情報が、はじめからそろっています。</aside>
-  </section>
-  <section class="slide s-video" data-flow="library" data-at="2">
-    <h2 class="say phrase m"><span class="rise"><span>採用して発案者と話す</span></span></h2>
-    <ol class="flow fade"></ol>
-    <div class="frame"><video class="vid" src="media/video/lib-adopt.mp4" poster="media/poster/lib-adopt.jpg" muted="" playsinline="" loop="" data-play="1"></video><i class="cue" data-step="1" hidden=""></i></div>
-    <aside class="notes">気に入った発明があれば、採用できます。（クリック）採用すると発案者とのやりとりが始まり、製品にする条件を話し合えます。</aside>
+    <div class="frame"><video class="vid" src="media/video/lib.mp4" poster="media/poster/lib.jpg" muted="" playsinline="" preload="auto" data-ends="9.567,22.667,38.167,53.333"></video><i class="cue" data-step="1" hidden=""></i><i class="cue" data-step="2" hidden=""></i><i class="cue" data-step="3" hidden=""></i><i class="cue" data-step="4" hidden=""></i></div>
+    <aside class="notes">こちらが IMPOSSIBLE LIBRARY です。ここからは並んでいる発明を採用する開発者の視点でご覧ください。（クリック）さっき LAB で公開した雨よけが、新着のいちばん前に並んでいます。試作品は 3D で、回しながら見られます。（クリック）開発者として登録すると、実験の数字、部品表と推定価格、三面図や 3D のデータまで見られます。製品化する上で必要な情報が、はじめからそろっています。（クリック）品番の決まった部品は、Yahoo!ショッピングで今の価格を調べられます。LAB で選んだ小型カメラなら、売られている商品と価格が並び、そのまま商品のページを開いて確かめられます。（クリック）気に入った発明があれば、採用できます。採用すると発案者とのやりとりが始まり、製品にする条件を話し合えます。</aside>
   </section>
 
   <!-- 15 技術スタック：上ほど使う人に近い層。ページに入ると下の層から積み上がり、ロゴは線で描いてから塗る（ロゴは media/stack/） -->
@@ -183,7 +160,7 @@
         <p class="lay-s">three.js・PptxGenJS・Fontsource</p>
       </div>
     </div>
-    <aside class="notes">ここからは技術の話です。この一覧は、今回使った技術を役割ごとに並べたものです。VR のアプリは Unity 6 で作り、設計を考える AI には Claude を使っています。PC で動くサーバーは Node.js、部品の 3D の形は Blender で作りました。これらがどうつながって動いているかを、次のページで説明します。</aside>
+    <aside class="notes">ここからは技術スタックです。この一覧は、今回使った技術を役割ごとに並べたものです。IMPOSSIBLE LABは Unity 6 で作り、設計を考える AI には Claude を使っています。サーバーは Node.js、部品の 3D の形は Blender で作りました。これらがどうつながって動いているかを、次のページで説明します。</aside>
   </section>
 
   <!-- 16 システム構成図：機器ごとの区画（枠線でなく地の色で分ける）と、その中で動く部品。
@@ -191,7 +168,7 @@
   <section class="slide s-sys">
     <h2 class="say phrase m"><span class="rise"><span>システム構成図</span></span></h2>
     <ol class="flow fade"><li>声を文字にする</li><li>設計を作る</li><li>サイトに並べる</li></ol>
-    <i class="cue" data-step="3" hidden></i>
+    <i class="cue" data-step="3" hidden=""></i>
 
     <div class="zone z-quest" data-on="123">
       <p class="z-h" data-icon="meta"><span>Meta Quest 3S</span></p>
@@ -247,47 +224,7 @@
 
     <svg class="wires" viewBox="0 0 1920 1080" width="1920" height="1080" aria-hidden="true"><g class="w"></g><g class="legs"></g><circle class="dot" r="9"></circle></svg>
     <p class="pkt"></p>
-    <aside class="notes">システム構成図です。VR アプリは Unity 6 で作り、Meta Quest 3S で動かしています。Quest は USB でつなぎ、adb reverse で PC のサーバーに HTTP で接続します。サーバーは Node.js と TypeScript で、文字起こし、AI の窓口、読み上げ、ライブラリーの 4 つを受け持ちます。（クリック）話しかけた声は WAV で PC に送り、faster-whisper でローカルに文字起こしします。音声は外部に送りません。（クリック）文字にした依頼は、部品の一覧と一緒に Claude API に送ります。API キーをアプリに持たせないよう、呼び出しはサーバー側で行います。設計は Zod で決めたスキーマどおりの JSON で受け取り、完成したことを Windows の音声合成で読み上げます。（クリック）公開した発明は、JSON と GLB で PC のライブラリーに保存します。開発者はブラウザから three.js で 3D を確認できます。部品の価格は、部品表で見るときに Yahoo!ショッピング API から取得します。</aside>
-  </section>
-
-  <!-- 17 技術構成：AI の設計を決めた形で受け取る -->
-  <section class="slide s-guard">
-    <h2 class="say phrase m"><span class="rise"><span>AI の設計は、</span></span><span class="rise"><span>決めた形でだけ受け取る</span></span></h2>
-    <pre class="code fade"><code><span class="c-l" data-k="1">"parts": [</span>
-<span class="c-l" data-k="1">  { "id": "shield", "type": "canopy",</span>
-<span class="c-l" data-k="2">    "scale": [1.2, 0.03, 1.2] },</span>
-<span class="c-l" data-k="1">  { "id": "eye", "type": "sensor", … }</span>
-<span class="c-l">],</span>
-<span class="c-l" data-k="3">"behaviors": [</span>
-<span class="c-l" data-k="3">  { "type": "follow_head",</span>
-<span class="c-l" data-k="2">    "parameters": { "heightOffset": 0.35 } },</span>
-<span class="c-l" data-k="3">  { "type": "rain_shield",</span>
-<span class="c-l" data-k="2">    "parameters": { "radius": 0.6 } }</span>
-<span class="c-l">]</span></code></pre>
-    <ol class="checks">
-      <li data-step="1" data-k="1"><b>部品は 54 種類から選ぶ</b><span>実在する部品の種類と、268 の品番だけを使う</span></li>
-      <li data-step="2" data-k="2"><b>大きさと数値は決めた範囲</b><span>はみ出した値は、組み立てる前に止める</span></li>
-      <li data-step="3" data-k="3"><b>動きは許可した命令だけ</b><span>AI が書いたプログラムをそのまま動かさない</span></li>
-    </ol>
-    <aside class="notes">AI が考えた設計は、そのままでは使いません。（クリック）部品は、実在する部品の中からしか選べません。種類は 54、品番は 268 です。（クリック）大きさなどの数値は、決めた範囲に収まっているかを、組み立てる前に確かめます。（クリック）動きは、こちらが許可した命令しか受け付けません。AI が書いたプログラムを、そのまま実行することはありません。</aside>
-  </section>
-
-  <!-- 18 技術構成：重さと電力の計算 -->
-  <section class="slide s-weights" data-scene="explode">
-    <h2 class="say phrase m"><span class="rise"><span>重さも電力も、</span></span><span class="rise"><span>素材と部品の数字で計算する</span></span></h2>
-    <div class="sum fade">
-      <p class="sum-v num"><span data-count="21.4" data-fixed="1">21.4</span><small>kg</small></p>
-      <p class="sum-l">アゲルくん全体の重さ</p>
-    </div>
-    <div class="tags">
-      <p class="tag" data-part="base">本体<b>5.0 kg</b></p>
-      <p class="tag" data-part="battery">電池<b>8.0 kg</b></p>
-      <p class="tag" data-part="mast">骨組み<b>2.9 kg</b></p>
-      <p class="tag" data-part="lift-arm">アーム<b>2.8 kg</b></p>
-      <p class="tag" data-part="lift-motor">駆動部<b>1.1 kg</b></p>
-      <p class="tag" data-part="gripper-l">つかみ具<b>0.6 kg</b></p>
-    </div>
-    <aside class="notes">実験の計算には、素材の密度や部品の仕様など、実際の数字を使っています。たとえばこのアゲルくんは、部品の重さを足すと、全体で 21.4 キロになります。この重さと電力から、持ち上げるのにかかる時間や、電池がどれくらいもつかを計算しています。</aside>
+    <aside class="notes">システム構成図です。IMPOSSIBLE LABは Unity 6 で作り、Meta Quest 3S というVRゴーグルで動かしています。Quest は USB でつなぎ、adb reverse で PC のサーバーに HTTP で接続します。サーバーは Node.js と TypeScript で、文字起こし、AI の窓口、読み上げ、ライブラリーの 4 つを受け持ちます。（クリック）話しかけた声は WAV で PC に送り、faster-whisper でローカルに文字起こしします。音声は外部に送りません。（クリック）文字にした依頼は、部品の一覧と一緒に Claude API に送ります。API キーをアプリに持たせないよう、呼び出しはサーバー側で行います。設計は Zod で決めたスキーマどおりの JSON で受け取り、完成したことを Windows の音声合成で読み上げます。（クリック）公開した発明は、JSON と GLB で ライブラリーに保存します。開発者はブラウザから three.js で 3D を確認できます。部品の価格は、部品表で見るときに Yahoo!ショッピング API から取得します。</aside>
   </section>
 
   <!-- 19 社会的意義：数字 -->
@@ -296,52 +233,80 @@
     <p class="stat-v num fade"><span class="pre">約</span><span data-count="120">120</span><span class="unit">万人</span></p>
     <p class="stat-b phrase m"><span class="rise"><span>足りなくなる</span></span></p>
     <p class="src note fade">出典：経済産業省「2040年の就業構造推計（改訂版）」2026年3月</p>
-    <aside class="notes">ここで、日本の状況を見てみます。経済産業省の推計では、2040年に理系の人材が約120万人足りなくなる可能性があるとされています。作れる人は、これからもっと貴重になります。</aside>
+    <aside class="notes">ここで、日本の状況を見てみます。経済産業省の推計では、2040年に理系の人材が約120万人足りなくなる可能性があるとされています。技術者は、これからもっと貴重になります。</aside>
   </section>
 
-  <!-- 20 社会的意義：アプローチ -->
-  <section class="slide s-approach">
-    <h2 class="say phrase m"><span class="rise"><span>アイデアを出す人を増やし、</span></span><span class="rise"><span>技術者は製品化に集中する</span></span></h2>
-    <svg class="stream" viewBox="0 0 1680 420" width="1680" height="420" aria-hidden="true"><g class="rings"></g><g class="flow-dots"></g></svg>
-    <div class="stream-l">
-      <p style="left:90px"><b>技術がない人</b><span>アイデアを出す</span></p>
-      <p style="left:610px"><b>IMPOSSIBLE LAB</b><span>試作して、実験で確かめる</span></p>
-      <p style="left:1050px"><b>IMPOSSIBLE LIBRARY</b><span>確かめた発明が並ぶ</span></p>
-      <p style="left:1470px"><b>技術者</b><span>選んで、製品にする</span></p>
-    </div>
-    <aside class="notes">このサービスがあれば、技術がない人でも、アイデアを試作して、実験で確かめるところまで自分でできます。技術者は、確かめ終わった発明の中から選べるので、限られた時間を製品づくりに使えます。子どもや学生が発明を体験して、理系に進むきっかけにもなると考えています。</aside>
+  <!-- 14 社会的意義 1：左の女性が LAB で組み立てた試作品を、右の技術者（白衣・机に向かう）へ渡す。クリックで押し出して机の輪へ -->
+  <section class="slide s-team s-focus" data-scene="focus">
+    <h2 class="say phrase m"><span class="rise"><span>技術者が開発に</span></span><span class="rise"><span>専念できるようになる</span></span></h2>
+    <i class="cue" data-step="1" hidden=""></i>
+    <aside class="notes">このサービスがあれば、技術がない人でも、アイデアを試作して、実験で確かめるところまで自分でできます。（クリック）技術者は、確かめ終わった発明を受け取れるので、限られた時間を製品づくりに使えます。</aside>
   </section>
 
-  <!-- 21 マネタイズ -->
+  <!-- 15 社会的意義 2：真ん中で作業する技術者のまわりに、年齢の違う 5 人が加わる。できた発明が真ん中へ集まり、全員の立つ土台が持ち上がる -->
+  <section class="slide s-team s-rise" data-scene="rise">
+    <h2 class="say phrase m"><span class="rise"><span>技術者でない人の発想も開発に加わり、</span></span><span class="rise"><span>日本の技術力を底上げする</span></span></h2>
+    <i class="cue" data-step="1" hidden=""></i>
+    <aside class="notes">そして、技術者でない人の発想も、開発に加わるようになります。（クリック）子どもから年配の人まで、いろいろな人のアイデアが試作と実験を経て集まれば、日本の技術力の底上げにつながると考えています。</aside>
+  </section>
+
+  <!-- 15 マネタイズ 1：誰が何にお金を払うか。例は傘のメーカーのテーマと、頭の上に浮かぶ雨よけ（3 枚目と同じ）。発案者・運営（丸）・企業の間を、テーマ（水色）、発明（水色）、お金（オレンジ）が流れる。
+       クリックごとに流れを 1 本ずつ足す（線・言葉・点は extras.js が作る。点は板の下をくぐって向こう側へ抜ける） -->
   <section class="slide s-money">
-    <h2 class="say phrase m"><span class="rise"><span>教育から始め、</span></span><span class="rise"><span>ライブラリーと製品化の報酬で続ける</span></span></h2>
-    <svg class="road" viewBox="0 0 1680 380" width="1680" height="380" aria-hidden="true"><path class="road-l" d="M 60 330 C 520 330 820 230 1100 150 S 1500 50 1640 40"></path></svg>
-    <ol class="stages">
-      <li data-step="1"><em>最初の一歩</em><b>教育ワークショップ</b><span>学校・科学館・自治体</span></li>
-      <li data-step="1"><b>企業の課題募集</b><span>テーマごとに企業が払う</span></li>
-      <li class="pillar" data-step="2"><em>収益の柱</em><b>ライブラリーの閲覧料</b><span>企業の月額</span></li>
-      <li class="pillar end" data-step="2"><em>収益の柱</em><b>製品化の成功報酬</b><span>売上の一部</span></li>
-    </ol>
-    <p class="note road-note fade">金額と料率は、試しながら決めます</p>
-    <aside class="notes">続いて、収益の考え方です。（クリック）まずは、学校や科学館で、発明を体験してもらうワークショップから始めます。そこで生まれた発明を、ライブラリーに並べていきます。次に、企業がテーマを出して発明を募る形に広げます。（クリック）収益の柱は 2 つです。1 つは、企業がライブラリーの詳しいデータを見るための月額の閲覧料。もう 1 つは、発明が製品になったときの成功報酬です。運営は製造をせず、発案者と企業をつなぐ役に専念します。</aside>
+    <h2 class="say phrase m"><span class="rise"><span>収益の核は企業から頂く月額サブスク料金</span></span></h2>
+    <ol class="flow fade"><li>テーマを出す</li><li>発明で応える</li><li>お金を払う</li></ol>
+    <i class="cue" data-step="3" hidden=""></i>
+    <svg class="lanes" viewBox="0 0 1920 1080" width="1920" height="1080" aria-hidden="true"></svg>
+    <div class="party p-inv"><b>発案者</b><span>技術者でない人</span>
+      <div class="ex" data-step="2"><em>発明</em><img src="media/rain-shield.png" width="280" height="178" alt="頭の上に浮かぶ雨よけ"><p>頭の上に浮かぶ<br>雨よけ</p></div></div>
+    <div class="party p-hub"><svg class="hub-ring" viewBox="0 0 320 320" width="320" height="320" aria-hidden="true"></svg><b>運営</b><span>LAB と LIBRARY</span></div>
+    <div class="party p-co"><b>企業</b><span>例：傘のメーカー</span>
+      <div class="ex" data-step="1"><em>テーマ</em><p>両手が使えて、<br>雨にぬれない<br>道具がほしい</p></div></div>
+    <div class="lbls"></div>
+    <aside class="notes">続いて、どうやって収益を上げるかです。お金を払うのは、企業です。（クリック）まず、企業がテーマを出します。テーマは、企業からのお題です。たとえば傘のメーカーなら、両手が使えて、雨にぬれない道具がほしい、というテーマを出します。このテーマが LAB を通して、発案者に届きます。（クリック）発案者は、そのお題に合わせて、たとえば頭の上に浮かぶ雨よけを LAB で作り、実験で確かめてライブラリーに公開します。メーカーには、雨よけの設計と一緒に、ほしいと押した数が届きます。これらは困っている人や欲しがっている人がいるという証拠になるので、企業が自分たちで市場調査をする手間が省けます。（クリック）企業は、テーマを出すときの料金と、ライブラリーの詳しいデータを見るための月額の料金を運営側に払います。採用された発案者には報酬が入り、製品になって売れたら、売上の一部を発案者と運営で分けます。運営は発案者と企業をつなぐ役に専念します。</aside>
+  </section>
+
+  <!-- 16 マネタイズ 2：収入の柱を積み上げる順番。下の土台（ワークショップ）の上に、テーマ募集・閲覧料・成功報酬の帯が
+       右へ行くほど遅れて始まる階段になる。左から右が時間。クリックごとに 1 段ずつ積む（帯の中の点は入り続ける収入） -->
+  <section class="slide s-road">
+    <h2 class="say phrase m"><span class="rise"><span>まずはワークショップで発案者を増やす</span></span></h2>
+    <div class="row" data-step="3" style="--y:400px;--x:1400px">
+      <p class="rn"><b>成功報酬</b><span>製品にして売った企業</span></p>
+      <p class="ev">製品が売れたら</p>
+      <div class="bar later"><span>将来の上乗せ</span></div>
+    </div>
+    <div class="row" data-step="2" style="--y:530px;--x:980px">
+      <p class="rn"><b>月額の閲覧料</b><span>ライブラリーを見る企業</span></p>
+      <p class="ev">発明がたまったら</p>
+      <div class="bar pillar"><span>収益の柱</span></div>
+    </div>
+    <div class="row" data-step="1" style="--y:660px;--x:760px">
+      <p class="rn"><b>テーマごとの料金</b><span>テーマを出す企業</span></p>
+      <p class="ev">発案者が増えたら</p>
+      <div class="bar pillar"><span>収益の柱</span></div>
+    </div>
+    <div class="row base" style="--y:830px;--x:560px">
+      <p class="rn"><b>ワークショップの実施料</b><span>学校・科学館・自治体</span></p>
+      <div class="bar"><span>入口　発案者を集める</span></div>
+    </div>
+    <aside class="notes">ここまでは、サービスが軌道に乗った場合の話でしたが、ここからは立ち上げからどのように収益を積み重ねていくかです。まず始めに発案者がいなければ本サービスは成り立たないので、学校や科学館、自治体に営業をかけて、ワークショップを開きます。発明を体験してもらいながら、発案者を集めます。ここでいただく実施料が初期の収益になります。（クリック）発案者がある程度増えてきたら、収益の柱の 1 本目として、企業のテーマ募集を始めます。テーマは企業が持ってきてくれるので、ライブラリーの発明がまだ少なくても成り立ちます。権利や報酬のルールも、募集のときに先に決めておけます。（クリック）発明がライブラリーにたまってきたら、2 本目の柱として、詳しい発明品データを見るための月額の閲覧料をいただきます。（クリック）発明が製品になって売れたときの成功報酬は、将来の上乗せと考えています。製品になるまでには時間がかかるので、最初からこれに頼らない計画にしています。</aside>
   </section>
 
   <!-- 22 今後の展望 -->
   <section class="slide s-next" data-scene="print">
-    <h2 class="say phrase m"><span class="rise"><span>作れるものを増やし、</span></span><span class="rise"><span>本物の試作へ</span></span></h2>
+    <h2 class="say phrase m"><span class="rise"><span>作れる発明を増やし</span></span><span class="rise"><span>本物の試作へ</span></span></h2>
     <dl class="grow fade">
-      <div><dt>部品の種類</dt><dd class="num">54<i>→</i><b data-count="90">90</b></dd></div>
-      <div><dt>機能</dt><dd class="num">18<i>→</i><b data-count="40">40</b></dd></div>
+      <div><dt>部品の種類</dt><dd class="num">90<i>→</i><b data-count="200">200</b></dd></div>
+      <div><dt>機能</dt><dd class="num">40<i>→</i><b data-count="100">100</b></dd></div>
     </dl>
-    <p class="lead next-l fade"><span class="ln">3D のデータを書き出して、</span><span class="ln">3D プリンターで形にする</span></p>
-    <aside class="notes">今後は、作れるものの幅を広げます。部品の種類を 54 から 90 に、機能を 18 から 40 に増やして、水を出す、風を送る、画面に表示する、といった発明も作れるようにします。さらに、VR の中の試作品を 3D プリンターで出力して、手に取れる本物の試作品につなげていきます。</aside>
+    <aside class="notes">今後は、作れる発明の幅をもっと広げます。今は部品が 90 種類、機能が 40 ありますが、思いついたものをそのまま形にするには、まだ足りません。部品の種類を 200 に、機能を 100 に増やして、もっと多くのアイデアを VR の中で試せるようにしていきます。</aside>
   </section>
 
   <!-- 23 まとめ -->
   <section class="slide s-end" data-scene="finale" data-folio="off">
-    <h2 class="say phrase"><span class="rise"><span>誰もが発明に</span></span><span class="rise"><span>携われる未来へ</span></span></h2>
+    <h2 class="say phrase"><span class="rise"><span>次に浮かぶのは</span></span><span class="rise"><span>あなたのアイデア</span></span></h2>
     <p class="thanks note fade">ご清聴ありがとうございました</p>
-    <aside class="notes">最初の問いに戻ります。雨をしのぐ方法は、何百年も傘のままです。でも、思いつくだけで作れなかった頭の上に浮かぶ傘を、技術がない私でも、VR の中で試作して、実験して、開発者に届けるところまで進められました。誰もが発明に携われる未来へ。ご清聴ありがとうございました。</aside>
+    <aside class="notes">最初の問いに戻ります。雨をしのぐ方法は、何百年も傘のままです。でも、思いつくだけで作れなかった頭の上に浮かぶ傘を、技術がない私でも、VR の中で試作して、実験して、開発者に届けるところまで進められました。次に浮かぶのは、あなたのアイデアです。ご清聴ありがとうございました。</aside>
   </section>
 </div>
 </div>

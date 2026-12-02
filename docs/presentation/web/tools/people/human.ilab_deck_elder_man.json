@@ -1,0 +1,40 @@
+{
+    "alternative_materials": {},
+    "clothes": [
+        "namuhekam_male_polo_shirt/namuhekam_male_polo_shirt.mhclo",
+        "toigo_wool_pants/toigo_wool_pants.mhclo",
+        "shoes04/shoes04.mhclo"
+    ],
+    "color_adjustments": {},
+    "expressions": [],
+    "eyebrows": "eyebrow001/eyebrow001.mhclo",
+    "eyelashes": "eyelashes01/eyelashes01.mhclo",
+    "eyes": "low-poly/low-poly.mhclo",
+    "eyes_material_settings": {},
+    "eyes_material_type": "MAKESKIN",
+    "hair": "short02/short02.mhclo",
+    "makeup": [],
+    "phenotype": {
+        "age": 0.95,
+        "cupsize": 0.5,
+        "firmness": 0.5,
+        "gender": 1.0,
+        "height": 0.45,
+        "muscle": 0.45,
+        "proportions": 0.5,
+        "race": {
+            "african": 0.0,
+            "asian": 0.8,
+            "caucasian": 0.2
+        },
+        "weight": 0.55
+    },
+    "proxy": "",
+    "rig": "game_engine",
+    "skin_material_settings": {},
+    "skin_material_type": "GAMEENGINE",
+    "skin_mhmat": "old_asian_male/old_asian_male.mhmat",
+    "targets": [],
+    "teeth": "",
+    "tongue": ""
+}

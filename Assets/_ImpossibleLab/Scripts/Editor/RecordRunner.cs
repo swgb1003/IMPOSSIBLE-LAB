@@ -9,7 +9,7 @@ namespace ImpossibleLab.EditorTools
     /// <summary>
     /// 発表スライドの動画を撮る（開発用）。Editor の Play Mode で DemoRecorder を走らせ、1 コマずつ JPEG に書き出す。
     /// Unity.exe -batchmode -projectPath . -executeMethod ImpossibleLab.EditorTools.RecordRunner.Run -ilabRecord
-    ///   -ilabRecordOut &lt;フォルダ&gt; -ilabRecordDesign &lt;記録した AI の応答.json&gt; [-ilabRecordPreview &lt;n コマおき&gt;] [-ilabRecordOnly lab-fix,lab-test]
+    ///   -ilabRecordOut &lt;フォルダ&gt; -ilabRecordDesign &lt;記録した AI の応答.json&gt; [-ilabRecordPreview &lt;n コマおき&gt;] [-ilabRecordOnly edit,trial]（工程の名前：ask・build・edit・trial・test・fix・publish）
     /// （-nographics なし：撮影のため GPU が要る）
     /// </summary>
     [InitializeOnLoad]

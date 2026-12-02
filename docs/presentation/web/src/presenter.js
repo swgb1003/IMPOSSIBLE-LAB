@@ -39,6 +39,7 @@ export function runPresenter(slides, stepsOf) {
   // スライドの見出し（言葉）を短く取り出す
   const headOf = (s) => {
     if (!s) return "おわり";
+    if (s.dataset.title) return s.dataset.title; // 見出しが工程ごとに変わるページ（操作の録画）
     const h = s.querySelector("h1, h2, .brand") ?? s.querySelector("img[alt]");
     // 行ごとの span のあいだの改行は詰める（英字どうしのときだけ空白を残す）
     const pieces = h ? (h.textContent || h.getAttribute("alt") || "").split(/\s*\n\s*/).map((x) => x.trim()).filter(Boolean) : [];

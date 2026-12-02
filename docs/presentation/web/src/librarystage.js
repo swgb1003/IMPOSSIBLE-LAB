@@ -2,8 +2,8 @@
 // 描画装置は World と同じものを使う。模型はどれも同じくらいの大きさにそろえ（実物の大きさは違う）、ゆっくり回す。
 import { THREE, createScene, loadModel, measure, stageRing, dress } from "./stage3d.js";
 
-// 手前から奥へ。最初は LAB の動画で公開した雨よけ
-const KEYS = ["lib-shade", "lift", "lib-light", "rain", "lib-pack", "lib-canopy", "lib-heater", "lib-phone"];
+// 手前から奥へ。最初は LAB の動画で公開した雨よけ（rain：3 枚目に浮かぶのと同じ模型）
+const KEYS = ["rain", "lift", "lib-light", "lib-pack", "lib-canopy", "lib-heater", "lib-phone"];
 const SIZE = 0.9;        // 模型の大きさ（いちばん長い辺, m）
 const GAP = 2.0;         // 台と台の間（m）
 

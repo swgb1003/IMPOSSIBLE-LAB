@@ -129,7 +129,7 @@ export function loadModel(url, key, onProgress) {
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.material = o.material.clone();
-        if (o.material.transparent) { o.material.opacity = Math.min(o.material.opacity, 0.45); o.material.depthWrite = false; }
+        if (o.material.transparent) { o.material.userData.opacity0 = o.material.opacity; o.material.opacity = Math.min(o.material.opacity, 0.45); o.material.depthWrite = false; }
         else o.material = finish(o.material, o);
       });
       resolve(gltf.scene);

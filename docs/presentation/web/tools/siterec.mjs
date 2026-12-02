@@ -1,14 +1,28 @@
-// 発表スライド 12〜14 枚目の動画：IMPOSSIBLE LIBRARY（録画用の写しのサイト 8798）をヘッドレス Chrome で操作して、1 コマずつ撮る。
+// 発表スライドの IMPOSSIBLE LIBRARY の動画（1 本）：録画用の写しのサイト 8798 をヘッドレス Chrome で操作して、1 コマずつ撮る。
+// 工程は 見つける（find）→ 確かめる（check）→ 今の価格を調べる（price：Yahoo!ショッピングの商品ページまで）→ 採用する（adopt）。
+// 場面が飛ぶ所（ログイン・別のサイトへ移る所）で区切り lib/00, lib/01, … を変え、動画にするときに重ねてつなぐ。工程の終わりは lib-chapters.json。
 // ページの時間（performance.now・Date・requestAnimationFrame・タイマー・CSS の動き）をこちらで 1/30 秒ずつ進めてから撮るので、
 // 撮るのが遅くても、動画の動きはなめらか。マウスの矢印はページに重ねて描く（ヘッドレスでは矢印が写らないため）。
-//   node siterec.mjs <出力フォルダ> <lib-find|lib-check|lib-adopt> <発明のID> [--every N]
+//   node siterec.mjs <出力フォルダ> <発明のID> [--every N] [--only find,price] [--base http://127.0.0.1:8798] [--model 品番の名前]
 import { Browser, sleep } from "file:///C:/Users/swgb1/.claude/skills/design-taste-frontend/scripts/lib/cdp.mjs";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
-const [OUT, CLIP, PUB] = process.argv.slice(2);
+const [OUT, PUB] = process.argv.slice(2);
 const EVERY = process.argv.includes("--every") ? Number(process.argv[process.argv.indexOf("--every") + 1]) : 1;
-const BASE = "http://127.0.0.1:8798";
-const W = 1920, H = 772, DSF = 2100 / 1920, FPS = 30, DT = 1000 / FPS;
+const opt = (k) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : null);
+const ONLY = opt("--only")?.split(",") ?? null;
+/** 編集の場面で選んだ品番（この品番の今の価格を調べる）。 */
+const MODEL = opt("--model") ?? "小型カメラ";
+const BASE = opt("--base") ?? "http://127.0.0.1:8798";
+// どれも 2100×844 の動画にする。見つける・採用の場面は画面の幅 1920 px（試作品の 3D と名前、採用の画面が一度に入る）、
+// 字を読ませる 確かめる・価格 の場面は 1440 px（ノートパソコンの大きさ。字が 3 割大きく写る）。切り替えは場面が変わる所
+let W = 1920, H = 772, DSF = 2100 / 1920;
+const FPS = 30, DT = 1000 / FPS;
+async function setWidth(w) {
+  W = w; H = Math.round(w * 844 / 2100); DSF = 2100 / w;
+  await p.setViewport({ width: W, height: H, dsf: DSF, mobile: false });
+  mouse.x = W + 40; mouse.y = H * 0.7;
+}
 
 // ---- ページの時間をこちらで進める ----
 const VCLOCK = `(() => {
@@ -89,11 +103,17 @@ const ease = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 const b = await Browser.launch({ width: W, height: H });
 const p = await b.newPage({ width: W, height: H, dsf: DSF });
 await p.send("Page.addScriptToEvaluateOnNewDocument", { source: VCLOCK + CURSOR });
+// ヘッドレスの印（HeadlessChrome）を外す（Yahoo!ショッピングの商品ページを、ふつうの Chrome と同じに出すため）
+{
+  const ua = await p.eval("navigator.userAgent");
+  await p.send("Network.enable", {});
+  await p.send("Network.setUserAgentOverride", { userAgent: ua.replace("HeadlessChrome", "Chrome"), acceptLanguage: "ja-JP,ja" });
+}
 const errors = [];
 b.on(p.sessionId, "Runtime.consoleAPICalled", (e) => { if (e.type === "error") errors.push(e.args?.map((x) => x.value ?? x.description).join(" ").slice(0, 200)); });
 
-let recording = false, frame = 0, tick = 0;
-const dir = `${OUT}/${CLIP}/0`;
+let recording = false, frame = 0, tick = 0, seg = -1, dir = null;
+const marks = [];
 const mouse = { x: W + 40, y: H * 0.7 };
 
 async function step(n = 1) {
@@ -177,22 +197,35 @@ async function login() {
   if (st !== 200) throw new Error("login " + st);
 }
 
-function begin() { rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); recording = true; frame = 0; tick = 0; }
+/** 新しい区切りを始める（chapter はこの区切りが属する工程。--only で選ぶ名前）。 */
+function begin(chapter) {
+  seg++;
+  frame = 0; tick = 0;
+  if (ONLY && !ONLY.includes(chapter)) { recording = false; console.log("skip", chapter, seg); return; }
+  dir = `${OUT}/lib/${String(seg).padStart(2, "0")}`;
+  rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true }); recording = true;
+  console.log("begin", chapter, seg);
+}
+function end() { if (recording) console.log("end", seg, "frames", frame); recording = false; }
+/** 工程の終わり（スライドで、ここで動画を止める）。 */
+function mark(key) { if (recording) { marks.push({ key, seg, frame }); console.log("mark", key, seg, frame); } }
+
+/** cond が満ちるまで、ページの時間を進めながら待つ（実際のネットのやりとりを待つ間も、撮るなら撮る）。 */
+async function until(cond, sec, what) {
+  for (let i = 0; i < sec * FPS; i++) { if (await p.eval(cond)) return; await step(); await sleep(15); }
+  throw new Error("timeout: " + what);
+}
 
 try {
   await nav(`${BASE}/`);
-  if (CLIP === "lib-find") {
+  // ========== 見つける：新しく公開された発明から開いて、3D を回す（ログインしていない人） ==========
+  {
     await p.eval(`fetch("/api/logout", { method: "POST" }).then((r) => r.status)`);
     await nav(`${BASE}/`, { settle: 1.2 });
-    begin();
+    begin("find");
     await sec(1.1);
-    // 新しく公開された発明へ
-    const card = await rect("section.newest a", "詳しく見る");
-    const top = await p.eval(`document.querySelector("section.newest").getBoundingClientRect().top + scrollY`);
     const cardBox = await p.eval(`(() => { const a = [...document.querySelectorAll("section.newest a")].find((x) => x.textContent.includes("詳しく見る")); let e = a; while (e && e.parentElement && e.getBoundingClientRect().height < 300) e = e.parentElement; const b = e.getBoundingClientRect(); return { top: b.top + scrollY, h: b.height }; })()`);
-    const target = Math.round(cardBox.top - Math.max(12, (H - cardBox.h) / 2));
-    console.log("newest top", top, "card", JSON.stringify(cardBox), "scroll to", target);
-    await scrollTo(target, 1.7);
+    await scrollTo(Math.round(cardBox.top - Math.max(12, (H - cardBox.h) / 2)), 1.7);
     await sec(0.7);
     const more = await rect("section.newest a", "詳しく見る");
     await moveTo(more.x, more.y, 0.8);
@@ -204,42 +237,118 @@ try {
     const path = await p.eval("location.pathname");
     if (!path.endsWith(PUB)) { console.log("clicked into", path, "-> going to", PUB); await nav(`${BASE}/inventions/${PUB}`); }
     else await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: mouse.x, y: mouse.y });
-    await sec(1.4);
+    await sec(1.0);
     const v = await rect("canvas");
+    console.log("canvas", JSON.stringify(v));
     await moveTo(v.x + v.w * 0.05, v.y, 0.7);
     await sec(0.2);
     await drag(Math.round(v.w * 0.32), -20, 1.8);
     await sec(1.2);
-  } else if (CLIP === "lib-check") {
-    await login();
-    await nav(`${BASE}/inventions/${PUB}`, { settle: 3 });
-    for (let i = 0; i < 20 && await p.eval(`document.body.textContent.includes("図を作っています")`); i++) { await sleep(400); await sec(0.2); }
-    begin();
+    mark("find");
+    await sec(0.6);
+    end();
+  }
+  // ========== 確かめる：開発者として登録してログインすると、実験の数字・図面・部品表と推定価格まで見られる ==========
+  await setWidth(1440);
+  await login();
+  await nav(`${BASE}/inventions/${PUB}`, { settle: 3 });
+  for (let i = 0; i < 20 && await p.eval(`document.body.textContent.includes("図を作っています")`); i++) { await sleep(400); await sec(0.2); }
+  begin("check");
+  await sec(1.0);
+  const spec = await rect("[data-slot=board-spec]");
+  await scrollTo(spec.top - 70, 1.4);
+  await sec(1.6);
+  const dxf = await rect("button", "三面図");
+  await moveTo(dxf.x, dxf.y, 0.8);
+  await sec(0.9);
+  const exp = await rect("[data-slot=board-exp]");
+  await scrollTo(exp.top - 70, 1.2);
+  await sec(1.5);
+  const parts = await rect("[data-slot=board-parts]");
+  await scrollTo(parts.top - 70, 1.2);
+  await sec(1.0);
+  const price = await rect("[data-slot=board-parts] th, [data-slot=board-parts] td, [data-slot=board-parts] span", "推定価格");
+  await moveTo(price.x, price.y + 40, 0.8);
+  await sec(1.4);
+  mark("check");
+  // ========== 今の価格を調べる：選んだ品番の Yahoo!ショッピングの今の価格を出し、商品ページで価格を見る ==========
+  {
+    // 品番の行の「今の価格を見る」へ（行が画面の上から 3 割あたりに来るように）
+    const rowOf = `[...document.querySelectorAll("[data-slot=board-parts] tr")].find((r) => r.textContent.includes(${JSON.stringify(MODEL)}))`;
+    const row = await p.eval(`(() => { const s = ${rowOf}; if (!s) return null; const b = s.getBoundingClientRect(); return { top: b.top + scrollY }; })()`);
+    if (!row) throw new Error("no part row with model " + MODEL);
+    await scrollTo(Math.round(row.top - H * 0.3), 1.0);
+    await sec(0.4);
+    const pb = await p.eval(`(() => { const e = (${rowOf})?.querySelector("button.txt"); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; })()`);
+    if (!pb) throw new Error("no price button");
+    await moveTo(pb.x, pb.y, 0.8);
+    await sec(0.35);
+    await click();
+    // Yahoo!ショッピングから引くあいだ（実際のやりとり）も撮る
+    await until(`!!document.querySelector(".price-list li a") || /取れません|混み合|設定すると/.test(document.querySelector(".price-row:not(.closed)")?.textContent || "")`, 20, "prices");
+    if (!(await p.eval(`!!document.querySelector(".price-list li a")`))) throw new Error("prices failed: " + await p.eval(`document.querySelector(".price-row:not(.closed)")?.textContent`));
+    await sec(0.8);
+    const box = await rect(".prices");
+    if (box.y + box.h / 2 > H * 0.72) await scrollTo(Math.round(box.top - H * 0.28), 0.9);
+    await sec(0.4);
+    const first = await rect(".price-list li .num");
+    await moveTo(first.x + 30, first.y + 14, 0.8);
+    await sec(1.2);
+    const link = await rect(".price-list li a");
+    await moveTo(link.x - link.w * 0.25, link.y, 0.7);
+    await sec(0.4);
+    console.log("item", await p.eval(`document.querySelector(".price-list li a").href`));
+    // 新しいタブではなく同じ画面で開く（録画は 1 つの画面だけ撮るため。見た目は変わらない）
+    await p.eval(`document.querySelectorAll(".price-list a").forEach((a) => a.removeAttribute("target"))`);
+    const loaded = new Promise((r) => { const off = b.on(p.sessionId, "Page.loadEventFired", () => { off(); r(); }); setTimeout(r, 30000); });
+    await click();
+    end();
+    await loaded;
+    await sleep(500);
+    await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: mouse.x, y: mouse.y });
+    const host = await p.eval("location.hostname");
+    if (!host.endsWith("yahoo.co.jp")) throw new Error("not on yahoo: " + host);
+    await sec(1.5); // 撮らずに、ページの動きを落ち着かせる
+    begin("price");
     await sec(1.0);
-    const spec = await rect("[data-slot=board-spec]");
-    await scrollTo(spec.top - 70, 1.4);
-    await sec(1.6);
-    const dxf = await rect("button", "三面図");
-    await moveTo(dxf.x, dxf.y, 0.8);
-    await sec(0.9);
-    const exp = await rect("[data-slot=board-exp]");
-    await scrollTo(exp.top - 70, 1.2);
-    await sec(1.5);
-    const parts = await rect("[data-slot=board-parts]");
-    await scrollTo(parts.top - 70, 1.2);
-    await sec(1.0);
-    const price = await rect("[data-slot=board-parts] th, [data-slot=board-parts] td, [data-slot=board-parts] span", "推定価格");
-    await moveTo(price.x, price.y + 40, 0.8);
-    await sec(1.4);
-  } else if (CLIP === "lib-adopt") {
-    await login();
+    // 右下に出るクーポンの案内を閉じる（出ていなければそのまま）
+    const close = await p.eval(`(() => { const e = [...document.querySelectorAll("button[aria-label='閉じる']")].find((x) => x.getBoundingClientRect().width > 0); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    if (close) { await moveTo(close.x, close.y, 0.9); await sec(0.3); await click(); await sec(0.6); }
+    // いちばん大きく出ている価格（商品の価格）を、画面の真ん中あたりに出して指す
+    const findYen = `(() => {
+      let best = null;
+      for (const e of document.querySelectorAll("body *")) {
+        if (e.children.length > 2) continue;
+        const t = (e.textContent || "").replace(/\s/g, "");
+        if (!/^[0-9,]+円$/.test(t)) continue;
+        const r = e.getBoundingClientRect();
+        if (!r.width || r.top + scrollY > 2000) continue;
+        const fs = parseFloat(getComputedStyle(e).fontSize);
+        if (!best || fs > best.fs) best = { fs, t, x: r.left, y: r.top, top: r.top + scrollY, w: r.width, h: r.height };
+      }
+      return best;
+    })()`;
+    let yen = await p.eval(findYen);
+    console.log("yahoo price", JSON.stringify(yen));
+    if (yen) {
+      if (yen.y < H * 0.25 || yen.y > H * 0.7) { await scrollTo(Math.max(0, Math.round(yen.top - H * 0.45)), 1.2); await sec(0.3); yen = await p.eval(findYen); }
+      await moveTo(yen.x + yen.w + 24, yen.y + yen.h * 0.6, 1.0);
+      await sec(2.6);
+    } else await sec(3.0);
+    mark("price");
+    await sec(0.6);
+    end();
+  }
+  // ========== 採用する：目的と理由を書いて採用し、発案者とのやりとりを開く ==========
+  {
+    await setWidth(1920);
     await nav(`${BASE}/inventions/${PUB}`, { settle: 2.5 });
     const act = await rect("button", "採用する");
     await p.eval(`window.scrollTo({ top: ${Math.max(0, Math.round(act.top - H * 0.62))}, behavior: "instant" })`);
     await sec(0.3);
-    begin();
+    begin("adopt");
     await sec(0.9);
-    let a = await rect("button", "採用する");
+    const a = await rect("button", "採用する");
     await moveTo(a.x, a.y, 0.8);
     await sec(0.3);
     await click();
@@ -265,9 +374,13 @@ try {
     await click();
     await nav(await p.eval("location.href"));
     await sec(2.0);
+    mark("adopt");
+    await sec(0.4);
+    end();
   }
+  writeFileSync(`${OUT}/lib-chapters.json`, JSON.stringify({ fps: FPS, preview: EVERY, marks }, null, 1));
   recording = false;
-  console.log("frames", frame, "errors", JSON.stringify(errors.slice(0, 5)), "console", JSON.stringify(p.consoleErrors.slice(0, 5)));
+  console.log("done", "errors", JSON.stringify(errors.slice(0, 5)), "console", JSON.stringify(p.consoleErrors.slice(0, 5)));
 } finally {
   await b.close();
 }

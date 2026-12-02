@@ -1,5 +1,5 @@
 // 3D 以外のページの動き。ページ（または段）が変わるたびに activate(slide, step) を呼ぶ。
-//   ・操作の録画のページ：上に操作の流れ（今のところをオレンジ）
+//   ・操作の録画のページ：上に操作の流れ（今の工程をオレンジ）と、今の工程の見出し。段 k で工程 k（段 0 は工程 1 の前）
 //   ・数字（[data-count]）：0 から数え上げる
 //   ・15 技術スタック：ロゴを入れ、下の層から順に積み上がる時間差を付ける（動き自体は deck.css）
 //   ・16 システム構成図：区画の間に線を引き、段ごとに1つの依頼がたどる道を点が行き来する
@@ -10,7 +10,7 @@ import { STACK_ICONS } from "./stack-icons.js";
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-const FLOWS = { lab: ["頼む", "組み立てる", "試す", "直す", "公開する"], library: ["見つける", "確かめる", "採用する"] };
+const FLOWS = { lab: ["頼む", "組み立てる", "編集する", "試用する", "実験する", "直す", "公開する"], library: ["見つける", "確かめる", "価格を調べる", "採用する"] };
 
 export function setupExtras({ still = false, hold = null } = {}) {
   const raf = new Map();      // ページごとの動き（止めるため）
@@ -20,9 +20,8 @@ export function setupExtras({ still = false, hold = null } = {}) {
   // ---- 操作の流れ ----
   for (const s of document.querySelectorAll(".s-video")) {
     const list = FLOWS[s.dataset.flow] ?? [];
-    const at = Number(s.dataset.at || 0);
     const ol = s.querySelector(".flow");
-    list.forEach((name, i) => { const li = document.createElement("li"); li.textContent = name; if (i === at) li.className = "on"; else if (i < at) li.className = "done"; ol.append(li); });
+    list.forEach((name, i) => { const li = document.createElement("li"); li.textContent = name; if (i === 0) li.className = "on"; ol.append(li); });
   }
 
   // ---- 15 技術スタック：ロゴと時間差 ----
@@ -175,15 +174,75 @@ export function setupExtras({ still = false, hold = null } = {}) {
     };
   }
 
-  // ---- 21 マネタイズ：道の上の段階 ----
+  // ---- 15 マネタイズ 1：板の間の流れ ----
+  // 流れ 1 テーマ（企業→発案者）、2 発明（発案者→企業）、3 お金（企業→発案者）。段 k で流れ k を足し、足した流れは流れ続ける。
+  // 線は板と板の間だけに引き（矢印つき）、点は板の中心から中心へ動かす（板の下をくぐって向こう側に出る）
   const money = document.querySelector(".s-money");
   if (money) {
-    const p = money.querySelector(".road-l"), L = p.getTotalLength();
-    const at = [0.04, 0.33, 0.62, 0.97];
-    [...money.querySelectorAll(".stages li")].forEach((li, i) => {
-      const pt = p.getPointAtLength(L * at[i]);
-      li.style.left = `${120 + pt.x}px`; li.style.top = `${470 + pt.y}px`;
+    const svg = money.querySelector(".lanes"), lbls = money.querySelector(".lbls");
+    const el = (tag, attrs, parent) => { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.append(n); return n; };
+    // 板と板の間に線を引く。運営は丸（中心 960,600・半径 180）なので、線の内側の端は丸のふちに合わせる（12px あける）
+    const HUB = { x: 960, y: 600, r: 180 };
+    const gapsAt = (y) => { const h = Math.sqrt(HUB.r ** 2 - (y - HUB.y) ** 2) + 12; return [[496, HUB.x - h], [HUB.x + h, 1424]]; };
+    const FROM = 300, TO = 1620;                        // 発案者の板の中心、企業の板の中心
+    const LANES = [
+      { y: 460, dir: -1, dot: "#2fe3e6", lb: [[640, "テーマ"], [1280, "テーマ"]] },
+      { y: 600, dir: 1, dot: "#2fe3e6", lb: [[640, "VR で試した発明"], [1280, "発明と試した人の反応"]] },
+      { y: 740, dir: -1, dot: "#ff6a26", below: true,
+        lb: [[640, "採用の報酬"], [640, "売上の取り分"], [1280, "テーマごとの料金", "pil"], [1280, "月額の閲覧料", "pil"], [1280, "製品の売上の一部"]] },
+    ];
+    const gw = el("g", {}, svg), gd = el("g", { class: "dots" }, svg);
+    // 運営の板の真ん中に発明台の輪（オレンジの円と細かい目盛り）
+    const hr = money.querySelector(".hub-ring");
+    el("circle", { class: "rc", cx: 160, cy: 160, r: 118, pathLength: "1", transform: "rotate(-90 160 160)" }, hr);
+    let td = "";
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2, r0 = 127, r1 = i % 6 === 0 ? 142 : 135;
+      td += `M ${(160 + Math.cos(a) * r0).toFixed(1)} ${(160 + Math.sin(a) * r0).toFixed(1)} L ${(160 + Math.cos(a) * r1).toFixed(1)} ${(160 + Math.sin(a) * r1).toFixed(1)} `;
+    }
+    el("path", { class: "rt", d: td }, hr);
+    money._lanes = LANES.map((ln, i) => {
+      const wires = gapsAt(ln.y).map(([a, b]) => {
+        const [s, e] = ln.dir > 0 ? [a, b] : [b, a], hx = e - 14 * ln.dir;
+        return el("path", { class: "wire", pathLength: "1", d: `M ${s} ${ln.y} L ${e} ${ln.y} M ${hx} ${ln.y - 10} L ${e} ${ln.y} L ${hx} ${ln.y + 10}` }, gw);
+      });
+      const n = {};
+      const labels = ln.lb.map(([x, text, cls]) => {
+        n[x] = (n[x] ?? -1) + 1;
+        const p = document.createElement("p");
+        p.className = `lb${ln.below ? " below" : ""}${cls ? ` ${cls}` : ""}`;
+        p.textContent = text;
+        p.style.left = `${x}px`;
+        p.style.top = `${ln.below ? ln.y + 18 + n[x] * 38 : ln.y - 16}px`;
+        lbls.append(p);
+        return p;
+      });
+      const dots = Array.from({ length: 4 }, () => el("circle", { r: 9, cy: ln.y, fill: ln.dot }, gd));
+      return { ...ln, id: i + 1, wires, labels, dots, t0: 0 };
     });
+    // 点：線が描き終わる頃に出し、一定の速さで流し続ける
+    const SPEED = 300, SPAN = TO - FROM, WAIT = 0.7;
+    money._tick = () => {
+      const now = performance.now();
+      for (const ln of money._lanes) {
+        const live = ln.id <= money._step;
+        const t = hold != null ? hold : still ? 1.3 : (now - ln.t0) / 1000 - WAIT;
+        ln.dots.forEach((c, j) => {
+          if (!live || t < 0) { c.style.opacity = 0; return; }
+          const u = ((t * SPEED) / SPAN + j / ln.dots.length) % 1;
+          c.setAttribute("cx", (ln.dir > 0 ? FROM + SPAN * u : TO - SPAN * u).toFixed(1));
+          c.style.opacity = Math.min(1, t / 0.3);
+        });
+      }
+    };
+    money._step = 0;
+  }
+
+  // ---- 16 マネタイズ 2：帯の中を右へ流れる点（入り続ける収入）----
+  for (const bar of document.querySelectorAll(".s-road .bar")) {
+    const s = el2("svg", { class: "drift", width: 1400, height: 76, viewBox: "0 0 1400 76", "aria-hidden": "true" });
+    for (let x = 36; x < 1400; x += 72) el2("circle", { cx: x, cy: 38, r: 6 }, s);
+    bar.prepend(s);
   }
 
   // ---- 毎こま ----
@@ -199,6 +258,12 @@ export function setupExtras({ still = false, hold = null } = {}) {
       active = slide;
       // 数字を数え上げる（ページが変わったときだけ）
       if (changed) for (const n of slide.querySelectorAll("[data-count]")) countUp(n, still);
+      // 操作の録画：今の工程の見出しと、上の流れの今の工程（段 0 は工程 1）
+      if (slide.classList.contains("s-video")) {
+        const ch = Math.max(1, step);
+        for (const h of slide.querySelectorAll(".say .rise[data-ch]")) h.classList.toggle("on", Number(h.dataset.ch) === ch);
+        [...slide.querySelectorAll(".flow li")].forEach((li, i) => { li.classList.toggle("on", i === ch - 1); li.classList.toggle("done", i < ch - 1); });
+      }
       // 17：今の確かめごとの行を水色に
       if (slide.classList.contains("s-guard")) for (const l of slide.querySelectorAll(".c-l")) l.classList.toggle("hit", step > 0 && Number(l.dataset.k) === step);
       // 16：段ごとに、通る部品と線だけ明るく、ほかは沈める。上の流れは今の段をオレンジに
@@ -210,6 +275,18 @@ export function setupExtras({ still = false, hold = null } = {}) {
         }
         [...slide.querySelectorAll(".flow li")].forEach((li, i) => { li.classList.toggle("on", i === step - 1); li.classList.toggle("done", i < step - 1); });
         slide._step = step; slide._t0 = performance.now();
+      }
+      // 15 マネタイズ 1：段 k までの流れを出す。いま足した流れの線と言葉だけ明るく。上の流れは今の段をオレンジに
+      if (slide.classList.contains("s-money")) {
+        const was = changed ? 0 : slide._step;
+        for (const ln of slide._lanes) {
+          const on = ln.id <= step, hot = ln.id === step;
+          if (on && ln.id > was) ln.t0 = performance.now();
+          for (const w of ln.wires) { w.classList.toggle("on", on); w.classList.toggle("hot", hot); }
+          for (const p of ln.labels) { p.classList.toggle("on", on); p.classList.toggle("hot", hot); }
+        }
+        [...slide.querySelectorAll(".flow li")].forEach((li, i) => { li.classList.toggle("on", i === step - 1); li.classList.toggle("done", i < step - 1); });
+        slide._step = step;
       }
     },
   };
@@ -244,6 +321,13 @@ function mountIcon(el, h) {
   svg.style.setProperty("--sw", ((1.5 * vw) / w).toFixed(3));
   for (const p of svg.querySelectorAll("path")) p.setAttribute("pathLength", "1");
   el.prepend(svg);
+}
+
+function el2(tag, attrs, parent) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  parent?.append(n);
+  return n;
 }
 
 /** 点を結ぶ縦横の線。角は半径 r で丸める。 */

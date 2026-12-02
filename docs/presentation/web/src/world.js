@@ -1,15 +1,19 @@
-// 表紙から4枚目までの 3D：ハンズフリー雨よけ（研究所で作った本物の発明の模型）、人型、雨、発明台の輪。
-// 場面（mode）ごとに模型・人型・雨・カメラの目標を決め、切り替えのたびに今の姿から目標へ動かす。
-//   cover  ：部品が集まって雨よけが組み上がり、輪の上に浮く。雨は覆いに当たって跳ねる
+// 表紙から4枚目までの 3D：ハンズフリー雨よけ（LAB の操作の録画で公開した発明の模型）、人（実験に出る人）、雨、発明台の輪。
+// 場面（mode）ごとに模型・人・雨・カメラの目標を決め、切り替えのたびに今の姿から目標へ動かす。
+// 人（human.glb）は 2 つの姿を持つ：vr（Quest をかけてコントローラーで遊ぶ）と rain（左手にスマホ、右手に紙袋）。
+//   cover  ：発明台の輪の上で、Quest をかけた人が遊んでいる
 //   rain   ：雨だけ（傘の写真の後ろ）
-//   idea   ：段0 人の頭の上に浮いてついていく／段1 部品がばらけて止まり、雨が人に当たる
+//   idea   ：段0 人の頭の上に浮いてついていく／段1 部品がばらけて床に落ち、人はスマホと紙袋を放り出し、頭を抱えて膝から崩れ落ちる。雨が人に当たる
 //   gather ：人が消え、ばらけた部品が輪の上に並ぶ。雨がやむ
 // 時刻は止められる（?t=秒）。雨と跳ねは時刻から計算するので、止めても同じ絵になる。
 import { THREE, createRenderer, createScene, loadModel, measure, stageRing, dress } from "./stage3d.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { LiftStage } from "./liftstage.js";
 import { LibraryStage } from "./librarystage.js";
+import { TeamStage } from "./teamstage.js";
 
 const LIFT_MODES = new Set(["explode", "print"]);
+const TEAM_MODES = new Set(["focus", "rise"]);
 
 const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 /** 落ちる動き：はじめゆっくり、床で止まる直前がいちばん速い（重さで落ちる感じ）。 */
@@ -17,7 +21,7 @@ const fallEase = (x) => { x = Math.min(1, Math.max(0, x)); return x * x; };
 const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
-const HEAD_TOP = 1.74, CANOPY_Y = 2.08;          // 人の頭のてっぺんと、浮かぶ覆いの高さ（m）
+const HEAD_TOP = 1.75, CANOPY_Y = 2.12;          // 人の頭のてっぺんと、浮かぶ覆いの高さ（m）
 const RAIN = { n: 1100, w: 4.2, d: 2.6, top: 4.2, len: 0.16, wind: -0.35 };
 const SPLASH_AGE = 0.14;
 const RING_X = 0.35;                              // 輪の中心（x）
@@ -60,7 +64,9 @@ export class World {
     this.parts = top.children.filter((o) => o.name);
     root.updateMatrixWorld(true);
     const box = new THREE.Box3();
-    const canopy = this.parts.reduce((a, b) => (box.setFromObject(b).getSize(new THREE.Vector3()).x > (a ? box.setFromObject(a).getSize(new THREE.Vector3()).x : 0) ? b : a), null);
+    const canopy = this.canopy = this.parts.reduce((a, b) => (box.setFromObject(b).getSize(new THREE.Vector3()).x > (a ? box.setFromObject(a).getSize(new THREE.Vector3()).x : 0) ? b : a), null);
+    // 覆いは録画の LAB と同じ見え方に（書き出したときの濃さに戻し、中の骨組みはほとんど見せない）
+    canopy.traverse((n) => { if (n.isMesh && n.material.transparent && n.material.userData.opacity0 != null) n.material.opacity = n.material.userData.opacity0; });
     box.setFromObject(canopy);
     const cc = box.getCenter(new THREE.Vector3());
     this.canopyR = box.getSize(new THREE.Vector3()).x / 2;
@@ -98,24 +104,45 @@ export class World {
     this.ring.traverse((n) => { if (n.material) { n.material = n.material.clone(); n.material.transparent = true; n.material.opacity = 0; } });
     S.add(this.ring);
 
-    // ---- 人型（研究所の判定用の人と同じ、つるっとした灰色） ----
-    const skin = new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.75, metalness: 0.05, transparent: true, opacity: 1 });
+    // ---- 人（実験に出る人。Quest・コントローラー・スマホ・紙袋は姿ごとに出し入れする） ----
+    const gltf = await loadGlb("human");
     this.person = new THREE.Group();
-    // 胴・首・頭・腕・脚（大人 1.74 m）。顔は描かない
-    const cap = (r, len, x, y, z = 0, rz = 0, sx = 1, sz = 1) => {
-      const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 8, 24), skin);
-      m.position.set(x, y, z); m.rotation.z = rz; m.scale.set(sx, 1, sz);
-      this.person.add(m); return m;
-    };
-    cap(0.15, 0.40, 0, 1.18, 0, 0, 1.25, 0.78);            // 胴
-    cap(0.05, 0.06, 0, 1.47);                              // 首
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 32, 16), skin);
-    head.position.y = HEAD_TOP - 0.11; head.scale.set(0.92, 1.05, 1); this.person.add(head);
-    cap(0.075, 0.70, -0.095, 0.47); cap(0.075, 0.70, 0.095, 0.47);   // 脚
-    cap(0.052, 0.52, -0.255, 1.08, 0, -0.07); cap(0.052, 0.52, 0.255, 1.08, 0, 0.07);  // 腕
-    this.personMat = skin;
+    this.person.add(gltf.scene);
+    this.personMats = [];
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.frustumCulled = false;                       // 骨で動くので、元の箱で外れて消えないように
+      const m = o.material;
+      // スマホの画面は点いている（見ていたので。床に落ちても見つけやすい）
+      if (o.name.startsWith("PROP_PhoneScreen")) { m.emissive = new THREE.Color(0x2c4d70); m.emissiveIntensity = 0.7; }
+      // 髪・眉・まつげは切り抜き（半透明の重なりの順で欠けないように）
+      if (m.transparent || m.alphaTest > 0) { m.transparent = false; m.alphaTest = 0.4; m.depthWrite = true; }
+      m.userData.cut = m.alphaTest > 0;
+      if (!this.personMats.includes(m)) this.personMats.push(m);
+    });
+    this.gear = ["VR_Headset", "VR_Controller_R", "VR_Controller_L"].map((n) => gltf.scene.getObjectByName(n)).filter(Boolean);
+    this.props = ["PROP_Phone", "PROP_Bag"].map((n) => gltf.scene.getObjectByName(n)).filter(Boolean);
+    const coat = gltf.scene.getObjectByName("LabCoat");          // 白衣は社会的意義の 2 枚だけで使う
+    if (coat) coat.visible = false;
+    gltf.scene.updateMatrixWorld(true);
+    for (const o of this.props) {
+      // 手に戻すときのための、骨への付き方と、小物の箱（小物の座標で）
+      o.userData.bone = o.parent;
+      o.userData.local = { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() };
+      const inv = o.matrixWorld.clone().invert(), box = new THREE.Box3();
+      o.traverse((m) => {
+        if (!m.isMesh) return;
+        m.geometry.computeBoundingBox();
+        box.union(m.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(m.matrixWorld)));
+      });
+      o.userData.box = box;
+    }
+    this.bones = Object.fromEntries(["head", "neck_01", "spine_03", "pelvis"].map((n) => [n, gltf.scene.getObjectByName(n)]));
+    this.mixer = new THREE.AnimationMixer(gltf.scene);
+    this.poses = Object.fromEntries(gltf.animations.map((c) => [c.name, this.mixer.clipAction(c)]));
     this.person.position.x = RING_X;                 // 浮かぶ雨よけの真下
     S.add(this.person);
+    this.setPose("rain");
 
     // ---- 雨（線）と跳ね（点） ----
     const rr = rng(42);
@@ -139,7 +166,112 @@ export class World {
     // アゲルくんの場面（同じ描画装置で別の舞台）
     this.lift = new LiftStage(this.renderer);
     this.shelf = new LibraryStage(this.renderer);
-    await Promise.all([this.lift.ready, this.shelf.ready]);
+    this.team = new TeamStage(this.renderer);
+    this.team.hold = this.hold != null;
+    await Promise.all([this.lift.ready, this.shelf.ready, this.team.ready]);
+  }
+
+  /** 人の姿：vr（Quest とコントローラー）／rain（スマホと紙袋）／despair（頭を抱えて崩れ落ちる。小物は放り出す）。
+   *  見えている間に替わるときは、前の姿から 0.3 秒で重ねて移る。 */
+  setPose(name, blend = false) {
+    if (this.pose === name || !this.poses[name]) return;
+    const prev = this.pose;
+    this.pose = name;
+    this.blend = blend && prev ? { from: prev, t0: this.now() } : null;
+    for (const [k, a] of Object.entries(this.poses)) {
+      if (k === name) a.reset().play();
+      else if (!(this.blend && k === prev)) a.stop();
+    }
+    for (const o of this.gear) o.visible = name === "vr";
+    for (const o of this.props) o.visible = name === "rain" || name === "despair";
+    if (name !== "despair") this.catchProps();
+  }
+
+  /** 姿ごとの時刻：くり返す姿は全体の時刻で、despair は段が始まってから（0〜2 秒で崩れ、そのあと 2〜5 秒をくり返す）。 */
+  poseTime(name, t, time) {
+    const d = this.poses[name].getClip().duration;
+    if (name === "despair") return t < d ? t : 2 + ((t - 2) % (d - 2));
+    return time % d;
+  }
+
+  /** 人の骨を動かす（重ねている間は両方の姿を混ぜる）。 */
+  updatePerson(t, time) {
+    const cur = this.poses[this.pose];
+    if (!cur) return;
+    let w = 1;
+    if (this.blend) {
+      w = smooth((this.now() - this.blend.t0) / 0.3);
+      const prev = this.poses[this.blend.from];
+      if (w >= 1) { prev.stop(); this.blend = null; }
+      else { prev.enabled = true; prev.setEffectiveWeight(1 - w); prev.time = this.poseTime(this.blend.from, t, time); }
+    }
+    cur.enabled = true; cur.setEffectiveWeight(w);
+    cur.time = this.poseTime(this.pose, t, time);
+    this.mixer.update(0);
+    this.person.updateMatrixWorld(true);
+    if (this.pose === "despair") this.tossProps(t, time);
+  }
+
+  /** スマホと紙袋を放り出す：頭を抱えようと手を上げたところで手を離れ、回りながら飛んで床に落ちる（時刻から計算）。 */
+  tossProps(t, time) {
+    const TR = 0.3;                                    // 手を離れる時刻（段が始まってから）
+    if (t < TR) { this.catchProps(); return; }
+    if (!this.thrown || this.thrown.phase !== this.phase0) {
+      // 手を離れる瞬間の位置と向きを求めて、人の下に付け替える
+      this.catchProps();
+      this.poses.despair.time = TR; this.mixer.update(0); this.person.updateMatrixWorld(true);
+      const plan = { PROP_Phone: { land: new THREE.Vector3(0.50, 0, 0.32), T: 0.65, yaw: 0.6, flip: 1 },
+                     PROP_Bag: { land: new THREE.Vector3(-0.58, 0, -0.02), T: 0.45, yaw: -0.9, flip: 0 } };
+      this.thrown = { phase: this.phase0, items: [] };
+      for (const o of this.props) {
+        const pl = plan[o.name]; if (!pl) continue;
+        this.person.attach(o);                          // 世界の姿のまま、人の座標へ
+        const box = o.userData.box, c = box.getCenter(new THREE.Vector3());
+        const q0 = o.quaternion.clone(), c0 = c.clone().applyQuaternion(q0).add(o.position);
+        // 床に寝かせた向き（小物の +Z＝スマホの画面・袋の厚みを上へ）と、そのときの箱の底
+        const qL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pl.yaw, 0)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
+        let minY = Infinity;
+        for (let i = 0; i < 8; i++) {
+          const v = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyQuaternion(qL);
+          minY = Math.min(minY, v.y);
+        }
+        const cL = c.clone().applyQuaternion(qL);
+        const c1 = new THREE.Vector3(pl.land.x, cL.y - minY + 0.002, pl.land.z);
+        const v = new THREE.Vector3((c1.x - c0.x) / pl.T, (c1.y - c0.y + 4.9 * pl.T * pl.T) / pl.T, (c1.z - c0.z) / pl.T);
+        this.thrown.items.push({ o, c, q0, c0, qL, c1, v, T: pl.T, flip: pl.flip });
+      }
+      this.poses.despair.time = this.poseTime("despair", t, time); this.mixer.update(0); this.person.updateMatrixWorld(true);
+    }
+    const dt = t - TR;
+    for (const it of this.thrown.items) {
+      const s = Math.min(1, dt / it.T);
+      const ctr = s < 1 ? it.c0.clone().addScaledVector(it.v, dt).add(new THREE.Vector3(0, -4.9 * dt * dt, 0)) : it.c1.clone();
+      const q = it.q0.clone().slerp(it.qL, smooth(s));
+      if (it.flip) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI * 2 * ease(s)));
+      it.o.quaternion.copy(q);
+      it.o.position.copy(ctr.sub(it.c.clone().applyQuaternion(q)));
+    }
+  }
+
+  /** 放り出した小物を手に戻す。 */
+  catchProps() {
+    if (!this.thrown) return;
+    for (const o of this.props) {
+      const L = o.userData.local;
+      o.userData.bone.add(o);
+      o.position.copy(L.p); o.quaternion.copy(L.q); o.scale.copy(L.s);
+    }
+    this.thrown = null;
+  }
+
+  /** 人の濃さ。切り替えのときだけ、点の粗さで透かす（半透明の重なりで服の下の体が透けないように）。 */
+  fadePerson(op) {
+    const see = op < 0.999;
+    for (const m of this.personMats) {
+      if (m.userData.see !== see) { m.userData.see = see; m.alphaHash = see; m.needsUpdate = true; }
+      m.opacity = op;
+    }
+    this.person.visible = op > 0.01;
   }
 
   setVisible(on) {
@@ -153,6 +285,7 @@ export class World {
     if (!this.parts) return;
     if (!mode) { this.setVisible(false); return; }
     if (mode === "shelf") { this.phase0 = this.now(); this.shelf.show(this.phase0); return; }
+    if (TEAM_MODES.has(mode)) { this.phase0 = this.now(); this.team.show(mode, step); return; }
     if (LIFT_MODES.has(mode)) {
       this.phase0 = this.now();
       if (!(prevMode === mode && sameSlide)) this.lift.show(mode, this.phase0);
@@ -167,10 +300,11 @@ export class World {
       p.userData.from = { w, q, fade: p.userData.fadeNow ?? 1 };
     }
     // 雨よけを使わない場面から来たときは、動かさずに目標の姿から始める
-    this.snap = !prevMode || LIFT_MODES.has(prevMode) || prevMode === "shelf";
+    this.snap = !prevMode || LIFT_MODES.has(prevMode) || prevMode === "shelf" || TEAM_MODES.has(prevMode);
     if (this.snap) for (const p of this.parts) p.userData.from = null;
     this.devFrom = this.snap ? null : this.device.position.clone();
     this.ringFrom = this.ringOpacity ?? 0;
+    this.ringScaleFrom = this.snap || this.ringScaleNow == null ? (this.target()?.ringScale ?? 1) : this.ringScaleNow;
     this.personFrom = this.personOpacity ?? 0;
     this.rainFrom = this.rainOpacity ?? 0;
     this.camFrom = this.camNow && !this.snap ? { pos: this.camNow.pos.clone(), at: this.camNow.at.clone() } : null;
@@ -181,10 +315,10 @@ export class World {
   /** 場面ごとの目標。 */
   target() {
     const m = this.mode, s = this.step;
-    if (m === "cover") return { cam: { pos: new THREE.Vector3(-0.62, 0.95, 5.0), at: new THREE.Vector3(-0.62, 0.42, 0) }, dev: new THREE.Vector3(RING_X, 0.62, 0), parts: "assembled", ring: 1, person: 0, rain: 0.42, block: "canopy" };
+    if (m === "cover") return { cam: { pos: new THREE.Vector3(-0.70, 1.06, 5.2), at: new THREE.Vector3(-0.70, 0.90, 0) }, dev: new THREE.Vector3(RING_X, 8, 0), parts: "hidden", ring: 1, ringScale: 0.6, person: 1, pose: "vr", turn: -0.42, rain: 0, block: "none" };
     if (m === "rain") return { cam: { pos: new THREE.Vector3(0, 1.6, 7), at: new THREE.Vector3(0, 1.6, 0) }, dev: new THREE.Vector3(0, 8, 0), parts: "hidden", ring: 0, person: 0, rain: 0.3, block: "none" };
-    if (m === "idea") return { cam: { pos: new THREE.Vector3(-0.85, 1.35, 7.2), at: new THREE.Vector3(-0.85, 1.18, 0) }, dev: new THREE.Vector3(0.35, CANOPY_Y, 0), parts: s >= 1 ? "burst" : "assembled", ring: 0, person: 1, rain: 0.42, block: s >= 1 ? "person" : "canopy" };
-    if (m === "finale") return { cam: { pos: new THREE.Vector3(-0.8, 1.45, 6.6), at: new THREE.Vector3(-0.8, 1.2, 0) }, dev: new THREE.Vector3(0.35, CANOPY_Y, 0), parts: "assembled", ring: 0, person: 1, rain: 0.42, block: "canopy" };
+    if (m === "idea") return { cam: { pos: new THREE.Vector3(-0.85, 1.35, 7.2), at: new THREE.Vector3(-0.85, 1.18, 0) }, dev: new THREE.Vector3(0.35, CANOPY_Y, 0), parts: s >= 1 ? "burst" : "assembled", ring: 0, person: 1, pose: s >= 1 ? "despair" : "rain", turn: -0.35, rain: 0.42, block: s >= 1 ? "person" : "canopy" };
+    if (m === "finale") return { cam: { pos: new THREE.Vector3(-0.8, 1.45, 6.6), at: new THREE.Vector3(-0.8, 1.2, 0) }, dev: new THREE.Vector3(0.35, CANOPY_Y, 0), parts: "assembled", ring: 0, person: 1, pose: "dance", turn: -0.35, rain: 0.42, block: "canopy" };
     if (m === "gather") return { cam: { pos: new THREE.Vector3(-1.05, 3.7, 4.9), at: new THREE.Vector3(-1.05, 0.15, 0) }, dev: new THREE.Vector3(RING_X, 0.32, 0), parts: "assembled", ring: 1, person: 0, rain: 0, block: "none" };
     return null;
   }
@@ -196,6 +330,7 @@ export class World {
     const t = this.phaseT();
     if (LIFT_MODES.has(this.mode)) { this.lift.render(t, this.hold != null ? this.hold : this.now()); return; }
     if (this.mode === "shelf") { this.shelf.render(t, this.hold != null ? this.hold : this.now()); return; }
+    if (TEAM_MODES.has(this.mode)) { this.team.render(t, this.hold != null ? this.hold : this.now()); return; }
     const T = this.target();
     if (!T) return;
     const k = ease(t / 1.4);
@@ -222,10 +357,13 @@ export class World {
     // 輪・人・雨の濃さ
     this.ringOpacity = this.ringFrom + (T.ring - this.ringFrom) * smooth(t / 1.2);
     this.ring.traverse((n) => { if (n.material) n.material.opacity = this.ringOpacity; });
-    this.ring.scale.setScalar(0.85 + 0.15 * smooth(t / 1.2) * T.ring + (1 - T.ring) * 0.15);
+    this.ringScaleNow = (this.ringScaleFrom ?? 1) + ((T.ringScale ?? 1) - (this.ringScaleFrom ?? 1)) * smooth(t / 1.2);
+    this.ring.scale.setScalar((0.85 + 0.15 * smooth(t / 1.2) * T.ring + (1 - T.ring) * 0.15) * this.ringScaleNow);
     this.personOpacity = this.personFrom + (T.person - this.personFrom) * smooth(t / 0.8);
-    this.personMat.opacity = this.personOpacity;
-    this.person.visible = this.personOpacity > 0.01;
+    if (T.pose) this.setPose(T.pose, this.personOpacity > 0.02);   // 人が見えていないとき（2 枚目など）はすぐ替える
+    if (T.turn != null) this.person.rotation.y = T.turn;
+    this.updatePerson(t, time);
+    this.fadePerson(this.personOpacity);
     this.rainOpacity = this.rainFrom + (T.rain - this.rainFrom) * smooth(t / (T.rain < this.rainFrom ? 1.6 : 1.0));
     this.rainMat.opacity = this.rainOpacity;
     this.splashMat.opacity = Math.min(1, this.rainOpacity * 1.1);
@@ -270,10 +408,11 @@ export class World {
           return;
         }
       } else if (kind === "burst") {
-        // 床に落ちて、人の足もとに散らばる（大きい順に、前後左右へ）
-        const order = [...this.parts].sort((a, b) => b.userData.size.x - a.userData.size.x);
+        // 床に落ちて、人の足もとに散らばる（覆いがいちばん初め、ほかは大きい順に、前後左右へ）
+        const order = [this.canopy, ...this.parts.filter((q) => q !== this.canopy).sort((a, b) => b.userData.size.x - a.userData.size.x)];
         const j = order.indexOf(p);
-        const spots = [[0.55, 0.35], [-0.62, 0.25], [0.95, -0.15], [-0.25, 0.7], [0.3, -0.55], [-0.9, -0.3]];
+        const spots = [[1.00, -0.80], [-1.02, -0.48], [0.42, 0.98], [-0.80, 0.80], [0.30, -0.72], [-1.20, 0.30],
+          [1.05, 0.78], [-0.40, -0.80], [1.50, 0.40], [-1.40, -0.20], [0.70, -0.95], [0.02, 1.25]];
         const [ox, oz] = spots[j % spots.length];
         qTo.setFromEuler(new THREE.Euler(j === 0 ? 0.18 : u.burst.spin.x * 0.4, u.burst.spin.y, j === 0 ? -0.12 : u.burst.spin.z * 0.4));
         wTo.set(this.person.position.x + ox, (j === 0 ? u.size.y * 0.5 + 0.05 : u.size.y * 0.5), this.person.position.z + oz);
@@ -293,6 +432,8 @@ export class World {
       kk = kind === "burst" ? fallEase(t / 0.9) : ease(t / 1.5);
       const f = u.from ?? { w: wTo, q: qTo, fade };
       tmp.copy(f.w).lerp(wTo, kk);
+      // 壊れて落ちるときは、先に横へ滑ってから落ちる（大きな覆いが人の頭を通り抜けないように）
+      if (kind === "burst") { const kh = ease(t / 0.7); tmp.x = f.w.x + (wTo.x - f.w.x) * kh; tmp.z = f.w.z + (wTo.z - f.w.z) * kh; }
       tq.copy(f.q).slerp(qTo, kk);
       this.place(p, tmp, tq, f.fade + (fade - f.fade) * kk);
     });
@@ -323,7 +464,10 @@ export class World {
     const span = RAIN.top + 0.4;
     const cTop = this.device.position.y + this.canopyTopLocal;
     const cx = this.device.position.x, cz = this.device.position.z, cr = this.canopyR * 0.98;
-    const px = this.person.position.x, pz = this.person.position.z;
+    // 頭（球）と、肩から背中（楕円）の高さ。骨の位置から求める
+    const hd = this.bones.head ? this.bones.head.localToWorld(new THREE.Vector3(0, 0.07, 0)) : new THREE.Vector3(this.person.position.x, HEAD_TOP - 0.11, 0);
+    const bk = this.bones.spine_03 ? this.bones.spine_03.localToWorld(new THREE.Vector3(0, 0.16, 0)) : new THREE.Vector3(this.person.position.x, 1.44, 0);
+    bk.y += 0.08;
     let si = 0;
     for (let i = 0; i < this.drops.length; i++) {
       const d = this.drops[i];
@@ -335,9 +479,9 @@ export class World {
       let surf = 0;
       if (block === "canopy" && (x - cx) ** 2 + (z - cz) ** 2 < cr * cr) surf = cTop;
       else if (block === "person") {
-        const r2 = (x - px) ** 2 + (z - pz) ** 2;
-        if (r2 < 0.11 * 0.11) surf = HEAD_TOP - 0.11 + Math.sqrt(0.11 * 0.11 - r2);
-        else if (Math.abs(x - px) < 0.29 && Math.abs(z - pz) < 0.12) surf = 1.44;   // 肩
+        const r2 = (x - hd.x) ** 2 + (z - hd.z) ** 2;
+        if (r2 < 0.11 * 0.11) surf = hd.y + Math.sqrt(0.11 * 0.11 - r2);
+        else if ((x - bk.x) ** 2 / (0.26 * 0.26) + (z - bk.z) ** 2 / (0.16 * 0.16) < 1) surf = bk.y;   // 肩と背中
       }
       const o = i * 6;
       if (y < surf) {
@@ -360,4 +504,14 @@ export class World {
     this.rain.geometry.attributes.position.needsUpdate = true;
     this.splash.geometry.attributes.position.needsUpdate = true;
   }
+}
+
+/** 文字にした GLB（window.ILAB_GLBS）をそのまま読む（素材は書き出したまま使う）。 */
+function loadGlb(key) {
+  return new Promise((resolve, reject) => {
+    const b64 = window.ILAB_GLBS?.[key];
+    if (!b64) { reject(new Error(`no model: ${key}`)); return; }
+    const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    new GLTFLoader().parse(bin.buffer, "", resolve, reject);
+  });
 }

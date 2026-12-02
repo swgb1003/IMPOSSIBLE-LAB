@@ -662,6 +662,9 @@ namespace ImpossibleLab
             grab.useDynamicAttach = true;
             // 掴んだままトリガー → 起動/停止（仕様 MUST-5）
             grab.activated.AddListener(_ => ToggleDevice());
+            // 掴んでいる間は、試用中の頭上へ追う・ついてくる・浮く動きを止める（手に持って眺められるように。放すと元の動きに戻る）
+            grab.selectEntered.AddListener(_ => view.Held = true);
+            grab.selectExited.AddListener(_ => view.Held = false);
         }
 
         void RebuildView(InventionDna dna)

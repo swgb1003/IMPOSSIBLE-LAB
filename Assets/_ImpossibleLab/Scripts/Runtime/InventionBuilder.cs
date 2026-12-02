@@ -388,6 +388,8 @@ namespace ImpossibleLab
         public void ResetJoints() { foreach (var kv in Joints) SetJoint(kv.Key, kv.Value.Spec.Home); }
         /// <summary>REALITY の風による流れ（実験場のみ）。</summary>
         public Vector3 ExtraOffset;
+        /// <summary>コントローラーでつかんでいる間（試用中でも、頭上へ追う・ついてくる・浮く動きを止めて、手の動きに任せる）。</summary>
+        public bool Held;
 
         public T Get<T>() where T : class, IInventionBehavior => Behaviors.Find(b => b is T) as T;
 
@@ -445,7 +447,7 @@ namespace ImpossibleLab
 
         void LateUpdate()
         {
-            if (!_active || Target == null) return;
+            if (!_active || Target == null || (_view != null && _view.Held)) return;
             var flatFwd = Vector3.ProjectOnPlane(Target.forward, Vector3.up);
             var goal = new Vector3(Target.position.x, Target.position.y + TargetHeadTop + RootAboveHead, Target.position.z) + (Worn ? Vector3.zero : _view.ExtraOffset);
             // 安定化が弱いほど揺れる（見た目のみ。計測は RainSimulator が行う）。頭に付ける形は頭と一緒に動くので揺らさない
@@ -542,6 +544,7 @@ namespace ImpossibleLab
 
         public void Configure(BehaviorSpec spec, InventionView view)
         {
+            _view = view;
             Speed = Mathf.Min(spec.Parameters["speed"], view.Dna.Constraints.MaxSpeed);
             FollowDistance = spec.Parameters["followDistance"];
         }
@@ -549,9 +552,11 @@ namespace ImpossibleLab
         public void Activate() { _active = true; }
         public void Deactivate() { _active = false; }
 
+        InventionView _view;
+
         void Update()
         {
-            if (!_active || Target == null) return;
+            if (!_active || Target == null || (_view != null && _view.Held)) return;
             var p = transform.position;
             var goal = new Vector3(Target.position.x, FloorY, Target.position.z);
             var flat = goal - new Vector3(p.x, FloorY, p.z);
@@ -575,9 +580,11 @@ namespace ImpossibleLab
         public float Lift, MaxHeight;
         float _stab, _base;
         bool _active;
+        InventionView _view;
 
         public void Configure(BehaviorSpec spec, InventionView view)
         {
+            _view = view;
             Lift = spec.Parameters["lift"];
             MaxHeight = spec.Parameters["maxHeight"];
             _stab = view.Dna.GetParameter("stabilize", "stabilizationStrength", 0f);
@@ -588,7 +595,7 @@ namespace ImpossibleLab
 
         void Update()
         {
-            if (!_active) return;
+            if (!_active || (_view != null && _view.Held)) return;
             // 発明台の上なので高さは控えめ（最大 0.4 m）。揚力が弱いと低く、安定化が弱いと揺れる（見た目のみ）
             float h = Lift < 0.15f ? 0.02f : Mathf.Min(0.4f, MaxHeight * 0.3f) * Mathf.Lerp(0.5f, 1f, Lift);
             float wobble = (1f - _stab) * 0.03f;

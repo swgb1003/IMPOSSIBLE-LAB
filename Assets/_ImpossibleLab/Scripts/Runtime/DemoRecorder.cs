@@ -29,6 +29,8 @@ namespace ImpossibleLab
         /// <summary>記録した AI の設計の応答（/design の本文）。</summary>
         public string DesignJson;
         public string RequestText = "傘をさすと両手がふさがるので、手を使わずに雨を防げる道具がほしい";
+        /// <summary>編集の場面で、センサーに選ぶ品番（ライブラリーの動画で、この品番の今の価格を調べる）。</summary>
+        public string EditModel = "sen-cam";
         public int Width = 2100, Height = 844, Fps = 30;
         /// <summary>0 より大きいと、そのコマおきにだけ書き出す（構図の確かめ用）。</summary>
         public int PreviewEvery;
@@ -42,20 +44,26 @@ namespace ImpossibleLab
         bool _failed;
 
         // ---------------- 書き出し ----------------
+        // 1 本の動画（lab）を、切れ目（場所やカメラが飛ぶ所）ごとの区切り lab/00, lab/01, … に書く。動画にするときは区切りを重ねてつなぐ。
+        // 工程の終わり（スライドで動画を止める所）は Mark で chapters.json に書く。
+        const string Clip = "lab";
         string _clipDir;
-        int _frame, _tick;
+        int _frame, _tick, _seg = -1;
+        readonly List<(string key, int seg, int frame)> _marks = new List<(string, int, int)>();
 
-        /// <summary>書き出すクリップ（空なら全部）。ほかのクリップも流れは同じに進めるが、コマは書かない（撮り直しを速くする）。</summary>
+        /// <summary>書き出す工程（空なら全部）。ほかの工程も流れは同じに進めるが、コマは書かない（撮り直しを速くする）。</summary>
         public string[] Only;
 
-        void Begin(string clip, int segment = 0)
+        /// <summary>新しい区切りを始める。chapter はこの区切りが属する工程（Only で選ぶ名前）。</summary>
+        void Begin(string chapter)
         {
-            if (Only != null && Only.Length > 0 && Array.IndexOf(Only, clip) < 0) { _clipDir = null; Log($"SKIP {clip}/{segment}"); return; }
-            _clipDir = Path.Combine(OutputDir, clip, segment.ToString());
+            _seg++;
+            if (Only != null && Only.Length > 0 && Array.IndexOf(Only, chapter) < 0) { _clipDir = null; Log($"SKIP {chapter} seg={_seg}"); return; }
+            _clipDir = Path.Combine(OutputDir, Clip, _seg.ToString("00"));
             if (Directory.Exists(_clipDir)) Directory.Delete(_clipDir, true);
             Directory.CreateDirectory(_clipDir);
             _frame = 0; _tick = 0;
-            Log($"BEGIN {clip}/{segment} t={Time.time:0.00}");
+            Log($"BEGIN {chapter} seg={_seg} t={Time.time:0.00}");
         }
 
         void End()
@@ -63,6 +71,20 @@ namespace ImpossibleLab
             if (_clipDir == null) return;
             Log($"END {_clipDir} frames={_frame} t={Time.time:0.00}");
             _clipDir = null;
+        }
+
+        /// <summary>工程の終わり（スライドで、ここで動画を止める）。</summary>
+        void Mark(string chapter)
+        {
+            if (_clipDir == null) { Log($"MARK {chapter} (not written)"); return; }
+            _marks.Add((chapter, _seg, _frame));
+            Log($"MARK {chapter} seg={_seg} frame={_frame} t={Time.time:0.00}");
+        }
+
+        void WriteChapters()
+        {
+            var arr = new JArray(_marks.Select(m => new JObject { ["key"] = m.key, ["seg"] = m.seg, ["frame"] = m.frame }));
+            File.WriteAllText(Path.Combine(OutputDir, Clip + "-chapters.json"), new JObject { ["fps"] = Fps, ["preview"] = PreviewEvery, ["marks"] = arr }.ToString(), new UTF8Encoding(false));
         }
 
         // ---------------- カメラ ----------------
@@ -373,6 +395,7 @@ namespace ImpossibleLab
                 yield return cur;
             }
             if (_clipDir != null) End();
+            WriteChapters();
             Log(ok && !_failed ? "RECORD_OK" : "RECORD_FAILED");
             File.WriteAllText(Path.Combine(OutputDir, "record_log.txt"), _log.ToString(), Encoding.UTF8);
             ExitCode = ok && !_failed ? 0 : 1;
@@ -452,10 +475,12 @@ namespace ImpossibleLab
             Log($"layout rainSpot={_app.RainLab.PlayerSpot.position:F2} fwd={_app.RainLab.PlayerSpot.forward:F2} head={(_app.RainLab.MannequinHeadTop != null ? _app.RainLab.MannequinHeadTop.position : Vector3.zero):F2}");
 
             Log("echo: " + LabUI.BreakJaLong(RequestText).Replace('\n', '/'));
-            // ---------- 7 話しかけて頼む ----------
+            Log($"head eye={HeadPos:F2} fwd={_app.Origin.Camera.transform.forward:F2}");
+
+            // ========== 1 話しかけて頼む ==========
             Shot(t => PanelWhole(), 0f);
             yield return Wait(0.3f);
-            Begin("lab-ask");
+            Begin("ask");
             yield return Wait(0.9f);
             // 左の入力欄と、真ん中の計器に寄る
             Shot(t => PanelRegion(30f, 40f, 980f, 700f, 0f, 1.08f), 1.4f);
@@ -470,14 +495,12 @@ namespace ImpossibleLab
             _app.Notify();
             yield return Wait(1.6f);
             Shot(t => PanelWhole(), 1.3f);
-            yield return Wait(0.6f);
+            yield return Wait(1.4f);
+            Mark("ask");
+
+            // ========== 2 AI が部品から組み立てる ==========
             yield return Click("AI に設計させる");
             HidePointer();
-            yield return Wait(1.8f);
-            End();
-
-            // ---------- 8 AI が部品から組み立てる ----------
-            Begin("lab-build");
             yield return UntilState(LabState.AwaitingApproval, 30f);
             yield return Wait(1.4f);
             // 部品の役割：2つ目の部品を選ぶと、輪の中の試作品がその部品に寄る
@@ -493,21 +516,125 @@ namespace ImpossibleLab
             var ped = PedestalPose();
             var pedAt = _app.DisplayPoint.position + Vector3.up * 0.2f;
             Shot(t => Look(ped.P + (pedAt - ped.P).normalized * Mathf.Min(t, 10f) * 0.05f, pedAt), 0f);
-            Begin("lab-build", 1);
+            Begin("build");
             yield return UntilState(LabState.Editing, 40f);
             yield return Wait(2.2f);
+            Mark("build");
             End();
 
-            // ---------- 実験の条件：AI が出した実験の計画のまま、風だけを強くする（強さは計算で選ぶ） ----------
+            // ========== 3 部品を選んで編集する：部品を選ぶと、真ん中の試作品がその部品に寄る ==========
+            LogParts("before edit");
+            Shot(t => PanelWhole(), 0f);
+            yield return Wait(0.3f);
+            Begin("edit");
+            yield return Wait(0.9f);
+            // 真ん中の試作品と、右の「部品」に寄る
+            Shot(t => PanelRegion(486f, 64f, 1100f, 560f, 0f, 1.06f), 1.3f);
+            yield return Wait(0.3f);
+            yield return Press(FindButtonByName("PartRow", 1), "part row 2"); // キャノピーに寄る
+            HidePointer();
+            yield return Wait(1.9f);
+            yield return Press(FindButtonByName("Part_Prev"), "prev part"); // 本体
+            yield return Wait(1.5f);
+            yield return Press(FindButtonByName("Part_Prev"), "prev part", move: 0.25f, hover: 0.25f); // センサー（いちばん後ろの部品）
+            yield return Wait(1.6f);
+            // センサー（頭を追う目）の品番を、小型カメラにする（ライブラリーで、この品番の今の価格を Yahoo!ショッピングで調べる）
+            var sel = _app.SelectedPart;
+            var models = new List<string> { "" };
+            if (sel != null) models.AddRange(PartModels.OfType(sel.Type).Select(m => m.Id));
+            int from = sel != null ? models.IndexOf(sel.Model ?? "") : -1, to = models.IndexOf(EditModel);
+            Log($"edit target {sel?.Id} {sel?.Type} model={sel?.Model} -> {EditModel} ({from} -> {to} of {models.Count})");
+            if (from < 0 || to < 0) Fail("edit model not found: " + EditModel);
+            else
+            {
+                int n = models.Count, fwd = (to - from + n) % n, back = (from - to + n) % n;
+                string btn = fwd <= back ? "PartModel_Next" : "PartModel_Prev";
+                int presses = Mathf.Min(fwd, back);
+                for (int k = 0; k < presses; k++)
+                {
+                    yield return Press(FindButtonByName(btn), "model step " + (k + 1), move: k == 0 ? 0.6f : 0.12f, hover: k == 0 ? 0.35f : 0.1f);
+                    yield return Wait(k == presses - 1 ? 0f : 0.06f);
+                }
+            }
+            HidePointer();
+            yield return Wait(2.6f);
+            LogParts("after edit");
+            Mark("edit");
+
+            // ========== 4 試用して眺める：頭上に飛んでくるのを見上げ、光線でつかんで目の前で回す ==========
+            yield return Click("全体を見る", move: 0.7f);
+            HidePointer();
+            Shot(t => PanelWhole(), 1.2f);
+            yield return Wait(1.3f);
+            var bench = Vector3.ProjectOnPlane(_app.DisplayPoint.position - HeadPos, Vector3.up).normalized; // 頭から発明台へ
+            yield return Click("試用する");
+            HidePointer();
+            // 目の位置へ移り、発明台から浮き上がって頭上へ来る試作品を目で追う。頭上に来たら、覆いの前の縁と部屋が入る 40° ほど上を見る
+            Func<float, Pose> lookUp = t =>
+            {
+                var c = ViewCenter();
+                var flat = Vector3.ProjectOnPlane(c - HeadPos, Vector3.up);
+                float ahead = Mathf.Max(0.55f, Vector3.Dot(flat, bench));
+                return Look(HeadPos - bench * 0.04f, new Vector3(HeadPos.x, c.y, HeadPos.z) + bench * ahead, 64f);
+            };
+            Shot(lookUp, 1.2f);
+            yield return Wait(4.2f);
+            Log($"trial overhead center={ViewCenter():F2} head={HeadPos:F2}");
+            // 光線で覆いの下を指して、つかむ（アプリでは、指してグリップでつかむ）
+            var vt = _app.View.transform;
+            var grabLocal = vt.InverseTransformPoint(GrabPoint());
+            yield return PointTo(() => vt != null ? vt.TransformPoint(grabLocal) : _ptrLast, 0.8f);
+            yield return Wait(0.3f);
+            for (float t = 0; t < 0.12f; t += Time.deltaTime) { _press = Mathf.Clamp01(t / 0.06f); yield return null; }
+            _app.View.Held = true;
+            Log($"GRAB t={Time.time:0.00}");
+            // 目の前へ下ろす（全体が見える 1.6 m 先。右前のパネルと重ならないよう、少し左に）
+            Vector3 c0 = ViewCenter(), p0 = vt.position;
+            Quaternion r0 = vt.rotation;
+            var right = Vector3.Cross(Vector3.up, bench).normalized;
+            var hold = HeadPos + bench * 1.6f - right * 0.45f + Vector3.up * 0.02f;
+            Shot(t => Look(HeadPos, ViewCenter(), 50f), 1.4f);
+            for (float t = 0; t < 1.8f; t += Time.deltaTime)
+            {
+                float u = Ease(Mathf.Clamp01(t / 1.8f));
+                vt.position = p0 + (Vector3.Lerp(c0, hold, u) - c0);
+                yield return null;
+            }
+            // 回しながら眺める（横に 1 周弱、上から覗くように傾ける）
+            var centerLocal = vt.InverseTransformPoint(ViewCenter());
+            Shot(t => Look(HeadPos, hold, 50f), 0.6f);
+            for (float t = 0; t < 5.4f; t += Time.deltaTime)
+            {
+                float u = Ease(Mathf.Clamp01(t / 5.4f));
+                float yaw = 300f * u, tilt = 38f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 4.6f));
+                vt.rotation = Quaternion.AngleAxis(-tilt, right) * Quaternion.AngleAxis(yaw, Vector3.up) * r0;
+                vt.position += hold - vt.TransformPoint(centerLocal);
+                yield return null;
+            }
+            yield return Wait(0.4f);
+            // 放すと、頭上へ戻る
+            _app.View.Held = false;
+            for (float t = 0; t < 0.12f; t += Time.deltaTime) { _press = 1f - Mathf.Clamp01(t / 0.12f); yield return null; }
+            _press = 0f;
+            _ptrTo = null;
+            HidePointer();
+            Log($"RELEASE t={Time.time:0.00}");
+            Shot(lookUp, 1.0f);
+            yield return Wait(2.6f);
+            // パネルに戻って止める（発明台に戻る）
+            Shot(t => PanelWhole(), 1.4f);
+            yield return Wait(1.6f);
+            yield return Click("停止");
+            HidePointer();
+            yield return Wait(1.8f);
+            Mark("trial");
+
+            // ========== 5 仮想の実験場で試す：AI が出した実験の計画のまま、雨と風を強くする（強さは計算で選ぶ） ==========
             _app.TestConfig.Mode = LabModes.Reality;
-            _app.GoToTestSetup();
+            yield return Click("実験へ進む");
+            HidePointer();
             yield return UntilState(LabState.ConfiguringTest, 20f);
             var (steps, rounds) = PickConditions();
-            Shot(t => PanelWhole(), 0f);
-            yield return Wait(0.5f);
-
-            // ---------- 9 仮想の実験場で試す ----------
-            Begin("lab-test");
             yield return Wait(1.0f);
             // 右の「環境」で、雨と風を強くする
             Shot(t => PanelRegion(800f, 60f, 800f, 560f, 0f, 1.25f), 1.2f);
@@ -526,12 +653,12 @@ namespace ImpossibleLab
             yield return Wait(0.5f);
             Shot(t => PanelWhole(), 1.1f);
             yield return Wait(0.3f);
-            // 人型と覆いに雨が当たる様子（全身と覆いが入り、パネルは写らない）。暗転の中で場所が変わったコマで切り替え、少しずつ寄る
-            var head = _app.RainLab.MannequinHeadTop != null ? _app.RainLab.MannequinHeadTop.position : _app.RainLab.PlayerSpot.position + new Vector3(0f, 1.75f, 4.5f);
+            // 人と覆いに雨が当たる様子（全身と覆いが入り、パネルは写らない）。暗転の中で場所が変わったコマで切り替え、少しずつ寄る
+            var mHead = _app.RainLab.MannequinHeadTop != null ? _app.RainLab.MannequinHeadTop.position : _app.RainLab.PlayerSpot.position + new Vector3(0f, 1.75f, 4.5f);
             Func<float, Pose> rainShot = t =>
             {
-                var at = head + new Vector3(0f, -0.5f, 0f);
-                var eye = head + new Vector3(-0.9f, -0.3f, -3.5f);
+                var at = mHead + new Vector3(0f, -0.5f, 0f);
+                var eye = mHead + new Vector3(-0.9f, -0.3f, -3.5f);
                 eye += (at - eye).normalized * Mathf.Min(t, 12f) * 0.04f;
                 return Look(eye, at, 50f);
             };
@@ -545,15 +672,16 @@ namespace ImpossibleLab
             // パネルで、いまの計測を見る
             Shot(t => PanelWhole(), 1.4f);
             yield return Wait(3.2f);
+            Mark("test");
             End();
             yield return UntilState(LabState.ReviewingResult, 60f);
             var r1 = _app.LastResult;
             Log($"RESULT rev{r1.Revision} passed={r1.Passed} coverage={r1.CoverageRatio:0.000}");
 
-            // ---------- 10 結果を見て直す ----------
+            // ========== 6 結果を見て直す ==========
             Shot(t => PanelWhole(), 0f);
             yield return Wait(0.4f);
-            Begin("lab-fix", 0);
+            Begin("fix");
             yield return Wait(1.8f);
             var fixes = _app.FixesFor(r1);
             Log("fixes: " + string.Join(" / ", fixes.Select(f => f.Title + "（" + f.Detail + "）")));
@@ -626,18 +754,15 @@ namespace ImpossibleLab
             if (r2.CoverageRatio < RainExperimentResult.SuccessCoverage) Fail("the fixed revision did not pass");
             Shot(t => PanelWhole(), 0f);
             yield return Wait(0.3f);
-            Begin("lab-fix", 1);
+            Begin("fix");
             yield return Wait(3.4f);
-            End();
+            Mark("fix");
 
-            // ---------- 11 ライブラリーに公開する ----------
+            // ========== 7 ライブラリーに公開する ==========
             yield return Click("保存する");
             HidePointer();
             yield return UntilState(LabState.Saved, 20f);
             library.InventionId = _app.Current.Current.Id; library.Name = _app.Current.Current.Name; library.Revision = _app.Current.Current.Revision;
-            Shot(t => PanelWhole(), 0f);
-            yield return Wait(0.6f);
-            Begin("lab-publish");
             yield return Wait(1.2f);
             yield return Click("発明ライブラリーに公開する");
             HidePointer();
@@ -663,7 +788,46 @@ namespace ImpossibleLab
             // 右の「発明ライブラリー 公開中」に寄る
             Shot(t => PanelRegion(1040f, 60f, 560f, 560f, 0f, 1.15f), 1.3f);
             yield return Wait(2.8f);
+            Mark("publish");
+            yield return Wait(0.6f);
             End();
+        }
+
+        Vector3 HeadPos => _app.Origin.Camera.transform.position;
+
+        /// <summary>試作品の見た目の真ん中（世界）。</summary>
+        Vector3 ViewCenter()
+        {
+            var b = ViewBounds();
+            return b.HasValue ? b.Value.center : (_app.View != null ? _app.View.transform.position : HeadPos);
+        }
+
+        Bounds? ViewBounds()
+        {
+            if (_app.View == null) return null;
+            Bounds? all = null;
+            foreach (var r in _app.View.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (all.HasValue) { var x = all.Value; x.Encapsulate(r.bounds); all = x; } else all = r.bounds;
+            }
+            return all;
+        }
+
+        /// <summary>つかむ点：覆いの下面の真ん中（頭の側に少し寄せる）。</summary>
+        Vector3 GrabPoint()
+        {
+            var b = ViewBounds();
+            if (!b.HasValue) return ViewCenter();
+            var c = b.Value.center;
+            return new Vector3(c.x, b.Value.min.y + 0.02f, c.z);
+        }
+
+        void LogParts(string when)
+        {
+            var dna = _app.Current?.Current;
+            if (dna == null) return;
+            Log($"parts {when} Rev.{dna.Revision}: " + string.Join(" / ", dna.Parts.Select(p => $"{p.Id}:{p.Type}:{p.ShapeOrDefault}:{p.MaterialOrDefault}:{p.Model}")));
         }
 
         static string PlanText(ExperimentPlan p) => p == null ? "-" : string.Join(",", p.Modules.Select(m => m.Type + "(" + string.Join(" ", m.Params.Select(kv => kv.Key + "=" + kv.Value)) + ")"));
