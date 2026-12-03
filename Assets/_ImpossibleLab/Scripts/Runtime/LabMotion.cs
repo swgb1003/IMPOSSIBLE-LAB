@@ -81,6 +81,8 @@ namespace ImpossibleLab
                 if (kv.Key != null) { kv.Key.localPosition = kv.Value.p; kv.Key.localRotation = kv.Value.r; kv.Key.localScale = kv.Value.s; }
             _saved.Clear();
             _fx.Clear();
+            // 実験ごとに作る粒の素材を消す（作った物は CourseProps と一緒に消える。2026-12-03 まで残っていた）
+            if (_soft != null) { Object.Destroy(_soft); _soft = null; }
         }
 
         // ---------------- 共通の道具 ----------------

@@ -64,6 +64,7 @@ namespace ImpossibleLab
         LabHumanDirector(Transform space, Transform props, LabAssets assets, LabHuman human, InventionView view, CourseRun run, string mount)
         {
             _space = space; _props = props; _assets = assets; _h = human; _view = view; _run = run;
+            _renderersOf.Clear(); _childOf.Clear();
             _dna = view != null ? view.Dna : null;
             _plan = run.Result.Plan;
             _sc = run.Result.IsScenarioLab ? (_plan?.Scenario ?? run.Result.Scenario) : (run.Result.Environment == LabEnvironments.ObstacleCourse ? "obstacle_course" : "flight_deck");
@@ -151,11 +152,21 @@ namespace ImpossibleLab
         }
 
         // ---- 部品 ----
-        PartSpec Spec(System.Func<PartSpec, bool> f) => _dna?.Parts.FirstOrDefault(f);
-        Transform PartT(PartSpec p) => p != null && _view != null && _view.Parts.TryGetValue(p.Id, out var t) ? t : null;
-        static Bounds WB(Transform t)
+        PartSpec Spec(System.Func<PartSpec, bool> f)
         {
-            var rs = t.GetComponentsInChildren<Renderer>();
+            if (_dna == null) return null;
+            foreach (var p in _dna.Parts) if (f(p)) return p;
+            return null;
+        }
+        Transform PartT(PartSpec p) => p != null && _view != null && _view.Parts.TryGetValue(p.Id, out var t) ? t : null;
+        // 部品の Renderer と子の Transform は、実験の間は変わらないので覚えておく（毎フレーム探さない。2026-12-03）
+        readonly Dictionary<Transform, Renderer[]> _renderersOf = new Dictionary<Transform, Renderer[]>();
+        readonly Dictionary<(Transform, string), Transform> _childOf = new Dictionary<(Transform, string), Transform>();
+
+        Bounds WB(Transform t)
+        {
+            if (!_renderersOf.TryGetValue(t, out var rs) || System.Array.Exists(rs, r => r == null))
+                _renderersOf[t] = rs = t.GetComponentsInChildren<Renderer>();
             if (rs.Length == 0) return new Bounds(t.position, Vector3.zero);
             var b = rs[0].bounds;
             for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
@@ -725,8 +736,9 @@ namespace ImpossibleLab
             float w = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(t0 - 0.5f, t0, t)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(t0 + len, t0 + len + 0.5f, t)));
             if (w <= 0f) return;
             Transform knob = null;
-            foreach (var p in _dna.Parts.Where(p => p.Type == "hand_generator"))
+            foreach (var p in _dna.Parts)
             {
+                if (p.Type != "hand_generator") continue;
                 var pt = PartT(p);
                 if (pt == null) continue;
                 knob = FindChild(pt, "CRANK_KNOB") ?? FindChild(pt, "CRANK") ?? pt;
@@ -738,10 +750,14 @@ namespace ImpossibleLab
             D.Look = knob.position; D.LookW = Mathf.Max(D.LookW, w * 0.8f);
         }
 
-        static Transform FindChild(Transform t, string name)
+        Transform FindChild(Transform t, string name)
         {
-            foreach (var c in t.GetComponentsInChildren<Transform>()) if (c.name.StartsWith(name)) return c;
-            return null;
+            // 見つからなかったこと（null）も覚えておく。見つけた子が消えていたら探し直す
+            if (_childOf.TryGetValue((t, name), out var hit) && (ReferenceEquals(hit, null) || hit != null)) return hit;
+            hit = null;
+            foreach (var c in t.GetComponentsInChildren<Transform>()) if (c.name.StartsWith(name)) { hit = c; break; }
+            _childOf[(t, name)] = hit;
+            return hit;
         }
 
         /// <summary>持つ発明を手の位置に置き、その手で握る（姿勢が決まったあと）。</summary>

@@ -1,0 +1,3 @@
+# Windows のバッチファイルは CRLF で取り出す（LF だと、日本語の rem の行で cmd が次の行を読み落とす。2026-12-03 に start_lab.cmd で起きた）
+*.cmd text eol=crlf
+*.bat text eol=crlf

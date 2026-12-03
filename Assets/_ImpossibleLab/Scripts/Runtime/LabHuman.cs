@@ -100,13 +100,20 @@ namespace ImpossibleLab
             go.name = "LabHuman";
             go.transform.localPosition = Vector3.zero;
             go.transform.localRotation = Quaternion.identity;
-            foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+            var renderers = go.GetComponentsInChildren<SkinnedMeshRenderer>();
+            foreach (var r in renderers)
             {
-                r.updateWhenOffscreen = true; // 姿勢で手が体の外へ出ても消えないように
+                // 画面の外では体の変形を計算しない（2026-12-03。前は updateWhenOffscreen で常に計算していた）。
+                // 姿勢で手が体の外へ出ても消えないよう、判定の範囲を四方に 0.6 m 広げておく
+                r.updateWhenOffscreen = false;
+                var b = r.localBounds;
+                b.Expand(1.2f);
+                r.localBounds = b;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             }
             var h = go.AddComponent<LabHuman>();
             if (h == null) { Debug.LogWarning("[ILAB] human: AddComponent failed"); return null; }
+            h._renderers = renderers;
             h.Init(a);
             return h;
         }
@@ -191,6 +198,7 @@ namespace ImpossibleLab
         {
             if (mode == Mode) return;
             _from = Mode; Mode = mode; _switchAt = _t;
+            _posePending = true;
             ShowProps(mode == Act.HandsBusy, mode == Act.HandsBusy);
         }
 
@@ -221,11 +229,26 @@ namespace ImpossibleLab
             Apply(_t);
         }
 
+        SkinnedMeshRenderer[] _renderers;
+        /// <summary>作ったあとと、ふだんの姿勢を切り替えたあとは、見えていなくても姿勢を作り切る（手の小物の位置を合わせておく）。</summary>
+        bool _posePending = true;
+
         void LateUpdate()
         {
             if (Driven) return;
             _t += Time.deltaTime;
+            // 見えていない間は姿勢を作らない（雨の実験場の人は、研究室にいる間も置いてある。2026-12-03）
+            if (!_posePending && !Visible()) return;
             Apply(_t);
+            if (_t - _switchAt > 0.6f) _posePending = false;
+        }
+
+        /// <summary>どれかのカメラに写っているか（影だけが写る場合は含まないことがある）。</summary>
+        bool Visible()
+        {
+            if (_renderers == null || _renderers.Length == 0) return true;
+            foreach (var r in _renderers) if (r != null && r.isVisible) return true;
+            return false;
         }
 
         // ================= 骨と手の位置（段取りが使う） =================
@@ -263,26 +286,42 @@ namespace ImpossibleLab
         float[] _a, _b; // 筋肉の値（Init で作る。HumanTrait はフィールドの初期化では呼べない）
 
         static void Set(float[] m, string name, float v) { int i = Mi(name); if (i >= 0) m[i] = v; }
+        static void Set(float[] m, int i, float v) { if (i >= 0) m[i] = v; }
         static void Add(float[] m, string name, float v) { int i = Mi(name); if (i >= 0) m[i] += v; }
         static float Get(float[] m, string name) { int i = Mi(name); return i >= 0 ? m[i] : 0f; }
-        static void Both(float[] m, string part, float v) { Set(m, "Left " + part, v); Set(m, "Right " + part, v); }
+        static void Both(float[] m, string part, float v) { Set(m, Mi("Left", part), v); Set(m, Mi("Right", part), v); }
+
+        // 左右・指ごとの筋肉の番号を、名前をつなげる前の組で覚えておく（毎フレーム文字列を作らない。2026-12-03）
+        static readonly Dictionary<(string, string), int> _pair = new Dictionary<(string, string), int>();
+        static readonly Dictionary<(string, string, string), int> _triple = new Dictionary<(string, string, string), int>();
+        static int Mi(string a, string b)
+        {
+            if (!_pair.TryGetValue((a, b), out int i)) { i = Mi(a + " " + b); _pair[(a, b)] = i; }
+            return i;
+        }
+        static int Mi(string a, string b, string c)
+        {
+            if (!_triple.TryGetValue((a, b, c), out int i)) { i = Mi(a + " " + b + " " + c); _triple[(a, b, c)] = i; }
+            return i;
+        }
+        static readonly string[] FingerNames = { "Index", "Middle", "Ring", "Little" };
 
         /// <summary>指：curl は 0 で軽く伸ばす・1 で握る（T ポーズの値は 1 番目の関節 0.67・2〜3 番目 0.81、親指 -0.44・0.21・0.65）。</summary>
         static void Fingers(float[] m, string side, float curl, float thumb)
         {
-            foreach (var f in new[] { "Index", "Middle", "Ring", "Little" }) Finger(m, side, f, curl);
-            Set(m, $"{side} Thumb 1 Stretched", Mathf.Lerp(-0.44f, -0.05f, thumb));
-            Set(m, $"{side} Thumb Spread", Mathf.Lerp(-0.8f, -0.3f, thumb));
-            Set(m, $"{side} Thumb 2 Stretched", Mathf.Lerp(0.2f, -0.35f, thumb));
-            Set(m, $"{side} Thumb 3 Stretched", Mathf.Lerp(0.5f, -0.4f, thumb));
+            foreach (var f in FingerNames) Finger(m, side, f, curl);
+            Set(m, Mi(side, "Thumb 1 Stretched"), Mathf.Lerp(-0.44f, -0.05f, thumb));
+            Set(m, Mi(side, "Thumb Spread"), Mathf.Lerp(-0.8f, -0.3f, thumb));
+            Set(m, Mi(side, "Thumb 2 Stretched"), Mathf.Lerp(0.2f, -0.35f, thumb));
+            Set(m, Mi(side, "Thumb 3 Stretched"), Mathf.Lerp(0.5f, -0.4f, thumb));
         }
 
         static void Finger(float[] m, string side, string f, float curl)
         {
-            Set(m, $"{side} {f} 1 Stretched", Mathf.Lerp(0.45f, -0.75f, curl));
-            Set(m, $"{side} {f} 2 Stretched", Mathf.Lerp(0.55f, -0.85f, curl));
-            Set(m, $"{side} {f} 3 Stretched", Mathf.Lerp(0.6f, -0.7f, curl));
-            Set(m, $"{side} {f} Spread", f == "Index" || f == "Little" ? -0.46f : -0.61f);
+            Set(m, Mi(side, f, "1 Stretched"), Mathf.Lerp(0.45f, -0.75f, curl));
+            Set(m, Mi(side, f, "2 Stretched"), Mathf.Lerp(0.55f, -0.85f, curl));
+            Set(m, Mi(side, f, "3 Stretched"), Mathf.Lerp(0.6f, -0.7f, curl));
+            Set(m, Mi(side, f, "Spread"), f == "Index" || f == "Little" ? -0.46f : -0.61f);
         }
 
         static void HandShape(float[] m, string side, Grip g)
@@ -296,7 +335,7 @@ namespace ImpossibleLab
                 case Grip.Point:
                     Fingers(m, side, 0.92f, 0.75f);
                     Finger(m, side, "Index", 0.0f);
-                    Set(m, $"{side} Index 1 Stretched", 0.62f);
+                    Set(m, Mi(side, "Index 1 Stretched"), 0.62f);
                     break;
                 default: Fingers(m, side, 0.3f, 0.2f); break;
             }
