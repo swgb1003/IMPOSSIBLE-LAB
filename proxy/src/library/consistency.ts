@@ -1,5 +1,6 @@
 // 公開データの食い違いの検査（2026-11-29、D-61）。アプリの PublicationCheck と同じ決まりで、受け取るときにも確かめる。
 // 部品表の重さの合計と全体の重さ、今の版の実験の重さと部品表、実験の部品代と部品表の推定価格の合計、電力を計算したのに電源が無い、計算の前提の値違いの重なり、課題が空。
+// 2 つの検査がずれないように、同じ例（Assets/_ImpossibleLab/Tests/EditMode/Fixtures/consistency_cases.json）を両方のテストで回す。
 import type { Invention } from "./schema.ts";
 
 const POWER_SOURCES = new Set(["battery", "solar", "charger", "capacitor"]);
@@ -34,7 +35,7 @@ export function consistencyProblems(inv: Invention): string[] {
   const seen = new Set<string>();
   for (const a of inv.research.assumptions) {
     const k = shapeOf(a);
-    if (seen.has(k)) out.push(`計算の前提に、数字だけ違う同じ前提が重なっている（${a.slice(0, 24)}）`);
+    if (seen.has(k)) out.push(`計算の前提に、数字だけ違う同じ前提が重なっている（${a.length <= 24 ? a : a.slice(0, 24) + "…"}）`);
     seen.add(k);
   }
   if (inv.developer.challenges.length === 0) out.push("現実にするための課題が空");

@@ -8,6 +8,8 @@ namespace ImpossibleLab.Core
     public sealed class CriterionCheck
     {
         public string Metric = "", Target = "", Reason = "";
+        /// <summary>判定に使った合格条件（アプリの既定の目安と比べるのに使う）。</summary>
+        public PlanCriterion Criterion;
         /// <summary>実測値の表示（測れなかったら「—」）。</summary>
         public string Actual = "—";
         public bool Measured, Passed;
@@ -44,7 +46,7 @@ namespace ImpossibleLab.Core
                 float? v = Value(r, c.Metric);
                 list.Add(new CriterionCheck
                 {
-                    Metric = c.Metric, Target = PlanText.Criterion(c), Reason = c.Reason ?? "",
+                    Metric = c.Metric, Target = PlanText.Criterion(c), Reason = c.Reason ?? "", Criterion = c,
                     Measured = v.HasValue, Passed = v.HasValue && c.Check(v.Value),
                     Actual = v.HasValue ? MetricText.Value(info, v.Value) : "—",
                 });
@@ -124,6 +126,9 @@ namespace ImpossibleLab.Core
         }
 
         /// <summary>計測値（雨の実験の防護率・被濡れは専用の項目から）。</summary>
+        /// <summary>結果の計測値（合格条件と同じ読み方。測れなかったら null）。</summary>
+        public static float? ValueOf(RainExperimentResult r, string key) => Value(r, key);
+
         static float? Value(RainExperimentResult r, string key)
         {
             var m = r.Metric(key);

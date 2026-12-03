@@ -153,8 +153,10 @@ namespace ImpossibleLab.Core
         /// <summary>
         /// 雨と水たまりで濡れて壊れるおそれのある電気部品。雨が上から直接当たる部品は IPX4、水たまりにつかる部品は IPX7 が要る。
         /// 防水パッキンのある発明では、硬い本体・格納部の中の部品は濡れない（パッキンがなければ、すき間から雨が入る）。
+        /// windSpeed（m/s）が 0 より大きいと、横風で斜めに降る雨も確かめる（2026-12-03）：雨粒は雨と風の実験場と同じく、
+        /// 落ちる速さ RainSimulator.FallSpeed のまま横へ風速 × RainSimulator.WindFactor で流される。使う人がどちらを向くか分からないので、8 方向から確かめる。
         /// </summary>
-        public static WeatherResult Weather(InventionDna dna, float puddleM, float ambientC)
+        public static WeatherResult Weather(InventionDna dna, float puddleM, float ambientC, float windSpeed = 0f)
         {
             var electric = dna.Parts.Where(p => IsElectric(dna, p)).ToList();
             var r = new WeatherResult(electric.Count) { Sealed = dna.Parts.Any(p => p.Type == "gasket") };
@@ -170,29 +172,49 @@ namespace ImpossibleLab.Core
                 var h = LayoutFixer.Half(p);
                 float bottom = baseY + p.Position.y - h.y;
                 int have = p.ModelInfo?.Ip ?? -1;
-                bool under = !inside && Covered(dna, p);
+                bool under = !inside && Covered(dna, p, Vector3.up);
+                // 真上からの雨は覆いで防げても、横風で斜めに降る雨が当たる
+                bool slantHits = under && windSpeed > 0f && RainDirections(windSpeed).Any(d => !Covered(dna, p, d));
                 if (bottom < puddleM)
                 {
                     if (have < 7) r.Wet.Add(new WetPart { Id = p.Id, Name = Name(p), Need = 7, Have = have, Why = "水たまりにつかる" });
                 }
-                else if (!under && have < 4)
-                    r.Wet.Add(new WetPart { Id = p.Id, Name = Name(p), Need = 4, Have = have, Why = inside ? "本体のすき間から雨が入る" : "雨が直接当たる" });
+                else if ((!under || slantHits) && have < 4)
+                    r.Wet.Add(new WetPart { Id = p.Id, Name = Name(p), Need = 4, Have = have,
+                        Why = inside ? "本体のすき間から雨が入る" : slantHits ? "横風で斜めに降る雨が当たる" : "雨が直接当たる" });
             }
             r.HasBattery = dna.Parts.Any(p => EnergyModel.Storage.Contains(p.Type));
             r.ColdRatio = ColdBatteryRatio(ambientC);
             return r;
         }
 
-        /// <summary>部品の上に、ほかの部品（覆い・板・本体）があり、真上から落ちる雨が当たらない。部品の上の面の中央と四隅から上へ光線を出して調べる。</summary>
-        static bool Covered(InventionDna dna, PartSpec p)
+        /// <summary>
+        /// 部品の上に、ほかの部品（覆い・板・本体）があり、toRain の向きから落ちる雨が当たらない。
+        /// 部品の上の面の中央と四隅から、雨の来る向き（toRain。真上なら Vector3.up）へ光線を出して調べる。
+        /// </summary>
+        static bool Covered(InventionDna dna, PartSpec p, Vector3 toRain)
         {
             var h = LayoutFixer.Half(p);
             var top = p.Position + new Vector3(0f, h.y + 1e-3f, 0f);
             var pts = new[] { top, top + new Vector3(h.x, 0, h.z) * 0.9f, top + new Vector3(-h.x, 0, h.z) * 0.9f, top + new Vector3(h.x, 0, -h.z) * 0.9f, top + new Vector3(-h.x, 0, -h.z) * 0.9f };
             foreach (var o in pts)
-                if (!dna.Parts.Any(q => q != p && q.Type != "mesh_cover" && Ray(o, Vector3.up, q) is float t && t >= 0f)) return false;
+                if (!dna.Parts.Any(q => q != p && q.Type != "mesh_cover" && Ray(o, toRain, q) is float t && t >= 0f)) return false;
             return true;
         }
+
+        /// <summary>横風の雨が来る向き（部品から雨の来る方へ）を 8 方向。雨と風の実験場と同じ速さの比で傾ける。</summary>
+        public static IEnumerable<Vector3> RainDirections(float windSpeed)
+        {
+            float side = windSpeed * RainSimulator.WindFactor;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI / 4f;
+                yield return new Vector3(Mathf.Sin(a) * side, RainSimulator.FallSpeed, Mathf.Cos(a) * side).normalized;
+            }
+        }
+
+        /// <summary>横風の雨が真上から傾く角度（度）。</summary>
+        public static float RainSlantDeg(float windSpeed) => Mathf.Atan2(windSpeed * RainSimulator.WindFactor, RainSimulator.FallSpeed) * Mathf.Rad2Deg;
 
         /// <summary>寒さでの電池の容量の割合：20 °C 以上で 1、0 °C で coldBattery0C、−20 °C で coldBatteryMinus20C（間は直線）。</summary>
         public static float ColdBatteryRatio(float c)

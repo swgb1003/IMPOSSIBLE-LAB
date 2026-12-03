@@ -153,6 +153,7 @@ namespace ImpossibleLab.Core
     /// <summary>
     /// 公開データの食い違いの検査（2026-11-29、D-61）。公開する前にアプリで、受け取るときに PC で同じことを確かめる
     /// （proxy/src/library/consistency.ts）。食い違いがあれば公開しない。
+    /// 2 つの検査がずれないように、同じ例（Tests/EditMode/Fixtures/consistency_cases.json）を両方のテストで回す。
     /// </summary>
     public static class PublicationCheck
     {
@@ -183,15 +184,16 @@ namespace ImpossibleLab.Core
                     if (Math.Abs(v - sum) > Math.Max(1.0, parts.Count))
                         list.Add($"{e.Value<string>("title")}の部品代 {v:#,0} 円と、部品表の推定価格の合計 {sum:#,0} 円が違う");
                 }
-                if (!total.HasValue) continue;
-                foreach (var m in (e["metrics"] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
-                {
-                    string key = m.Value<string>("key");
-                    if (key != "massKg" && key != "totalMassKg") continue;
-                    double v = m.Value<double>("value");
-                    if (Math.Abs(v - total.Value) > Math.Max(0.02, total.Value * 0.02))
-                        list.Add($"{e.Value<string>("title")}の重さ {v:0.00} kg と、部品表の重さ {total.Value:0.00} kg が違う");
-                }
+                // 全体の重さが無いときは重さだけ飛ばし、電源の検査は続ける（PC 側の consistency.ts と同じ。2026-12-03 まで電源の検査も飛ばしていた）
+                if (total.HasValue)
+                    foreach (var m in (e["metrics"] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
+                    {
+                        string key = m.Value<string>("key");
+                        if (key != "massKg" && key != "totalMassKg") continue;
+                        double v = m.Value<double>("value");
+                        if (Math.Abs(v - total.Value) > Math.Max(0.02, total.Value * 0.02))
+                            list.Add($"{e.Value<string>("title")}の重さ {v:0.00} kg と、部品表の重さ {total.Value:0.00} kg が違う");
+                    }
                 bool usesPower = ((e["metrics"] as JArray)?.OfType<JObject>() ?? Enumerable.Empty<JObject>()).Any(m => m.Value<string>("key") == "powerW");
                 if (usesPower && !parts.Any(p => new[] { "battery", "solar", "charger", "capacitor" }.Contains(p.Value<string>("type"))))
                     list.Add($"{e.Value<string>("title")}で電力を計算したのに、部品表に電池や電源が無い");
@@ -204,7 +206,8 @@ namespace ImpossibleLab.Core
                 if (!seen.Add(Shape(a))) list.Add($"計算の前提に、数字だけ違う同じ前提が重なっている（{Shorten(a)}）");
             var challenges = dev?["challenges"] as JArray;
             if (challenges == null || challenges.Count == 0) list.Add("現実にするための課題が空");
-            return list;
+            // 同じ文は 1 つにする（PC 側と同じ）
+            return list.Distinct().ToList();
         }
 
         /// <summary>数字を除いた形（同じ前提の、版ごとの値違いを見つける）。</summary>

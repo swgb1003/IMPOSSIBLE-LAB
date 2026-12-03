@@ -26,13 +26,13 @@ function tinyGlb(): Buffer {
 }
 const publication = () => JSON.parse(readFileSync(path.join(here, "fixtures", "publication-rain.json"), "utf8"));
 
-/** 本番と同じ順（宛先名の確認 → ライブラリ → 画面）で受ける。 */
-async function withServer(fn: (base: string, store: LibraryStore) => Promise<void>) {
+/** 本番と同じ順（宛先名の確認 → ライブラリ → 画面）で受ける。devMail は送ったメールの画面（既定はデモと同じく出す）。 */
+async function withServer(fn: (base: string, store: LibraryStore) => Promise<void>, { devMail = true } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), "ilab-auth-"));
   const store = new LibraryStore({ dir });
-  const handle = createLibraryRoutes(store);
+  const handle = createLibraryRoutes(store, { devMail });
   const site = createSite(path.join(here, "..", "site"), path.join(here, "..", "node_modules", "three"), sessionReader(store), {
-    inventionState: (id) => store.pubState(id), inventionMeta: (id) => store.pageMeta(id), sitemap: () => store.sitemap(),
+    inventionState: (id) => store.pubState(id), inventionMeta: (id) => store.pageMeta(id), sitemap: () => store.sitemap(), devMail,
   });
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -200,14 +200,37 @@ test("operator: only operators open the admin API; a report can be dismissed or 
   });
 });
 
+test("sent mail: the list and its page exist only with the dev setting (the reset links would let anyone take over accounts)", async () => {
+  await withServer(async (base) => {
+    await post(base, "/api/signup", SIGNUP);
+    await post(base, "/api/password/forgot", { email: SIGNUP.email });
+    assert.equal((await get(base, "/api/mail")).status, 404);
+    assert.equal((await get(base, "/mail")).status, 404);
+    assert.equal((await (await get(base, "/api/session")).json() as { devMail: boolean }).devMail, false);
+  }, { devMail: false });
+  await withServer(async (base) => {
+    assert.equal((await get(base, "/api/mail")).status, 200);
+    assert.equal((await get(base, "/mail")).status, 200);
+    assert.equal((await (await get(base, "/api/session")).json() as { devMail: boolean }).devMail, true);
+  });
+});
+
 test("delete account: needs the password; adoptions stay as a left member and the thread is closed", async () => {
   await withServer(async (base, store) => {
     const pubId = await publishOne(base);
     const cookie = sid(await post(base, "/api/signup", SIGNUP));
     const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, ADOPT, { cookie })).json() as { threadId: string };
+    await post(base, `/api/library/${pubId}/want`, {}, { cookie });
+    await post(base, `/api/threads/${threadId}/consult`, { text: "製品化の条件を相談したい" }, { cookie });
+    const creatorSide = await creatorCookie(base);
+    await post(base, `/api/threads/${threadId}/consult`, { text: "発案者からの相談" }, { cookie: creatorSide });
+    assert.equal(((await (await get(base, `/library/${pubId}`)).json()) as { wants: number }).wants, 1);
     assert.equal((await post(base, "/api/me/delete", { password: "wrong-pass" }, { cookie })).status, 403);
     assert.equal((await post(base, "/api/me/delete", { password: SIGNUP.password }, { cookie })).status, 200);
     assert.equal((await get(base, "/api/me", cookie)).status, 401);
+    // ほしいと、退会した人が送った契約の相談は消える（発案者が送った相談は残る）
+    assert.equal(((await (await get(base, `/library/${pubId}`)).json()) as { wants: number }).wants, 0);
+    assert.deepEqual(store.consults().map((c) => c.text), ["発案者からの相談"]);
     assert.equal(store.mine(KEY_A)[0].adoptions[0].adopter.name, "退会した人");
     const creator = await creatorCookie(base);
     assert.equal((await post(base, `/api/threads/${threadId}/messages`, { text: "まだいますか" }, { cookie: creator })).status, 410);
@@ -353,6 +376,12 @@ test("wants and contract questions: only signed-in people press want; the creato
     const c = await (await get(base, "/api/admin/consults", op)).json() as { items: { fromName: string; text: string }[] };
     assert.deepEqual([c.items[0].fromName, c.items[0].text], ["山田 花", "製品化の条件を相談したい"]);
     assert.equal((await get(base, "/api/admin/consults", dev)).status, 403);
+    // 運営が対応した印を付ける・外す（開発者は付けられない）
+    const cid = (c.items[0] as unknown as { id: string }).id;
+    assert.equal((await post(base, `/api/admin/consults/${cid}/handled`, { done: true }, { cookie: dev })).status, 403);
+    assert.ok(((await (await post(base, `/api/admin/consults/${cid}/handled`, { done: true }, { cookie: op })).json()) as { handledAt: string | null }).handledAt);
+    assert.ok(store.consults()[0].handledAt);
+    assert.equal(((await (await post(base, `/api/admin/consults/${cid}/handled`, { done: false }, { cookie: op })).json()) as { handledAt: string | null }).handledAt, null);
     // やりとりの相手から見た「返事待ち」
     const t = await (await get(base, `/api/threads/${threadId}`, dev)).json() as { turn: string; purpose: string };
     assert.deepEqual([t.turn, t.purpose], ["partner", "research"]);

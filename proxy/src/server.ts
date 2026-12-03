@@ -11,7 +11,6 @@ import { loadCatalog } from "./catalog.ts";
 import { buildSchemas, designPoints, toDna, toPlans, toProposal } from "./schemas.ts";
 import type { DesignOutput, PlanOutput, ReviseOutput } from "./schemas.ts";
 import { designSystemPrompt, planSystemPrompt, reviseSystemPrompt } from "./prompts.ts";
-import { candidatesText, modelCandidates } from "./models.ts";
 import { checkRequestText, pickExperiment, RateLimiter, readJsonBody, readWavBody, HttpError } from "./http-util.ts";
 import { estimateCostUsd, type Usage } from "./cost.ts";
 import { LibraryStore } from "./library/store.ts";
@@ -101,7 +100,9 @@ const LIBRARY_DIR = process.env.ILAB_LIBRARY_DIR ?? path.join(here, "..", "libra
 const libraryStore = new LibraryStore({ dir: LIBRARY_DIR });
 // 部品表の品番の、Yahoo!ショッピングの今の価格（proxy/.env の YAHOO_CLIENT_ID）
 const prices = createPriceService({ clientId: process.env.YAHOO_CLIENT_ID, root: path.join(here, "..", "..") });
-const library = createLibraryRoutes(libraryStore, { token: TOKEN, prices });
+// 送ったメールの一覧と画面は、メールを外へ送らない開発とデモのときだけ（ILAB_DEV_MAIL=on。start_lab.cmd が付ける）
+const DEV_MAIL = process.env.ILAB_DEV_MAIL === "on";
+const library = createLibraryRoutes(libraryStore, { token: TOKEN, prices, devMail: DEV_MAIL });
 // サイトの画面（http://127.0.0.1:8787/ を PC のブラウザで開く）。ログインが要る画面は、ログインの記録を確かめてから出す。
 // 発明のページは、見つからなければ 404、取り下げなら 410。共有の札（OGP）のアドレスの元は ILAB_PUBLIC_URL（無ければ開いたアドレス）
 const site = createSite(path.join(here, "..", "site"), path.join(here, "..", "node_modules", "three"), sessionReader(libraryStore), {
@@ -109,6 +110,7 @@ const site = createSite(path.join(here, "..", "site"), path.join(here, "..", "no
   inventionMeta: (id) => libraryStore.pageMeta(id),
   sitemap: () => libraryStore.sitemap(),
   publicUrl: process.env.ILAB_PUBLIC_URL,
+  devMail: DEV_MAIL,
 });
 
 const hasKey = Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
@@ -125,19 +127,25 @@ async function callClaude<T>(system: string, user: string, format: ReturnType<ty
     model: MODEL,
     max_tokens: 16000,
     ...FALLBACK,
-    // システムプロンプト（カタログ込み）は起動中は固定なのでキャッシュする
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    // システムプロンプト（カタログ込み）は起動中は固定なのでキャッシュする。
+    // 1 時間ためる（2026-12-03）：利用者は設計 → 実験 → 改良の間に 5 分以上あくことが多く、5 分では切れて毎回書き込みになる。
+    // 書き込みは 5 分の 1.6 倍（入力の 2 倍）だが、5〜60 分あいた依頼が読み込みの単価（入力の 0.05 倍）で済む
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral", ttl: "1h" } }],
     output_config: { effort: EFFORT, format },
     messages: [{ role: "user", content: user }],
   });
   const ms = Date.now() - started;
   const u = res.usage;
+  // 書き込みは 5 分と 1 時間で単価が違う。内訳が無い応答は、頼んだ 1 時間の書き込みとして数える
+  const created = u.cache_creation_input_tokens ?? 0;
+  const write5m = u.cache_creation?.ephemeral_5m_input_tokens ?? 0;
+  const write1h = u.cache_creation ? (u.cache_creation.ephemeral_1h_input_tokens ?? 0) : created;
   const usage: Usage = {
     input: u.input_tokens, output: u.output_tokens,
-    cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0,
+    cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: write5m, cacheWrite1h: write1h,
   };
   const costUsd = estimateCostUsd(usage);
-  console.log(`[claude] model=${res.model} stop=${res.stop_reason} in=${usage.input} cacheR=${usage.cacheRead} cacheW=${usage.cacheWrite} out=${usage.output} $${costUsd.toFixed(4)} ${ms}ms`);
+  console.log(`[claude] model=${res.model} stop=${res.stop_reason} in=${usage.input} cacheR=${usage.cacheRead} cacheW5m=${write5m} cacheW1h=${write1h} out=${usage.output} $${costUsd.toFixed(4)} ${ms}ms`);
   if (res.stop_reason === "refusal") throw new HttpError(422, "refused", "AIがこの指示への回答を控えました。別の言い方で試してください");
   if (res.stop_reason === "max_tokens") throw new HttpError(502, "truncated", "AIの出力が途中で切れました");
   if (res.parsed_output == null) throw new HttpError(502, "unparsable", "AIの出力を読み取れませんでした");
@@ -154,10 +162,9 @@ function readDna(b: Record<string, unknown>) {
 async function handleDesign(body: unknown) {
   const b = (body ?? {}) as Record<string, unknown>;
   const text = checkRequestText(b.request, catalog.limits.maxRequestLength);
-  // 品番は数百あるので、依頼に合う候補だけを依頼の文に添える（システムプロンプトは固定のままキャッシュする）
-  const models = candidatesText(modelCandidates(catalog, text));
+  // 品番はすべて設計の指示文（キャッシュする）に入れてある（2026-12-03 まで、依頼の言葉で 28 件に絞って依頼の文に添えていた）
   const r = await callClaude<DesignOutput>(
-    DESIGN_SYSTEM, `設計してほしい道具：\n<request>\n${text}\n</request>${models ? "\n\n" + models : ""}`, betaZodOutputFormat(schemas.design));
+    DESIGN_SYSTEM, `設計してほしい道具：\n<request>\n${text}\n</request>`, betaZodOutputFormat(schemas.design));
   const o = r.output;
   if (o.status !== "ok" || !o.design) {
     return { status: "unsupported", message: o.message || "この指示はこの版では設計できません", suggestions: o.suggestions.slice(0, 3), model: r.model, usage: r.usage };
@@ -261,6 +268,7 @@ server.listen(PORT, HOST, () => {
   console.log(`IMPOSSIBLE LAB proxy listening on http://${HOST}:${PORT} model=${MODEL} effort=${EFFORT} apiKey=${hasKey ? "set" : "MISSING"}`);
   if (!hasKey) console.log("  proxy/.env に ANTHROPIC_API_KEY=... を書いてから再起動してください");
   console.log(`  部品表の今の価格（Yahoo!ショッピング）：${prices.enabled ? "使える" : "proxy/.env に YAHOO_CLIENT_ID が無いため使えません"}`);
+  console.log(`  送ったメールの画面（/mail）：${DEV_MAIL ? "出す（開発用。外から使えるサーバーでは ILAB_DEV_MAIL を外す）" : "出さない（ILAB_DEV_MAIL=on のときだけ）"}`);
   startStt();
   keepAdbReverse();
 });

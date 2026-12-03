@@ -75,10 +75,10 @@ export async function mountAccount() {
   let s;
   try { s = await api("/api/session"); } catch {
     slot?.remove();
-    return { live: false, user: null, unread: 0 };
+    return { live: false, user: null, unread: 0, devMail: false };
   }
   if (slot) drawAccount(slot, s);
-  return { live: true, user: s.user, unread: s.unread };
+  return { live: true, user: s.user, unread: s.unread, devMail: s.devMail === true };
 }
 
 function drawAccount(slot, { user, unread }) {

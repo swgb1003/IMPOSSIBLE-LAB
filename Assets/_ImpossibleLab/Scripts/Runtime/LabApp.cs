@@ -893,7 +893,12 @@ namespace ImpossibleLab
             var request = _pendingRevisionRequest;
             PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null; RevisionText = "";
             Commit(res, proposal, request);
-            ShowToast("Rev." + res.NewDna.Revision + " に改良しました：" + proposal?.Summary);
+            // AI の改良は時間と料金がかかるので、承認したらすぐ保存する（次の実験の前に落ちても消えないように。2026-12-03）。
+            // 手で値を変えた版は、実験の終わり・一時停止・終了のときの保存と、保存していない変更の確認で守る（押すたびに書くと重い）
+            bool saved = false;
+            try { SaveCurrent(); saved = true; }
+            catch (Exception e) { Debug.LogWarning("[ImpossibleLab] save after revision failed: " + e.Message); }
+            ShowToast("Rev." + res.NewDna.Revision + " に改良しました：" + proposal?.Summary + (saved ? "" : "（保存できませんでした）"));
         }
 
         public void RejectRevision() { PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null; RevisionMessage = "改良案をやめました"; Notify(); }
@@ -1397,6 +1402,56 @@ namespace ImpossibleLab
                 catch (Exception e) { Debug.LogWarning("[ILAB] fix suggestions failed: " + e.Message); _fixes = new List<FixSuggestion>(); }
             }
             return _fixes;
+        }
+
+        // ---------------- 偶然で決まる所を変えた計算し直し（2026-12-03） ----------------
+        SeedSweep.SeedSweepRun _sweep;
+        Coroutine _sweepCo;
+
+        /// <summary>
+        /// 画面の作り直しの判定に使う（計算し直しが終わったら描き直す）。実験の ID も入れる：入れないと、前の実験の「済み」のまま
+        /// 次の実験の計算し直しが終わっても印が変わらず、画面が「計算し直しています」のまま残る。
+        /// </summary>
+        public string SweepSignature => _sweep == null ? "" : (_sweep.Shown?.ExperimentId ?? "") + (_sweep.Done ? ":done" : ":busy");
+
+        /// <summary>
+        /// 結果の実験を、乱数（雨粒の位置・障害物の置き方・風の揺れ）だけ変えて計算し直した結果。まだ計算中なら busy。
+        /// 初めて聞かれたときに計算を始め、Quest で画面が止まらないよう 1 フレームに 1 回ずつ計算する。終わったら画面を作り直す。
+        /// </summary>
+        public SeedSweepResult SweepFor(RainExperimentResult r, out bool busy)
+        {
+            busy = false;
+            var dna = Current?.Current;
+            if (r == null || dna == null || r.Revision != dna.Revision) return null;
+            // 同じ実験（記録の ID と版が同じ）なら、読み直した写しでも計算し直さない
+            if (_sweep == null || !SameExperiment(_sweep.Shown, r))
+            {
+                if (_sweepCo != null) StopCoroutine(_sweepCo);
+                _sweep = SeedSweep.Start(dna, r);
+                _sweepCo = _sweep.Done ? null : StartCoroutine(RunSweep(_sweep));
+                Debug.Log($"[ILAB] seed sweep start {r.ExperimentId} rev={r.Revision} state={Sm.State} done={_sweep.Done}");
+            }
+            busy = !_sweep.Done;
+            return _sweep.Result;
+        }
+
+        static bool SameExperiment(RainExperimentResult a, RainExperimentResult b) =>
+            ReferenceEquals(a, b) || (a != null && b != null && !string.IsNullOrEmpty(a.ExperimentId) && a.ExperimentId == b.ExperimentId && a.Revision == b.Revision);
+
+        IEnumerator RunSweep(SeedSweep.SeedSweepRun run)
+        {
+            float started = Time.realtimeSinceStartup;
+            while (!run.Done)
+            {
+                yield return null;
+                if (!ReferenceEquals(run, _sweep)) yield break;
+                try { run.Step(); }
+                catch (Exception e) { Debug.LogWarning("[ILAB] seed sweep failed: " + e.Message); yield break; }
+            }
+            _sweepCo = null;
+            if (run.Result != null)
+                Debug.Log($"[ILAB] seed sweep {run.Result.Passed}/{run.Result.Runs} passed, {run.Result.MetricLabel} {run.Result.Min:0.###}..{run.Result.Max:0.###}, {(Time.realtimeSinceStartup - started):0.0}s");
+            if (Sm.State == LabState.ReviewingResult) Notify();
         }
 
         /// <summary>改良の案を新しい版にして、同じ条件でもう一度実験する。</summary>

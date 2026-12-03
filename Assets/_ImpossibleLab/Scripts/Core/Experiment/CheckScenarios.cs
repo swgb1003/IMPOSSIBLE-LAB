@@ -95,16 +95,21 @@ namespace ImpossibleLab.Core
                 case ExperimentCatalog.OutdoorWeather:
                 {
                     float puddle = plan.Get("outdoor", "puddleM"), air = plan.Get("outdoor", "ambientC");
-                    var r = CheckModels.Weather(dna, puddle, air);
+                    // 風の条件があれば、横風で斜めに降る雨も確かめる（2026-12-03）
+                    float wind = plan.Has("wind") ? plan.Get("wind", "speed") : 0f;
+                    var r = CheckModels.Weather(dna, puddle, air, wind);
                     ctx.AddMetric("wetPartCount", r.Wet.Count);
                     if (r.HasBattery) ctx.AddMetric("coldBatteryRatio", r.ColdRatio);
                     res.Assumptions.Add($"雨が上から直接当たる電気部品は IPX4、深さ {F(puddle * 100f, "0")} cm の水たまりにつかる電気部品は IPX7 が要る。防水の等級は品番の値で、品番のない部品は等級なし");
                     res.Assumptions.Add(r.Sealed ? "防水パッキンがあるので、硬い本体・格納部の中の部品は濡れない" : "防水パッキンがないので、本体・格納部の中の部品にもすき間から雨が入る");
+                    if (wind > 0f)
+                        res.Assumptions.Add($"横風 {F(wind, "0.#")} m/s：雨粒は落ちる速さ {F(RainSimulator.FallSpeed, "0")} m/s のまま横へ風速の {F(RainSimulator.WindFactor * 100f, "0")}% で流され（雨と風の実験場と同じ）、真上から {F(CheckModels.RainSlantDeg(wind), "0")}° 傾いて降る。使う人がどちらを向いても濡れないかを、8 方向から確かめる");
                     if (r.HasBattery) res.Assumptions.Add($"気温 {F(air, "0")} °C で電池の使える容量は {F(r.ColdRatio * 100f, "0")}%。20 °C 以上なら 100%");
                     foreach (var w in r.Wet.Take(3))
                         res.Limits.Add($"{w.Name}：{w.Why}のに防水の等級が足りない。IPX{w.Need} が要るが、品番は{(w.Have < 0 ? "等級なし" : "IPX" + w.Have)}");
                     if (r.Wet.Count > 3) res.Limits.Add($"ほか {r.Wet.Count - 3} 個の電気部品も濡れるおそれがある");
-                    res.Limits.Add("横風で横から当たる雨、結露、長い時間の劣化は扱わない");
+                    res.Limits.Add(wind > 0f ? "雨は部品の上の面に当たるかで見て、横の面と跳ね返りは見ない。結露、長い時間の劣化は扱わない"
+                        : "横風で斜めに降る雨は、風の条件を足したときだけ確かめる。結露、長い時間の劣化は扱わない");
                     break;
                 }
                 case ExperimentCatalog.SafetyCheck:

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -93,6 +94,21 @@ namespace ImpossibleLab.Tests
             JObject o = null;
             Assert.DoesNotThrow(() => o = Publish(inv), "部品表を途中で切らないので、重さの合計が合う");
             Assert.AreEqual(rows, ((JArray)o["parts"]).Count);
+        }
+
+        [Test] public void ConsistencyCheck_AgreesWithTheServerOnTheSharedCases()
+        {
+            // PC 側の proxy/test/library.test.ts も同じ例を回す（2 つの検査がずれないように）
+            var doc = JObject.Parse(File.ReadAllText("Assets/_ImpossibleLab/Tests/EditMode/Fixtures/consistency_cases.json"));
+            foreach (var c in doc["cases"].OfType<JObject>())
+            {
+                string name = (string)c["name"];
+                var problems = PublicationCheck.Problems((JObject)c["invention"]);
+                var expect = c["expect"].Select(x => (string)x).ToList();
+                Assert.AreEqual(expect.Count, problems.Count, name + "：" + string.Join(" / ", problems));
+                foreach (var word in expect)
+                    Assert.AreEqual(1, problems.Count(p => p.Contains(word)), name + "：" + word);
+            }
         }
 
         // ---------------- 保存 ----------------
@@ -209,6 +225,88 @@ namespace ImpossibleLab.Tests
             var dna = JObject.Parse(DnaJson.ToJson(Sample()));
             dna["parts"][0]["type"] = "<size=300>body";
             StringAssert.DoesNotContain("<", DnaJson.Parse(dna.ToString()).Summary, "設計の検証のエラーの文");
+        }
+
+        // ---------------- 乱数を変えた計算し直し ----------------
+        [Test] public void SeedSweep_RepeatsRandomExperiments_AndSkipsFixedOnes()
+        {
+            // 雨の実験：雨粒の位置が乱数で変わる
+            var dna = Sample();
+            var shown = new RainSimulator(dna, Cfg()).RunToEnd();
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var rain = SeedSweep.For(dna, shown);
+            long rainMs = watch.ElapsedMilliseconds;
+            Assert.IsNotNull(rain);
+            Assert.AreEqual(SeedSweep.Runs, rain.Runs);
+            Assert.That(rain.Passed, Is.InRange(0, SeedSweep.Runs));
+            Assert.LessOrEqual(rain.Min, shown.CoverageRatio);
+            Assert.GreaterOrEqual(rain.Max, shown.CoverageRatio);
+            Assert.IsTrue(rain.Ratio);
+            Assert.AreEqual(rain.Passed, SeedSweep.For(dna, shown).Passed, "同じ発明なら何度計算しても同じ");
+
+            // 障害物のあるコース：障害物の置き方が乱数で変わる
+            var carrier = DnaJson.Parse(Resources.Load<TextAsset>("ImpossibleLabSamples/carrier_robot").text).Dna;
+            var cfg = new RainExperimentConfig { Environment = LabEnvironments.ObstacleCourse, Mode = LabModes.Reality, Seed = 7, ObstacleCount = 6, PayloadKg = 5f, TargetDistance = 7f, WindSpeed = 4f };
+            var course = CourseSimulator.Run(carrier, cfg).Result;
+            watch.Restart();
+            var c = SeedSweep.For(carrier, course);
+            long courseMs = watch.ElapsedMilliseconds;
+            Assert.IsNotNull(c, "障害物の置き方で結果が変わる");
+            Assert.AreEqual(SeedSweep.Runs, c.Runs);
+
+            // 計算だけの実験（身に付けて歩く）：乱数で結果が変わらないので計算し直さない
+            var plan = new ExperimentPlan { Scenario = ExperimentCatalog.WearWalk, Mode = LabModes.Reality, Seed = 1234 };
+            plan.Criteria.Add(new PlanCriterion { Metric = "walkLoadRatio", Op = "<=", Value = 1f });
+            var head = DnaJson.Parse(File.ReadAllText("Assets/_ImpossibleLab/Tests/EditMode/Fixtures/head_worn_umbrella.json")).Dna;
+            var wear = ScenarioRunner.RunPlan(head, plan).Result;
+            Assume.That(wear.Passed.HasValue, "目安のある実験");
+            Assert.IsNull(SeedSweep.For(head, wear));
+
+            Debug.Log($"[ILAB] seed sweep: rain {rainMs} ms, course {courseMs} ms for {SeedSweep.Runs} runs");
+        }
+
+        // ---------------- 合格の基準 ----------------
+        [Test] public void SafetyCriteria_RejectLooserThanTheStandards_AndShowTheAppGuideOtherwise()
+        {
+            static InventionDna One(string mount, string type) => new InventionDna { Id = "t", Name = "t", Mount = mount,
+                Parts = new List<PartSpec> { new PartSpec { Id = "p", Type = type, Position = Vector3.zero, Scale = Vector3.one * 0.2f } } };
+            static PlanCriterion C(string metric, string op, float v) => new PlanCriterion { Metric = metric, Op = op, Value = v };
+            var helmet = One("head", "helmet_shell");
+            var box = One("ground", "body");
+            var errors = new List<string>();
+
+            // はさまれる力：ISO/TS 15066 の手・指の上限 140 N より緩いと断る
+            SafetyCriteria.Check(C("pinchForceN", "<=", 200f), box, errors);
+            Assert.AreEqual(1, errors.Count);
+            StringAssert.Contains("ISO/TS 15066", errors[0]);
+            errors.Clear();
+            SafetyCriteria.Check(C("pinchForceN", "<=", 140f), box, errors);
+            Assert.IsEmpty(errors);
+
+            // ヘルメット：規格の 300 g より緩いと断る。規格より厳しい 150 G は使え、中身の目安 100 G は並べない
+            Assert.IsTrue(SafetyCriteria.IsHelmet(helmet));
+            SafetyCriteria.Check(C("peakImpactG", "<=", 350f), helmet, errors);
+            Assert.AreEqual(1, errors.Count);
+            errors.Clear();
+            SafetyCriteria.Check(C("peakImpactG", "<=", 150f), helmet, errors);
+            Assert.IsEmpty(errors);
+            Assert.IsNull(SafetyCriteria.LooserDefault(C("peakImpactG", "<=", 150f), helmet));
+
+            // ヘルメットでない物：中身の目安 100 G より緩くても断らず、既定の目安を並べる
+            SafetyCriteria.Check(C("peakImpactG", "<=", 350f), box, errors);
+            Assert.IsEmpty(errors);
+            Assert.AreEqual(100f, SafetyCriteria.LooserDefault(C("peakImpactG", "<=", 350f), box).Value, 1e-4f);
+
+            // やけど：既定の 43 °C より緩い 60 °C なら既定の目安を並べ、厳しい 40 °C なら並べない。安全と体の負担以外は比べない
+            Assert.AreEqual(BlockCoefficients.V("burnLimitC"), SafetyCriteria.LooserDefault(C("surfaceTempC", "<=", 60f), box).Value, 1e-4f);
+            Assert.IsNull(SafetyCriteria.LooserDefault(C("surfaceTempC", "<=", 40f), box));
+            Assert.IsNull(SafetyCriteria.LooserDefault(C("coverageRatio", ">=", 0.1f), box));
+
+            // 実験計画の検証でも断る
+            var plan = new ExperimentPlan { Scenario = ExperimentCatalog.SafetyCheck, Mode = LabModes.Reality, Seed = 1 };
+            plan.Criteria.Add(C("pinchForceN", "<=", 200f));
+            ExperimentPlanJson.Validate(plan, box, errors);
+            Assert.IsTrue(errors.Any(e => e.Contains("ISO/TS 15066")), string.Join(" / ", errors));
         }
 
         // ---------------- サイトの住所 ----------------

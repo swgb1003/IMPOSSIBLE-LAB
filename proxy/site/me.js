@@ -50,9 +50,10 @@ function drawVerify(me) {
     try { await api("/api/verify-email/resend", { method: "POST", body: {} }); done.textContent = "送り直しました。"; }
     catch (x) { done.textContent = x.message; b.disabled = false; }
   });
-  const mail = el("a", "txt", "送ったメールを見る");
-  mail.href = "/mail";
-  acts.append(b, mail, done);
+  acts.append(b);
+  // 送ったメールの画面は、メールを外へ送らない開発とデモのときだけある
+  if (s.devMail) { const mail = el("a", "txt", "送ったメールを見る"); mail.href = "/mail"; acts.append(mail); }
+  acts.append(done);
   box.append(el("h2", null, "メールアドレスをまだ確かめていません"), p, acts);
 }
 

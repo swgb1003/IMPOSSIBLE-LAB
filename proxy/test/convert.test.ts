@@ -8,7 +8,6 @@ import { buildSchemas, designPoints, sanitizeId, toDna, toPlans, toProposal } fr
 import { checkRequestText, pickExperiment, RateLimiter, HttpError, isWav } from "../src/http-util.ts";
 import { designSystemPrompt, planSystemPrompt, reviseSystemPrompt } from "../src/prompts.ts";
 import { estimateCostUsd } from "../src/cost.ts";
-import { candidatesText, modelCandidates, STAPLES } from "../src/models.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = loadCatalog(path.join(here, "..", "catalog.json"));
@@ -312,6 +311,18 @@ test("cost estimate uses Opus 5.5 prices", () => {
   assert.equal(estimateCostUsd({ input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0 }), 4);
   assert.equal(estimateCostUsd({ input: 0, output: 1_000_000, cacheRead: 0, cacheWrite: 0 }), 20);
   assert.ok(Math.abs(estimateCostUsd({ input: 0, output: 0, cacheRead: 1_000_000, cacheWrite: 0 }) - 0.2) < 1e-9);
+  // キャッシュの書き込みは 5 分なら入力の 1.25 倍、1 時間なら 2 倍
+  assert.equal(estimateCostUsd({ input: 0, output: 0, cacheRead: 0, cacheWrite: 1_000_000 }), 5);
+  assert.equal(estimateCostUsd({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 1_000_000 }), 8);
+});
+
+test("design prompt lists every part model (not only the ones matching the request's words)", () => {
+  const d = designSystemPrompt(catalog);
+  const models = catalog.partModels ?? [];
+  assert.ok(models.length > 250);
+  assert.ok(models.every((m) => d.includes(`- ${m.id} | ${m.type} | `)), "全部の品番が 1 行ずつある");
+  assert.match(d, /Part models: a part may name a concrete model \(part\.model\) from the Part models list/);
+  assert.ok(!planSystemPrompt(catalog).includes("## Part models (all"), "実験計画の指示文には入れない");
 });
 
 test("system prompts include the whole catalog, the experiment rules and the injection rule", () => {
@@ -342,21 +353,8 @@ test("system prompts include the whole catalog, the experiment rules and the inj
   assert.ok(!/unverifiable" \(the app cannot test it, e\.g\.[^)]*waterproofing/.test(d), "防水は確かめられない例から外す");
 });
 
-test("part models: candidates follow the request, and the AI's model is checked", () => {
+test("part models: the AI's model is checked", () => {
   assert.ok((catalog.partModels ?? []).length > 250, "品番は数百");
-  const night = modelCandidates(catalog, "夜のジョギング中に、手元と前方を照らすリストバンド");
-  assert.ok(night.length <= 28);
-  assert.ok(night.some((m) => m.type === "light"), "照らす依頼には発光部の品番");
-  const perType = new Map<string, number>();
-  for (const m of night) perType.set(m.type, (perType.get(m.type) ?? 0) + 1);
-  assert.ok([...perType.values()].every((n) => n <= 4), "種類ごとに 4 つまで");
-  const robot = modelCandidates(catalog, "階段を上って荷物を運ぶロボット");
-  assert.ok(robot.some((m) => m.type === "crawler"), "階段にはクローラー");
-  assert.ok(STAPLES.every((id) => catalog.partModels!.some((m) => m.id === id)), "よく使う品番は実在する");
-  const text = candidatesText(night);
-  assert.match(text, /^Part models you may use/);
-  assert.match(text, /lm/);
-
   const lamp = { ...nightLight, parts: nightLight.parts.map((p) => (p.id === "lamp" ? { ...p, model: "led-tape30" } : p)) };
   const ok = toDna(schemas.design.parse({ status: "ok", message: "", suggestions: [], design: lamp }).design!, catalog, "ai-test");
   assert.equal(ok.dna.parts[1].model, "led-tape30");

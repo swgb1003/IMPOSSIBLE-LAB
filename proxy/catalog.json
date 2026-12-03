@@ -10655,9 +10655,10 @@
       {
         "id": "outdoor_weather",
         "labelJa": "雨と寒さの中で使う",
-        "description": "雨・水たまり・寒さの中で使い、電気部品が濡れないか、電池が弱らないかを見る",
+        "description": "雨・水たまり・寒さの中で使い、電気部品が濡れないか、電池が弱らないかを見る。風の条件を足すと、横風で斜めに降る雨も確かめる",
         "allowedModules": [
-          "outdoor"
+          "outdoor",
+          "wind"
         ]
       },
       {

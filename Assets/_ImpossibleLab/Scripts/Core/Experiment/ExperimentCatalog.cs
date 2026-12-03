@@ -112,8 +112,9 @@ namespace ImpossibleLab.Core
                 AllowedModules = new[] { "usage" }, RequiredModules = new[] { "usage" }, JudgedByCriteria = true },
             // 2026-11-27：確かめる実験
             new ScenarioInfo { Id = WearWalk, LabelJa = "身に付けて歩く", Description = "人型モデルが発明を身に付けて歩き、重さ・首にかかる力・前の見やすさを見る", JudgedByCriteria = true },
-            new ScenarioInfo { Id = OutdoorWeather, LabelJa = "雨と寒さの中で使う", Description = "雨・水たまり・寒さの中で使い、電気部品が濡れないか、電池が弱らないかを見る",
-                AllowedModules = new[] { "outdoor" }, RequiredModules = new[] { "outdoor" }, JudgedByCriteria = true },
+            // 風（任意）：あれば横風で斜めに降る雨も確かめる（2026-12-03）
+            new ScenarioInfo { Id = OutdoorWeather, LabelJa = "雨と寒さの中で使う", Description = "雨・水たまり・寒さの中で使い、電気部品が濡れないか、電池が弱らないかを見る。風の条件を足すと、横風で斜めに降る雨も確かめる",
+                AllowedModules = new[] { "outdoor", "wind" }, RequiredModules = new[] { "outdoor" }, JudgedByCriteria = true },
             new ScenarioInfo { Id = SafetyCheck, LabelJa = "安全を確かめる", Description = "関節にはさまれる力・加熱部の表面温度・置いたときの倒れにくさ・落ちたときのエネルギーを見る", JudgedByCriteria = true },
             new ScenarioInfo { Id = KeepTemp, LabelJa = "中身の温度を保つ", Description = "格納部の中身の温度が、保ちたい時間のあいだ境目の温度を越えないかを見る",
                 AllowedModules = new[] { "keep" }, RequiredModules = new[] { "keep" }, JudgedByCriteria = true },

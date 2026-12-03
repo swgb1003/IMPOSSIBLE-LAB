@@ -325,6 +325,12 @@ test("threads: whose turn it is, when the other side opened (site or Quest), and
   assert.ok(store.thread(threadId, adopter).consultedAt);
   assert.equal(store.thread(threadId, creator).consultedAt, null, "相手には見せない");
   assert.equal(code(() => store.consult(threadId, { kind: "creator", hash: creatorHashOf(KEY_B) }, "割り込み")), "404 not_found");
+  // 相談の上限は、運営がまだ対応していない数（対応した相談は数えない）
+  for (let i = 1; i < 500; i++) store.consult(threadId, adopter, `相談 ${i}`);
+  assert.equal(code(() => store.consult(threadId, adopter, "501 件目")), "507 too_many");
+  store.handleConsult(store.consults()[0].id, true);
+  assert.ok(store.consult(threadId, adopter, "対応した分だけ送れる").id);
+  assert.equal(code(() => store.handleConsult("k-none", true)), "404 not_found");
 });
 
 /** 詳しい内容つきの発明（だれでも見られる形には無い欄を読む）。 */
@@ -692,6 +698,18 @@ test("contract: a publication built by the app passes the library schema", () =>
   assert.ok(inv.developer.challenges.some((c) => c.includes("航空法")));
   assert.equal(r.data!.creator.terms, "royalty");
   assert.ok(inv.sceneTags.length > 0 && inv.users.length > 0);
+});
+
+test("consistency: the app and the server agree on the shared cases", () => {
+  // アプリの PublicationCheck も同じ例を回す（Assets/_ImpossibleLab/Tests/EditMode/ReadinessFix2Tests.cs）
+  const file = path.join(import.meta.dirname, "..", "..", "Assets", "_ImpossibleLab", "Tests", "EditMode", "Fixtures", "consistency_cases.json");
+  const { cases } = JSON.parse(readFileSync(file, "utf8")) as { cases: { name: string; expect: string[]; invention: unknown }[] };
+  assert.ok(cases.length >= 10);
+  for (const c of cases) {
+    const problems = consistencyProblems(c.invention as Parameters<typeof consistencyProblems>[0]);
+    assert.equal(problems.length, c.expect.length, `${c.name}：${problems.join(" / ")}`);
+    for (const word of c.expect) assert.equal(problems.filter((p) => p.includes(word)).length, 1, `${c.name}：${word}`);
+  }
 });
 
 test("consistency: contradicting numbers are refused when publishing", () => {

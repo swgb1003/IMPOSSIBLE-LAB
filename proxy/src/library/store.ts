@@ -209,7 +209,8 @@ interface ThreadRecord {
   closed?: boolean;
 }
 /** やりとりから運営に送った、契約の相談。 */
-export interface ConsultRecord { id: string; threadId: string; pubId: string; from: Side; text: string; at: string }
+/** 契約の相談。handledAt は運営が対応した時刻（済んだ相談は上限に数えない）。 */
+export interface ConsultRecord { id: string; threadId: string; pubId: string; from: Side; text: string; at: string; handledAt?: string }
 export interface Db {
   version: 1; pubs: PubRecord[]; accounts: AccountRecord[]; threads: ThreadRecord[];
   operators?: OperatorRecord[]; creatorLogins?: CreatorLoginRecord[]; sessions?: SessionRecord[]; mailTokens?: MailTokenRecord[];
@@ -617,12 +618,21 @@ export class LibraryStore {
     return this.members.me({ kind: "account", id });
   }
 
-  /** 退会：登録とログインを消す。採用の記録は「退会した人」として残し、やりとりは終える。 */
+  /**
+   * 退会：登録とログインを消す。採用の記録は「退会した人」として残し、やりとりは終える。
+   * 検討中・ほしい・この人が送った契約の相談も消す（2026-12-03：ほしいと相談が残っていた）。
+   */
   deleteAccount(id: string, password: string) {
     const who: Who = { kind: "account", id };
     this.members.confirmPassword(who, password);
     this.db.accounts = this.db.accounts.filter((a) => a.id !== id);
-    for (const p of this.db.pubs) p.considering = p.considering.filter((c) => c.accountId !== id);
+    const want = this.memberWant(who);
+    for (const p of this.db.pubs) {
+      p.considering = p.considering.filter((c) => c.accountId !== id);
+      if (p.wantsMembers) p.wantsMembers = p.wantsMembers.filter((h) => h !== want);
+    }
+    const mine = new Set(this.db.threads.filter((t) => t.accountId === id).map((t) => t.id));
+    if (this.db.consults) this.db.consults = this.db.consults.filter((c) => !(mine.has(c.threadId) && c.from === "adopter"));
     for (const t of this.db.threads) if (t.accountId === id) t.closed = true;
     this.members.dropNoticesOf(who);
     this.members.endAllSessions(who);
@@ -724,11 +734,21 @@ export class LibraryStore {
   consult(threadId: string, who: Identity, text: string) {
     const t = this.threadFor(threadId, who);
     const list = this.db.consults ?? [];
-    if (list.length >= 500) throw new HttpError(507, "too_many", "相談の数の上限です");
+    // 上限は、運営がまだ対応していない相談の数（対応した相談は数えない）
+    if (list.filter((c) => !c.handledAt).length >= 500) throw new HttpError(507, "too_many", "相談の数の上限です");
     const rec: ConsultRecord = { id: this.newId("k"), threadId: t.id, pubId: t.pubId, from: this.sideOf(who), text: text.trim(), at: this.now() };
     this.db.consults = [...list, rec];
     this.save();
     return { id: rec.id, at: rec.at };
+  }
+
+  /** 運営が相談に対応した印を付ける（done=false で外す）。 */
+  handleConsult(id: string, done: boolean) {
+    const c = (this.db.consults ?? []).find((x) => x.id === id);
+    if (!c) throw new HttpError(404, "not_found", "相談が見つかりません");
+    if (done) c.handledAt ??= this.now(); else delete c.handledAt;
+    this.save();
+    return { id, handledAt: c.handledAt ?? null };
   }
 
   /** 運営に見せる契約の相談（新しい順。発明の名前と、送った人・相手の名前つき）。 */

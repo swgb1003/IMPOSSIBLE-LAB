@@ -204,6 +204,8 @@ export const VoteBody = z.object({
 export const MessageBody = z.object({ text: text(500).refine((s) => s.trim().length > 0, "書いてください") });
 
 export const VerifyBody = z.object({ verified: z.boolean() });
+/** 運営が契約の相談に対応した印（false で外す）。 */
+export const HandledBody = z.object({ done: z.boolean() });
 
 export const TakedownBody = z.object({ reason: text(200) });
 

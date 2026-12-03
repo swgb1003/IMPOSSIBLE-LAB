@@ -12,7 +12,8 @@ async function load() {
   const live = pubs.filter((p) => p.status !== "withdrawn").length;
   const unverified = accounts.filter((a) => !a.verified).length;
   const open = reports.filter((r) => r.status === "open").length;
-  $("lead").textContent = `まだ見ていない通報 ${open} 件。公開中 ${live} 件、取り下げ ${pubs.length - live} 件。所属をまだ確かめていない人が ${unverified} 人います。`;
+  const consultOpen = consults.filter((c) => !c.handledAt).length;
+  $("lead").textContent = `まだ見ていない通報 ${open} 件、まだ対応していない契約の相談 ${consultOpen} 件。公開中 ${live} 件、取り下げ ${pubs.length - live} 件。所属をまだ確かめていない人が ${unverified} 人います。`;
   drawReports(reports);
   drawConsults(consults);
   $("pubs-count").textContent = `${pubs.length} 件`;
@@ -22,7 +23,7 @@ async function load() {
   phraseBreaks(document.querySelector("main"));
 }
 
-/** 契約の相談（読むだけ。返事はこの画面の外で行う）。 */
+/** 契約の相談（返事はこの画面の外で行う）。対応したら印を付ける。まだ対応していない相談を上に出す。 */
 function drawConsults(items) {
   const tb = $("consults");
   tb.replaceChildren();
@@ -30,20 +31,33 @@ function drawConsults(items) {
   if (items.length === 0) {
     const tr = el("tr");
     const td = el("td", "note empty", "まだ相談はありません。");
-    td.colSpan = 3;
+    td.colSpan = 5;
     tr.append(td);
     tb.append(tr);
     return;
   }
-  for (const c of items) {
+  const sorted = [...items].sort((a, b) => (a.handledAt ? 1 : 0) - (b.handledAt ? 1 : 0));
+  for (const c of sorted) {
     const tr = el("tr");
     const who = el("td");
     who.append(el("b", null, c.pubName), el("span", "sub", `${c.from === "creator" ? "発案者" : "採用した開発者"}　${c.fromName}から。相手は${c.toName}`));
     const text = el("td");
     text.append(el("p", "pre", c.text));
     const at = el("td", "num nw", stamp(c.at));
-    text.dataset.l = "相談"; at.dataset.l = "送った日時";
-    tr.append(who, text, at);
+    const st = el("td");
+    st.append(el("span", c.handledAt ? "nw" : "mark-wait", c.handledAt ? "対応した" : "まだ対応していない"));
+    if (c.handledAt) st.append(el("span", "sub num", stamp(c.handledAt)));
+    const b = el("button", "txt nw", c.handledAt ? "対応していないに戻す" : "対応した");
+    b.type = "button";
+    b.setAttribute("aria-label", `${c.pubName}の相談を${c.handledAt ? "対応していないに戻す" : "対応したにする"}`);
+    b.addEventListener("click", async () => {
+      b.disabled = true;
+      try { await api(`/api/admin/consults/${c.id}/handled`, { method: "POST", body: { done: !c.handledAt } }); await load(); } catch { b.disabled = false; }
+    });
+    const act = el("td");
+    act.append(b);
+    text.dataset.l = "相談"; at.dataset.l = "送った日時"; st.dataset.l = "状態";
+    tr.append(who, text, at, st, act);
     tb.append(tr);
   }
 }

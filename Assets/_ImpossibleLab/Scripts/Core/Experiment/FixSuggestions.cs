@@ -243,7 +243,7 @@ namespace ImpossibleLab.Core
         // ---------- 雨：パッキン・防水の品番・覆い ----------
         static IEnumerable<(string, RevisionProposal)> Waterproof(InventionDna dna, ExperimentPlan plan)
         {
-            var w = CheckModels.Weather(dna, plan.Get("outdoor", "puddleM"), plan.Get("outdoor", "ambientC"));
+            var w = CheckModels.Weather(dna, plan.Get("outdoor", "puddleM"), plan.Get("outdoor", "ambientC"), plan.Has("wind") ? plan.Get("wind", "speed") : 0f);
             if (w.Wet.Count == 0) yield break;
             var ops = new List<RevisionOperation>();
             var names = new List<string>();

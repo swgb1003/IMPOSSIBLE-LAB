@@ -109,6 +109,8 @@ export interface SiteOptions {
   sitemap?: () => { id: string; updatedAt: string }[];
   /** 共有するアドレスの元（例 https://library.example.jp）。無ければ要求の宛先名から作る。 */
   publicUrl?: string;
+  /** 送ったメールの画面（/mail）を出す。開発用の設定のときだけ（routes.ts の devMail と同じ）。 */
+  devMail?: boolean;
 }
 
 export function createSite(siteDir: string, threeDir: string, sessionOf: (req: IncomingMessage) => Who | null = () => null, opts: SiteOptions = {}) {
@@ -228,6 +230,7 @@ export function createSite(siteDir: string, threeDir: string, sessionOf: (req: I
 
     // 画面（きれいなアドレス）
     const hit = PAGES.find(([re]) => re.test(p));
+    if (hit?.[1] === "mail.html" && !opts.devMail) { sendPage(req, res, "404.html", 404); return true; }
     if (hit) {
       const [, name, gate] = hit;
       const who = gate ? sessionOf(req) : null;

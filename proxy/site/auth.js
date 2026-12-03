@@ -86,6 +86,9 @@ if (page === "forgot") {
     await api("/api/password/forgot", { method: "POST", body: { email } });
     form.hidden = true;
     $("done").hidden = false;
+    // 送ったメールの画面への案内は、その画面があるとき（開発とデモ）だけ
+    const s = await api("/api/session").catch(() => null);
+    if (s?.devMail) $("mail-note").hidden = false;
   });
 }
 

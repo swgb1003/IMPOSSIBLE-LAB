@@ -67,6 +67,17 @@ namespace ImpossibleLab.Tests
             var shoe = Dna("foot", P("shoe", "body", new Vector3(0f, 0.04f, 0f), new Vector3(0.1f, 0.08f, 0.28f)), P("eye", "sensor", new Vector3(0f, -0.005f, 0.1f), Vector3.one * 0.02f, "sphere"));
             var w = CheckModels.Weather(shoe, 0.03f, 20f).Wet.Single();
             Assert.AreEqual(7, w.Need);
+            // 横風の雨（2026-12-03）：真上は覆いで防げても、斜めに降る雨が覆いの端から入る。風が弱い・覆いが広ければ防げる
+            var roofed = Dna("back", P("body", "body", Vector3.zero, new Vector3(0.3f, 0.2f, 0.1f)),
+                P("lamp", "light", new Vector3(0f, 0.11f, 0f), new Vector3(0.04f, 0.02f, 0.04f), "cylinder"),
+                P("roof", "panel", new Vector3(0f, 0.2f, 0f), new Vector3(0.3f, 0.01f, 0.2f)));
+            Assert.IsEmpty(CheckModels.Weather(roofed, 0.03f, 20f, 1f).Wet, "弱い風なら覆いの下は濡れない");
+            Assert.AreEqual("横風で斜めに降る雨が当たる", CheckModels.Weather(roofed, 0.03f, 20f, 10f).Wet.Single().Why);
+            roofed.Parts[2].Scale = new Vector3(0.6f, 0.01f, 0.6f);
+            Assert.IsEmpty(CheckModels.Weather(roofed, 0.03f, 20f, 10f).Wet, "広い覆いなら横風の雨も防げる");
+            Assert.AreEqual(0f, CheckModels.RainSlantDeg(0f), 1e-4f);
+            Assert.AreEqual(Mathf.Atan2(10f * RainSimulator.WindFactor, RainSimulator.FallSpeed) * Mathf.Rad2Deg, CheckModels.RainSlantDeg(10f), 1e-3f, "雨と風の実験場と同じ傾き");
+            CollectionAssert.Contains(ExperimentCatalog.Scenario(ExperimentCatalog.OutdoorWeather).AllowedModules, "wind");
             // 寒さ：20 °C 以上で 1、0 °C で 0.8、−10 °C で 0.65（係数の既定値）
             Assert.AreEqual(1f, CheckModels.ColdBatteryRatio(25f), 1e-4f);
             Assert.AreEqual(0.8f, CheckModels.ColdBatteryRatio(0f), 1e-4f);

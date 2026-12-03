@@ -1,0 +1,678 @@
+{
+ "note": "公開データの食い違いの検査の例。アプリ（PublicationCheck）とサーバー（consistency.ts）の両方のテストで回す。expect は見つかる食い違いの文に含まれる言葉（1 つの言葉に 1 件）。",
+ "cases": [
+  {
+   "name": "食い違いが無い",
+   "expect": [],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "battery",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 0.85
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  },
+  {
+   "name": "部品表の重さの合計が全体の重さと違う",
+   "expect": [
+    "全体の重さ"
+   ],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.9,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "battery",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 0.85
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  },
+  {
+   "name": "今の版の実験の重さが部品表と違う",
+   "expect": [
+    "と、部品表の重さ"
+   ],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "battery",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 1.5
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  },
+  {
+   "name": "前の版の実験は確かめない",
+   "expect": [],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "battery",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 1,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 1.5
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 99999
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  },
+  {
+   "name": "実験の部品代が部品表の推定価格の合計と違う",
+   "expect": [
+    "部品代"
+   ],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "battery",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 0.85
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 9000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  },
+  {
+   "name": "全体の重さが無くても、電源の無い電力の計算を見つける",
+   "expect": [
+    "電池や電源が無い"
+   ],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "thruster",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 0.85
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": null,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  },
+  {
+   "name": "電力を計算したのに電源が無い",
+   "expect": [
+    "電池や電源が無い"
+   ],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "thruster",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 0.85
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  },
+  {
+   "name": "計算で仮定した部品に重さの出し方が無い",
+   "expect": [
+    "重さの出し方"
+   ],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "battery",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "  ",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 0.85
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  },
+  {
+   "name": "数字だけ違う同じ前提が重なる",
+   "expect": [
+    "数字だけ違う"
+   ],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "battery",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 0.85
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る",
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.4 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  },
+  {
+   "name": "現実にするための課題が空",
+   "expect": [
+    "課題が空"
+   ],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "battery",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 0.85
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": []
+    }
+   }
+  },
+  {
+   "name": "同じ食い違いは 1 つにまとめる",
+   "expect": [
+    "と、部品表の重さ"
+   ],
+   "invention": {
+    "revision": 2,
+    "parts": [
+     {
+      "id": "core",
+      "type": "body",
+      "label": "本体",
+      "origin": "design",
+      "basis": "",
+      "massKg": 0.5,
+      "priceJpy": 1000
+     },
+     {
+      "id": "assumed-battery",
+      "type": "battery",
+      "label": "電池",
+      "origin": "assumed",
+      "basis": "リチウムイオン電池パックの目安",
+      "massKg": 0.35,
+      "priceJpy": 3000
+     }
+    ],
+    "experiments": [
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 1.5
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     },
+     {
+      "revision": 2,
+      "title": "雨と風の実験場",
+      "metrics": [
+       {
+        "key": "massKg",
+        "value": 1.5
+       },
+       {
+        "key": "partsCostJpy",
+        "value": 4000
+       },
+       {
+        "key": "powerW",
+        "value": 120
+       }
+      ]
+     }
+    ],
+    "research": {
+     "assumptions": [
+      "風上への寄せ：雨の傾きに合わせて風上へ 0.3 m 寄る"
+     ]
+    },
+    "developer": {
+     "totalMassKg": 0.85,
+     "challenges": [
+      "試作品を作り、実験の数値を実物で測り直す"
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -269,6 +269,8 @@ namespace ImpossibleLab.Core
                 if (c.Op != ">=" && c.Op != "<=") errors.Add($"合格条件の比較は >= か <= です: {Short(c.Op)}");
                 if (c.Value < mi.Min || c.Value > mi.Max) errors.Add($"合格条件の値が{mi.LabelJa}の範囲外です（{mi.Min}〜{mi.Max}）");
                 if ((c.Reason ?? "").Length > ExperimentCatalog.MaxReasonLength) errors.Add("合格条件の理由が長すぎます");
+                // 規格で確かめた安全の上限より緩い基準は断る（2026-12-03）
+                SafetyCriteria.Check(c, dna, errors);
                 if (p.Metrics.Count > 0 && !metricSet.Contains(c.Metric)) errors.Add($"合格条件の {c.Metric} が計測項目にありません");
                 if (p.Metrics.Count == 0) CheckMetric(mi, p, dna, errors);
             }

@@ -605,6 +605,14 @@ namespace ImpossibleLab
             Check(_app.BaselineResult != null && _app.BaselineResult.Revision == 1, "comparison baseline is rev1 under same conditions");
             Check(r2.WetnessScore < r1.WetnessScore, "improvement reduced wetness");
             Check(r2.CoverageRatio >= RainExperimentResult.SuccessCoverage, $"rev3 reaches the 80% target ({r2.CoverageRatio:0.000})");
+            // 偶然で決まる所（雨粒の位置）を変えた計算し直し（2026-12-03）：1 フレームに 1 回ずつ計算し終えたら、結果の画面に出る
+            // 画面と同じ結果（LastResult）で聞く：別の結果を聞くと、画面の計算し直しと互いにやり直しになる
+            float sw = 0f; bool sweeping = true; SeedSweepResult sweep = null;
+            while (sw < 15f) { sweep = _app.SweepFor(_app.LastResult, out sweeping); if (!sweeping) break; sw += Time.unscaledDeltaTime; yield return null; }
+            yield return null;
+            Check(!sweeping && sweep != null && sweep.Runs == SeedSweep.Runs && sweep.Min <= _app.LastResult.CoverageRatio && _app.LastResult.CoverageRatio <= sweep.Max,
+                $"seed sweep: {sweep?.Passed}/{sweep?.Runs} passed, coverage {sweep?.Min:0.000}..{sweep?.Max:0.000}");
+            Check(FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.text.Contains("回のうち")), "result screen shows the seed sweep line");
             yield return Shot("S05_result_compare", rainLab: true);
             yield return Shot("S05_result_compare_face", facePanel: "MainConsole");
             // 結果の画面からも開ける。開いたまま次の実験に移ると閉じる

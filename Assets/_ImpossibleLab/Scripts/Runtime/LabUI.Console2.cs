@@ -431,7 +431,18 @@ namespace ImpossibleLab
             // 左下：この実験の条件
             var plan = ResultCriteria.PlanOf(r);
             c.Plate(LX, 558f, PW, 190f, "この実験の条件", $"Rev.{r.Revision}");
-            ConParas(48f, 606f, 414f, 742f, new[] { (NoBreakValues(r.DescribeConditions()), LabTheme.ConInk) }, 17f);
+            // 偶然で決まる所（雨粒の位置・障害物の置き方・風の揺れ）を変えて計算し直した結果（2026-12-03。乱数で変わらない実験は出さない）
+            var sweep = App.SweepFor(r, out bool sweeping);
+            var condLines = new List<(string, Color)> { (NoBreakValues(r.DescribeConditions()), LabTheme.ConInk) };
+            if (sweeping) condLines.Add(("偶然で決まる所を変えて、計算し直しています", LabTheme.ConMut));
+            else if (sweep != null)
+            {
+                condLines.Add(($"偶然で決まる所を変えた {sweep.Runs} 回のうち {sweep.Passed} 回合格", LabTheme.ConInk));
+                string Val(float v) => (sweep.Ratio ? v * 100f : v).ToString(sweep.Format, System.Globalization.CultureInfo.InvariantCulture);
+                if (!string.IsNullOrEmpty(sweep.MetricLabel))
+                    condLines.Add(($"{sweep.MetricLabel} {Val(sweep.Min)}〜{Val(sweep.Max)}{(string.IsNullOrEmpty(sweep.Unit) ? "" : " " + sweep.Unit)}", LabTheme.ConMut));
+            }
+            ConParas(48f, 606f, 414f, 742f, condLines, 17f);
 
             // 右上：次の一手 ／ 要望の確認
             c.Plate(RX, 78f, PW, 468f);
@@ -573,10 +584,22 @@ namespace ImpossibleLab
                 : "条件は満たしましたが、" + (r.Limits.FirstOrDefault() ?? "ほかの条件を満たしません");
             c.TLine(48f, 152f, 414f, why, 16f, ok || checks.Count == 0 ? LabTheme.ConMut : LabTheme.ConRed);
             float y = 166f;
+            var dnaNow = App.Current?.Current;
             foreach (var k in checks.Take(4))
             {
                 c.G.Rect(36f, y, 438f, 58f, VecGraphic.Soft(LabTheme.ConCy, 0.05f));
                 c.TLine(52f, y + 25f, 290f, k.Target, 17f);
+                // 安全と体の負担の計測で、AI の基準がアプリの既定の目安より緩いときは、理由の代わりに既定の目安と、それを満たすかを出す（2026-12-03）
+                var guide = SafetyCriteria.LooserDefault(k.Criterion, dnaNow);
+                float? measured = guide != null ? ResultCriteria.ValueOf(r, k.Metric) : null;
+                if (guide != null)
+                {
+                    var gi = ExperimentCatalog.Metric(guide.Metric);
+                    string gv = $"{(guide.Op == ">=" ? "≥" : "≤")} {MetricText.Value(gi, guide.Value).Trim()}";
+                    bool meets = measured.HasValue && guide.Check(measured.Value);
+                    c.TLine(52f, y + 48f, 290f, $"アプリの目安 {gv}：{(!measured.HasValue ? "測れず" : meets ? "達成" : "未達")}", 16f, measured.HasValue && !meets ? LabTheme.ConRed : LabTheme.ConMut);
+                }
+                else
                 c.TLine(52f, y + 48f, 290f, string.IsNullOrEmpty(k.Reason) ? (r.IsScenarioLab ? "簡易モデルの計算" : "シミュレーションの実測") : k.Reason, 16f, LabTheme.ConMut);
                 c.T(460f, y + 25f, k.Actual, 20f, k.Measured ? LabTheme.ConCy : LabTheme.ConMut, bold: true, anchor: 1);
                 c.T(460f, y + 48f, !k.Measured ? "測れず" : k.Passed ? "✓ 達成" : "× 未達", 16f, !k.Measured ? LabTheme.ConMut : k.Passed ? LabTheme.ConCy : LabTheme.ConRed, bold: true, anchor: 1);

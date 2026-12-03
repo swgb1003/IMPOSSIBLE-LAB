@@ -8,7 +8,7 @@ import { z } from "zod";
 import { HttpError, RateLimiter, readJsonBody } from "../http-util.ts";
 import { etagOf, sendBody } from "../http-cache.ts";
 import {
-  ConfirmBody, ConsultBody, describeIssues, EmailBody, LoginBody, MessageBody, PairBody, PasswordBody, ProfileBody, PublishBody,
+  ConfirmBody, ConsultBody, HandledBody, describeIssues, EmailBody, LoginBody, MessageBody, PairBody, PasswordBody, ProfileBody, PublishBody,
   ReasonBody, ReportBody, ResetBody, ResolveBody, SignupBody, TakedownBody, TokenBody, VerifyBody,
 } from "./schema.ts";
 import { creatorHashOf, publicCreatorId, type LibraryStore } from "./store.ts";
@@ -23,6 +23,11 @@ export interface LibraryRouteOptions {
   writesPer10Min?: number;
   /** 品番の Yahoo!ショッピングの今の価格（部品表で押したときだけ引く。prices.ts）。 */
   prices?: PriceService;
+  /**
+   * 送ったメールの一覧（/api/mail）を出す。メールを外へ送らない開発とデモのときだけ true（ILAB_DEV_MAIL=on）。
+   * 一覧にはパスワード再設定のリンクが入るので、外から使えるサーバーで出すと、どのアカウントでも乗っ取れる。
+   */
+  devMail?: boolean;
 }
 
 const ID = "[a-z0-9-]{3,40}";
@@ -68,9 +73,11 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     return session(who);
   };
   const session = (who: Who | null) => {
-    if (!who) return { user: null, unread: 0 };
+    // devMail：送ったメールの画面があるか（サイトは無ければその画面への案内を出さない）
+    const devMail = Boolean(opts.devMail);
+    if (!who) return { user: null, unread: 0, devMail };
     const user = m.me(who);
-    return { user: who.kind === "creator" ? { ...user, publicId: user.named ? publicCreatorId(who.hash) : null } : user, unread: m.unread(who) };
+    return { user: who.kind === "creator" ? { ...user, publicId: user.named ? publicCreatorId(who.hash) : null } : user, unread: m.unread(who), devMail };
   };
 
   const routes: Route[] = [];
@@ -218,13 +225,15 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   }, "member");
 
   // ---- このデモの送ったメール（メールは外へ送らない） ----
-  add("GET", "/api/mail", "api", () => ({ items: m.outbox() }));
+  // 送ったメールの一覧は開発用の設定のときだけ（2026-12-03：だれでも読めて、再設定のリンクで乗っ取れた）
+  if (opts.devMail) add("GET", "/api/mail", "api", () => ({ items: m.outbox() }));
 
   // ---- 運営 ----
   add("GET", "/api/admin/library", "api", () => ({ items: store.adminList() }), "operator");
   add("GET", "/api/admin/accounts", "api", () => ({ items: store.adminAccounts() }), "operator");
   add("GET", "/api/admin/reports", "api", () => ({ items: store.reports() }), "operator");
   add("GET", "/api/admin/consults", "api", () => ({ items: store.consults() }), "operator");
+  add("POST", `/api/admin/consults/(${ID})/handled`, "api", async (ctx) => store.handleConsult(ctx.params[0], parse(HandledBody, await json(ctx)).done), "operator");
   add("POST", `/api/admin/accounts/(${ID})/verify`, "api", async (ctx) => store.verifyAccount(ctx.params[0], parse(VerifyBody, await json(ctx)).verified), "operator");
   add("POST", `/api/admin/library/(${ID})/takedown`, "api", async (ctx) => store.takedown(ctx.params[0], parse(TakedownBody, await json(ctx)).reason), "operator");
   add("POST", `/api/admin/reports/(${ID})/resolve`, "api", async (ctx) => {
