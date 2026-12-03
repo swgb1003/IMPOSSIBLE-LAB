@@ -1417,6 +1417,9 @@ namespace ImpossibleLab
             // 見本は元の ID で書き出す。前の流れで同じ設計を保存していると、組み立てで ID に -2 が付き、サイトの見本が重なる
             string sampleId = _app.Preview.Id;
             if (_app.Repo.Exists(sampleId)) _app.Repo.Delete(sampleId);
+            // ごみ箱の ID も使い直さない決まり（2026-12-03）なので、検証の中で作った前の保存は、ごみ箱からも消す（検証専用のフォルダの中だけ）
+            string trash = Path.Combine(_app.Repo.DirectoryPath, "trash");
+            if (Directory.Exists(trash)) foreach (var f in Directory.GetFiles(trash, sampleId + ".*.json")) File.Delete(f);
             _app.ApprovePreview();
             yield return WaitState(LabState.Editing);
             var dna = _app.Current.Current;

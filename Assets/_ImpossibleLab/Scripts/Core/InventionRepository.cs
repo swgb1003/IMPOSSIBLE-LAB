@@ -136,22 +136,20 @@ namespace ImpossibleLab.Core
         }
 
         /// <summary>
-        /// 書き込みの途中で止まった保存を直す。保存は「.tmp に書く → 元を .bak へ → .tmp を元の名前へ → .bak を消す」の順なので、
-        /// 本体が無く .bak か .tmp だけが残っていれば、それを本体に戻す（読めるものだけ）。本体がある場合の残りは消す。
+        /// 書き込みの途中で止まった保存を直す（SafeFile.Recover）。読める .tmp は書き終えたいちばん新しい保存なので、それを本体にする。
+        /// 無ければ本体を残し、本体も無ければ読める .bak を戻す（2026-12-03：前は .bak を先に戻して新しい .tmp を捨てていた）。
         /// </summary>
         void Recover()
         {
-            try
+            var paths = Directory.GetFiles(_dir, "*.json.bak").Concat(Directory.GetFiles(_dir, "*.json.tmp"))
+                .Select(f => f.Substring(0, f.Length - 4)).Distinct().ToList();
+            foreach (var path in paths)
             {
-                foreach (var extra in Directory.GetFiles(_dir, "*.json.bak").Concat(Directory.GetFiles(_dir, "*.json.tmp")))
-                {
-                    string path = extra.Substring(0, extra.Length - 4);
-                    if (!DnaJson.IsSafeId(Path.GetFileNameWithoutExtension(path))) continue;
-                    if (File.Exists(path)) { File.Delete(extra); continue; }
-                    if (Readable(extra)) File.Move(extra, path);
-                }
-                PurgeTrash();
+                if (!DnaJson.IsSafeId(Path.GetFileNameWithoutExtension(path))) continue;
+                try { SafeFile.Recover(path, Readable); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
             }
+            try { PurgeTrash(); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
 
@@ -188,19 +186,8 @@ namespace ImpossibleLab.Core
                 ["designSource"] = inv.DesignSource ?? "",
                 ["revisionNotes"] = new JArray(inv.RevisionNotes.Skip(Math.Max(0, inv.RevisionNotes.Count - MaxRevisionNotes)).Select(NoteToJson)),
             };
-            string path = PathFor(inv.Current.Id);
-            string tmp = path + ".tmp", bak = path + ".bak";
             // 途中で止まっても、元のファイルか新しいファイルのどちらかが必ず残る順で置き換える（起動時に Recover が戻す）
-            var bytes = new System.Text.UTF8Encoding(false).GetBytes(root.ToString(Formatting.Indented));
-            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
-            {
-                fs.Write(bytes, 0, bytes.Length);
-                fs.Flush(true);
-            }
-            if (File.Exists(bak)) File.Delete(bak);
-            if (File.Exists(path)) File.Move(path, bak);
-            File.Move(tmp, path);
-            if (File.Exists(bak)) File.Delete(bak);
+            SafeFile.Write(PathFor(inv.Current.Id), root.ToString(Formatting.Indented));
             _listCache.Remove(inv.Current.Id);
         }
 
@@ -208,17 +195,38 @@ namespace ImpossibleLab.Core
         public bool Exists(string id) => DnaJson.IsSafeId(id) && File.Exists(Path.Combine(_dir, id + ".json"));
 
         /// <summary>
-        /// 新しく作った発明に、保存と重ならない ID を付ける（見本の設計図は ID が固定なので、2回目からは -2, -3 … を付ける）。
-        /// まだ保存が無ければ、そのままの ID を返す。
+        /// この ID を新しい発明に使えないか：保存がある・ごみ箱にある（戻すことがある）・reserved が使用中と答える（公開に使った ID など）。
+        /// 削除した発明の ID を使い直すと、同じ ID の公開ページが別の発明で上書きされるため（2026-12-03）。
         /// </summary>
-        public string UniqueIdFor(string baseId)
+        bool Taken(string id, Func<string, bool> reserved) => Exists(id) || InTrash(id) || (reserved?.Invoke(id) ?? false);
+
+        /// <summary>ごみ箱に、この ID の発明があるか（ファイル名は「ID.削除した時刻.json」）。</summary>
+        public bool InTrash(string id)
         {
-            if (!Exists(baseId)) return baseId;
+            string trash = Path.Combine(_dir, "trash");
+            return DnaJson.IsSafeId(id) && Directory.Exists(trash) && Directory.GetFiles(trash, id + ".*.json").Any(f => TrashId(f) == id);
+        }
+
+        /// <summary>ごみ箱のファイル名から発明 ID を取る（ID に「.」は入らない）。</summary>
+        static string TrashId(string file)
+        {
+            string name = Path.GetFileName(file);
+            int dot = name.IndexOf('.');
+            return dot > 0 ? name.Substring(0, dot) : "";
+        }
+
+        /// <summary>
+        /// 新しく作った発明に、保存・ごみ箱・reserved（公開に使った ID）と重ならない ID を付ける
+        /// （見本の設計図は ID が固定なので、2回目からは -2, -3 … を付ける）。どれとも重ならなければ、そのままの ID を返す。
+        /// </summary>
+        public string UniqueIdFor(string baseId, Func<string, bool> reserved = null)
+        {
+            if (!Taken(baseId, reserved)) return baseId;
             string stem = baseId.Length > 38 ? baseId.Substring(0, 38) : baseId;
             for (int i = 2; i < 10000; i++)
             {
                 string id = $"{stem}-{i}";
-                if (!Exists(id)) return id;
+                if (!Taken(id, reserved)) return id;
             }
             return stem + "-" + DateTime.Now.Ticks.ToString(CultureInfo.InvariantCulture).Substring(10);
         }
@@ -324,22 +332,38 @@ namespace ImpossibleLab.Core
 
         public const int TrashDays = 30;
 
+        /// <summary>ごみ箱の中で TrashDays 日たったものを消す。日数は削除した時刻（ファイル名）から数える。</summary>
         void PurgeTrash()
         {
             string trash = Path.Combine(_dir, "trash");
             if (!Directory.Exists(trash)) return;
+            var now = DateTime.UtcNow;
             foreach (var f in Directory.GetFiles(trash))
-                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(TrashDays)) File.Delete(f);
+                if (now - DeletedAtUtc(f) > TimeSpan.FromDays(TrashDays)) File.Delete(f);
         }
 
-        /// <summary>複製用の新しい安全なIDを作る。</summary>
-        public string NewCopyId(string baseId)
+        /// <summary>
+        /// 削除した時刻（UTC）。ごみ箱のファイル名「ID.時刻.json」の時刻を使う（2026-12-03：前はファイルの更新日時、
+        /// つまり最後に保存した日から数えていて、しばらく保存していない発明は削除した次の起動で消えていた）。
+        /// 名前から読めないファイルだけ、更新日時を使う。
+        /// </summary>
+        public static DateTime DeletedAtUtc(string trashFile)
+        {
+            var parts = Path.GetFileName(trashFile).Split('.');
+            if (parts.Length == 3 && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out long ticks)
+                && ticks > 0 && ticks <= DateTime.MaxValue.Ticks)
+                return new DateTime(ticks, DateTimeKind.Utc);
+            return File.GetLastWriteTimeUtc(trashFile);
+        }
+
+        /// <summary>複製用の新しい安全なIDを作る（保存・ごみ箱・reserved と重ならない）。</summary>
+        public string NewCopyId(string baseId, Func<string, bool> reserved = null)
         {
             string stem = baseId.Length > 36 ? baseId.Substring(0, 36) : baseId;
             for (int i = 2; i < 1000; i++)
             {
                 string id = $"{stem}-copy{i}";
-                if (!File.Exists(Path.Combine(_dir, id + ".json"))) return id;
+                if (!Taken(id, reserved)) return id;
             }
             return stem + "-" + DateTime.Now.Ticks.ToString(CultureInfo.InvariantCulture).Substring(10);
         }

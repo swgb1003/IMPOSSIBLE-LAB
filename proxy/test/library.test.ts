@@ -91,7 +91,9 @@ test("publication: rejects missing consent, wrong consent version, long text, ba
   assert.equal(bad((p) => { p.invention.request = "あ".repeat(401); }), false);
   assert.equal(bad((p) => { p.invention.parts[0].id = "../core"; }), false);
   assert.equal(bad((p) => { p.invention.name = "  "; }), false);
-  assert.equal(bad((p) => { p.invention.parts = Array.from({ length: 25 }, (_, i) => ({ ...p.invention.parts[0], id: "p" + i })); }), false);
+  // 部品表は 27 行まで（設計の部品 24＋側面カバー＋計算で仮定した推進と電池。アプリの MassBudget.MaxItems と同じ）
+  assert.equal(bad((p) => { p.invention.parts = Array.from({ length: 27 }, (_, i) => ({ ...p.invention.parts[0], id: "p" + i })); }), true);
+  assert.equal(bad((p) => { p.invention.parts = Array.from({ length: 28 }, (_, i) => ({ ...p.invention.parts[0], id: "p" + i })); }), false);
   assert.equal(bad((p) => { p.invention.experiments[0].metrics[0].value = Number.NaN; }), false);
   assert.equal(bad((p) => { p.invention.name = "改行\nあり"; }), false);
   assert.equal(bad(() => {}), true);

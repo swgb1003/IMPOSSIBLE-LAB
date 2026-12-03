@@ -77,9 +77,7 @@ namespace ImpossibleLab.Core
         {
             var dna = inv.Current;
             var needs = Needs(dna);
-            // 公開するのは重さと電力を入れた計算の記録だけ（前の版で残っている空想の条件の記録は出さない）
-            var real = inv.Experiments.Where(e => e.IsReality).ToList();
-            var experiments = real.Skip(Math.Max(0, real.Count - 40)).ToList();
+            var experiments = PublishedExperiments(inv);
             var current = DeveloperInfo.CurrentExperiments(inv);
             return new JObject
             {
@@ -102,12 +100,28 @@ namespace ImpossibleLab.Core
                     ["how"] = Text(ProductExplain.How(dna, n).Value, 300),
                     ["note"] = Text(n.Note, 300),
                 })),
-                ["parts"] = new JArray(MassBudget.Of(dna).Items.Take(24).Select(i => Part(dna, i))),
+                ["parts"] = new JArray(MassBudget.Of(dna).Items.Take(MassBudget.MaxItems).Select(i => Part(dna, i))),
                 ["experiments"] = new JArray(experiments.Select(Experiment)),
                 ["revisions"] = new JArray(Revisions(inv).Take(40)),
                 ["research"] = Research(dna, needs, current),
                 ["developer"] = Developer(dna, needs, current),
             };
+        }
+
+        /// <summary>公開する実験の数の上限（PC 側の schema.ts の experiments と同じ）。</summary>
+        public const int MaxExperiments = 40;
+
+        /// <summary>
+        /// 公開する実験：重さと電力を入れた計算（REALITY）の記録の、新しいものから 40 件。空想の条件の記録は出さない。
+        /// 今の版の記録は、今の計算のしかたで測ったものだけにする（計算のしかたが変わる前の記録は、部品表の重さや部品代と食い違い、
+        /// 公開できなくなるため。2026-12-03）。同意の画面に出す実験の回数も、この数え方にそろえる。
+        /// </summary>
+        public static List<RainExperimentResult> PublishedExperiments(SavedInvention inv)
+        {
+            int rev = inv.Current.Revision;
+            var real = inv.Experiments
+                .Where(e => e.IsReality && (e.Revision != rev || e.ModelVersion == RainExperimentResult.CurrentModelVersion)).ToList();
+            return real.Skip(Math.Max(0, real.Count - MaxExperiments)).ToList();
         }
 
         // ---------------- 要望・部品 ----------------

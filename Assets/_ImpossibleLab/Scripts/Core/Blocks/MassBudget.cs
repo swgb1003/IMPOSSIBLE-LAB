@@ -41,6 +41,12 @@ namespace ImpossibleLab.Core
     {
         public const string PropulsionId = "assumed-propulsion", BatteryId = "assumed-battery", SkirtId = "function-skirt";
 
+        /// <summary>
+        /// 部品表の行の上限：設計の部品（上限 24）＋側面カバー＋計算で仮定した推進と電池。
+        /// PC 側の proxy/src/library/schema.ts の parts の上限と同じ（切ると重さの合計が合わず公開できなくなる）。
+        /// </summary>
+        public const int MaxItems = InventionConstraints.HardMaxParts + 3;
+
         public static MassBudgetResult Of(InventionDna dna, RealityCase c = RealityCase.Nominal)
         {
             var r = new MassBudgetResult();

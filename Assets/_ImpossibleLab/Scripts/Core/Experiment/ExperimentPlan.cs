@@ -183,7 +183,8 @@ namespace ImpossibleLab.Core
                     plan.Criteria.Add(new PlanCriterion
                     {
                         Metric = co.Value<string>("metric") ?? "", Op = co.Value<string>("op") ?? "",
-                        Value = Num(co["value"], "criteria.value", r), Reason = co.Value<string>("reason") ?? "",
+                        // 理由は AI が書いた文で、画面にそのまま出すので、書式のタグとして読まれる山かっこと制御文字を普通の文字にする
+                        Value = Num(co["value"], "criteria.value", r), Reason = PlainText.Of(co.Value<string>("reason") ?? ""),
                     });
                 }
             if (o["expect"] is JObject eo) plan.Expect = ParseExpect(eo, r);
@@ -333,6 +334,7 @@ namespace ImpossibleLab.Core
             return (float)d;
         }
 
-        static string Short(string s) => s == null ? "" : s.Length > 40 ? s.Substring(0, 40) + "…" : s;
+        // エラーの文に入れる AI の値は、書式のタグとして読まれないようにする
+        static string Short(string s) => s == null ? "" : PlainText.Of(s.Length > 40 ? s.Substring(0, 40) + "…" : s);
     }
 }

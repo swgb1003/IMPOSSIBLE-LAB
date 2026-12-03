@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { readFileSync } from "node:fs";
-import { createPriceService, queryFromLabel, shownQuery, YAHOO_ENDPOINT, MIN_INTERVAL_MS, MAX_WAITING } from "../src/prices.ts";
+import { createPriceService, queryFromLabel, shownQuery, YAHOO_ENDPOINT, MIN_INTERVAL_MS, MAX_WAITING, DAILY_LIMIT, PER_USER_WINDOW_MS, FETCH_TIMEOUT_MS } from "../src/prices.ts";
 import { HttpError } from "../src/http-util.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -102,4 +102,47 @@ test("403 は Client ID と上限を確かめる案内（Client ID は出さな�
   await assert.rejects(s3.lookup(labels[MAX_WAITING]), (e: HttpError) => e.status === 503);
   release();
   await Promise.all(runs);
+});
+
+test("1 人が 10 分に調べられる回数を区切る（ほかの人は使える）。時間がたてばまた使える", async () => {
+  const c = clock();
+  const { calls, fetchImpl } = fake([{ status: 200, body: { hits: [hit("x", 400)] } }]);
+  const s = createPriceService({ root, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep, perUserLimit: 3 });
+  for (let i = 0; i < 3; i++) await s.lookup("9V 角形電池", "account:a");
+  await assert.rejects(s.lookup("9V 角形電池", "account:a"), (e: HttpError) => e.status === 429 && e.code === "rate_limited");
+  assert.equal(calls.length, 3, "断った分は Yahoo に問い合わせない");
+  await s.lookup("9V 角形電池", "account:b");
+  c.sleep(PER_USER_WINDOW_MS);
+  await s.lookup("9V 角形電池", "account:a");
+  assert.equal(calls.length, 5);
+});
+
+test("1 日（日本時間）に Yahoo へ問い合わせる回数の上限の手前で止め、日付が変わったら戻す", async () => {
+  assert.ok(DAILY_LIMIT < 50000, "Yahoo の上限 5 万回より少ない");
+  const c = clock();
+  const { calls, fetchImpl } = fake([{ status: 200, body: { hits: [hit("x", 400)] } }]);
+  const s = createPriceService({ root, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep, dailyLimit: 2 });
+  await s.lookup("9V 角形電池", "account:a");
+  await s.lookup("9V 角形電池", "account:b");
+  await assert.rejects(s.lookup("9V 角形電池", "account:c"), (e: HttpError) => e.status === 503 && e.code === "shop_daily_limit");
+  assert.equal(calls.length, 2);
+  c.sleep(24 * 3600 * 1000);
+  await s.lookup("9V 角形電池", "account:c");
+  assert.equal(calls.length, 3);
+});
+
+test("Yahoo が答えないときは時間を区切ってやめ、次の人の順番を止めない", async () => {
+  assert.ok(FETCH_TIMEOUT_MS > 0 && FETCH_TIMEOUT_MS <= 10000);
+  let n = 0;
+  const fetchImpl = ((_url: string, init?: RequestInit) => {
+    n++;
+    if (n === 1) return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+    return Promise.resolve(new Response(JSON.stringify({ hits: [hit("x", 400)] }), { status: 200 }));
+  }) as unknown as typeof fetch;
+  const c = clock();
+  const s = createPriceService({ root, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep, fetchTimeoutMs: 30 });
+  const first = s.lookup("9V 角形電池");
+  const second = s.lookup("回転式スプリンクラー（3 本腕）");
+  await assert.rejects(first, (e: HttpError) => e.status === 504 && e.code === "shop_timeout");
+  assert.equal((await second).label, "回転式スプリンクラー（3 本腕）");
 });

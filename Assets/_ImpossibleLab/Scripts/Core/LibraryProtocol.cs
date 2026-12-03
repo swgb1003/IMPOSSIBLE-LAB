@@ -37,6 +37,8 @@ namespace ImpossibleLab.Core
             try
             {
                 string path = Path.Combine(dir, FileName);
+                // 書き込みの途中で止まった跡（.tmp・.bak）を先に直す
+                SafeFile.Recover(path, Readable);
                 if (File.Exists(path))
                 {
                     var o = JObject.Parse(File.ReadAllText(path));
@@ -65,13 +67,50 @@ namespace ImpossibleLab.Core
                 ["published"] = JObject.FromObject(Published),
                 ["seenAdoptions"] = new JArray(SeenAdoptions.OrderBy(x => x, StringComparer.Ordinal)),
             };
-            string path = Path.Combine(dir, FileName), tmp = path + ".tmp";
-            File.WriteAllText(tmp, o.ToString(Formatting.Indented));
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmp, path);
+            // 前のファイルを消してから移すと、その間に落ちたとき鍵と公開の記録が消える。元か新しい内容のどちらかが残る順で置き換える（2026-12-03）
+            SafeFile.Write(Path.Combine(dir, FileName), o.ToString(Formatting.Indented));
+        }
+
+        static bool Readable(string file)
+        {
+            try { return KeyRule.IsMatch(JObject.Parse(File.ReadAllText(file)).Value<string>("creatorKey") ?? ""); }
+            catch (Exception e) when (e is JsonException || e is IOException) { return false; }
         }
 
         static string Clip(string s, int n) => s.Length <= n ? s : s.Substring(0, n);
+    }
+
+    /// <summary>
+    /// 発明ライブラリーのサイトの住所（2026-12-03）。サイトは AI の中継と同じサーバーにあるので、接続先の設定（proxy.json の url）から作る。
+    /// 開発の構成（USB でつないだ PC）では http://127.0.0.1:8787/ になる。
+    /// </summary>
+    public static class LibrarySite
+    {
+        public const string DefaultServer = "http://127.0.0.1:8787";
+
+        /// <summary>サーバーの住所に、サイトの中の道筋（"pair" など。空なら入口）を付ける。</summary>
+        public static string Address(string serverUrl, string page = "")
+        {
+            string root = Uri.TryCreate((serverUrl ?? "").Trim(), UriKind.Absolute, out var u) && (u.Scheme == "http" || u.Scheme == "https")
+                ? u.GetLeftPart(UriPartial.Authority) + u.AbsolutePath.TrimEnd('/') : DefaultServer;
+            return root + "/" + (page ?? "").TrimStart('/');
+        }
+
+        /// <summary>
+        /// サーバーが手元の機械にあるか（この端末自身・USB でつないだ PC の 127.0.0.1・家や学校の中のネットワーク）。
+        /// 手元にあるサイトはインターネットには出ない。読めない住所は既定（127.0.0.1）と同じに扱う。
+        /// </summary>
+        public static bool IsLocal(string serverUrl)
+        {
+            if (!Uri.TryCreate((serverUrl ?? "").Trim(), UriKind.Absolute, out var u)) return true;
+            string host = u.Host.Trim('[', ']').ToLowerInvariant();
+            if (host == "localhost" || host.EndsWith(".local", StringComparison.Ordinal) || host == "::1") return true;
+            if (!System.Net.IPAddress.TryParse(host, out var ip)) return false;
+            if (System.Net.IPAddress.IsLoopback(ip)) return true;
+            if (ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal;
+            var b = ip.GetAddressBytes();
+            return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+        }
     }
 
     /// <summary>Quest の自分の公開（GET /library/mine の1件）。</summary>

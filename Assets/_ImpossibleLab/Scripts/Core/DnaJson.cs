@@ -17,7 +17,8 @@ namespace ImpossibleLab.Core
         public bool IsValid => Errors.Count == 0 && Dna != null;
         public string Summary => IsValid
             ? (Warnings.Count == 0 ? "検証OK" : $"検証OK・{Warnings.Count} 件を補正")
-            : string.Join(" / ", Errors.Take(3));
+            // エラーの文には AI が書いた値（部品の種類・機能の名前など）がそのまま入るので、画面で書式のタグとして読まれないようにする
+            : string.Join(" / ", Errors.Take(3).Select(PlainText.Of));
     }
 
     /// <summary>

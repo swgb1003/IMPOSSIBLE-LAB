@@ -18,13 +18,14 @@ namespace ImpossibleLab
             var c = _con;
             const float LX = ConsoleLayer.LX, PW = ConsoleLayer.PW, RX = ConsoleLayer.RX;
             var dna = inv.Current;
-            int experiments = inv.Experiments.Count;
+            // 実際に送る実験の数（今の版は今の計算のしかたで測ったものだけ・新しい 40 件まで。PublicationBuilder と同じ数え方）
+            int experiments = PublicationBuilder.PublishedExperiments(inv).Count;
             var ink = LabTheme.ConInk; var mut = LabTheme.ConMut;
 
             if (App.Publish == PublishStep.Sending)
             {
                 c.Dial();
-                c.BigWord("送っています", "宛先：PC の発明ライブラリー", LabTheme.ConCy);
+                c.BigWord("送っています", "宛先：発明ライブラリー", LabTheme.ConCy);
                 c.Plate(LX, 78f, PW, 468f, "公開する発明");
                 ConParasJa(48f, 130f, 414f, 540f, new[] { ($"{dna.Name} Rev.{dna.Revision}", LabTheme.ConCy), ("試作品の3D と写真を作って送ります。数秒かかります", ink) }, 18f);
                 ConFrame(new List<ConBtn>(), null);
@@ -66,7 +67,7 @@ namespace ImpossibleLab
                     ConParasJa(RX + 20f, 346f, 414f, 540f, new[] { ("本名でなくてかまいません。採用した人とのやりとりにも、この名前で出ます", mut) });
                 }
                 c.Plate(RX, 558f, PW, 190f, "載る場所");
-                ConParasJa(RX + 20f, 606f, 414f, 742f, new[] { ("この PC の発明ライブラリー", ink), ("インターネットには出ません", mut), ("公開はあとでやめられます", mut) });
+                ConParasJa(RX + 20f, 606f, 414f, 742f, new[] { ("発明ライブラリーのサイト", ink), (App.SiteIsLocal ? "インターネットには出ません" : "インターネットのだれでも見られます", mut), ("公開はあとでやめられます", mut) });
                 ConFrame(new List<ConBtn> { new ConBtn("やめる", App.CancelPublish, ConKind.Quiet, 140f) },
                     new ConBtn("同意の確認へ進む", App.PublishToConsent, ConKind.Primary, 300f));
                 return;
@@ -105,7 +106,7 @@ namespace ImpossibleLab
                 ty += 54f;
             }
             c.Plate(RX, 558f, PW, 190f, "利用規約");
-            ConParasJa(RX + 20f, 606f, 414f, 742f, new[] { ("全文は PC のサイトの利用規約にあります", ink), (LabApp.SiteAddress, mut) });
+            ConParasJa(RX + 20f, 606f, 414f, 742f, new[] { ("全文はサイトの利用規約にあります", ink), (App.TermsAddress, mut) });
             ConFrame(new List<ConBtn> { new ConBtn("やめる", App.CancelPublish, ConKind.Quiet, 140f), new ConBtn("戻る", App.PublishBack, ConKind.Normal, 120f) },
                 new ConBtn("同意して公開する", App.AgreeAndPublish, ConKind.Primary, 320f));
         }
@@ -134,7 +135,7 @@ namespace ImpossibleLab
                 {
                     ($"{mine.StatusJa}　Rev.{mine.Revision} を公開しています", LabTheme.ConCy),
                     ($"ほしい {wants} 人・採用 {mine.Adoptions.Count} 件", ink),
-                    ("PC のブラウザで " + LabApp.SiteAddress + " を開くと見られます", mut),
+                    ("ブラウザで " + App.SiteAddress + " を開くと見られます", mut),
                 }, 17f);
                 c.Button(RX + 20f, 408f, 200f, 52f, "公開を更新する", App.StartPublish, ConKind.Normal, 18f, App.PublishProblemNow == null);
                 c.Button(RX + 228f, 408f, 206f, 52f, "公開をやめる", App.AskWithdraw, ConKind.Quiet, 18f);
@@ -143,12 +144,12 @@ namespace ImpossibleLab
             string problem = App.PublishProblemNow;
             bool publishedBefore = id != null && App.Library != null && App.Library.Published.ContainsKey(id) && !App.MineLoaded;
             string note = App.PublishError != null ? "公開できませんでした：" + App.PublishError
-                : problem ?? (publishedBefore ? "前に公開しています。PC とつながると状態を読みます" : "開発者が読むサイトに載せます");
+                : problem ?? (publishedBefore ? "前に公開しています。サイトとつながると状態を読みます" : "開発者が読むサイトに載せます");
             ConParasJa(RX + 20f, 248f, 414f, 342f, new[] { (note, App.PublishError != null ? LabTheme.ConRed : problem != null ? mut : ink) }, 17f);
             c.Button(RX + 20f, 352f, 414f, 56f, "発明ライブラリーに公開する", App.StartPublish, ConKind.Normal, 20f, problem == null);
         }
 
-        /// <summary>保存の画面の右下：公開したことがある端末だけ、PC のサイトに発案者として入る番号を出す。</summary>
+        /// <summary>保存の画面の右下：公開したことがある端末だけ、サイトに発案者として入る番号を出す。</summary>
         void ConPairSection()
         {
             if (App.Mine.Count == 0) return;
@@ -162,14 +163,14 @@ namespace ImpossibleLab
                 c.T(RX + 20f, 632f, LibraryProtocol.SpacedPair(code), 40f, LabTheme.ConCy, bold: true); // y は字の中心
                 ConParasJa(RX + 20f, 664f, 414f, 742f, new[]
                 {
-                    ("PC のブラウザで " + LabApp.PairAddress + " を開いて、この番号を入れてください", ink),
+                    ("ブラウザで " + App.PairAddress + " を開いて、この番号を入れてください", ink),
                     ($"{App.PairExpiresUtc.ToLocalTime():H:mm} まで使えます", mut),
                 }, 16f);
                 return;
             }
             ConParasJa(RX + 20f, 600f, 414f, 670f, new[]
             {
-                (App.PairError != null ? "番号をもらえませんでした：" + App.PairError : "PC のサイトに、発案者として入るための番号です", App.PairError != null ? LabTheme.ConRed : ink),
+                (App.PairError != null ? "番号をもらえませんでした：" + App.PairError : "サイトに、発案者として入るための番号です", App.PairError != null ? LabTheme.ConRed : ink),
             }, 16f);
             c.Button(RX + 20f, 680f, 414f, 52f, App.PairBusy ? "番号をもらっています" : "サイトに入る番号を出す", App.RequestPairCode, ConKind.Normal, 18f, !App.PairBusy && App.ProxyOnline == true);
         }
@@ -190,7 +191,7 @@ namespace ImpossibleLab
                 (who + (a.AdopterVerified ? "　所属は運営が確かめています" : ""), LabTheme.ConInk),
                 ("理由：" + a.Reason, LabTheme.ConInk),
                 (more > 0 ? $"ほかに {more} 件の採用があります" : null, LabTheme.ConInk),
-                ("やりとりは PC のサイトの「やりとり」で読めます", LabTheme.ConMut),
+                ("やりとりはサイトの「やりとり」で読めます", LabTheme.ConMut),
             }, 17f);
             c.Button(48f, 692f, 200f, 46f, "読んだ", App.DismissAdoptionNotices, ConKind.Normal, 18f);
             return true;

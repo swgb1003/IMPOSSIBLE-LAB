@@ -33,10 +33,21 @@ namespace ImpossibleLab
         /// <summary>まだ知らせていない採用（発明と採用）。最初の指示の画面に一度だけ出す。</summary>
         [NonSerialized] public List<(MinePublication pub, MineAdoption adoption)> AdoptionNotices = new List<(MinePublication, MineAdoption)>();
 
-        /// <summary>サイトの入口（PC のブラウザで開く）。</summary>
-        public const string SiteAddress = "http://127.0.0.1:8787/";
+        /// <summary>サイトの入口。AI の中継と同じサーバーなので、接続先の設定（proxy.json の url）から作る（2026-12-03：前は 127.0.0.1 で固定）。</summary>
+        public string SiteAddress => LibrarySite.Address(Proxy?.Url);
         /// <summary>発案者が Quest の番号で入るサイトの画面。</summary>
-        public const string PairAddress = "http://127.0.0.1:8787/pair";
+        public string PairAddress => LibrarySite.Address(Proxy?.Url, "pair");
+        /// <summary>利用規約の全文。</summary>
+        public string TermsAddress => LibrarySite.Address(Proxy?.Url, "terms");
+        /// <summary>サイトが手元の機械（この端末・家の中のネットワーク）にあり、インターネットには出ないか。</summary>
+        public bool SiteIsLocal => LibrarySite.IsLocal(Proxy?.Url);
+
+        /// <summary>
+        /// 公開に使ったことのある発明 ID か（新しい発明に使い直さない。使い直すと、同じ ID の公開ページが別の発明で上書きされる。2026-12-03）。
+        /// 端末の記録（library.json）と、サーバーから読んだ自分の公開（取り下げたものを含む）の両方を見る。
+        /// </summary>
+        bool UsedForPublication(string inventionId) =>
+            (Library?.Published.ContainsKey(inventionId) ?? false) || Mine.Any(m => m.InventionId == inventionId);
 
         /// <summary>サイトに入る番号（PC のサイトに、この端末の発案者として入る。10 分有効）。</summary>
         [NonSerialized] public string PairCode;
@@ -148,7 +159,7 @@ namespace ImpossibleLab
             Library.Terms = opt.Terms;
             SaveLibrary();
             Publish = PublishStep.None;
-            ShowToast("発明ライブラリーに公開しました。PC のサイトで見られます");
+            ShowToast("発明ライブラリーに公開しました。サイトで見られます");
             RefreshMine();
         }
 

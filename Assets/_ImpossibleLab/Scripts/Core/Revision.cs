@@ -481,13 +481,14 @@ namespace ImpossibleLab.Core
                 if (!(t is JObject jo)) { error = "operations の要素が不正です"; return false; }
                 var op = new RevisionOperation { Op = jo.Value<string>("op") };
                 if (!RevisionOps.IsValid(op.Op)) { error = $"未対応の変更操作: {Truncate(op.Op, 32)}"; return false; }
-                op.BehaviorType = jo.Value<string>("behavior");
-                op.Parameter = jo.Value<string>("parameter");
-                op.PartId = jo.Value<string>("partId");
+                // ID の欄もエラーの文にそのまま入るので、書式のタグとして読まれないようにする（正しい ID は変わらない）
+                op.BehaviorType = PlainText.Of(jo.Value<string>("behavior"));
+                op.Parameter = PlainText.Of(jo.Value<string>("parameter"));
+                op.PartId = PlainText.Of(jo.Value<string>("partId"));
                 if (op.Op == RevisionOps.AddBehavior || op.Op == RevisionOps.RemoveBehavior)
                 {
                     if (string.IsNullOrEmpty(op.BehaviorType)) { error = "behavior がありません"; return false; }
-                    op.TargetPart = jo.Value<string>("targetPart");
+                    op.TargetPart = PlainText.Of(jo.Value<string>("targetPart"));
                     if (jo["parameters"] is JObject pars)
                         foreach (var pp in pars.Properties().Take(8))
                         {
@@ -504,7 +505,7 @@ namespace ImpossibleLab.Core
                 }
                 if (op.Op == RevisionOps.UpdateRule || op.Op == RevisionOps.UpdateJoint)
                 {
-                    op.RuleField = jo.Value<string>("field");
+                    op.RuleField = PlainText.Of(jo.Value<string>("field"));
                     var allowed = op.Op == RevisionOps.UpdateRule ? RevisionOps.RuleFields : RevisionOps.JointFields;
                     if (!allowed.Contains(op.RuleField)) { error = $"未対応の項目: {Truncate(op.RuleField, 32)}"; return false; }
                     var idx = jo["index"];
@@ -552,7 +553,8 @@ namespace ImpossibleLab.Core
             return true;
         }
 
-        static string Truncate(string s, int n) => s == null ? "" : (s.Length > n ? s.Substring(0, n) : s);
+        // 改良の要約・注意・ID は画面とエラーの文に出すので、書式のタグとして読まれる山かっこと制御文字を普通の文字にする
+        static string Truncate(string s, int n) => s == null ? "" : PlainText.Of(s.Length > n ? s.Substring(0, n) : s);
 
         public static string Describe(float v) => v.ToString("0.00", CultureInfo.InvariantCulture);
     }

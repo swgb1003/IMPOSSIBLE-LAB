@@ -161,6 +161,7 @@ namespace ImpossibleLab.Core
         static List<string> Strings(JToken t, int max) =>
             t is JArray a ? a.Where(x => x.Type == JTokenType.String).Select(x => Clip((string)x, 120)).Where(s => s.Length > 0).Take(max).ToList() : new List<string>();
 
-        static string Clip(string s, int n) => string.IsNullOrEmpty(s) ? "" : (s.Length > n ? s.Substring(0, n) : s);
+        // サーバーと AI の文（エラーの理由・実験案の名前と狙い・説明）は画面にそのまま出すので、書式のタグとして読まれないようにする
+        static string Clip(string s, int n) => string.IsNullOrEmpty(s) ? "" : PlainText.Of(s.Length > n ? s.Substring(0, n) : s);
     }
 }

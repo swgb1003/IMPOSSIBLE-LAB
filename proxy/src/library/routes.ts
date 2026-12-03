@@ -13,7 +13,7 @@ import {
 } from "./schema.ts";
 import { creatorHashOf, publicCreatorId, type LibraryStore } from "./store.ts";
 import { isLoopback, originAllowed, readCookie, SESSION_COOKIE, setSessionCookie } from "./auth.ts";
-import type { Who } from "./members.ts";
+import { whoKey, type Who } from "./members.ts";
 import type { PriceService } from "../prices.ts";
 
 export interface LibraryRouteOptions {
@@ -126,11 +126,12 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   });
 
   // ---- サイト：部品表の品番の、Yahoo!ショッピングの今の価格（ログインした人。押したときだけ引き、ためない） ----
-  add("GET", "/api/prices", "api", ({ url }) => {
+  add("GET", "/api/prices", "api", ({ url, who }) => {
     const label = (url.searchParams.get("model") ?? "").trim();
     if (!label || label.length > 60) throw new HttpError(400, "bad_request", "品番を指定してください");
     if (!opts.prices) throw new HttpError(503, "prices_off", "今の価格は、運営が Yahoo!デベロッパーネットワークの Client ID を設定すると見られます");
-    return opts.prices.lookup(label);
+    // 回数は押した人ごとに数える（1 人が押し続けて、Yahoo の 1 日の上限を使い切らないように）
+    return opts.prices.lookup(label, who ? whoKey(who) : "");
   }, "any");
 
   // ---- サイト：ログイン ----

@@ -506,7 +506,7 @@ namespace ImpossibleLab
             View.SetVisiblePartCount(int.MaxValue);
             Stages[DesignStage.Assembly] = StageStatus.Done;
             Stages[DesignStage.Complete] = StageStatus.Done;
-            dna.Id = Repo.UniqueIdFor(dna.Id);
+            dna.Id = Repo.UniqueIdFor(dna.Id, UsedForPublication);
             Current = new SavedInvention { Current = dna, RequestText = _previewRequest ?? "", DesignSource = _previewSource == "ai" || _previewSource == "offline" ? _previewSource : "" };
             _savedSig = null; // まだ保存していない
             _planKey = null; // 新しい発明では実験計画の候補を作り直す
@@ -1518,7 +1518,7 @@ namespace ImpossibleLab
             var inv = Repo.Load(id, out var err);
             if (inv == null) { ShowToast("複製できません：" + err); return; }
             var copy = inv.Current.Clone();
-            copy.Id = Repo.NewCopyId(inv.Current.Id);
+            copy.Id = Repo.NewCopyId(inv.Current.Id, UsedForPublication);
             copy.Name = (inv.Current.Name.Length > 34 ? inv.Current.Name.Substring(0, 34) : inv.Current.Name) + "（複製）";
             Repo.Save(new SavedInvention { Current = copy, RequestText = inv.RequestText, DesignSource = inv.DesignSource });
             RefreshGallery();

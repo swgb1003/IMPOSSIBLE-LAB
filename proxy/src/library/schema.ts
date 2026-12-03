@@ -92,7 +92,8 @@ export const Invention = z.object({
   request: text(400),
   designSource: z.enum(["ai", "offline", ""]),
   needs: z.array(need).max(12),
-  parts: z.array(part).min(1).max(24),
+  // 設計の部品（上限 24）＋側面カバー＋計算で仮定した推進と電池（アプリの MassBudget.MaxItems と同じ）
+  parts: z.array(part).min(1).max(27),
   experiments: z.array(experiment).max(40),
   revisions: z.array(revision).max(40),
   research: z.object({

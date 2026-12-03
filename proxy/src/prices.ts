@@ -4,6 +4,8 @@
 //    （同じ品番が同時に押されたときだけ 1 回にまとめる）。品番データ（推定価格）にも残さない。
 //  ・第4条：Yahoo!ショッピングで買えるようにする目的に限る。商品ページへのリンクと一緒に出す。
 //  ・1 秒に 1 回まで、1 つの Client ID につき 1 日 5 万回まで。押した順に並べて間を 1.1 秒あけ、待ちが多いときは断る。
+//    1 日に Yahoo へ問い合わせる回数を数えて上限の手前で止め、1 人が押せる回数も区切る（1 人が使い切って全員が使えなくなるのを防ぐ）。
+//    Yahoo が答えないときは時間を区切ってやめる（待ち行列の全員が止まらないように）。2026-12-03
 //  ・画面には決まった HTML のクレジット（Webサービス by Yahoo! JAPAN）を出す（site/invention.js）。
 // つなぎ方：Yahoo!デベロッパーネットワークでアプリケーションを登録し、Client ID を proxy/.env の YAHOO_CLIENT_ID に書く。
 // Client ID は URL ごとログに出さない。
@@ -16,6 +18,13 @@ export const YAHOO_ENDPOINT = "https://shopping.yahooapis.jp/ShoppingWebService/
 export const MIN_INTERVAL_MS = 1100;
 /** 順番を待たせておく数の上限。これより多く押されたら、混み合っていると返す。 */
 export const MAX_WAITING = 10;
+/** 1 日（日本時間）に Yahoo へ問い合わせる回数の上限。Yahoo の上限 5 万回に余裕を見た値。 */
+export const DAILY_LIMIT = 40000;
+/** 1 人が 10 分に調べられる回数。 */
+export const PER_USER_LIMIT = 30;
+export const PER_USER_WINDOW_MS = 10 * 60 * 1000;
+/** Yahoo の答えを待つ時間の上限。 */
+export const FETCH_TIMEOUT_MS = 8000;
 /** 見せる商品の数と、その中から選ぶ検索の件数。今の推定価格の 1/BAND〜BAND 倍の商品だけを見せる（付属品・まとめ売りを除く）。 */
 const SHOW = 3, HITS = 30, BAND = 4;
 
@@ -41,11 +50,16 @@ export interface PriceOptions {
   fetchImpl?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  /** 上限の値（テスト用。既定は DAILY_LIMIT・PER_USER_LIMIT・FETCH_TIMEOUT_MS）。 */
+  dailyLimit?: number;
+  perUserLimit?: number;
+  fetchTimeoutMs?: number;
 }
 
 export interface PriceService {
   enabled: boolean;
-  lookup(label: string): Promise<PriceResult>;
+  /** who：押した人を見分ける文字（ログインした人ごとの回数を数える）。 */
+  lookup(label: string, who?: string): Promise<PriceResult>;
 }
 
 /** 品番の名前の（ ）を外して検索の言葉にする（例：ゴム車輪（直径 10 cm） → ゴム車輪 直径 10 cm）。 */
@@ -63,6 +77,7 @@ export function createPriceService(opts: PriceOptions): PriceService {
   const doFetch = opts.fetchImpl ?? fetch;
   const now = opts.now ?? Date.now;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const dailyLimit = opts.dailyLimit ?? DAILY_LIMIT, perUserLimit = opts.perUserLimit ?? PER_USER_LIMIT, fetchTimeoutMs = opts.fetchTimeoutMs ?? FETCH_TIMEOUT_MS;
   const modelsPath = path.join(opts.root, "Assets", "_ImpossibleLab", "Data", "Catalog", "Resources", "ImpossibleLabCatalog", "part_models.json");
   const queriesPath = path.join(opts.root, "ArtSource", "data", "part_price_queries.json");
   let byLabel: Map<string, { id: string; estimate: number }> | null = null;
@@ -79,6 +94,20 @@ export function createPriceService(opts: PriceOptions): PriceService {
   let queue: Promise<unknown> = Promise.resolve();
   let last = 0, waiting = 0;
   const busy = () => new HttpError(503, "shop_busy", "Yahoo!ショッピングが混み合っています。時間をおいて試してください");
+  // 1 日の問い合わせの回数（日本時間の日付ごと）と、人ごとの押した時刻
+  let day = "", dayCount = 0;
+  const perUser = new Map<string, number[]>();
+  const today = () => new Date(now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  /** 人ごとの回数を数える。上限なら false。古い記録は捨てる。 */
+  const takeUser = (who: string): boolean => {
+    const t = now();
+    for (const [k, v] of perUser) { const kept = v.filter((x) => t - x < PER_USER_WINDOW_MS); if (kept.length) perUser.set(k, kept); else perUser.delete(k); }
+    const list = perUser.get(who) ?? [];
+    if (list.length >= perUserLimit) return false;
+    list.push(t);
+    perUser.set(who, list);
+    return true;
+  };
 
   async function call(keyword: string, estimate: number): Promise<PriceItem[]> {
     const q = new URLSearchParams({
@@ -87,11 +116,22 @@ export function createPriceService(opts: PriceOptions): PriceService {
     });
     const wait = last + MIN_INTERVAL_MS - now();
     if (wait > 0) await sleep(wait);
+    // 1 日の上限（待っている間に日付が変わることがあるので、問い合わせる直前に数える）
+    if (day !== today()) { day = today(); dayCount = 0; }
+    if (dayCount >= dailyLimit) throw new HttpError(503, "shop_daily_limit", "今日は今の価格を調べられる回数を使い切りました。明日また試してください");
+    dayCount++;
     last = now();
-    let r: Response;
-    try { r = await doFetch(`${YAHOO_ENDPOINT}?${q}`, { headers: { accept: "application/json" } }); }
-    catch { throw new HttpError(502, "shop_unreachable", "Yahoo!ショッピングにつながりません。時間をおいて試してください"); }
-    const text = await r.text();
+    let r: Response, text: string;
+    try {
+      // 答えを待つ時間を区切る（本文を読み終えるまで）
+      const signal = AbortSignal.timeout(fetchTimeoutMs);
+      r = await doFetch(`${YAHOO_ENDPOINT}?${q}`, { headers: { accept: "application/json" }, signal });
+      text = await r.text();
+    } catch (e) {
+      if ((e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError")
+        throw new HttpError(504, "shop_timeout", "Yahoo!ショッピングから答えが来ません。時間をおいて試してください");
+      throw new HttpError(502, "shop_unreachable", "Yahoo!ショッピングにつながりません。時間をおいて試してください");
+    }
     let body: any = null;
     try { body = JSON.parse(text); } catch { /* 下で扱う */ }
     // 短い時間に引きすぎると 429 か 500 になる（しばらく待てば戻る）
@@ -107,10 +147,11 @@ export function createPriceService(opts: PriceOptions): PriceService {
     })).filter((x) => Number.isFinite(x.priceJpy) && x.priceJpy > 0 && /^https:\/\/([a-z0-9-]+\.)*yahoo\.co\.jp\//.test(x.url));
   }
 
-  async function lookup(label: string): Promise<PriceResult> {
+  async function lookup(label: string, who = ""): Promise<PriceResult> {
     if (!id) throw new HttpError(503, "prices_off", "今の価格は、運営が Yahoo!デベロッパーネットワークの Client ID を設定すると見られます");
     const m = load().get(label);
     if (!m) throw new HttpError(404, "no_model", "この品番は価格を調べられません");
+    if (who && !takeUser(who)) throw new HttpError(429, "rate_limited", "今の価格を調べる回数が多すぎます。少し待ってから試してください");
     const same = pending.get(m.id);
     if (same) return same;
     if (waiting >= MAX_WAITING) throw busy();
