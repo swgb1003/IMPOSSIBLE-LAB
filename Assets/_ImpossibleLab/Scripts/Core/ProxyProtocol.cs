@@ -102,7 +102,8 @@ namespace ImpossibleLab.Core
         /// 実験計画だけの提案（POST /v1/plan）の答えを読む。検証を通った案を plans に、使えなかった理由を errors に入れる。
         /// つながらない・断られたときは plans は空のまま（標準の計画から選べる）。
         /// </summary>
-        public static void ParsePlanResponse(long httpStatus, string body, string transportError, InventionDna dna, List<ProposedPlan> plans, List<string> errors)
+        /// <param name="ruleNotes">プロキシが指示文の決まりで直した・外した内容（fixes・dropped。記録に残すだけ。2026-12-07）。</param>
+        public static void ParsePlanResponse(long httpStatus, string body, string transportError, InventionDna dna, List<ProposedPlan> plans, List<string> errors, List<string> ruleNotes = null)
         {
             if (httpStatus == 0) { errors.Add(ReasonJa(0, null)); return; }
             if (!TryParse(body, out var o)) { errors.Add($"AI の応答を読み取れません：HTTP {httpStatus}"); return; }
@@ -113,6 +114,9 @@ namespace ImpossibleLab.Core
                 errors.Add(IsConnectivityProblem(httpStatus, code) ? ReasonJa(httpStatus, code) : string.IsNullOrEmpty(message) ? $"AI の側でエラーが起きました：HTTP {httpStatus}" : message);
                 return;
             }
+            if (ruleNotes != null)
+                foreach (var key in new[] { "fixes", "dropped" })
+                    if (o[key] is JArray a) ruleNotes.AddRange(a.Select(x => Clip(PlainText.Of(x.Type == JTokenType.String ? (string)x : ""), 200)).Where(x => x.Length > 0));
             if (status != "ok") { errors.Add(string.IsNullOrEmpty(message) ? "この発明に合う実験の案を作れませんでした" : message); return; }
             ParsePlans(o["plans"], dna, plans, errors);
         }

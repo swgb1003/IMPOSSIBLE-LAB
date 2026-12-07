@@ -126,7 +126,17 @@ namespace ImpossibleLab.Core
                     if (r.SurfaceC.HasValue)
                     {
                         ctx.AddMetric("surfaceTempC", r.SurfaceC.Value);
-                        res.Assumptions.Add($"{r.HotPart}の表面温度 = 室温 {CheckModels.RoomC:0} °C ＋ 熱 ÷ (熱伝達率 × 表面積) = {F(r.SurfaceC.Value, "0.0")} °C。長く触れる目安は {F(BlockCoefficients.V("burnLimitC"), "0")} °C");
+                        res.Assumptions.Add($"{r.HotPart}の表面温度 = 室温 {CheckModels.RoomC:0} °C ＋ 熱 ÷ (熱伝達率 × 表面積) = {F(r.SurfaceC.Value, "0.0")} °C");
+                        // 触れる時間で、やけどの目安が変わる（2026-12-07。SERVICE_READINESS 112）
+                        string longC = F(BlockCoefficients.V("burnLimitC"), "0"), minuteC = F(BlockCoefficients.V("burnLimitMinuteC"), "0");
+                        res.Assumptions.Add(CheckModels.WornOnBody(dna)
+                            ? $"身に付けて長く触れるので、目安は {longC} °C（低温やけどは 44 °C で 3〜4 時間触れると起きる：NITE）"
+                            : $"身に付けない物も、倒れかかって離れられないと 1 分を超えて触れる。その上限は {minuteC} °C（IEC 62368-1）。アプリの既定の合格条件は、長く触れる場合の {longC} °C");
+                        string col = CheckModels.TouchColumn(r.HotMaterial);
+                        string matJa = LabCatalog.Material(r.HotMaterial)?.LabelJa ?? r.HotMaterial;
+                        res.Assumptions.Add(col == null
+                            ? $"{matJa}の部品の、触れる時間ごとの上限は、確かめた資料に無い"
+                            : $"{matJa}の部品に短く触れる場合の上限（IEC 62368-1）：" + string.Join("、", CheckModels.TouchLimits.Skip(1).Select(t => $"{t.Ja} {F(col == "metal" ? t.Metal : t.Plastic, "0")} °C")));
                     }
                     if (r.TipDeg.HasValue)
                     {
@@ -138,7 +148,17 @@ namespace ImpossibleLab.Core
                         ctx.AddMetric("fallEnergyJ", r.FallJ.Value);
                         res.Assumptions.Add($"高さ {F(r.FallHeightM, "0.0")} m から落ちたときのエネルギー = 重さ × g × 高さ = {F(r.FallJ.Value, "0.0")} J");
                     }
-                    if (!r.PinchN.HasValue && !r.SurfaceC.HasValue && !r.TipDeg.HasValue && !r.FallJ.HasValue && dna.FindBehavior("support_body") == null)
+                    if (r.Lift.HasValue)
+                    {
+                        var l = r.Lift.Value;
+                        ctx.AddMetric("liftIndex", l.Index);
+                        string coupling = l.Coupling == "good" ? "握りやすい取っ手" : l.Coupling == "fair" ? (l.HasHandle ? "握りにくい取っ手" : "取っ手の無い小さな箱") : "取っ手の無い大きな物";
+                        res.Assumptions.Add($"1 人で床から机の高さ（{F(CheckModels.LiftDestCm, "0")} cm）へ、まれに、体をひねらずに両手で持ち上げる（NIOSH の持ち上げ式）。持ち上げ指数 = 重さ {F(l.Kg, "0.00")} kg ÷ 推奨重量 {F(l.RwlKg, "0.0")} kg = {F(l.Index, "0.00")}。推奨重量 = 23 kg × 水平 {F(l.HM, "0.00")}（体から {F(l.Hcm, "0")} cm）× 高さ {F(l.VM, "0.00")}（手の高さ {F(l.Vcm, "0")} cm）× 距離 {F(l.DM, "0.00")} × 持ちやすさ {F(l.CM, "0.00")}（{coupling}）。1.0 を超えると、安全に持ち上げられる人の割合が減る");
+                        if (l.HM <= 0f) res.Limits.Add("物の奥行きが大きく、体から 63 cm より遠くを持つことになるので、NIOSH の式では 1 人で持ち上げられない（推奨重量 0）");
+                        res.Limits.Add(l.HasHandle ? "NIOSH の式は健康な大人の作業者が対象。子ども・片手・体をひねる持ち方は扱わない"
+                            : "取っ手が無いので、側面の高さの真ん中を持つとした。NIOSH の式は健康な大人の作業者が対象で、子ども・片手・体をひねる持ち方は扱わない");
+                    }
+                    if (!r.PinchN.HasValue && !r.SurfaceC.HasValue && !r.TipDeg.HasValue && !r.FallJ.HasValue && !r.Lift.HasValue && dna.FindBehavior("support_body") == null)
                         res.Limits.Add("関節・加熱部・床に置く形・空中に浮かぶ機能がないため、測れる項目がない");
                     res.Limits.Add("角のとがり・電気の感電・誤った使い方は扱わない");
                     break;

@@ -434,13 +434,17 @@ namespace ImpossibleLab
             // 偶然で決まる所（雨粒の位置・障害物の置き方・風の揺れ）を変えて計算し直した結果（2026-12-03。乱数で変わらない実験は出さない）
             var sweep = App.SweepFor(r, out bool sweeping);
             var condLines = new List<(string, Color)> { (NoBreakValues(r.DescribeConditions()), LabTheme.ConInk) };
+            // 係数の幅（悲観の値）で計算し直した 3 段の合否（2026-12-07。入り切らないときは、偶然の幅の行より先に残す）
+            var coef = App.CoefRangeFor(r, out bool coefBusy);
+            string coefLine = coefBusy ? (sweeping ? null : "係数の幅で、計算し直しています") : coef?.Line();
+            Color coefCol = coefBusy || coef?.Level != CoefficientRangeResult.Robust ? LabTheme.ConMut : LabTheme.ConInk;
             if (sweeping) condLines.Add(("偶然で決まる所を変えて、計算し直しています", LabTheme.ConMut));
-            else if (sweep != null)
+            else if (sweep != null) condLines.Add(($"偶然で決まる所を変えた {sweep.Runs} 回のうち {sweep.Passed} 回合格", LabTheme.ConInk));
+            if (coefLine != null) condLines.Add((coefLine, coefCol));
+            if (!sweeping && sweep != null && !string.IsNullOrEmpty(sweep.MetricLabel))
             {
-                condLines.Add(($"偶然で決まる所を変えた {sweep.Runs} 回のうち {sweep.Passed} 回合格", LabTheme.ConInk));
                 string Val(float v) => (sweep.Ratio ? v * 100f : v).ToString(sweep.Format, System.Globalization.CultureInfo.InvariantCulture);
-                if (!string.IsNullOrEmpty(sweep.MetricLabel))
-                    condLines.Add(($"{sweep.MetricLabel} {Val(sweep.Min)}〜{Val(sweep.Max)}{(string.IsNullOrEmpty(sweep.Unit) ? "" : " " + sweep.Unit)}", LabTheme.ConMut));
+                condLines.Add(($"{sweep.MetricLabel} {Val(sweep.Min)}〜{Val(sweep.Max)}{(string.IsNullOrEmpty(sweep.Unit) ? "" : " " + sweep.Unit)}", LabTheme.ConMut));
             }
             ConParas(48f, 606f, 414f, 742f, condLines, 17f);
 

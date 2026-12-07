@@ -32,6 +32,10 @@ export interface MetricInfo {
   needsPower?: boolean;
   /** アプリの既定の目安（実験計画の基準に使う。古い catalog.json には無い）。 */
   defaultCriterion?: { op: string; value: number } | null;
+  /** 安全と体の負担の計測か（古い catalog.json には無い）。 */
+  bodyOrSafety?: boolean;
+  /** 規格で確かめた上限（appliesTo "" はすべて、"helmet" はヘルメット。古い catalog.json には無い）。 */
+  verifiedLimit?: { op: string; value: number; appliesTo: string; sourceJa: string } | null;
   /** 確かめる実験の計測に要る発明の形（worn・head・electric など。古い catalog.json には無い）。 */
   needs?: string;
 }

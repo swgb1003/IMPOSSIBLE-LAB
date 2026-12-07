@@ -27,3 +27,16 @@ export function allModelsText(c: Catalog): string {
   const sorted = [...models].sort((a, b) => (order.get(a.type) ?? 999) - (order.get(b.type) ?? 999) || a.priceJpy - b.priceJpy || a.id.localeCompare(b.id));
   return `## Part models (all of them; one per line: id | part type | name | shape [scale] | weight | price | specs)\n${sorted.map(modelLine).join("\n")}`;
 }
+
+/**
+ * 改良の依頼に添える品番の一覧（2026-12-07。SERVICE_READINESS 107）。今の発明にある部品の種類の品番だけを、依頼の文に入れる。
+ * 改良の指示文（キャッシュする）に全部を入れると、改良の最初の 1 回の書き込みが約 5 万トークン増えるため、要る分だけにする。
+ */
+export function modelsTextFor(c: Catalog, types: Iterable<string>): string {
+  const want = new Set(types);
+  const models = (c.partModels ?? []).filter((m) => want.has(m.type));
+  if (!models.length) return "";
+  const order = new Map(c.partTypes.map((t, i) => [t.type, i]));
+  const sorted = [...models].sort((a, b) => (order.get(a.type) ?? 999) - (order.get(b.type) ?? 999) || a.priceJpy - b.priceJpy || a.id.localeCompare(b.id));
+  return `使える品番（今の部品の種類のもの。id | 種類 | 名前 | 形 [大きさ] | 重さ | 価格 | 性能）：\n${sorted.map(modelLine).join("\n")}`;
+}

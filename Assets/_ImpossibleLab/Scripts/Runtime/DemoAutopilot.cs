@@ -393,6 +393,15 @@ namespace ImpossibleLab
         IEnumerator Run()
         {
             yield return new WaitForSeconds(1f);
+            // -ilabVerifyOnly checks：確かめる実験の流れだけを通す（実験場の見た目の直しを早く確かめるため。2026-12-07）
+            var onlyArgs = Environment.GetCommandLineArgs();
+            int oi = Array.IndexOf(onlyArgs, "-ilabVerifyOnly");
+            if (oi >= 0 && oi + 1 < onlyArgs.Length && onlyArgs[oi + 1] == "checks")
+            {
+                yield return new WaitForSeconds(1f);
+                yield return CheckFlows();
+                yield break;
+            }
             yield return Shot("overview_lab", overview: true);
             yield return Shot("lab_left_wall", eyeAt: new Vector3(-4.0f, 1.7f, 1.0f), lookAt: new Vector3(-8f, 2.0f, -2.5f));
             yield return Shot("lab_gate", eyeAt: new Vector3(4.5f, 1.6f, -4.5f), lookAt: new Vector3(8f, 1.0f, -1.0f));
@@ -943,12 +952,20 @@ namespace ImpossibleLab
                 var mapRows = _app.FunctionRows(_app.Preview, out bool mapDerived);
                 Check(mapRows.Count == 5 && !mapDerived && mapRows.Any(r => !r.Verifiable) && mapRows.Where(r => r.Verifiable).All(r => r.PlanTitle != null),
                     $"S02: AI function map ({mapRows.Count} rows, derived={mapDerived}, plans={string.Join(",", mapRows.Select(r => r.PlanTitle ?? "-"))})");
+                // 設計ができると製品の説明のページが先に開くので、閉じて設計の確認（要望の確かめ方）を見る
+                var ui2 = FindFirstObjectByType<LabUI>();
+                ui2.ShowExplain(false);
+                yield return null;
+                Check(!ui2.ExplainPage, "S02: design check page (needs map) is shown");
                 yield return Shot("S02_function_map_ai_p1");
                 yield return Shot("S02_function_map_ai_p1_face", facePanel: "MainConsole");
-                var ui2 = FindFirstObjectByType<LabUI>();
                 ui2.StepNeedPage(+1);
                 yield return null;
                 Check(ui2.NeedPage == 1, "S02: function map moves to page 2");
+                // 確かめるべき法律（2026-12-07。SERVICE_READINESS 114）：電池と飛ぶ部品があるので、要望の後ろに並ぶ
+                var laws = LegalChecklist.For(_app.Preview);
+                Check(laws.Count > 0 && FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t => t.text == "確かめる法律") == Mathf.Min(laws.Count, 3),
+                    $"S02: legal rows follow the needs ({string.Join(",", laws.Select(l => l.Id))})");
                 yield return Shot("S02_function_map_ai_p2");
                 yield return Shot("S02_function_map_ai_p2_face", facePanel: "MainConsole");
                 _app.ApprovePreview();
@@ -1994,6 +2011,25 @@ namespace ImpossibleLab
             Check(!FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.text.StartsWith("実験中 — RainLab", StringComparison.Ordinal) || t.text.Contains("処理した雨粒")),
                 $"plan-{tag}: running screen shows the plan, not the rain lab");
             if (_app.Sm.State == LabState.RunningTest) yield return Shot($"S05_running_plan_{tag}", rainLab: true);
+            if (tag == "wear")
+            {
+                // 頭に付ける発明は、実験に出る人の頭のてっぺんを原点に置く（部品は原点から下 6 cm の帯）。前はあごの高さに出ていた（2026-12-07）
+                var course = FindFirstObjectByType<CourseLabController>();
+                var dv = course != null ? course.DeviceView : null;
+                var actor = course != null ? course.Actor : null;
+                if (dv != null && actor != null)
+                {
+                    var rs = dv.GetComponentsInChildren<Renderer>().Where(x => x.enabled && x.gameObject.activeInHierarchy).ToList();
+                    if (rs.Count > 0)
+                    {
+                        var db = rs[0].bounds; foreach (var x in rs) db.Encapsulate(x.bounds);
+                        float top = actor.HeadTopY;
+                        Log($"WEAR device center={db.center} origin={dv.position} headTop={top:0.000} heightScale={actor.HeightScale:0.000}");
+                        Check(Mathf.Abs(top - BodyGeometry.Height) < 0.03f, $"plan-{tag}: the person is {top:0.00} m tall, same as the calculation ({BodyGeometry.Height:0.00} m)");
+                        Check(Mathf.Abs(db.center.y - (top - 0.06f)) < 0.04f, $"plan-{tag}: head device sits on the head (device {db.center.y:0.00} m, head top {top:0.00} m)");
+                    }
+                }
+            }
             if (scenario == ExperimentCatalog.ClimbSlope)
             {
                 // 坂を上る向き：前（+Z）が坂の上（+x）を向き、坂に合わせて上を向いている
@@ -2015,6 +2051,15 @@ namespace ImpossibleLab
                 $"plan-{tag}: result has {metric} (passed={r?.Passed})");
             Check(r != null && PlanCandidates.ConditionKey(r.Plan) == key, $"plan-{tag}: result keeps the edited plan");
             Log($"RESULT plan-{tag} {r?.Plan?.Mode} passed={r?.Passed} {string.Join(" ", r?.Metrics.Select(m => m.Key + "=" + m.Display) ?? new string[0])} | {r?.Criteria}");
+            // 係数の幅の計算し直し（2026-12-07。SERVICE_READINESS 47）：終わってから撮る。合格なら幅の行が出る
+            {
+                float cw = 0f; bool cbusy = true, sbusy = true; CoefficientRangeResult cr = null;
+                while (cw < 15f) { _app.SweepFor(r, out sbusy); cr = _app.CoefRangeFor(r, out cbusy); if (!sbusy && !cbusy) break; cw += Time.unscaledDeltaTime; yield return null; }
+                yield return null;
+                Check(!cbusy && cr != null, $"plan-{tag}: coefficient range finished ({cr?.Level})");
+                if (cr != null && cr.Level != "fail")
+                    Check(FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.text.Contains("係数の幅：")), $"plan-{tag}: result screen shows the coefficient range line");
+            }
             yield return Shot($"S05_result_plan_{tag}", rainLab: true);
             // 判定は左の板、要望の確認は右の板の2つ目の切り替えにある
             var texts = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Select(t => t.text).ToList();

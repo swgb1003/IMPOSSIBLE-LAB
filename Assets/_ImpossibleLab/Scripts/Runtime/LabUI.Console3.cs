@@ -195,7 +195,10 @@ namespace ImpossibleLab
                 else if (st == StageStatus.Running) c.Ghost.Arc(ConsoleLayer.C, 270f, 16f, a0, a1, LabTheme.ConCy);
                 else c.G.Arc(ConsoleLayer.C, 270f, 16f, a0, a1, st == StageStatus.Failed ? LabTheme.ConRedDim : LabTheme.ConCyDeep);
             }
-            if (dna != null) ConTopView(dna, -1);
+            // 設計中は、AI から届いた部品で作った形を見せる（部品ごとに受け取るとき。2026-12-07）
+            var partial = s == LabState.GeneratingDesign ? App.StreamingDna : null;
+            var shown = dna ?? partial;
+            if (shown != null) ConTopView(shown, -1);
             if (s == LabState.GeneratingDesign)
             {
                 c.BigWord("設計中", null, LabTheme.ConCy);
@@ -206,19 +209,22 @@ namespace ImpossibleLab
             else if (s == LabState.AwaitingApproval) c.BigWord("確認を待っています", "承認すると、発明台の上に組み立てます", LabTheme.ConInk);
             else c.BigWord("組み立て中", null, LabTheme.ConCy);
 
-            // 左上：部品（設計ができるまでは依頼の内容）
-            if (dna != null)
+            // 左上：部品（設計ができるまでは依頼の内容。設計中に部品が届いたら、届いた部品）
+            if (shown != null)
             {
-                c.Plate(LX, 78f, PW, 468f, "部品", $"{dna.Parts.Count} 点・推定 {MassModel.TotalKg(dna):0.00} kg");
-                int show = dna.Parts.Count <= 4 ? dna.Parts.Count : 3;
+                c.Plate(LX, 78f, PW, 468f, partial != null ? "届いた部品" : "部品",
+                    partial != null ? $"{shown.Parts.Count} 点・設計の途中" : $"{shown.Parts.Count} 点・推定 {MassModel.TotalKg(shown):0.00} kg");
+                // 設計中は新しく届いた部品が見えるように、後ろの 3 点を出す
+                int show = shown.Parts.Count <= 4 ? shown.Parts.Count : 3;
+                int first = partial != null ? shown.Parts.Count - show : 0;
                 for (int i = 0; i < show; i++)
                 {
-                    var p = dna.Parts[i];
-                    string type = PartTypeIfDifferent(dna, p);
-                    c.Row(LX, 124f + i * 70f, PW, 66f, PartNames.Label(dna, p), p.Joint == null ? type : type != null ? type + "・関節つき" : "関節つき",
+                    var p = shown.Parts[first + i];
+                    string type = PartTypeIfDifferent(shown, p);
+                    c.Row(LX, 124f + i * 70f, PW, 66f, PartNames.Label(shown, p), p.Joint == null ? type : type != null ? type + "・関節つき" : "関節つき",
                         $"{LabCatalog.Shape(p.ShapeOrDefault)?.LabelJa ?? p.ShapeOrDefault}・{LabCatalog.Material(p.MaterialOrDefault)?.LabelJa ?? p.MaterialOrDefault}");
                 }
-                if (show < dna.Parts.Count) c.T(52f, 124f + show * 70f + 34f, $"ほか {dna.Parts.Count - show} 点", 16f, LabTheme.ConMut);
+                if (show < shown.Parts.Count) c.T(52f, 124f + show * 70f + 34f, partial != null ? $"前に届いた {shown.Parts.Count - show} 点" : $"ほか {shown.Parts.Count - show} 点", 16f, LabTheme.ConMut);
                 c.T(48f, 432f, "依頼", 16f, LabTheme.ConMut);
                 ConParas(48f, 444f, 414f, 540f, new[] { (App.RequestText, LabTheme.ConInk) }, 17f);
             }
@@ -391,6 +397,9 @@ namespace ImpossibleLab
             var c = _con;
             const float RX = ConsoleLayer.RX, PW = ConsoleLayer.PW;
             var rows = App.FunctionRows(dna, out bool derived);
+            // 確かめるべき法律（2026-12-07。SERVICE_READINESS 114）：要望の後ろに並べる。合否は出さない
+            var laws = LegalChecklist.For(dna);
+            rows.AddRange(laws.Select(l => new FunctionRow { Need = l.Law, Status = "law", Note = l.Why }));
             if (_needPageFor != dna.Id + "#" + dna.Revision) { _needPageFor = dna.Id + "#" + dna.Revision; _needPage = 0; }
             int pages = Mathf.Max(1, (rows.Count + NeedsPerPage - 1) / NeedsPerPage);
             _needPage = Mathf.Clamp(_needPage, 0, pages - 1);
@@ -399,10 +408,13 @@ namespace ImpossibleLab
             if (rows.Count == 0) { c.T(RX + 20f, y + 30f, "機能がありません", 17f, LabTheme.ConMut); return; }
             foreach (var r in rows.Skip(_needPage * NeedsPerPage).Take(NeedsPerPage))
             {
-                string label = r.Status == "simulated" ? "実験で測る" : r.Status == "simplified" ? "単純化して測る" : r.Status == "demonstrated" ? "動きで見せる" : "確かめられない";
-                Color col = r.Status == "simulated" ? LabTheme.ConCy : r.Verifiable ? LabTheme.ConInk : LabTheme.ConMut;
+                bool law = r.Status == "law";
+                string label = law ? "確かめる法律" : r.Status == "simulated" ? "実験で測る" : r.Status == "simplified" ? "単純化して測る" : r.Status == "demonstrated" ? "動きで見せる" : "確かめられない";
+                Color col = law ? LabTheme.ConOr : r.Status == "simulated" ? LabTheme.ConCy : r.Verifiable ? LabTheme.ConInk : LabTheme.ConMut;
                 string detail;
-                if (!r.Verifiable) detail = "理由：" + (r.Note.Length > 0 ? r.Note : "記載なし");
+                if (law) detail = r.Note;
+                else if (!r.Verifiable && laws.Count > 0 && LegalChecklist.IsLegalNeed(new FunctionNeed { Need = r.Need, Note = r.Note })) detail = "法律の要望：後ろの「確かめる法律」を見る";
+                else if (!r.Verifiable) detail = "理由：" + (r.Note.Length > 0 ? r.Note : "記載なし");
                 else if (r.Status == "simplified" && r.Note.Length > 0) detail = (r.PlanTitle != null ? $"実験：{r.PlanTitle}　" : "") + "単純化：" + r.Note;
                 else detail = (r.BlocksJa.Length > 0 ? "機能：" + r.BlocksJa + "　" : r.MetricsJa.Length > 0 ? "計測：" + r.MetricsJa + "　" : "") + (r.PlanTitle != null ? $"実験：{r.PlanTitle}" : "この版の実験の候補では動きません");
                 c.G.Rect(RX + 8f, y, PW - 16f, 88f, VecGraphic.Soft(LabTheme.ConCy, 0.05f));

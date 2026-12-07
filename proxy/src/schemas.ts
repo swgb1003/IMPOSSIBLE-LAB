@@ -91,11 +91,12 @@ export function buildSchemas(c: Catalog) {
   });
 
   const operation = z.object({
-    op: z.enum(["add_part", "remove_part", "update_parameter", "add_behavior", "remove_behavior", "add_rule", "remove_rule", "update_rule", "add_joint", "update_joint"]),
+    op: z.enum(["add_part", "remove_part", "update_parameter", "add_behavior", "remove_behavior", "add_rule", "remove_rule", "update_rule", "add_joint", "update_joint", "set_model"]),
     behavior: z.string().describe("behavior type for update_parameter / add_behavior / remove_behavior, else empty string"),
     parameter: z.string().describe("parameter name for update_parameter, else empty string"),
     value: z.number().describe("new value for update_parameter, else 0"),
-    partId: z.string().describe("part id for remove_part, else empty string"),
+    partId: z.string().describe("part id for remove_part / set_model / add_joint / update_joint, else empty string"),
+    model: z.string().describe("set_model: part model id of the same part type from the list in the request, empty string for the standard part; else empty string"),
     part: part.nullable().describe("new part for add_part, else null"),
     targetPart: z.string().describe("target part id for add_behavior, else empty string"),
     parameters: z.array(param).describe("parameters for add_behavior, else empty"),
@@ -292,6 +293,8 @@ export function toProposal(r: ReviseOutput, c: Catalog) {
     : o.op === "add_rule" ? parseObject(o.rule) != null
     : o.op === "add_joint" ? parseObject(o.joint) != null && o.partId.trim() !== ""
     : o.op === "update_joint" ? o.partId.trim() !== ""
+    // 品番の取り替え（2026-12-07）：一覧に無い品番は捨てる（種類が合うかはアプリが今の部品で確かめる）
+    : o.op === "set_model" ? o.partId.trim() !== "" && (o.model === "" || (c.partModels ?? []).some((m) => m.id === o.model))
     : o.part != null);
   const operations = meaningful.slice(0, 6).map((o) => {
     if (o.op === "update_parameter") return { op: o.op, behavior: o.behavior, parameter: o.parameter, value: o.value };
@@ -303,12 +306,15 @@ export function toProposal(r: ReviseOutput, c: Catalog) {
     if (o.op === "add_rule") return { op: o.op, rule: toRule(parseObject(o.rule)!, new Map(), c) };
     if (o.op === "add_joint") return { op: o.op, partId: o.partId, joint: toJoint(parseObject(o.joint)!, new Map()) };
     if (o.op === "update_joint") return { op: o.op, partId: o.partId, field: o.field, value: o.value };
+    if (o.op === "set_model") return { op: o.op, partId: o.partId, model: o.model };
     if (o.op === "add_behavior")
       return { op: o.op, behavior: o.behavior, targetPart: o.targetPart ? sanitizeId(o.targetPart, o.targetPart) : "", parameters: Object.fromEntries(o.parameters.map((p) => [p.name, p.value])) };
     const p = o.part;
+    // 足す部品の品番は、種類が合うものだけ残す（設計と同じ。形は品番の形にそろえる）
+    const m = p ? checkModel(c, p.type, p.model, []) : null;
     return {
       op: o.op,
-      part: p ? { id: sanitizeId(p.id, "added-part"), type: p.type, shape: p.shape, material: p.material, position: vec3(p.position), scale: vec3(p.scale, 0.1) } : null,
+      part: p ? { id: sanitizeId(p.id, "added-part"), type: p.type, shape: m?.shape ?? p.shape, material: p.material, position: vec3(p.position), scale: vec3(p.scale, 0.1), ...(m ? { model: m.id } : {}) } : null,
     };
   });
   return { summary: clip(r.summary, 120), notes: r.notes.slice(0, 3).map((n) => clip(n, 120)), operations };

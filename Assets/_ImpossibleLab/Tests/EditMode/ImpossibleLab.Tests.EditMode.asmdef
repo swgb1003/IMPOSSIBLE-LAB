@@ -1,7 +1,7 @@
 {
     "name": "ImpossibleLab.Tests.EditMode",
     "rootNamespace": "ImpossibleLab.Tests",
-    "references": ["ImpossibleLab.Core", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["ImpossibleLab.Core", "ImpossibleLab.Runtime", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

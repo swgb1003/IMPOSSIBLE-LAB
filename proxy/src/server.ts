@@ -8,7 +8,10 @@ import path from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { loadCatalog } from "./catalog.ts";
-import { buildSchemas, designPoints, toDna, toPlans, toProposal } from "./schemas.ts";
+import { buildSchemas, designPoints, sanitizeId, toDna, toPlans, toProposal } from "./schemas.ts";
+import { line, previewPart, scanJson } from "./stream.ts";
+import { checkPlanRules } from "./planrules.ts";
+import { modelsTextFor } from "./models.ts";
 import type { DesignOutput, PlanOutput, ReviseOutput } from "./schemas.ts";
 import { designSystemPrompt, planSystemPrompt, reviseSystemPrompt } from "./prompts.ts";
 import { checkRequestText, pickExperiment, RateLimiter, readJsonBody, readWavBody, HttpError } from "./http-util.ts";
@@ -120,7 +123,10 @@ const client = hasKey ? new Anthropic({ timeout: 120_000, maxRetries: 2 }) : nul
 // 拒否（refusal）時は推奨モデルへサーバー側で自動切替
 const FALLBACK = { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const };
 
-async function callClaude<T>(system: string, user: string, format: ReturnType<typeof betaZodOutputFormat>) {
+/**
+ * Claude に頼む。onText を渡すと、答えを少しずつ受け取り、届いたところまでの文字列で呼ぶ（設計の部品を順に送るため。2026-12-07）。
+ */
+async function callClaude<T>(system: string, user: string, format: ReturnType<typeof betaZodOutputFormat>, onText?: (snapshot: string) => void) {
   if (!client) throw new HttpError(503, "no_api_key", "プロキシに APIキーが設定されていません");
   const started = Date.now();
   const params = {
@@ -135,7 +141,13 @@ async function callClaude<T>(system: string, user: string, format: ReturnType<ty
     messages: [{ role: "user" as const, content: user }],
   };
   let res;
-  try { res = await client.beta.messages.parse(params); }
+  try {
+    if (onText) {
+      const stream = client.beta.messages.stream(params);
+      stream.on("text", (_delta, snapshot) => onText(snapshot));
+      res = await stream.finalMessage();
+    } else res = await client.beta.messages.parse(params);
+  }
   catch (e) {
     // 答えが出力の形に合わないこと（カタログに無いタグなど）がまれにある。1 回だけ頼み直す（2026-12-03 の評価で 10 件中 1 件）
     if (!(e instanceof Anthropic.AnthropicError) || !/Failed to parse structured output/.test(e.message)) throw e;
@@ -167,12 +179,12 @@ function readDna(b: Record<string, unknown>) {
   return dnaJson;
 }
 
-async function handleDesign(body: unknown) {
+async function handleDesign(body: unknown, onText?: (snapshot: string) => void) {
   const b = (body ?? {}) as Record<string, unknown>;
   const text = checkRequestText(b.request, catalog.limits.maxRequestLength);
   // 品番はすべて設計の指示文（キャッシュする）に入れてある（2026-12-03 まで、依頼の言葉で 28 件に絞って依頼の文に添えていた）
   const r = await callClaude<DesignOutput>(
-    DESIGN_SYSTEM, `設計してほしい道具：\n<request>\n${text}\n</request>`, betaZodOutputFormat(schemas.design));
+    DESIGN_SYSTEM, `設計してほしい道具：\n<request>\n${text}\n</request>`, betaZodOutputFormat(schemas.design), onText);
   const o = r.output;
   if (o.status !== "ok" || !o.design) {
     return { status: "unsupported", message: o.message || "この指示はこの版では設計できません", suggestions: o.suggestions.slice(0, 3), model: r.model, usage: r.usage };
@@ -193,7 +205,35 @@ async function handlePlan(body: unknown) {
   const r = await callClaude<PlanOutput>(PLAN_SYSTEM, user, betaZodOutputFormat(schemas.planOnly));
   const o = r.output;
   if (o.status !== "ok" || o.plans.length === 0) return { status: "unsupported", message: o.message || "この発明に合う実験を作れませんでした", model: r.model, usage: r.usage };
-  return { status: "ok", plans: toPlans(o.plans, catalog), message: o.message, model: r.model, usage: r.usage };
+  // 指示文の決まりを点検する（106 番。2026-12-07）。直せるものは直し、測れない計画は外す
+  let checked = checkPlanRules(toPlans(o.plans, catalog), b.dna, catalog, { wish: Boolean(wish) });
+  const fixes = [...checked.fixes], dropped = [...checked.dropped];
+  let usage = r.usage, message = o.message, retried = false;
+  if (checked.plans.length === 0 && dropped.length > 0) {
+    // 全部が外れたときだけ、外した理由を添えて 1 回だけ頼み直す
+    retried = true;
+    console.warn(`[plan] all ${dropped.length} plans broke the rules; asking once more`);
+    const again = await callClaude<PlanOutput>(PLAN_SYSTEM,
+      user + "\n前の答えの実験計画は、次の理由で使えなかった。指示の決まりを守って作り直す（合う実験が無ければ status を unsupported にする）：\n"
+        + dropped.map((d) => `- ${d}`).join("\n"),
+      betaZodOutputFormat(schemas.planOnly));
+    usage = sumUsage(usage, again.usage);
+    if (again.output.status === "ok" && again.output.plans.length > 0) {
+      checked = checkPlanRules(toPlans(again.output.plans, catalog), b.dna, catalog, { wish: Boolean(wish) });
+      fixes.push(...checked.fixes); dropped.push(...checked.dropped);
+      message = again.output.message;
+    }
+  }
+  if (fixes.length || dropped.length) console.log(`[plan] rules: ${fixes.length} fixed, ${dropped.length} dropped${retried ? ", retried once" : ""}`);
+  if (checked.plans.length === 0) return { status: "unsupported", message: "この発明に合う実験を作れませんでした", fixes, dropped, retried, model: r.model, usage };
+  return { status: "ok", plans: checked.plans, fixes, dropped, retried, message, model: r.model, usage };
+}
+
+/** 2 回分の料金の目安を足す（頼み直したとき）。 */
+function sumUsage<U extends Record<string, number>>(a: U, b: U): U {
+  const out = { ...a } as Record<string, number>;
+  for (const [k, v] of Object.entries(b)) out[k] = (out[k] ?? 0) + v;
+  return out as U;
 }
 
 async function handleRevise(body: unknown) {
@@ -201,8 +241,12 @@ async function handleRevise(body: unknown) {
   const text = checkRequestText(b.instruction, catalog.limits.maxRequestLength);
   const dnaJson = readDna(b);
   const exp = pickExperiment(b.lastResult, METRIC_KEYS, SCENARIO_IDS);
+  // 今の部品の種類の品番だけを添える（品番を取り替える改良のため。2026-12-07、SERVICE_READINESS 107）
+  const types = Array.isArray((b.dna as { parts?: unknown }).parts) ? ((b.dna as { parts: { type?: unknown }[] }).parts).map((p) => String(p?.type ?? "")) : [];
+  const models = modelsTextFor(catalog, types);
   const user = `現在の発明DNA：\n<dna>\n${dnaJson}\n</dna>\n` +
     (exp ? `直近の実験結果：\n<experiment>\n${JSON.stringify(exp)}\n</experiment>\n` : "直近の実験結果：なし\n") +
+    (models ? models + "\n" : "") +
     `改良の指示：\n<instruction>\n${text}\n</instruction>`;
   const r = await callClaude<ReviseOutput>(REVISE_SYSTEM, user, betaZodOutputFormat(schemas.revise));
   const o = r.output;
@@ -214,6 +258,38 @@ function send(res: ServerResponse, status: number, obj: unknown) {
   const body = JSON.stringify(obj);
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(body);
+}
+
+/**
+ * 設計を、届いた部品から順に送る（POST /v1/design/stream、2026-12-07。SERVICE_READINESS 105）。答えは 1 行 1 件の JSON（NDJSON）：
+ * {"event":"head","name","mount"} → {"event":"part","index","part"} を部品ごとに → 最後に {"event":"done", ...（/v1/design と同じ答え）}。
+ * 失敗したときは最後に {"event":"error","status","code","message"}（送り始めた後は HTTP の状態を変えられないため）。
+ * 部品は形を見せるためだけのもので、アプリは done の設計（検証を通したもの）で置き換える。
+ */
+async function handleDesignStream(req: IncomingMessage, res: ServerResponse) {
+  const body = await readJsonBody(req, 32 * 1024);
+  res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache", "X-Accel-Buffering": "no" });
+  let sent = 0, head = false;
+  const modelShape = (type: string, id: string) => catalog.partModels?.find((m) => m.id === id && m.type === type)?.shape ?? null;
+  const onText = (snapshot: string) => {
+    const scan = scanJson(snapshot, ["design", "parts"], [["design", "name"], ["design", "mount"]]);
+    if (!head && scan.scalars["design.mount"] != null) {
+      head = true;
+      res.write(line({ event: "head", name: scan.scalars["design.name"] ?? "", mount: scan.scalars["design.mount"] }));
+    }
+    for (; sent < scan.items.length && sent < catalog.limits.maxParts; sent++) {
+      const part = previewPart(scan.items[sent], sent, { sanitizeId, modelShape });
+      if (part) res.write(line({ event: "part", index: sent, part }));
+    }
+  };
+  try {
+    const result = await handleDesign(body, onText);
+    res.end(line({ event: "done", ...(result as Record<string, unknown>) }));
+    console.log(`[design-stream] ${sent} parts streamed before the full design`);
+  } catch (e) {
+    const [status, code, message] = toHttpError(e);
+    res.end(line({ event: "error", status, code, message }));
+  }
 }
 
 const ROUTES: Record<string, (body: unknown) => Promise<unknown>> = {
@@ -233,8 +309,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (await library(req, res, url)) return;
   if (site(req, res, url)) return;
   const handler = ROUTES[url.pathname];
-  const isStt = url.pathname === "/v1/transcribe", isSpeak = url.pathname === "/v1/speak";
-  if (req.method !== "POST" || (!handler && !isStt && !isSpeak)) throw new HttpError(404, "not_found", "not found");
+  const isStt = url.pathname === "/v1/transcribe", isSpeak = url.pathname === "/v1/speak", isStream = url.pathname === "/v1/design/stream";
+  if (req.method !== "POST" || (!handler && !isStt && !isSpeak && !isStream)) throw new HttpError(404, "not_found", "not found");
   if (TOKEN && req.headers["x-ilab-token"] !== TOKEN) throw new HttpError(401, "unauthorized", "認証に失敗しました");
   if (isSpeak) {
     if (!speechLimiter.take()) throw new HttpError(429, "rate_limited", "読み上げが多すぎます。少し待ってから試してください");
@@ -242,6 +318,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
   if (!limiter.take()) throw new HttpError(429, "rate_limited", "リクエストが多すぎます。少し待ってから試してください");
   if (isStt) return send(res, 200, await handleTranscribe(req));
+  if (isStream) return handleDesignStream(req, res);
   const body = await readJsonBody(req, 32 * 1024);
   send(res, 200, await handler(body));
 }

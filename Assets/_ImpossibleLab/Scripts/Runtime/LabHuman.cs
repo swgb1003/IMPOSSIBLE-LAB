@@ -143,6 +143,7 @@ namespace ImpossibleLab
             // 休みの姿勢（T ポーズ）：顔の前は体の前、足首の高さ
             if (_head != null) _faceLocal = Quaternion.Inverse(_head.rotation) * transform.forward;
             if (_lFoot != null && _rFoot != null) _ankleH = Mathf.Max(0.03f, Mathf.Min(_lFoot.position.y, _rFoot.position.y) - transform.position.y);
+            FitHeight();
             if (a.LabHumanProps != null)
             {
                 var props = Instantiate(a.LabHumanProps);
@@ -156,6 +157,33 @@ namespace ImpossibleLab
             }
             ShowProps(false, false);
             Apply(0f);
+        }
+
+        /// <summary>休みの姿勢での、頭の骨から頭のてっぺんまでの高さ（姿勢で変わらない）。</summary>
+        float _headToTop = 0.16f;
+        /// <summary>背の高さを計算の人にそろえた倍率（1 なら縮めていない）。</summary>
+        public float HeightScale { get; private set; } = 1f;
+        /// <summary>今の姿勢での頭のてっぺんの高さ（ワールド）。</summary>
+        public float HeadTopY => _head != null ? _head.position.y + _headToTop * transform.lossyScale.y : transform.position.y + Core.BodyGeometry.Height;
+
+        /// <summary>
+        /// 立った背を、計算の人（頭のてっぺん 1.75 m、BodyGeometry.Height）にそろえる（2026-12-07）。
+        /// このモデルは、人型の姿勢を読み書きするだけで（HumanPoseHandler の往復）脚と背が伸び、立った背が約 1.91 m になっていた。
+        /// 頭に付ける発明は計算どおり 1.75 m に置くので、あごの高さに見えていた。頭の骨からてっぺんまでは姿勢で変わらないので、
+        /// 姿勢を当てたあとの足首から頭の骨までに足して背を出し、全体を同じ倍率で縮める。
+        /// </summary>
+        void FitHeight()
+        {
+            if (_head == null || _lFoot == null || _rFoot == null || _poser == null) return;
+            _headToTop = Core.BodyGeometry.Height - (_head.position.y - transform.position.y);
+            var probe = _pose;
+            probe.muscles = (float[])_pose.muscles.Clone();
+            _poser.SetHumanPose(ref probe);
+            float standing = _head.position.y - Mathf.Min(_lFoot.position.y, _rFoot.position.y) + _ankleH + _headToTop;
+            if (standing < 1f || standing > 3f) return;
+            HeightScale = Core.BodyGeometry.Height / standing;
+            transform.localScale = Vector3.one * HeightScale;
+            _ankleH *= HeightScale;
         }
 
         /// <summary>スマホの長い辺と画面の向きを、メッシュの大きさと画面の板の位置から読む（書き出しの軸の向きに頼らない）。</summary>
@@ -478,7 +506,19 @@ namespace ImpossibleLab
             _pose.bodyPosition = _bodyPos0;
             _pose.bodyRotation = _bodyRot0;
             _poser.SetHumanPose(ref _pose);
+            StandOnFloor();
             if (Mode == Act.HandsBusy) { HoldPhone(t, w, HeadSteady ? 0f : LookUp(t)); HoldBag(t); }
+        }
+
+        /// <summary>
+        /// ふだんの立ち方でも、低い方の足首を床から足首の高さに置く（2026-12-07）。姿勢を当てると足が床に 9 cm ほど沈んでいた
+        /// （段取りで動かすときは Ground で直していた）。ふだんの姿勢は立つ構えだけなので、座る・しゃがむの扱いは要らない。
+        /// </summary>
+        void StandOnFloor()
+        {
+            if (_hips == null || _lFoot == null || _rFoot == null) return;
+            float lowest = Mathf.Min(_lFoot.position.y, _rFoot.position.y);
+            _hips.position += Vector3.up * (transform.position.y + _ankleH - lowest);
         }
 
         // ================= 段取りに動かされる姿勢 =================

@@ -51,13 +51,15 @@ namespace ImpossibleLab.Core
             // 2026-11-27：確かめる実験（体への負担・雨と寒さ・安全・温度を保つ・取り付けと風・夜道・音・段差。docs/blocks.md 14章）
             C("walkLoadFactor", "歩くときに重さにかかる倍率", "", 1.3f, 1.2f, 1.5f, "estimate", "歩くときの体の上下の揺れ（加速度 ±0.3 g 程度）を重さに上乗せする目安（要調査）"),
             // 2026-12-07：首の付け根を支点にした計算に直したので出し直した（前は 0.5 N·m。重心の横のずれだけで計算していた）
-            C("neckMomentLimitNm", "頭に付けた物で首の付け根にかかる力のモーメントの目安", "N·m", 1.0f, 0.6f, 2.0f, "tuning", "515 g の物の重心が目の高さで頭の前 10 cm にあるときの値（首の付け根を支点に、前に傾けた頭・歩くときの倍率で計算。調整用の仮定）"),
+            C("neckMomentLimitNm", "頭に付けた物で首の付け根にかかる力のモーメントの目安", "N·m", 1.02f, 0.6f, 2.0f, "tuning", "515 g の物の重心が目の高さで頭の前 10 cm にあるときの値（首の付け根を支点に、前に傾けた頭・歩くときの倍率で計算。調整用の仮定）。2026-12-07 に目の高さをモデルの目に直して 1.0 → 1.02"),
             C("neckFlexDeg", "スマホを見ながら歩くときの頭の前への傾き", "°", 33f, 33f, 45f, "literature", "スマホを使うときの頭の傾き（垂直から）の中央値 33〜45°（Head flexion angle while using a smartphone, Ergonomics 2015, PubMed 25323467。抄録で確認）。歩きながらの観察でも 33〜38° 程度"),
             C("coldBattery0C", "0 °C での電池の容量の割合", "", 0.8f, 0.7f, 0.9f, "estimate", "リチウムイオン電池は低温で使える容量が下がる（要調査）"),
             C("coldBatteryMinus20C", "−20 °C での電池の容量の割合", "", 0.5f, 0.3f, 0.7f, "estimate", "リチウムイオン電池は低温で使える容量が下がる（要調査）"),
             C("pinchLimitN", "はさまれても耐えられる力（手・指）", "N", 140f, 140f, 140f, "literature", "ISO/TS 15066（協働ロボット）の手・指の準静的な接触力の上限 140 N（要確認）"),
             C("convectionH", "空気への熱伝達率（自然対流）", "W/(m²·K)", 10f, 5f, 25f, "literature", "静かな空気の自然対流の目安 5〜25 W/(m²·K)（伝熱の教科書の代表値）"),
-            C("burnLimitC", "長く触れてもやけどしない表面温度", "°C", 43f, 43f, 43f, "literature", "ISO 13732-1：8 時間以上触れる場合のやけどの目安 43 °C（要確認）"),
+            // 2026-12-07：出典を NITE の資料に直し、1 分を超えて触れる場合の上限（IEC 62368-1）を足した（SERVICE_READINESS 112）
+            C("burnLimitC", "長く触れても低温やけどしにくい表面温度", "°C", 43f, 43f, 43f, "literature", "低温やけどは 44 °C で 3〜4 時間以上触れると起きる（NITE の PS マガジン 441 号。『製品と安全』72 号の引用）。身に付けて何時間も触れるので、それより 1 °C 低くした（ISO 13732-1 の 8 時間の値は、規格が有料で確かめていない）"),
+            C("burnLimitMinuteC", "1 分を超えて触れてもやけどしない表面温度", "°C", 48f, 48f, 48f, "literature", "IEC 62368-1 の TS1：1 分を超えて触れる場合、金属も樹脂も 48 °C（ISO 13732-1:2006 に基づく。UL の技術資料（2010）の表の抜粋で確かめた）"),
             C("standTipLimitDeg", "置いたときに倒れない傾きの目安", "°", 10f, 5f, 15f, "tuning", "少し押されたり傾いた床に置かれても倒れない目安（調整用の仮定）"),
             C("insulationK", "断熱材の熱伝導率", "W/(m·K)", 0.035f, 0.02f, 0.045f, "literature", "発泡ポリスチレン・ウレタンフォームの代表値 0.02〜0.04 W/(m·K)"),
             C("contentFill", "格納部の中身の割合", "", 0.6f, 0.3f, 0.9f, "tuning", "格納部の容積のうち、温度を保ちたい中身（水と同じ熱容量）が占める割合（調整用の仮定）"),
@@ -167,8 +169,44 @@ namespace ImpossibleLab.Core
 
         static readonly Dictionary<string, RealityCoefficient> _byId = All.ToDictionary(c => c.Id);
 
-        public static RealityCoefficient Get(string id) => _byId.TryGetValue(id, out var c) ? c : null;
-        public static float V(string id) => _byId[id].Value;
+        public static RealityCoefficient Get(string id)
+        {
+            if (!_byId.TryGetValue(id, out var c)) return null;
+            _used?.Add(id);
+            if (_override != null && _override.TryGetValue(id, out var v))
+                return new RealityCoefficient { Id = c.Id, LabelJa = c.LabelJa, Unit = c.Unit, Value = v, Min = c.Min, Max = c.Max, Status = c.Status, Source = c.Source, Better = c.Better };
+            return c;
+        }
+
+        public static float V(string id)
+        {
+            var c = _byId[id];
+            _used?.Add(id);
+            return _override != null && _override.TryGetValue(id, out var v) ? v : c.Value;
+        }
+
+        // ---- 係数の幅で計算し直す（2026-12-07。SERVICE_READINESS 47。CoefficientRange） ----
+        [System.ThreadStatic] static Dictionary<string, float> _override;
+        [System.ThreadStatic] static HashSet<string> _used;
+
+        /// <summary>
+        /// 合格条件の目安そのもの（名前に「目安」がある係数。体に付ける重さ・首のモーメント・音・倒れない傾きなど）。
+        /// 係数の幅で計算し直すときは動かさない（計算の不確かさではなく、合否の線のため）。
+        /// </summary>
+        public static bool IsTarget(RealityCoefficient c) => c.LabelJa.Contains("目安");
+
+        /// <summary>この間に読んだ係数の ID を used に足す（同じスレッドだけ。終わったら Dispose）。</summary>
+        public static System.IDisposable Track(HashSet<string> used) { var prev = _used; _used = used; return new Restore(() => _used = prev); }
+
+        /// <summary>この間だけ、係数の値を values に置き換える（同じスレッドだけ。終わったら Dispose）。</summary>
+        public static System.IDisposable With(Dictionary<string, float> values) { var prev = _override; _override = values; return new Restore(() => _override = prev); }
+
+        sealed class Restore : System.IDisposable
+        {
+            System.Action _undo;
+            public Restore(System.Action undo) { _undo = undo; }
+            public void Dispose() { _undo?.Invoke(); _undo = null; }
+        }
 
         static RealityCoefficient C(string id, string label, string unit, float value, float min, float max, string status, string source) =>
             new RealityCoefficient { Id = id, LabelJa = label, Unit = unit, Value = value, Min = min, Max = max, Status = status, Source = source };

@@ -8,6 +8,7 @@ import { buildSchemas, designPoints, sanitizeId, toDna, toPlans, toProposal } fr
 import { checkRequestText, pickExperiment, RateLimiter, HttpError, isWav } from "../src/http-util.ts";
 import { designSystemPrompt, planSystemPrompt, reviseSystemPrompt } from "../src/prompts.ts";
 import { estimateCostUsd } from "../src/cost.ts";
+import { modelsTextFor } from "../src/models.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = loadCatalog(path.join(here, "..", "catalog.json"));
@@ -211,7 +212,35 @@ test("schema rejects values outside the catalog", () => {
   assert.throws(bad({ functionMap: [{ need: "x", blocks: [], status: "maybe", note: "" }] }));
 });
 
-const emptyOp = { behavior: "", parameter: "", value: 0, partId: "", part: null, targetPart: "", parameters: [], ruleId: "", field: "", index: 0, rule: "", joint: "" };
+const emptyOp = { behavior: "", parameter: "", value: 0, partId: "", model: "", part: null, targetPart: "", parameters: [], ruleId: "", field: "", index: 0, rule: "", joint: "" };
+
+test("revise can swap a part model (set_model) and name a model for an added part", () => {
+  const fan = catalog.partModels!.find((m) => m.type === "fan")!;
+  const battery = catalog.partModels!.find((m) => m.type === "battery")!;
+  const r = schemas.revise.parse({
+    status: "ok", summary: "静かなファンにする", notes: [],
+    operations: [
+      { ...emptyOp, op: "set_model", partId: "fan", model: fan.id },
+      { ...emptyOp, op: "set_model", partId: "fan", model: "no-such-model" },
+      { ...emptyOp, op: "set_model", partId: "", model: fan.id },
+      { ...emptyOp, op: "set_model", partId: "lamp", model: "" },
+      { ...emptyOp, op: "add_part", part: { id: "cell", type: "battery", shape: "sphere", material: "plastic", position: [0, 0, 0], scale: [0.05, 0.02, 0.07], model: battery.id } },
+      { ...emptyOp, op: "add_part", part: { id: "cell2", type: "battery", shape: "box", material: "plastic", position: [0, 0, 0], scale: [0.05, 0.02, 0.07], model: fan.id } },
+    ],
+  });
+  const ops = toProposal(r, catalog).operations as Record<string, unknown>[];
+  assert.deepEqual(ops.slice(0, 2), [{ op: "set_model", partId: "fan", model: fan.id }, { op: "set_model", partId: "lamp", model: "" }], "無い品番・部品なしは捨てる");
+  assert.deepEqual(ops[2].part, { id: "cell", type: "battery", shape: battery.shape, material: "plastic", position: [0, 0, 0], scale: [0.05, 0.02, 0.07], model: battery.id });
+  assert.equal((ops[3].part as Record<string, unknown>).model, undefined, "種類の違う品番は外す");
+});
+
+test("the revise request lists models only for the part types in the invention", () => {
+  const text = modelsTextFor(catalog, ["fan", "battery"]);
+  const lines = text.split("\n").slice(1);
+  assert.ok(lines.length > 0);
+  assert.ok(lines.every((l) => / \| (fan|battery) \| /.test(l)), "ほかの種類の品番は入れない");
+  assert.equal(modelsTextFor(catalog, ["no-such-type"]), "");
+});
 
 test("revise output converts to RevisionProposal JSON, including behavior operations", () => {
   const r = schemas.revise.parse({

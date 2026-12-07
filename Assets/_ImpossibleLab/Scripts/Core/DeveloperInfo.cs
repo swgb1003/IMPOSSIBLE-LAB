@@ -105,6 +105,10 @@ namespace ImpossibleLab.Core
                 string unit = m.Value<string>("unit");
                 list.Add($"{PublicationBuilder.Title(r)}で、{m.Value<string>("label")}が {m.Value<string>("display")}{(string.IsNullOrEmpty(unit) ? "" : " " + unit)} と目安に届かない");
             }
+            // 確かめるべき法律（2026-12-07。SERVICE_READINESS 114。合否は出さない）。頭の上を飛ぶ物は、下で人の上を飛ぶことと合わせて書く
+            foreach (var law in LegalChecklist.For(dna))
+                if (!(HeadForm.Floats(dna) && law.Id.StartsWith("drone")))
+                    list.Add($"確かめる法律：{law.Law}。{law.Check}");
 
             var budget = MassBudget.Of(dna);
             float kg = budget.TotalKg;

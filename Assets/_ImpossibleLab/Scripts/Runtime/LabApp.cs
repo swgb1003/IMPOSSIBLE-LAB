@@ -126,7 +126,9 @@ namespace ImpossibleLab
             Proxy = ProxyConfig.Load(Application.persistentDataPath);
             // 自動検証（-ilabVerify）と発表用の録画（-ilabRecord）は決定的なオフライン設計で通す
             bool verify = IsAutoRun;
-            Design = Proxy.Enabled && !verify ? new FallbackDesignService(new ProxyDesignService(Proxy), OfflineDesign) : OfflineDesign;
+            // 設計中に届いた部品は、設計中の画面に形として出す（2026-12-07。SERVICE_READINESS 105）
+            var proxyDesign = new ProxyDesignService(Proxy) { OnPartial = ShowStreamingParts };
+            Design = Proxy.Enabled && !verify ? new FallbackDesignService(proxyDesign, OfflineDesign) : OfflineDesign;
             Debug.Log($"[ILAB] design service = {Design.DisplayName} url={Proxy.Url}");
             DataRoot = Application.persistentDataPath;
             if (verify)
@@ -361,9 +363,21 @@ namespace ImpossibleLab
             _cts?.Cancel();
         }
 
+        /// <summary>設計中に届いた部品で作った形（AI の設計を部品ごとに受け取るとき。設計が終わると null）。画面に見せるだけで検証していない。</summary>
+        [NonSerialized] public InventionDna StreamingDna;
+
+        void ShowStreamingParts(InventionDna partial)
+        {
+            if (this == null || Sm.State != LabState.GeneratingDesign || partial == null) return;
+            StreamingDna = partial;
+            SetHologram(true, $"AI が設計しています…\n届いた部品 {partial.Parts.Count} 点");
+            Notify();
+        }
+
         async Task GenerateAsync(string text)
         {
             GenerationStartedAt = Time.realtimeSinceStartup;
+            StreamingDna = null;
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
             ResetStages();
@@ -405,6 +419,7 @@ namespace ImpossibleLab
             if (this == null) return;
             LastOutcome = outcome;
             GeneratingWithAi = false;
+            StreamingDna = null;
             if (outcome.Status == DesignStatus.Cancelled)
             {
                 Sm.Transition(LabState.Cancelled); Sm.Transition(LabState.Drafting); SetHologram(true, null);
@@ -1452,7 +1467,19 @@ namespace ImpossibleLab
         /// 画面の作り直しの判定に使う（計算し直しが終わったら描き直す）。実験の ID も入れる：入れないと、前の実験の「済み」のまま
         /// 次の実験の計算し直しが終わっても印が変わらず、画面が「計算し直しています」のまま残る。
         /// </summary>
-        public string SweepSignature => _sweep == null ? "" : (_sweep.Shown?.ExperimentId ?? "") + (_sweep.Done ? ":done" : ":busy");
+        public string SweepSignature => _sweep == null ? "" : (_sweep.Shown?.ExperimentId ?? "") + (_sweep.Done ? ":done" : ":busy") + (_coef == null || _coef.Done ? ":cdone" : ":cbusy");
+
+        // 係数の幅で計算し直した 3 段の合否（2026-12-07。SERVICE_READINESS 47）。偶然の計算し直しのあとに、同じく 1 フレームに 1 回ずつ計算する
+        CoefficientRange.Run _coef;
+
+        /// <summary>結果の実験を、係数の幅（悲観の値）で計算し直した合否。まだ計算中なら busy。SweepFor と同じときに始まる。</summary>
+        public CoefficientRangeResult CoefRangeFor(RainExperimentResult r, out bool busy)
+        {
+            busy = false;
+            if (_coef == null || r == null || !SameExperiment(_coef.Shown, r)) return null;
+            busy = !_coef.Done;
+            return _coef.Result;
+        }
 
         /// <summary>
         /// 結果の実験を、乱数（雨粒の位置・障害物の置き方・風の揺れ）だけ変えて計算し直した結果。まだ計算中なら busy。
@@ -1468,7 +1495,8 @@ namespace ImpossibleLab
             {
                 if (_sweepCo != null) StopCoroutine(_sweepCo);
                 _sweep = SeedSweep.Start(dna, r);
-                _sweepCo = _sweep.Done ? null : StartCoroutine(RunSweep(_sweep));
+                _coef = CoefficientRange.Start(dna, r);
+                _sweepCo = _sweep.Done && _coef.Done ? null : StartCoroutine(RunSweep(_sweep));
                 Debug.Log($"[ILAB] seed sweep start {r.ExperimentId} rev={r.Revision} state={Sm.State} done={_sweep.Done}");
             }
             busy = !_sweep.Done;
@@ -1488,9 +1516,22 @@ namespace ImpossibleLab
                 try { run.Step(); }
                 catch (Exception e) { Debug.LogWarning("[ILAB] seed sweep failed: " + e.Message); yield break; }
             }
-            _sweepCo = null;
             if (run.Result != null)
                 Debug.Log($"[ILAB] seed sweep {run.Result.Passed}/{run.Result.Runs} passed, {run.Result.MetricLabel} {run.Result.Min:0.###}..{run.Result.Max:0.###}, {(Time.realtimeSinceStartup - started):0.0}s");
+            if (Sm.State == LabState.ReviewingResult) Notify();
+            // 続けて、係数の幅で計算し直す
+            var coef = _coef;
+            started = Time.realtimeSinceStartup;
+            while (coef != null && !coef.Done)
+            {
+                yield return null;
+                if (!ReferenceEquals(run, _sweep) || !ReferenceEquals(coef, _coef)) yield break;
+                try { coef.Step(); }
+                catch (Exception e) { Debug.LogWarning("[ILAB] coefficient range failed: " + e.Message); yield break; }
+            }
+            _sweepCo = null;
+            if (coef?.Result != null)
+                Debug.Log($"[ILAB] coefficient range {coef.Result.Level} varied={coef.Result.Varied} top={coef.Result.TopCoefficient} failed={coef.Result.FailedCriterion} value={coef.Result.PessimisticValue}, {(Time.realtimeSinceStartup - started):0.0}s");
             if (Sm.State == LabState.ReviewingResult) Notify();
         }
 

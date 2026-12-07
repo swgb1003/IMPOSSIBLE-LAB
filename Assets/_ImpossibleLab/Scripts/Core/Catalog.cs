@@ -531,6 +531,10 @@ namespace ImpossibleLab.Core
                     // アプリの既定の目安（AI が実験計画の基準に使う。2026-12-03）
                     ["defaultCriterion"] = ExperimentCatalog.DefaultCriteria.FirstOrDefault(d => d.Metric == m.Key) is PlanCriterion dc
                         ? new Newtonsoft.Json.Linq.JObject { ["op"] = dc.Op, ["value"] = dc.Value } : null,
+                    // 安全と体の負担の計測か・規格で確かめた上限（サーバーが AI の計画を点検するのに使う。2026-12-07）
+                    ["bodyOrSafety"] = SafetyCriteria.BodyAndSafetyMetrics.Contains(m.Key),
+                    ["verifiedLimit"] = SafetyCriteria.Verified.FirstOrDefault(v => v.Metric == m.Key) is VerifiedLimit vl
+                        ? new Newtonsoft.Json.Linq.JObject { ["op"] = vl.Op, ["value"] = vl.Value, ["appliesTo"] = vl.AppliesTo, ["sourceJa"] = vl.SourceJa } : null,
                 })),
             };
             var cats = new Newtonsoft.Json.Linq.JArray(Categories.Select(c => new Newtonsoft.Json.Linq.JObject

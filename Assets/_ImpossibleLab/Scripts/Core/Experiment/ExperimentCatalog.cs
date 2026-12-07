@@ -286,6 +286,8 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "surfaceTempC", LabelJa = "加熱部の表面温度", Unit = " °C", Format = "0.0", Scenarios = new[] { SafetyCheck }, Needs = "heater", Min = -50, Max = 1000 },
             new MetricInfo { Key = "standTipDeg", LabelJa = "置いたときに倒れない傾き", Unit = "°", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { SafetyCheck }, Needs = "ground", Min = 0, Max = 90 },
             new MetricInfo { Key = "fallEnergyJ", LabelJa = "落ちたときのエネルギー", Unit = " J", Format = "0.0", Scenarios = new[] { SafetyCheck }, Needs = "flying", Min = 0, Max = 1000000 },
+            // 2026-12-07：1 人で床から持ち上げる負担（NIOSH の持ち上げ指数。CheckModels.Lift。既定の合格条件には入れない）
+            new MetricInfo { Key = "liftIndex", LabelJa = "1 人で持ち上げる負担（持ち上げ指数）", Format = "0.00", Scenarios = new[] { SafetyCheck }, Needs = "ground", Min = 0, Max = CheckModels.LiftIndexCap },
             new MetricInfo { Key = "keepRatio", LabelJa = "保てる時間と保ちたい時間の比", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = 0, Max = 1000 },
             new MetricInfo { Key = "holdHours", LabelJa = "温度を保てる時間", Unit = " 時間", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = 0, Max = CheckModels.MaxHoldHours },
             new MetricInfo { Key = "endTempC", LabelJa = "最後の中身の温度", Unit = " °C", Format = "0.0", Primary = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = -100, Max = 200 },
@@ -385,7 +387,7 @@ namespace ImpossibleLab.Core
             new PlanCriterion { Metric = "viewBlockedRatio", Op = "<=", Value = 0.1f, Reason = "前の視界の 1 割まで" },
             new PlanCriterion { Metric = "wetPartCount", Op = "<=", Value = 0f, Reason = "濡れて壊れる電気部品がない" },
             new PlanCriterion { Metric = "pinchForceN", Op = "<=", Value = BlockCoefficients.V("pinchLimitN"), Reason = "ISO/TS 15066 で手・指が耐えられる力" },
-            new PlanCriterion { Metric = "surfaceTempC", Op = "<=", Value = BlockCoefficients.V("burnLimitC"), Reason = "ISO 13732-1 で長く触れてもやけどしない温度" },
+            new PlanCriterion { Metric = "surfaceTempC", Op = "<=", Value = BlockCoefficients.V("burnLimitC"), Reason = "長く触れても低温やけどしにくい温度" },
             new PlanCriterion { Metric = "standTipDeg", Op = ">=", Value = BlockCoefficients.V("standTipLimitDeg"), Reason = "少し傾いても倒れない" },
             new PlanCriterion { Metric = "keepRatio", Op = ">=", Value = 1f, Reason = "保ちたい時間のあいだ温度を保つ" },
             new PlanCriterion { Metric = "holdRatio", Op = ">=", Value = 1f, Reason = "揺れても外れない" },

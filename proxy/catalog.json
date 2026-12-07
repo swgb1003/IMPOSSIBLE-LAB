@@ -11400,7 +11400,9 @@
         "max": 1000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "coverageRatio",
@@ -11422,7 +11424,9 @@
         "max": 1.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "collisionCount",
@@ -11442,7 +11446,9 @@
         "max": 100.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "arrivalDelay",
@@ -11462,7 +11468,9 @@
         "max": 60.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "followError",
@@ -11482,7 +11490,9 @@
         "max": 20.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "averageFollowDistance",
@@ -11502,7 +11512,9 @@
         "max": 50.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "maxGap",
@@ -11522,7 +11534,9 @@
         "max": 50.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "energyWh",
@@ -11543,7 +11557,9 @@
         "max": 10000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "requiredPowerKW",
@@ -11563,7 +11579,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "availableFlightSec",
@@ -11583,7 +11601,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "completionTime",
@@ -11601,7 +11621,9 @@
         "max": 60.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "stabilityScore",
@@ -11619,7 +11641,9 @@
         "max": 100.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "maxDeviation",
@@ -11637,7 +11661,9 @@
         "max": 20.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "landingError",
@@ -11655,7 +11681,9 @@
         "max": 50.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "maxAltitude",
@@ -11673,7 +11701,9 @@
         "max": 10.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "footIlluminance",
@@ -11698,7 +11728,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 10.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "illuminanceMin",
@@ -11720,7 +11752,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "shadeRatio",
@@ -11745,7 +11779,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 0.6
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "sunExposureW",
@@ -11765,7 +11801,9 @@
         "max": 10000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "detectionRate",
@@ -11790,7 +11828,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 0.8
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "alertRange",
@@ -11813,7 +11853,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 30.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "temperatureGain",
@@ -11836,7 +11878,9 @@
         "max": 50.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "timeToTarget",
@@ -11862,7 +11906,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 15.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "peakImpactG",
@@ -11885,6 +11931,13 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 100.0
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": {
+          "op": "<=",
+          "value": 300.0,
+          "appliesTo": "helmet",
+          "sourceJa": "自転車用ヘルメットの規格（16 CFR 1203.12）の上限"
         }
       },
       {
@@ -11907,7 +11960,9 @@
         "max": 10.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "dropCount",
@@ -11932,7 +11987,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 0.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "liftTime",
@@ -11957,7 +12014,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 10.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "liftPowerW",
@@ -11978,7 +12037,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "blockPowerW",
@@ -11999,7 +12060,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "climbedRatio",
@@ -12024,7 +12087,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "climbTime",
@@ -12046,7 +12111,9 @@
         "max": 60.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "tipAngleDeg",
@@ -12068,7 +12135,9 @@
         "max": 90.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "drivePowerW",
@@ -12090,7 +12159,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "ruleFiredCount",
@@ -12108,7 +12179,9 @@
         "max": 1000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "reactionTime",
@@ -12126,7 +12199,9 @@
         "max": 30.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "expectationRate",
@@ -12147,7 +12222,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 0.7
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "jointEnergyWh",
@@ -12165,7 +12242,9 @@
         "max": 10000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "totalMassKg",
@@ -12197,7 +12276,9 @@
         "max": 10000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "mountLoadRatio",
@@ -12232,7 +12313,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "partsCostJpy",
@@ -12264,7 +12347,9 @@
         "max": 1E+07,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "batteryHours",
@@ -12284,7 +12369,9 @@
         "max": 10000.0,
         "needsPower": true,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "chargeDays",
@@ -12307,7 +12394,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "usePowerW",
@@ -12327,7 +12416,9 @@
         "max": 100000.0,
         "needsPower": true,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "dailyEnergyWh",
@@ -12347,7 +12438,9 @@
         "max": 1000000.0,
         "needsPower": true,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "walkLoadRatio",
@@ -12368,7 +12461,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "loadArmM",
@@ -12386,7 +12481,9 @@
         "max": 10.0,
         "needsPower": false,
         "needs": "worn",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "neckMomentNm",
@@ -12406,8 +12503,10 @@
         "needs": "head",
         "defaultCriterion": {
           "op": "<=",
-          "value": 1.0
-        }
+          "value": 1.02
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "viewBlockedRatio",
@@ -12428,7 +12527,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 0.1
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "wetPartCount",
@@ -12451,7 +12552,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 0.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "coldBatteryRatio",
@@ -12471,7 +12574,9 @@
         "max": 1.0,
         "needsPower": false,
         "needs": "battery",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "pinchForceN",
@@ -12492,6 +12597,13 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 140.0
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": {
+          "op": "<=",
+          "value": 140.0,
+          "appliesTo": "",
+          "sourceJa": "ISO/TS 15066 の手・指の上限"
         }
       },
       {
@@ -12513,6 +12625,13 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 43.0
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": {
+          "op": "<=",
+          "value": 48.0,
+          "appliesTo": "",
+          "sourceJa": "IEC 62368-1 の、1 分を超えて触れる場合の上限"
         }
       },
       {
@@ -12534,7 +12653,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 10.0
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "fallEnergyJ",
@@ -12552,7 +12673,29 @@
         "max": 1000000.0,
         "needsPower": false,
         "needs": "flying",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
+      },
+      {
+        "key": "liftIndex",
+        "labelJa": "1 人で持ち上げる負担（持ち上げ指数）",
+        "unit": "",
+        "lowerIsBetter": true,
+        "realityOnly": false,
+        "scenarios": [
+          "safety_check"
+        ],
+        "anyBlocks": [],
+        "modules": [],
+        "standModules": [],
+        "min": 0.0,
+        "max": 100.0,
+        "needsPower": false,
+        "needs": "ground",
+        "defaultCriterion": null,
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "keepRatio",
@@ -12575,7 +12718,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "holdHours",
@@ -12595,7 +12740,9 @@
         "max": 48.0,
         "needsPower": false,
         "needs": "container",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "endTempC",
@@ -12615,7 +12762,9 @@
         "max": 200.0,
         "needsPower": false,
         "needs": "container",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "holdRatio",
@@ -12636,7 +12785,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "windRatio",
@@ -12659,7 +12810,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "blowAwayMs",
@@ -12679,7 +12832,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "wind_resist",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "squeezeRatio",
@@ -12704,7 +12859,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "visibleM",
@@ -12724,7 +12881,9 @@
         "max": 5000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "visibleMarginM",
@@ -12747,7 +12906,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 0.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "operatingNoiseDb",
@@ -12768,7 +12929,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 50.0
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "alertHeardM",
@@ -12791,7 +12954,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 5.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "stepCleared",
@@ -12814,7 +12979,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "maxStepM",
@@ -12832,7 +12999,9 @@
         "max": 10.0,
         "needsPower": false,
         "needs": "ground",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "gardenCoverRatio",
@@ -12857,7 +13026,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 0.8
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "waterReachM",
@@ -12877,7 +13048,9 @@
         "max": 1000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "waterRateMmH",
@@ -12897,7 +13070,9 @@
         "max": 1000000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "tankMinutes",
@@ -12917,7 +13092,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "tank",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "breezeAtTargetMs",
@@ -12942,7 +13119,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "breezeReachM",
@@ -12962,7 +13141,9 @@
         "max": 1000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "readableM",
@@ -12982,7 +13163,9 @@
         "max": 1000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "readMarginM",
@@ -13007,7 +13190,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 0.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "screenContrast",
@@ -13029,7 +13214,9 @@
         "max": 1000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "holdKg",
@@ -13047,7 +13234,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "attacher",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "openWaitSec",
@@ -13072,7 +13261,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 0.5
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "voiceClearM",
@@ -13097,7 +13288,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 3.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "phoneMarginDb",
@@ -13122,7 +13315,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 0.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "phoneRangeM",
@@ -13144,7 +13339,9 @@
         "max": 5000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "turnRate",
@@ -13169,7 +13366,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "missedTurns",
@@ -13191,7 +13390,9 @@
         "max": 100.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "pickedRatio",
@@ -13216,7 +13417,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 0.8
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "inletSpeedMs",
@@ -13238,7 +13441,9 @@
         "max": 1000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "floorPassMin",
@@ -13261,7 +13466,9 @@
         "max": 9999.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "stainLeft",
@@ -13286,7 +13493,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 0.2
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "wipeM2Min",
@@ -13308,7 +13517,9 @@
         "max": 1000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "airChangesH",
@@ -13333,7 +13544,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 4.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "cleanHalfMin",
@@ -13355,7 +13568,9 @@
         "max": 9999.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "humidityPct",
@@ -13380,7 +13595,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 40.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "mistTankHours",
@@ -13400,7 +13617,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "tank",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "doseCvPct",
@@ -13425,7 +13644,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 10.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "doseWorstPct",
@@ -13447,7 +13668,9 @@
         "max": 1000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "hopperDays",
@@ -13467,7 +13690,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "hopper",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "massageKPa",
@@ -13490,7 +13715,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 50.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "painRatio",
@@ -13513,7 +13740,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "massageMin",
@@ -13536,7 +13765,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 15.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "seatLoadKg",
@@ -13556,7 +13787,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "seatLoadRatio",
@@ -13579,7 +13812,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "backTipRatio",
@@ -13602,7 +13837,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "ropeSafetyRatio",
@@ -13625,7 +13862,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "conveyRatio",
@@ -13650,7 +13889,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "conveyPerMin",
@@ -13672,7 +13913,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "beltLoadRatio",
@@ -13697,7 +13940,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "spinLoadRatio",
@@ -13722,7 +13967,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "slideMargin",
@@ -13747,7 +13994,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "turnSec",
@@ -13769,7 +14018,9 @@
         "max": 100000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "inflateMarginSec",
@@ -13794,7 +14045,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 0.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "generatedWh",
@@ -13816,7 +14069,9 @@
         "max": 1000000.0,
         "needsPower": true,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "selfPowerRatio",
@@ -13841,7 +14096,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "foldedM",
@@ -13863,7 +14120,9 @@
         "max": 100.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "bagFitRatio",
@@ -13888,7 +14147,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "deploySec",
@@ -13913,7 +14174,9 @@
         "defaultCriterion": {
           "op": "<=",
           "value": 5.0
-        }
+        },
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       },
       {
         "key": "slopeHoldRatio",
@@ -13938,7 +14201,9 @@
         "defaultCriterion": {
           "op": ">=",
           "value": 1.0
-        }
+        },
+        "bodyOrSafety": true,
+        "verifiedLimit": null
       },
       {
         "key": "stopDistanceM",
@@ -13960,7 +14225,9 @@
         "max": 10000.0,
         "needsPower": false,
         "needs": "",
-        "defaultCriterion": null
+        "defaultCriterion": null,
+        "bodyOrSafety": false,
+        "verifiedLimit": null
       }
     ]
   },

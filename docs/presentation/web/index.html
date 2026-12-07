@@ -226,7 +226,7 @@
 
     <svg class="wires" viewBox="0 0 1920 1080" width="1920" height="1080" aria-hidden="true"><g class="w"></g><g class="legs"></g><circle class="dot" r="9"></circle></svg>
     <p class="pkt"></p>
-    <aside class="notes">システム構成図です。IMPOSSIBLE LABは Unity 6 で作り、Meta Quest 3S というVRゴーグルで動かしています。Quest は USB でつなぎ、adb reverse で PC のサーバーに HTTP で接続します。サーバーは Node.js と TypeScript で、文字起こし、AI の窓口、読み上げ、ライブラリーの 4 つを受け持ちます。（クリック）話しかけた声は WAV で PC に送り、faster-whisper でローカルに文字起こしします。音声は外部に送りません。（クリック）文字にした依頼は、部品の一覧と一緒に Claude API に送ります。API キーをアプリに持たせないよう、呼び出しはサーバー側で行います。設計は Zod で決めたスキーマどおりの JSON で受け取り、完成したことを Windows の音声合成で読み上げます。（クリック）公開した発明は、JSON と GLB で ライブラリーに保存します。開発者はブラウザから three.js で 3D を確認できます。部品の価格は、部品表で見るときに Yahoo!ショッピング API から取得します。</aside>
+    <aside class="notes">システム構成図です。IMPOSSIBLE LABは Unity 6 で作り、Meta Quest 3S というVRゴーグルで動かしています。Quest は USB でつなぎ、adb reverse で PC のサーバーに HTTP で接続します。サーバーは Node.js と TypeScript で、文字起こし、AI の窓口、読み上げ、ライブラリーの 4 つを受け持ちます。（クリック）まずは、音声入力した声を WAV形式 で PC に送り、faster-whisper で文字にして返します。（クリック）文字にした依頼は、部品の一覧と一緒に Claude API に送ります。設計は Zod で定めた決め事どおりの JSON 形式で受け取り、アプリ側に渡されます。その設計指示書を元にC#で書かれたプログラムが、部品を組み立て表示します。完成したことを Windows の音声合成で読み上げます。（クリック）公開した発明は、JSON と GLB で ライブラリーに保存します。開発者はブラウザから three.js で 3D を確認できます。部品の価格は、部品表で見るときに Yahoo!ショッピング API から取得します。</aside>
   </section>
 
   <!-- 19 社会的意義：数字 -->

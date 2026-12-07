@@ -23,9 +23,11 @@ namespace ImpossibleLab.Core
         /// <summary>関節の追加・変更（speed・min・max）。追加する関節は DNA の検証器で検証する。</summary>
         public const string AddJoint = "add_joint";
         public const string UpdateJoint = "update_joint";
+        /// <summary>品番の取り替え（AI の改良。部品と品番だけ。2026-12-07）。品番の種類が部品と合うかは適用のときに確かめる。</summary>
+        public const string SetModel = "set_model";
         /// <summary>AI の改良提案で受け付ける操作（update_part は S03 の手動の切り替えだけ）。</summary>
         public static bool IsValid(string op) => op == AddPart || op == RemovePart || op == UpdateParameter || op == AddBehavior || op == RemoveBehavior
-            || op == UpdateRule || op == AddRule || op == RemoveRule || op == AddJoint || op == UpdateJoint;
+            || op == UpdateRule || op == AddRule || op == RemoveRule || op == AddJoint || op == UpdateJoint || op == SetModel;
         public static readonly string[] RuleFields = { "enabled", "when", "target", "speed", "seconds" };
         public static readonly string[] JointFields = { "speed", "min", "max" };
     }
@@ -105,6 +107,7 @@ namespace ImpossibleLab.Core
                     case RevisionOps.AddBehavior: ApplyAddBehavior(next, op, result); break;
                     case RevisionOps.RemoveBehavior: ApplyRemoveBehavior(next, op, result); break;
                     case RevisionOps.UpdatePart: ApplyUpdatePart(next, op, result); break;
+                    case RevisionOps.SetModel: ApplyUpdatePart(next, op, result); break;
                     case RevisionOps.UpdateRule: ApplyUpdateRule(next, op, result); break;
                     case RevisionOps.AddRule: ApplyAddRule(next, op, result); break;
                     case RevisionOps.RemoveRule: ApplyRemoveRule(next, op, result); break;
@@ -527,6 +530,13 @@ namespace ImpossibleLab.Core
                         if (!(jo["joint"] is JObject joint)) { error = "joint がありません"; return false; }
                         op.JointJson = joint.ToString(Newtonsoft.Json.Formatting.None);
                     }
+                }
+                if (op.Op == RevisionOps.SetModel)
+                {
+                    // 部品と品番だけを読む（形・素材・大きさは変えない）。"" は標準の部品に戻す
+                    if (string.IsNullOrEmpty(op.PartId)) { error = "partId がありません"; return false; }
+                    if (jo["model"] == null || jo["model"].Type != JTokenType.String) { error = "model がありません"; return false; }
+                    op.Model = Truncate((string)jo["model"], LabCatalog.MaxIdLength);
                 }
                 if (op.Op == RevisionOps.UpdateParameter)
                 {

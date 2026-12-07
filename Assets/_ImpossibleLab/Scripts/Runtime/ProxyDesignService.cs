@@ -49,11 +49,21 @@ namespace ImpossibleLab
 
         public string DisplayName => "AI（Claude）";
 
+        /// <summary>設計中に、届いた部品で作った形を受け取る（設計中の画面に見せる。2026-12-07。SERVICE_READINESS 105）。</summary>
+        public Action<InventionDna> OnPartial;
+
         public async Task<DesignOutcome> GenerateAsync(string requestText, IProgress<DesignStage> progress, CancellationToken ct)
         {
             var err = RequestRules.Check(requestText);
             if (err != null) return new DesignOutcome { Status = DesignStatus.InvalidInput, Message = err };
             progress?.Report(DesignStage.IntentAnalysis);
+            // 部品ごとに受け取る入口を先に使う。古いプロキシ（入口が無い）やつながらないときは、今までの入口で頼む
+            var streamed = await StreamDesignAsync(requestText, progress, ct);
+            if (streamed != null)
+            {
+                if (streamed.Status == DesignStatus.Success) { progress?.Report(DesignStage.PartDesign); progress?.Report(DesignStage.Assembly); }
+                return streamed;
+            }
             var (code, body, transport) = await PostAsync("/v1/design", ProxyProtocol.DesignRequestJson(requestText), ct,
                 onSent: () => progress?.Report(DesignStage.FeatureSelection));
             progress?.Report(DesignStage.PartDesign);
@@ -62,12 +72,93 @@ namespace ImpossibleLab
             return outcome;
         }
 
+        /// <summary>
+        /// POST /v1/design/stream：届いた部品から順に OnPartial に渡し、最後の答えを今までと同じく読む。
+        /// 入口が無い（404）・つながらないときは null（呼び出し側が今までの入口で頼む）。途中で切れたときは失敗として返す
+        /// （頼み直すと、AI にもう一度料金がかかるため）。
+        /// </summary>
+        async Task<DesignOutcome> StreamDesignAsync(string requestText, IProgress<DesignStage> progress, CancellationToken ct)
+        {
+            if (!_cfg.Enabled) return null;
+            var reader = new DesignStreamReader();
+            var handler = new StreamHandler(text =>
+            {
+                if (!reader.Push(text)) return;
+                if (reader.PartCount == 1) progress?.Report(DesignStage.PartDesign);
+                var preview = reader.Preview();
+                if (preview != null) OnPartial?.Invoke(preview);
+            });
+            using (var req = new UnityWebRequest(_cfg.Url + "/v1/design/stream", UnityWebRequest.kHttpVerbPOST))
+            {
+                req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(ProxyProtocol.DesignRequestJson(requestText))) { contentType = "application/json" };
+                req.downloadHandler = handler;
+                req.SetRequestHeader("Content-Type", "application/json");
+                if (!string.IsNullOrEmpty(_cfg.Token)) req.SetRequestHeader("x-ilab-token", _cfg.Token);
+                req.timeout = Mathf.CeilToInt(_cfg.TimeoutSec);
+                var tcs = new TaskCompletionSource<bool>();
+                var op = req.SendWebRequest();
+                progress?.Report(DesignStage.FeatureSelection);
+                op.completed += _ => tcs.TrySetResult(true);
+                using (ct.Register(() => { req.Abort(); tcs.TrySetCanceled(); }))
+                    await tcs.Task;
+                handler.Finish();
+                if (reader.Flush()) { var p = reader.Preview(); if (p != null) OnPartial?.Invoke(p); }
+                long code = req.responseCode;
+                if (req.result == UnityWebRequest.Result.ConnectionError && !reader.Finished && reader.PartCount == 0)
+                {
+                    // 時間切れは、AI が考えている途中のことがあるので頼み直さない（料金が二重にかかる）。つながらないときだけ今までの入口へ
+                    if (req.error != null && req.error.Contains("timed out")) return new DesignOutcome { Status = DesignStatus.Offline, Message = "AIの応答がタイムアウトしました" };
+                    return null;
+                }
+                if (code == 404) return null;
+                if (code != 200) return ProxyProtocol.ParseDesign(code, handler.Text, null);
+                Debug.Log($"[ILAB] design stream: {reader.PartCount} parts before the full design");
+                if (reader.DoneBody != null) return ProxyProtocol.ParseDesign(200, reader.DoneBody, null);
+                if (reader.ErrorBody != null) return ProxyProtocol.ParseDesign(reader.ErrorStatus, reader.ErrorBody, null);
+                return new DesignOutcome { Status = DesignStatus.Failed, Message = "AI の応答が途中で切れました。もう一度試してください" };
+            }
+        }
+
+        /// <summary>届いた分から順に文字にして渡す（UTF-8 の 1 文字が 2 回に分かれて届いても崩れない）。全体の文字も残す（エラーの答えを読むため）。</summary>
+        sealed class StreamHandler : DownloadHandlerScript
+        {
+            readonly Action<string> _onText;
+            readonly Decoder _decoder = new UTF8Encoding(false).GetDecoder();
+            readonly StringBuilder _all = new StringBuilder();
+            public StreamHandler(Action<string> onText) : base(new byte[16 * 1024]) { _onText = onText; }
+            public string Text => _all.ToString();
+
+            protected override bool ReceiveData(byte[] data, int length)
+            {
+                if (data == null || length <= 0) return true;
+                var chars = new char[_decoder.GetCharCount(data, 0, length)];
+                int n = _decoder.GetChars(data, 0, length, chars, 0);
+                if (n > 0)
+                {
+                    var s = new string(chars, 0, n);
+                    if (_all.Length < 256 * 1024) _all.Append(s);
+                    try { _onText(s); } catch (Exception e) { Debug.LogWarning("[ILAB] design stream read failed: " + e.Message); }
+                }
+                return true;
+            }
+
+            public void Finish()
+            {
+                var chars = new char[_decoder.GetCharCount(new byte[0], 0, 0, true)];
+                int n = _decoder.GetChars(new byte[0], 0, 0, chars, 0, true);
+                if (n > 0) { var s = new string(chars, 0, n); _all.Append(s); try { _onText(s); } catch (Exception) { } }
+            }
+        }
+
         /// <summary>設計のあとに、実験計画だけを頼む（POST /v1/plan）。検証を通った案と、使えなかった理由と、HTTP の状態（つながらなければ 0）を返す。</summary>
         public async Task<(List<ProposedPlan> plans, List<string> errors, long code)> PlanAsync(InventionDna dna, CancellationToken ct)
         {
             var plans = new List<ProposedPlan>(); var errors = new List<string>();
             var (code, body, transport) = await PostAsync("/v1/plan", ProxyProtocol.PlanRequestJson(dna), ct);
-            ProxyProtocol.ParsePlanResponse(code, body, transport, dna, plans, errors);
+            var notes = new List<string>();
+            ProxyProtocol.ParsePlanResponse(code, body, transport, dna, plans, errors, notes);
+            // プロキシが指示文の決まりで直した・外した内容は記録に残す（画面には出さない）
+            foreach (var n in notes) Debug.Log("[ILAB] plan rule: " + n);
             return (plans, errors, code);
         }
 

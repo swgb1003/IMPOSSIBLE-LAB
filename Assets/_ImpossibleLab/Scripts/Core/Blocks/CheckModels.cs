@@ -103,8 +103,11 @@ namespace ImpossibleLab.Core
             public float ViewBlocked;
         }
 
-        /// <summary>目の位置（頭に付ける発明の座標。原点は頭のてっぺん）。</summary>
-        public static readonly Vector3 EyeFromHeadTop = new Vector3(0f, -0.12f, 0.08f);
+        /// <summary>
+        /// 目の位置（頭に付ける発明の座標。原点は頭のてっぺん、+Z が前）。実験に出る人（LabHuman.fbx）の目の玉のメッシュの中心を
+        /// 2026-12-07 に測った値（高さ 1.622〜1.651 m、いちばん前が 0.143 m。前は 前 8 cm の仮の値で、モデルの目より 5 cm 奥だった）。
+        /// </summary>
+        public static readonly Vector3 EyeFromHeadTop = new Vector3(0f, -0.113f, 0.13f);
         /// <summary>
         /// 首の付け根（頭に付ける発明の座標。原点は頭のてっぺん、+Z が前）。実験に出る人（LabHuman.fbx、身長 1.75 m）の
         /// 人型の骨 Neck の根元を 2026-12-07 に測った値（HumanNeckTests でモデルと合うことを確かめる）。
@@ -264,7 +267,11 @@ namespace ImpossibleLab.Core
         {
             public float? PinchN, SurfaceC, TipDeg, FallJ;
             public string PinchPart, HotPart;
+            /// <summary>いちばん熱い部品の素材（触れる時間ごとの目安を選ぶ）。</summary>
+            public string HotMaterial;
             public float FallHeightM;
+            /// <summary>床に置く発明だけ：1 人で持ち上げる負担（NIOSH の持ち上げ指数）。</summary>
+            public LiftResult? Lift;
         }
 
         public const float RoomC = 25f;
@@ -305,7 +312,7 @@ namespace ImpossibleLab.Core
                 if (w <= 0f) continue;
                 float area = Mathf.Max(1e-4f, MassModel.Part(p).AreaM2);
                 float t = RoomC + w * BlockCoefficients.V("heaterEfficiency") / (BlockCoefficients.V("convectionH") * area);
-                if (!r.SurfaceC.HasValue || t > r.SurfaceC.Value) { r.SurfaceC = t; r.HotPart = Name(p); }
+                if (!r.SurfaceC.HasValue || t > r.SurfaceC.Value) { r.SurfaceC = t; r.HotPart = Name(p); r.HotMaterial = p.MaterialOrDefault; }
             }
             // 倒れにくさ：床に置く発明の、前・後ろ・横のうちいちばん小さい倒れる傾き
             if (StabilityModel.Applies(dna))
@@ -320,6 +327,87 @@ namespace ImpossibleLab.Core
                 r.FallHeightM = MassModel.FloatsOverHead(dna) ? BodyGeometry.Height + dna.GetParameter("follow_head", "heightOffset", 0.35f) : BodyGeometry.MountHeight("air");
                 r.FallJ = kg * G * r.FallHeightM;
             }
+            // 1 人で床から持ち上げる負担：床に置く発明（2026-12-07。SERVICE_READINESS 113）
+            if (dna.Mount == "ground") r.Lift = Lift(dna);
+            return r;
+        }
+
+        /// <summary>
+        /// 触れる時間ごとの、やけどしない表面温度の上限（°C。金属 ／ 樹脂とゴム）。IEC 62368-1 の TS1 の表（ISO 13732-1:2006 に基づく）。
+        /// UL の技術資料「IEC 62368-1 の接触温度」（2010）にある表 42 の抜粋で確かめた（2026-12-07。SERVICE_READINESS 112）。
+        /// 1 分を超える行は、倒れかかって離れられない場合も含む。8 時間のような長い接触の行は、この抜粋に無い。
+        /// </summary>
+        public static readonly (string Ja, float Metal, float Plastic)[] TouchLimits =
+        {
+            ("1 分を超えて触れる", 48f, 48f),
+            ("10 秒〜1 分", 51f, 60f),
+            ("1〜10 秒", 60f, 77f),
+            ("1 秒未満", 70f, 94f),
+        };
+
+        /// <summary>触れる時間ごとの目安の列（"metal"：金属 ／ "plastic"：樹脂とゴム ／ null：表に無い素材）。</summary>
+        public static string TouchColumn(string material) =>
+            material == "aluminum" || material == "steel" ? "metal" : material == "plastic" || material == "rubber" ? "plastic" : null;
+
+        /// <summary>NIOSH の持ち上げ指数の計算の中身（画面の前提に出す）。</summary>
+        public struct LiftResult
+        {
+            public float Kg, RwlKg, Index;
+            /// <summary>手の高さ V・体からの水平の距離 H・持ち上げる高さ D（cm）。</summary>
+            public float Vcm, Hcm, Dcm;
+            public float HM, VM, DM, CM;
+            /// <summary>持ちやすさ：good（取っ手が握りやすい）/ fair / poor。</summary>
+            public string Coupling;
+            public bool HasHandle;
+        }
+
+        /// <summary>持ち上げ先の高さ（cm）。机の高さで、NIOSH の手の高さの最適値（握りこぶしの高さ 75 cm）と同じ。</summary>
+        public const float LiftDestCm = 75f;
+        /// <summary>持ち上げ指数の上限（体から 63 cm より遠くを持つと、推奨重量が 0 になる）。</summary>
+        public const float LiftIndexCap = 100f;
+
+        /// <summary>
+        /// 1 人で床から机の高さへ、まれに（5 分に 1 回より少なく）、体をひねらずに両手で持ち上げるときの NIOSH の持ち上げ指数
+        /// （Applications Manual for the Revised NIOSH Lifting Equation、DHHS (NIOSH) Publication No. 94-110、2021 年 9 月改訂）。
+        /// 推奨重量 RWL = 23 kg × HM × VM × DM × AM × FM × CM、持ち上げ指数 = 重さ ÷ RWL。
+        /// HM = 25 / H（H は 25〜63 cm。測れないときの近似 H = 25 + W/2（V &lt; 25 cm）、20 + W/2（V ≥ 25 cm）。W は体の前後方向の物の幅）、
+        /// VM = 1 − 0.003 |V − 75|、DM = 0.82 + 4.5 / D（D ≥ 25 cm）、AM = 1（ひねらない）、FM = 1.00（0.2 回/分以下・1 時間以内）、
+        /// CM は表 7（握りやすい取っ手 1.00、ほどほど 0.95（V &lt; 75 cm）、持ちにくい 0.90）。
+        /// 取っ手が無いときは、側面の高さの真ん中を持つとする（アプリの仮定）。物は狭い方の横幅を体の前後に向けて持つ。
+        /// </summary>
+        public static LiftResult Lift(InventionDna dna)
+        {
+            var r = new LiftResult { Kg = MassModel.TotalKg(dna) };
+            if (dna.Parts.Count == 0) return r;
+            Vector3 lo = Vector3.positiveInfinity, hi = Vector3.negativeInfinity;
+            foreach (var p in dna.Parts) { var h = LayoutFixer.Half(p); lo = Vector3.Min(lo, p.Position - h); hi = Vector3.Max(hi, p.Position + h); }
+            var size = (hi - lo) * 100f; // cm
+            float depth = Mathf.Min(size.x, size.z), front = Mathf.Max(size.x, size.z), height = size.y;
+
+            // 手の高さと持ちやすさ（表 6：取っ手は太さ 1.9〜3.8 cm・長さ 11.5 cm 以上が握りやすい。取っ手の無い箱は、前の長さ 40 cm 以下・高さ 30 cm 以下なら指を 90° 曲げて持てる）
+            var handle = dna.Parts.Where(p => p.Type == "handle").OrderByDescending(p => p.Position.y).FirstOrDefault();
+            r.HasHandle = handle != null;
+            if (handle != null)
+            {
+                var d = LayoutFixer.Half(handle) * 200f; // cm
+                float thick = Mathf.Min(d.x, Mathf.Min(d.y, d.z)), len = Mathf.Max(d.x, Mathf.Max(d.y, d.z));
+                r.Vcm = (handle.Position.y - lo.y) * 100f;
+                r.Coupling = thick >= 1.9f && thick <= 3.8f && len >= 11.5f ? "good" : "fair";
+            }
+            else
+            {
+                r.Vcm = height / 2f;
+                r.Coupling = front <= 40f && height <= 30f ? "fair" : "poor";
+            }
+            r.Vcm = Mathf.Clamp(r.Vcm, 0f, 175f);
+            r.Hcm = Mathf.Max(25f, (r.Vcm < 25f ? 25f : 20f) + depth / 2f);
+            r.Dcm = Mathf.Max(25f, Mathf.Abs(LiftDestCm - r.Vcm));
+            r.HM = r.Hcm > 63f ? 0f : Mathf.Min(1f, 25f / r.Hcm);
+            r.VM = Mathf.Max(0f, 1f - 0.003f * Mathf.Abs(r.Vcm - 75f));
+            r.DM = Mathf.Min(1f, 0.82f + 4.5f / r.Dcm);
+            r.CM = r.Coupling == "good" ? 1f : r.Coupling == "fair" ? (r.Vcm < 75f ? 0.95f : 1f) : 0.9f;
+            r.RwlKg = 23f * r.HM * r.VM * r.DM * r.CM;
+            r.Index = r.RwlKg > 1e-4f ? Mathf.Min(LiftIndexCap, r.Kg / r.RwlKg) : LiftIndexCap;
             return r;
         }
 

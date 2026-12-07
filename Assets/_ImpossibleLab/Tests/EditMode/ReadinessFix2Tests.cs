@@ -297,9 +297,15 @@ namespace ImpossibleLab.Tests
             Assert.IsEmpty(errors);
             Assert.AreEqual(100f, SafetyCriteria.LooserDefault(C("peakImpactG", "<=", 350f), box).Value, 1e-4f);
 
-            // やけど：既定の 43 °C より緩い 60 °C なら既定の目安を並べ、厳しい 40 °C なら並べない。安全と体の負担以外は比べない
-            Assert.AreEqual(BlockCoefficients.V("burnLimitC"), SafetyCriteria.LooserDefault(C("surfaceTempC", "<=", 60f), box).Value, 1e-4f);
-            Assert.IsNull(SafetyCriteria.LooserDefault(C("surfaceTempC", "<=", 40f), box));
+            // やけど（2026-12-07 に変更。D-81）：1 分を超えて触れる上限 48 °C より緩い 60 °C は断る。
+            // 身に付ける物は、長く触れる目安 43 °C より緩い 46 °C なら既定の目安を並べ、厳しい 40 °C なら並べない。安全と体の負担以外は比べない
+            SafetyCriteria.Check(C("surfaceTempC", "<=", 60f), box, errors);
+            Assert.AreEqual(1, errors.Count);
+            StringAssert.Contains("IEC 62368-1", errors[0]);
+            errors.Clear();
+            var worn = One("back", "body");
+            Assert.AreEqual(BlockCoefficients.V("burnLimitC"), SafetyCriteria.LooserDefault(C("surfaceTempC", "<=", 46f), worn).Value, 1e-4f);
+            Assert.IsNull(SafetyCriteria.LooserDefault(C("surfaceTempC", "<=", 40f), worn));
             Assert.IsNull(SafetyCriteria.LooserDefault(C("coverageRatio", ">=", 0.1f), box));
 
             // 実験計画の検証でも断る

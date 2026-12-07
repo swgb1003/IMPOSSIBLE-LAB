@@ -11,7 +11,12 @@ namespace ImpossibleLab.Core
     public sealed class AiEvalRecord
     {
         public string Id = "", Group = "", Request = "", ExpectKind = "design", TransportError = "", Body = "";
+        /// <summary>言い換えた依頼の元の id（無ければ空）と、同じ依頼を繰り返したときの何回目か（--repeat。2026-12-07）。</summary>
+        public string ParaphraseOf = "";
+        public int Rep = 1;
         public List<string> ExpectBlocks = new List<string>();
+        /// <summary>表に出す名前（繰り返したときは r01#2 のように回数を付ける）。</summary>
+        public string Label => Rep > 1 ? Id + "#" + Rep : Id;
         public long HttpStatus;
         public double Ms, CostUsd;
 
@@ -23,6 +28,7 @@ namespace ImpossibleLab.Core
                 Id = o.Value<string>("id") ?? "", Group = o.Value<string>("group") ?? "", Request = o.Value<string>("request") ?? "",
                 HttpStatus = o.Value<long?>("httpStatus") ?? 0, Ms = o.Value<double?>("ms") ?? 0, CostUsd = o.Value<double?>("cost") ?? 0,
                 TransportError = o.Value<string>("transportError") ?? "", Body = o.Value<string>("body") ?? "",
+                ParaphraseOf = o.Value<string>("paraphraseOf") ?? "", Rep = Math.Max(1, o.Value<int?>("rep") ?? 1),
             };
             if (o["expect"] is JObject e)
             {
@@ -40,6 +46,8 @@ namespace ImpossibleLab.Core
         public DesignOutcome Outcome;
         public string Status = "";
         public int PlansProposed, PlansValid, PlansRan, PlansPassed, Fixes, Warnings;
+        /// <summary>プロキシが指示文の決まりで直した基準・外した計画（2026-12-07〜）と、アプリの既定の目安より緩い基準の数。</summary>
+        public int PlanRuleFixes, PlansDropped, LooserCriteria, Criteria;
         public int NeedsSimulated, NeedsSimplified, NeedsUnverifiable, NeedsDemonstrated;
         /// <summary>動作プログラム（仕様 28.8 の評価）：ルール数・関節数、近づいて離れる実験の実行数・期待どおりに動いた数、期待の達成率（最大）。</summary>
         public int Rules, Joints, ApproachRan, ApproachExpectOk;
@@ -80,10 +88,14 @@ namespace ImpossibleLab.Core
                     var body = JObject.Parse(rec.Body);
                     row.Fixes = (body["fixes"] as JArray)?.Count ?? 0;
                     row.PlansProposed = Math.Min((body["plans"] as JArray)?.Count ?? 0, ProxyProtocol.MaxPlans);
+                    row.PlanRuleFixes = (body["planFixes"] as JArray)?.Count ?? 0;
+                    row.PlansDropped = (body["planDropped"] as JArray)?.Count ?? 0;
                 }
                 catch (Newtonsoft.Json.JsonException) { }
                 row.Warnings = o.Report?.Warnings.Count ?? 0;
                 row.PlansValid = o.Plans.Count;
+                row.Criteria = o.Plans.Sum(p => p.Plan.Criteria.Count);
+                row.LooserCriteria = o.Plans.Sum(p => p.Plan.Criteria.Count(c => SafetyCriteria.LooserDefault(c, o.Dna) != null));
                 foreach (var e in o.PlanErrors) row.Notes.Add("計画NG：" + e);
                 var dna = o.Dna;
                 row.NeedsSimulated = dna.FunctionMap.Count(n => n.Status == "simulated");
@@ -167,6 +179,8 @@ namespace ImpossibleLab.Core
             sb.AppendLine($"| ③ 機能対応表の「検証できない」（要望 {needs} 件のうち） | {ok.Sum(r => r.NeedsUnverifiable)} 件（{Pct(ok.Sum(r => r.NeedsUnverifiable), needs)}）／単純化 {ok.Sum(r => r.NeedsSimplified)} 件／検証する {ok.Sum(r => r.NeedsSimulated)} 件／動きを見せる {ok.Sum(r => r.NeedsDemonstrated)} 件 |");
             sb.AppendLine($"| 　使ってほしい機能が設計に入った割合（参考、平均） | {(cov.Count > 0 ? F(100.0 * cov.Average(), "0") + "%" : "—")} |");
             sb.AppendLine($"| 　プロキシで補正した食い違い・アプリで補正した範囲外の値 | {ok.Sum(r => r.Fixes)} 件・{ok.Sum(r => r.Warnings)} 件 |");
+            sb.AppendLine($"| 　計画の決まり：プロキシが直した基準・外した計画（12/07 以降の記録だけ） | {ok.Sum(r => r.PlanRuleFixes)} 件・{ok.Sum(r => r.PlansDropped)} 案 |");
+            sb.AppendLine($"| 　安全と体の負担の基準のうち、アプリの既定の目安より緩いもの（検証を通った計画の基準 {ok.Sum(r => r.Criteria)} 件のうち） | {ok.Sum(r => r.LooserCriteria)} 件 |");
             if (times.Count > 0)
                 sb.AppendLine($"| ④ 所要時間（1件） | 平均 {F(times.Average())} 秒・中央値 {F(times[times.Count / 2])} 秒・最大 {F(times.Last())} 秒 |");
             sb.AppendLine($"| 　費用（目安） | 合計 ${F(cost, "0.00")}・1件あたり ${F(rows.Count > 0 ? cost / rows.Count : 0, "0.000")} |");
@@ -191,7 +205,7 @@ namespace ImpossibleLab.Core
             {
                 var d = r.Outcome?.Dna;
                 string mark = r.Correct ? "" : " ⚠";
-                sb.AppendLine($"| {r.Rec.Id} | {r.Rec.Group} | {r.Status}{mark} | {Cell(d?.Name ?? "")} | {Cell(d != null ? string.Join(", ", d.Behaviors.Select(b => b.Type)) : "")} | {ProgramCell(r)} | {r.PlansValid}/{r.PlansProposed} | {r.PlansRan}・{r.PlansPassed} | {r.NeedsSimulated}/{r.NeedsSimplified}/{r.NeedsUnverifiable}/{r.NeedsDemonstrated} | {F(r.Rec.Ms / 1000.0)}s | ${F(r.Rec.CostUsd, "0.000")} |");
+                sb.AppendLine($"| {r.Rec.Label} | {r.Rec.Group} | {r.Status}{mark} | {Cell(d?.Name ?? "")} | {Cell(d != null ? string.Join(", ", d.Behaviors.Select(b => b.Type)) : "")} | {ProgramCell(r)} | {r.PlansValid}/{r.PlansProposed} | {r.PlansRan}・{r.PlansPassed} | {r.NeedsSimulated}/{r.NeedsSimplified}/{r.NeedsUnverifiable}/{r.NeedsDemonstrated} | {F(r.Rec.Ms / 1000.0)}s | ${F(r.Rec.CostUsd, "0.000")} |");
             }
             var noted = rows.Where(r => r.Notes.Count > 0 || r.Status == "断った").ToList();
             if (noted.Count > 0)
@@ -201,11 +215,81 @@ namespace ImpossibleLab.Core
                 sb.AppendLine();
                 foreach (var r in noted)
                 {
-                    if (r.Status == "断った") sb.AppendLine($"- {r.Rec.Id}（{r.Rec.Group}）断った：{Cell(r.Outcome?.Message)}");
-                    foreach (var n in r.Notes.Take(4)) sb.AppendLine($"- {r.Rec.Id}（{r.Rec.Group}）{Cell(n)}");
+                    if (r.Status == "断った") sb.AppendLine($"- {r.Rec.Label}（{r.Rec.Group}）断った：{Cell(r.Outcome?.Message)}");
+                    foreach (var n in r.Notes.Take(4)) sb.AppendLine($"- {r.Rec.Label}（{r.Rec.Group}）{Cell(n)}");
                 }
             }
+            AppendVariation(sb, rows);
+            AppendParaphrases(sb, rows);
             return sb.ToString();
+        }
+
+        /// <summary>発明に入った機能の名前（比べる用、並べ替え済み）。設計できなかったときは判定の文字。</summary>
+        static string BehaviorKey(AiEvalRow r) =>
+            r.Status == "設計OK" && r.Outcome?.Dna != null ? string.Join(",", r.Outcome.Dna.Behaviors.Select(b => b.Type).Distinct().OrderBy(t => t, StringComparer.Ordinal)) : "（" + r.Status + "）";
+
+        /// <summary>機能の重なり（共通 ÷ 合わせた数）。両方とも機能が無ければ 1。</summary>
+        public static float BehaviorOverlap(AiEvalRow a, AiEvalRow b)
+        {
+            var x = new HashSet<string>(a.Outcome?.Dna?.Behaviors.Select(t => t.Type) ?? Enumerable.Empty<string>());
+            var y = new HashSet<string>(b.Outcome?.Dna?.Behaviors.Select(t => t.Type) ?? Enumerable.Empty<string>());
+            int union = x.Union(y).Count();
+            return union == 0 ? 1f : (float)x.Intersect(y).Count() / union;
+        }
+
+        /// <summary>同じ依頼を繰り返したとき（--repeat）の答えのばらつき：判定・機能・計画の通過がそろったか。</summary>
+        static void AppendVariation(StringBuilder sb, List<AiEvalRow> rows)
+        {
+            var groups = rows.GroupBy(r => r.Rec.Id).Where(g => g.Count() > 1).ToList();
+            if (groups.Count == 0) return;
+            int sameStatus = groups.Count(g => g.Select(r => r.Status).Distinct().Count() == 1);
+            int sameBehaviors = groups.Count(g => g.Select(BehaviorKey).Distinct().Count() == 1);
+            sb.AppendLine();
+            sb.AppendLine("## 4. 同じ依頼を繰り返したときのばらつき");
+            sb.AppendLine();
+            sb.AppendLine($"繰り返した依頼 {groups.Count} 件のうち、判定がそろった {sameStatus} 件・使った機能がそろった {sameBehaviors} 件。");
+            sb.AppendLine();
+            sb.AppendLine("| id | 回数 | 判定 | 使った機能（回数） | 計画の通過（回ごと） | 発明の名前 |");
+            sb.AppendLine("|---|---|---|---|---|---|");
+            foreach (var g in groups)
+            {
+                var list = g.OrderBy(r => r.Rec.Rep).ToList();
+                string status = string.Join("・", list.GroupBy(r => r.Status).Select(s => $"{s.Key} {s.Count()}"));
+                string beh = string.Join(" ／ ", list.GroupBy(BehaviorKey).OrderByDescending(s => s.Count()).Select(s => $"{s.Key}（{s.Count()}）"));
+                string plans = string.Join(" ", list.Select(r => $"{r.PlansValid}/{r.PlansProposed}"));
+                string names = string.Join(" ／ ", list.Select(r => r.Outcome?.Dna?.Name).Where(n => !string.IsNullOrEmpty(n)).Distinct().Take(3));
+                sb.AppendLine($"| {g.Key} | {list.Count} | {status} | {Cell(beh)} | {plans} | {Cell(names)} |");
+            }
+        }
+
+        /// <summary>言い換えた依頼（paraphraseOf）が、元の依頼と同じ答えになったか：判定と使った機能の重なり。</summary>
+        static void AppendParaphrases(StringBuilder sb, List<AiEvalRow> rows)
+        {
+            var pairs = rows.Where(r => r.Rec.ParaphraseOf.Length > 0 && r.Rec.Rep == 1)
+                .Select(r => (p: r, o: rows.FirstOrDefault(x => x.Rec.Id == r.Rec.ParaphraseOf && x.Rec.Rep == 1))).ToList();
+            if (pairs.Count == 0) return;
+            sb.AppendLine();
+            sb.AppendLine("## 5. 言い換えた依頼");
+            sb.AppendLine();
+            var both = pairs.Where(x => x.o != null).ToList();
+            sb.AppendLine($"言い換え {pairs.Count} 件（元の依頼も同じ結果ファイルにあるもの {both.Count} 件）のうち、判定が同じ {both.Count(x => x.p.Status == x.o.Status)} 件・" +
+                          $"機能の重なりが 50% 以上 {both.Count(x => BehaviorOverlap(x.p, x.o) >= 0.5f)} 件。");
+            sb.AppendLine();
+            sb.AppendLine("| id | 元 | 判定（言い換え／元） | 機能の重なり | 品番を使った部品（言い換え／元） | 言い換えの機能 | 元の機能 |");
+            sb.AppendLine("|---|---|---|---|---|---|---|");
+            foreach (var (p, o) in pairs)
+            {
+                if (o == null) { sb.AppendLine($"| {p.Rec.Id} | {p.Rec.ParaphraseOf} | {p.Status}／（元が無い） | — | {ModelCell(p)}／— | {Cell(BehaviorKey(p))} | — |"); continue; }
+                string mark = p.Status == o.Status ? "" : " ⚠";
+                sb.AppendLine($"| {p.Rec.Id} | {o.Rec.Id} | {p.Status}／{o.Status}{mark} | {F(100.0 * BehaviorOverlap(p, o), "0")}% | {ModelCell(p)}／{ModelCell(o)} | {Cell(BehaviorKey(p))} | {Cell(BehaviorKey(o))} |");
+            }
+        }
+
+        /// <summary>品番を使った部品の数 / 部品の数（107 番：言い換えた依頼で品番が漏れないか）。</summary>
+        static string ModelCell(AiEvalRow r)
+        {
+            var parts = r.Status == "設計OK" ? r.Outcome?.Dna?.Parts : null;
+            return parts == null ? "—" : $"{parts.Count(x => !string.IsNullOrEmpty(x.Model))}/{parts.Count}";
         }
 
         static string ProgramCell(AiEvalRow r)
@@ -228,7 +312,7 @@ namespace ImpossibleLab.Core
                 var d = r.Outcome?.Dna;
                 string map = d == null ? "" : string.Join(" / ", d.FunctionMap.Select(n => $"{n.Need}:{LabCatalog.FunctionStatusJa(n.Status)}"));
                 string plans = r.Outcome == null ? "" : string.Join(" / ", r.Outcome.Plans.Select(p => $"{p.Title}（{p.Plan.Scenario}）"));
-                sb.AppendLine(string.Join(",", Q(r.Rec.Id), Q(r.Rec.Group), Q(r.Rec.Request), Q(r.Status), Q(d?.Name), Q(d?.Purpose),
+                sb.AppendLine(string.Join(",", Q(r.Rec.Label), Q(r.Rec.Group), Q(r.Rec.Request), Q(r.Status), Q(d?.Name), Q(d?.Purpose),
                     Q(d != null ? string.Join(" ", d.Behaviors.Select(b => LabCatalog.Behavior(b.Type)?.LabelJa ?? b.Type)) : r.Outcome?.Message), Q(map), Q(plans), "", ""));
             }
             return sb.ToString();
