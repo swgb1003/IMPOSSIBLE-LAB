@@ -127,8 +127,9 @@ test("design output converts to DNA v3 with safe ids and a repaired function map
 });
 
 test("plans convert to the app's ExperimentPlan JSON", () => {
-  const out = schemas.design.parse({ status: "ok", message: "", suggestions: [], design: nightLight });
-  const [p] = toPlans(out.design!.plans, catalog);
+  // 実験計画は /v1/plan の答え（planOnly）で受け取る（設計の答えには入れない。2026-12-03）
+  const out = schemas.planOnly.parse({ status: "ok", message: "", plans: nightLight.plans });
+  const [p] = toPlans(out.plans, catalog);
   assert.equal(p.title, "夜道の足元");
   assert.equal(p.plan.scenario, "stand");
   assert.equal(p.plan.durationSec, catalog.limits.maxDurationSec, "時間は範囲内に収める");
@@ -152,7 +153,7 @@ test("a design with a motion program converts to the app's program format", () =
   assert.deepEqual(prog.rules[0].when, { all: [{ sensor: "target_distance", op: "<", value: 1 }, { flag: "opened", is: false }] });
   assert.deepEqual((prog.rules[0].do as unknown[])[0], { action: "move_joint", joint: "lid", target: 100, speed: 120 });
   assert.deepEqual((prog.rules[0].do as unknown[])[1], { action: "set_flag", name: "opened", value: true });
-  const [p] = toPlans(out.design!.plans, catalog);
+  const [p] = toPlans(schemas.planOnly.parse({ status: "ok", message: "", plans: autoBin.plans }).plans, catalog);
   assert.deepEqual((p.plan as Record<string, unknown>).expect, { when: { sensor: "target_distance", op: "<", value: 1 }, joint: "lid", atLeast: 80, minRatio: 0.9 });
   const light = toPlans([{ ...autoBin.plans[0], expect: JSON.stringify({ when: { sensor: "target_distance", op: "<", value: 1.5 }, behavior: "illuminate", minRatio: 2 }) }] as never, catalog)[0];
   assert.deepEqual((light.plan as Record<string, unknown>).expect, { when: { sensor: "target_distance", op: "<", value: 1.5 }, behavior: "illuminate", minRatio: 1, joint: "" });
@@ -203,8 +204,10 @@ test("schema rejects values outside the catalog", () => {
   assert.throws(bad({ appearance: "rainbow_neon" }));
   assert.throws(bad({ mount: "tail" }));
   assert.throws(bad({ tags: ["weapon"] }));
-  assert.throws(bad({ plans: [{ ...nightLight.plans[0], scenario: "moonwalk" }] }));
-  assert.throws(bad({ plans: [{ ...nightLight.plans[0], metrics: ["teleportTime"] }] }));
+  // 実験計画は /v1/plan の答え（planOnly）で確かめる
+  const badPlan = (patch: Record<string, unknown>) => () => schemas.planOnly.parse({ status: "ok", message: "", plans: [{ ...nightLight.plans[0], ...patch }] });
+  assert.throws(badPlan({ scenario: "moonwalk" }));
+  assert.throws(badPlan({ metrics: ["teleportTime"] }));
   assert.throws(bad({ functionMap: [{ need: "x", blocks: [], status: "maybe", note: "" }] }));
 });
 
@@ -369,6 +372,7 @@ test("part models: the AI's model is checked", () => {
 // 足したい情報は explain（JSON の文字列）の中に書かせる。項目を変えるときは、出力 1 トークンの呼び出しで上限に収まるか確かめてから、この一覧を直す
 test("design schema keeps its fields (one more field or array exceeds the API grammar limit)", () => {
   const inner = (schemas.design.shape.design as unknown as { unwrap: () => { shape: Record<string, unknown> } }).unwrap();
-  assert.deepEqual(Object.keys(inner.shape), ["name", "tags", "mount", "appearance", "purpose", "parts", "behaviors", "functionMap", "program", "explain", "plans"]);
+  // 実験計画は設計の答えから外した（/v1/plan で別に作る。2026-12-03）
+  assert.deepEqual(Object.keys(inner.shape), ["name", "tags", "mount", "appearance", "purpose", "parts", "behaviors", "functionMap", "program", "explain"]);
   assert.deepEqual(Object.keys(schemas.design.shape), ["status", "message", "suggestions", "design"]);
 });

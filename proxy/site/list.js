@@ -106,7 +106,9 @@ function row(x) {
     s.append(el("span", "nw", verdict(r, r.after.passed)));
     if (!r.safety && r.criteria) {
       s.append("　");
-      r.criteria.split("・").forEach((c, i) => s.append(...(i ? ["・"] : []), el("span", "nw", i ? c : `目安 ${c}`)));
+      // 区切りの「・」は前の目安の終わりに付ける（「・」だけが行に残ったり、行の頭に来たりしないように）
+      const cs = r.criteria.split("・");
+      cs.forEach((c, i) => s.append(el("span", "nw", `${i ? "" : "目安 "}${c}${i < cs.length - 1 ? "・" : ""}`)));
     }
     res.append(s);
     // その下に、何の計測か。どの実験の、どの版の値か

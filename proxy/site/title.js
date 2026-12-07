@@ -82,7 +82,7 @@ function pickFeature(items, page) {
 }
 
 // 区切りは全角の空白でなく余白で取る（行末の全角空白が枠の外へはみ出さないように）
-const sub = (x) => { const s = el("span", "shelf-sub"); s.append(el("span", "sep", x.name), el("span", "sep", `Rev.${x.revision}`), resultText(x)); return s; };
+const sub = (x) => { const s = el("span", "shelf-sub"); s.append(el("span", "sep", `Rev.${x.revision}`), resultText(x)); return s; };
 /** 結果の短い言い方：「持ち上げて置く実験で目安を満たした」。合格・不合格とは言わない。安全に関わる計測は合否を出さない。 */
 const resultText = (x) => {
   const r = shownResult(x);
@@ -365,7 +365,10 @@ function fillShelf(items, sample) {
       Object.assign(img, { src: x.thumb, alt: `IMPOSSIBLE LAB の発明台に置いた、${x.name}`, width: 132, height: 99, loading: "lazy" });
       a.append(img);
     }
-    a.append(el("span", "shelf-req", x.summary), sub(x));
+    // 行は製品名と、何回直してどうだったかだけ（説明の文は発明のページで読む）
+    const txt = el("span", "shelf-txt");
+    txt.append(el("span", "shelf-name", x.name), sub(x));
+    a.append(txt);
     li.append(a);
     return li;
   }));
@@ -761,7 +764,8 @@ function rowsControl(items, onPick) {
     r.addEventListener("pointerenter", () => pick(i));
     r.addEventListener("focusin", () => pick(i));
   });
-  const phone = NARROW;
+  // 3D の帯を上に止めて行を下に積むのはスマホだけ（title.css の公開中の発明の条件と同じ）
+  const phone = matchMedia("(max-width: 760px)");
   let seen = null;
   const watch = () => {
     seen?.disconnect();

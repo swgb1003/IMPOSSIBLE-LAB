@@ -86,10 +86,13 @@ namespace ImpossibleLab.Core
                     {
                         ctx.AddMetric("neckMomentNm", r.MomentNm);
                         ctx.AddMetric("viewBlockedRatio", r.ViewBlocked);
-                        res.Assumptions.Add($"首にかかる力のモーメント = 重さ × g × 重心のずれ = {F(r.MomentNm, "0.00")} N·m。目安は {F(BlockCoefficients.V("neckMomentLimitNm"), "0.0")} N·m");
+                        res.Assumptions.Add($"首にかかる力のモーメントは、首の付け根（頭のてっぺんから下 {F(-CheckModels.NeckBaseFromHeadTop.y * 100f, "0")} cm）を支点に、重さ × g × 歩くときの倍率 {F(BlockCoefficients.V("walkLoadFactor"), "0.0")} × 付け根から重心までの水平の距離で出す。"
+                            + $"まっすぐな頭と、スマホを見るように前に {F(BlockCoefficients.V("neckFlexDeg"), "0")}° 傾けた頭の大きい方を使う（今回は{(r.NeckFlexed ? "傾けた頭" : "まっすぐな頭")}で {F(r.NeckArmM * 100f, "0")} cm、{F(r.MomentNm, "0.00")} N·m）。"
+                            + $"目安の {F(BlockCoefficients.V("neckMomentLimitNm"), "0.0")} N·m は、515 g の物の重心が目の高さで頭の前 10 cm にあるときの値");
                         res.Assumptions.Add($"左右 ±{CheckModels.ViewHalfWidthDeg:0}°・下 {CheckModels.ViewDownDeg:0}°〜上 {CheckModels.ViewUpDeg:0}° の前の視界に目から光線を出し、部品に当たる割合を数える。透明な窓・ガラスは数えない");
                     }
-                    res.Limits.Add("蒸れ・肌に当たる所の痛み・長い時間の疲れは扱わない");
+                    res.Limits.Add(r.Head ? "頭そのものの重さ、振り向く・走るときの揺れ、蒸れ・肌に当たる所の痛み・長い時間の疲れは扱わない"
+                        : "蒸れ・肌に当たる所の痛み・長い時間の疲れは扱わない");
                     break;
                 }
                 case ExperimentCatalog.OutdoorWeather:

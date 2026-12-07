@@ -309,6 +309,34 @@ namespace ImpossibleLab.Tests
             Assert.IsTrue(errors.Any(e => e.Contains("ISO/TS 15066")), string.Join(" / ", errors));
         }
 
+        // ---------------- 実験計画を設計のあとに頼む ----------------
+        [Test] public void PlansLater_DesignComesWithoutPlans_AndThePlanAnswerIsRead()
+        {
+            string dnaJson = Resources.Load<TextAsset>("ImpossibleLabSamples/handsfree_rain").text;
+            var o = ProxyProtocol.ParseDesign(200, "{\"status\":\"ok\",\"dna\":" + dnaJson + ",\"designPoints\":[],\"plans\":[],\"plansLater\":true,\"message\":\"ok\"}", null);
+            Assert.AreEqual(DesignStatus.Success, o.Status, o.Message);
+            Assert.IsTrue(o.PlansLater);
+            Assert.IsEmpty(o.Plans);
+            Assert.IsFalse(ProxyProtocol.ParseDesign(200, "{\"status\":\"ok\",\"dna\":" + dnaJson + ",\"message\":\"ok\"}", null).PlansLater, "前の形の答え");
+
+            const string Plan = @"{""title"":""雨の中に立つ"",""aim"":""雨を防ぐ"",""plan"":{""scenario"":""stand"",""mode"":""reality"",""durationSec"":10,""seed"":1234,
+""modules"":[{""type"":""rain"",""intensity"":20}],""metrics"":[""coverageRatio""],""criteria"":[{""metric"":""coverageRatio"",""op"":"">="",""value"":0.8,""reason"":""8割""}]}}";
+            var plans = new List<ProposedPlan>(); var errors = new List<string>();
+            ProxyProtocol.ParsePlanResponse(200, "{\"status\":\"ok\",\"plans\":[" + Plan + "]}", null, o.Dna, plans, errors);
+            Assert.AreEqual(1, plans.Count, string.Join(" / ", errors));
+            Assert.AreEqual("雨の中に立つ", plans[0].Title);
+
+            // 断られた・つながらない：案は無く、理由が残る（標準の実験から選べる）
+            plans.Clear(); errors.Clear();
+            ProxyProtocol.ParsePlanResponse(200, "{\"status\":\"unsupported\",\"message\":\"合う実験がありません\",\"plans\":[]}", null, o.Dna, plans, errors);
+            Assert.IsEmpty(plans);
+            Assert.AreEqual("合う実験がありません", errors.Single());
+            errors.Clear();
+            ProxyProtocol.ParsePlanResponse(0, null, "timeout", o.Dna, plans, errors);
+            Assert.AreEqual(1, errors.Count);
+            Assert.IsEmpty(plans);
+        }
+
         // ---------------- サイトの住所 ----------------
         [Test] public void SiteAddress_FollowsTheServerSetting()
         {

@@ -74,6 +74,7 @@ namespace ImpossibleLab.Core
                 DesignPoints = Strings(o["designPoints"], 4),
             };
             ParsePlans(o["plans"], report.Dna, outcome.Plans, outcome.PlanErrors);
+            outcome.PlansLater = o.Value<bool?>("plansLater") ?? false;
             return outcome;
         }
 
@@ -95,6 +96,25 @@ namespace ImpossibleLab.Core
                 if (!r.IsValid) { errors.Add($"案{i}（{title}）：{r.Summary}"); continue; }
                 plans.Add(new ProposedPlan { Title = title.Length > 0 ? title : $"実験案{i}", Aim = Clip(po.Value<string>("aim"), 120), Plan = r.Plan });
             }
+        }
+
+        /// <summary>
+        /// 実験計画だけの提案（POST /v1/plan）の答えを読む。検証を通った案を plans に、使えなかった理由を errors に入れる。
+        /// つながらない・断られたときは plans は空のまま（標準の計画から選べる）。
+        /// </summary>
+        public static void ParsePlanResponse(long httpStatus, string body, string transportError, InventionDna dna, List<ProposedPlan> plans, List<string> errors)
+        {
+            if (httpStatus == 0) { errors.Add(ReasonJa(0, null)); return; }
+            if (!TryParse(body, out var o)) { errors.Add($"AI の応答を読み取れません：HTTP {httpStatus}"); return; }
+            string status = o.Value<string>("status"), message = Clip(o.Value<string>("message"), 200);
+            if (httpStatus != 200 || status == "error")
+            {
+                string code = o.Value<string>("code");
+                errors.Add(IsConnectivityProblem(httpStatus, code) ? ReasonJa(httpStatus, code) : string.IsNullOrEmpty(message) ? $"AI の側でエラーが起きました：HTTP {httpStatus}" : message);
+                return;
+            }
+            if (status != "ok") { errors.Add(string.IsNullOrEmpty(message) ? "この発明に合う実験の案を作れませんでした" : message); return; }
+            ParsePlans(o["plans"], dna, plans, errors);
         }
 
         public static string PlanRequestJson(InventionDna current, string wish = null)

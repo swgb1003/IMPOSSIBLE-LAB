@@ -41,6 +41,11 @@ namespace ImpossibleLab.Core
         public List<ProposedPlan> Plans = new List<ProposedPlan>();
         /// <summary>検証に通らなかった実験計画の理由（黙って捨てない）。</summary>
         public List<string> PlanErrors = new List<string>();
+        /// <summary>
+        /// 実験計画は設計のあとに別に頼む（プロキシが plansLater を返したとき。2026-12-03）。
+        /// 設計の答えから計画を外して、設計の待ち時間を短くするため。承認を待つ間に POST /v1/plan で頼む。
+        /// </summary>
+        public bool PlansLater;
     }
 
     /// <summary>AI が提案した実験計画1案。</summary>

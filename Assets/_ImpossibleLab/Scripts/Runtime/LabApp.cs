@@ -367,7 +367,7 @@ namespace ImpossibleLab
             _cts?.Dispose();
             _cts = new CancellationTokenSource();
             ResetStages();
-            LastOutcome = null; Preview = null;
+            LastOutcome = null; Preview = null; AiPlansPending = false;
             var progress = new Progress<DesignStage>(stage =>
             {
                 // 進み具合の通知は非同期に届くため、設計が終わった後に届いた分は無視する（承認待ちでホログラムが再表示されていた）
@@ -427,7 +427,47 @@ namespace ImpossibleLab
             _previewRequest = (text ?? "").Trim();
             _previewSource = outcome.Source;
             SetHologram(false, null);
+            // AI の設計は、実験計画を別に頼む（設計の待ち時間を短くするため。承認を待つ間に作る。2026-12-03）。
+            // 画面の切り替え（読み上げなど）より先に頼む（切り替えの途中で何か失敗しても、頼み忘れないように）
+            if (outcome.PlansLater && outcome.Plans.Count == 0 && Proxy != null && Proxy.Enabled) _ = FetchPlansAsync(outcome);
             Sm.Transition(LabState.AwaitingApproval);
+        }
+
+        /// <summary>AI の実験計画を頼んでいる途中か。</summary>
+        [NonSerialized] public bool AiPlansPending;
+
+        async Task FetchPlansAsync(DesignOutcome outcome)
+        {
+            AiPlansPending = true;
+            float started = Time.realtimeSinceStartup;
+            Debug.Log("[ILAB] plans later: requesting");
+            var plans = new List<ProposedPlan>(); var errors = new List<string>();
+            // つながらない・サーバーの一時的な失敗のときは、少し待って 3 回まで頼み直す
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                plans.Clear(); errors.Clear();
+                long code = 0;
+                try
+                {
+                    var r = await new ProxyDesignService(Proxy).PlanAsync(outcome.Dna, CancellationToken.None);
+                    plans.AddRange(r.plans); errors.AddRange(r.errors); code = r.code;
+                }
+                catch (Exception e) { errors.Add("実験の案を頼めませんでした"); Debug.LogWarning("[ILAB] plan request failed: " + e); }
+                if (this == null) return;
+                Debug.Log($"[ILAB] plans later: attempt {attempt} code={code} ok={plans.Count} rejected={errors.Count} {(Time.realtimeSinceStartup - started):0.0}s");
+                if (plans.Count > 0 || (code != 0 && code < 500) || attempt == 3) break;
+                try { await ProxyDesignService.WaitSeconds(2f * attempt, CancellationToken.None); } catch (OperationCanceledException) { }
+                if (this == null) return;
+            }
+            // 待つ間に別の設計に移っていたら使わない
+            if (!ReferenceEquals(LastOutcome, outcome)) { Debug.Log("[ILAB] plans later: dropped (another design)"); return; }
+            AiPlansPending = false;
+            outcome.Plans.AddRange(plans);
+            outcome.PlanErrors.AddRange(errors);
+            Debug.Log($"[ILAB] plans later: {plans.Count} ok, {errors.Count} rejected, {(Time.realtimeSinceStartup - started):0.0}s");
+            if (Sm.State == LabState.ConfiguringTest) EnsurePlanOptions();
+            ShowToast(plans.Count > 0 ? $"AI の実験の案が {plans.Count} 件届きました" : "AI の実験の案を作れませんでした。標準の実験から選べます");
+            Notify();
         }
 
         /// <summary>承認待ちの設計を作った依頼の文と、作ったところ（ai / offline）。</summary>

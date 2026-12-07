@@ -37,7 +37,8 @@ namespace ImpossibleLab.Tests
             Assert.IsTrue(r.Worn && r.Head);
             float kg = MassModel.TotalKg(dna);
             Assert.AreEqual(kg, r.Kg, 1e-4f);
-            Assert.AreEqual(kg * 9.81f * r.ArmM, r.MomentNm, 1e-4f);
+            Assert.AreEqual(CheckModels.NeckMoment(kg, CheckModels.Center(dna, out _), out _, out _), r.MomentNm, 1e-4f);
+            Assert.Greater(r.NeckArmM, r.ArmM, "首の付け根から測ると、取り付けた点からのずれより遠い");
             Assert.Greater(r.ArmM, 0.09f);
             Assert.AreEqual(kg * BlockCoefficients.V("walkLoadFactor") / BlockCoefficients.V("mountLimitHead"), r.WalkRatio, 1e-4f);
             Assert.Greater(r.ViewBlocked, 0.2f, "目の前の板が視界をさえぎる");
@@ -45,6 +46,40 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual(0f, CheckModels.ViewBlocked(dna), 1e-4f, "ガラスは透けて見える");
             // 床に置く発明は対象外
             Assert.IsFalse(CheckModels.Body(Dna("ground", P("b", "body", Vector3.zero, Vector3.one * 0.2f))).Worn);
+        }
+
+        /// <summary>首の負担（2026-12-07）：左右前後に対称な形でも 0 にならず、重ければ目安を超える。</summary>
+        [Test] public void Neck_SymmetricHelmet_IsNotZero_AndHeavyOneFails()
+        {
+            float limit = BlockCoefficients.V("neckMomentLimitNm"), k = BlockCoefficients.V("walkLoadFactor");
+            // 頭のてっぺんにかぶる、左右前後に対称な殻
+            var dna = Dna("head", P("shell", "body", new Vector3(0f, 0.03f, 0f), new Vector3(0.24f, 0.08f, 0.28f), "dome"));
+            var r = CheckModels.Body(dna);
+            Assert.Less(r.ArmM, 1e-3f, "取り付けた点からの横のずれはない");
+            Assert.IsTrue(r.NeckFlexed, "頭のてっぺんの物は、前に傾けた頭で首の負担が大きい");
+            Assert.Greater(r.MomentNm, 0.1f, "前は 0.00 N·m と出ていた");
+            Assert.AreEqual(r.Kg * 9.81f * k * r.NeckArmM, r.MomentNm, 1e-4f);
+            // 同じ位置で 1 kg なら目安を超え、300 g なら超えない
+            var c = new Vector3(0f, 0.03f, 0f);
+            Assert.Greater(CheckModels.NeckMoment(1f, c, out _, out _), limit);
+            Assert.Less(CheckModels.NeckMoment(0.3f, c, out _, out _), limit);
+        }
+
+        [Test] public void Neck_LimitIsTheReferenceObject_AndPostureAndSideAreCounted()
+        {
+            // 目安は、515 g の物の重心が目の高さで頭の前 10 cm にあるときの値
+            float refNm = CheckModels.NeckMoment(0.515f, new Vector3(0f, CheckModels.EyeFromHeadTop.y, 0.10f), out _, out bool refFlexed);
+            Assert.AreEqual(BlockCoefficients.V("neckMomentLimitNm"), refNm, 0.01f);
+            Assert.IsTrue(refFlexed);
+            // 後頭部の物は、まっすぐな頭の方が負担が大きい（前に傾けると重心が付け根の上に来る）
+            var back = new Vector3(0f, -0.10f, -0.12f);
+            CheckModels.NeckMoment(0.5f, back, out float backArm, out bool backFlexed);
+            Assert.IsFalse(backFlexed);
+            Assert.AreEqual(CheckModels.NeckArm(back, 0f), backArm, 1e-5f);
+            // 横にずれた物は、横のずれも距離に入る
+            var side = new Vector3(0.15f, 0f, 0f);
+            Assert.Greater(CheckModels.NeckArm(side, 0f), 0.149f);
+            Assert.Greater(CheckModels.NeckArm(side, 33f), CheckModels.NeckArm(new Vector3(0f, 0f, 0f), 33f));
         }
 
         [Test] public void Weather_RainPuddleGasketAndCold()

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -61,6 +62,15 @@ namespace ImpossibleLab
             return outcome;
         }
 
+        /// <summary>設計のあとに、実験計画だけを頼む（POST /v1/plan）。検証を通った案と、使えなかった理由と、HTTP の状態（つながらなければ 0）を返す。</summary>
+        public async Task<(List<ProposedPlan> plans, List<string> errors, long code)> PlanAsync(InventionDna dna, CancellationToken ct)
+        {
+            var plans = new List<ProposedPlan>(); var errors = new List<string>();
+            var (code, body, transport) = await PostAsync("/v1/plan", ProxyProtocol.PlanRequestJson(dna), ct);
+            ProxyProtocol.ParsePlanResponse(code, body, transport, dna, plans, errors);
+            return (plans, errors, code);
+        }
+
         public async Task<RevisionOutcome> ReviseAsync(InventionDna current, RainExperimentResult lastExperiment, string requestText, CancellationToken ct)
         {
             var err = RequestRules.Check(requestText);
@@ -119,9 +129,17 @@ namespace ImpossibleLab
                 ct.ThrowIfCancellationRequested();
                 last = await SendOnce(path, json, ct, attempt == 0 ? onSent : null);
                 if (last.Item1 != 0) return last; // HTTP 応答があれば再試行しない
-                if (attempt == 0) await Task.Delay(800, ct);
+                // 少し待って送り直す（Unity のフレームで待つ）
+                if (attempt == 0) await WaitSeconds(0.8f, ct);
             }
             return last;
+        }
+
+        /// <summary>Unity のフレームを進めながら待つ（続きは Unity の主スレッドで動く）。</summary>
+        public static async Task WaitSeconds(float seconds, CancellationToken ct)
+        {
+            float until = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < until) { ct.ThrowIfCancellationRequested(); await Task.Yield(); }
         }
 
         async Task<(long, string, string)> SendOnce(string path, string json, CancellationToken ct, Action onSent)

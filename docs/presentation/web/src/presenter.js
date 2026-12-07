@@ -3,6 +3,7 @@
 // 話す言葉の「（クリック）」で段を分け、今の段だけを白、言い終えた段を暗くする。
 export function runPresenter(slides, stepsOf) {
   document.body.classList.add("presenter");
+  document.title = "発表者用の画面（共有しない）";
   document.querySelector(".viewport")?.remove();
   document.getElementById("notes")?.remove();
 
@@ -22,7 +23,39 @@ export function runPresenter(slides, stepsOf) {
   const nextLabel = el("p", "pv-label", "次");
   const nextTitle = el("p", "pv-next");
   const stepInfo = el("p", "pv-step");
-  side.append(nextLabel, nextTitle, stepInfo);
+  // いま映っている画面：スライドの窓をブラウザーの画面共有で取り込む（押したときだけ。選ぶ窓はスライドの窓）
+  const liveLabel = el("p", "pv-label", "いま映っている画面");
+  const live = el("div", "pv-live");
+  const liveVideo = document.createElement("video");
+  liveVideo.muted = true; liveVideo.autoplay = true; liveVideo.playsInline = true;
+  liveVideo.title = "押すと、映す窓を選び直す";
+  const LIVE_HINT = "ここを押して、スライドの窓を選ぶと、いま映っている画面がここに出ます";
+  const liveBtn = el("button", "pv-live-btn", LIVE_HINT);
+  liveBtn.type = "button";
+  live.append(liveVideo, liveBtn);
+  side.append(liveLabel, live, nextLabel, nextTitle, stepInfo);
+  const stopLive = () => {
+    liveVideo.srcObject?.getTracks().forEach((t) => t.stop());
+    liveVideo.srcObject = null;
+    live.classList.remove("on");
+  };
+  const startLive = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) { liveBtn.textContent = "このブラウザーでは使えません（Chrome か Edge で開いてください）"; return; }
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { displaySurface: "window", frameRate: { ideal: 15, max: 30 } }, audio: false, selfBrowserSurface: "exclude",
+      });
+      stopLive();
+      liveVideo.srcObject = stream;
+      live.classList.add("on");
+      liveBtn.textContent = LIVE_HINT;
+      stream.getVideoTracks()[0]?.addEventListener("ended", stopLive); // ブラウザーの「共有を停止」を押したとき
+    } catch {
+      if (!live.classList.contains("on")) liveBtn.textContent = "窓が選ばれませんでした。もう一度押して、スライドの窓を選んでください";
+    }
+  };
+  liveBtn.addEventListener("click", startLive);
+  liveVideo.addEventListener("click", startLive);
   body.append(notes, side);
   const foot = el("footer", "pv-foot");
   const bPrev = el("button", "pv-btn", "← 前");

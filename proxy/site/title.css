@@ -158,16 +158,17 @@
 .others .meta { margin-top: 12px; color: var(--mut); font-size: var(--s1); }
 .shelf-rows { display: grid; gap: 6px; }
 .shelf-row a {
-  display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 20px; align-items: start;
+  display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 20px; align-items: center;
   padding: 12px; text-decoration: none; background: transparent; border-radius: 20px; transition: background 200ms;
 }
-.shelf-row img { grid-row: span 2; width: 160px; height: 120px; object-fit: cover; border-radius: 12px; }
-.shelf-row .shelf-req { font: 500 22px/1.45 var(--jp); color: var(--mut); transition: color 200ms; }
+.shelf-row img { width: 160px; height: 120px; object-fit: cover; border-radius: 12px; }
+.shelf-txt { display: grid; gap: 6px; }
+.shelf-row .shelf-name { font: 600 24px/1.35 var(--jp); color: var(--mut); transition: color 200ms; }
 .shelf-row .shelf-sub { font-size: var(--s1); color: var(--mut); }
 .shelf-row.nopic a { grid-template-columns: minmax(0, 1fr); }
 .shelf-row.on a { background: #000; }
-.shelf-row.on .shelf-req { color: var(--ink); }
-.shelf-row a:hover .shelf-req, .shelf-row a:focus-visible .shelf-req { color: var(--ink); }
+.shelf-row.on .shelf-name { color: var(--ink); }
+.shelf-row a:hover .shelf-name, .shelf-row a:focus-visible .shelf-name { color: var(--ink); }
 
 /* ---------- 採用するには・自分の発明を公開するには：#111 の板。左に試作品の写真、右に2つの手順 ---------- */
 .adopt {
@@ -273,6 +274,16 @@
   .gal-dots { height: 48px; padding: 0 12px; }
   .gal-play { width: 48px; height: 48px; }
 
+  .adopt { display: flex; flex-direction: column; margin: 16px var(--edge) 0; min-height: 0; padding: 0; }
+  .adopt-text { order: 1; padding: 56px var(--pad) 32px; }
+  .publish-text { order: 2; padding: 24px var(--pad) 40px; }
+  .adopt-pic { order: 3; }
+  .adopt-pic img { width: 100%; height: auto; aspect-ratio: 4 / 5; }
+  .steps a { font-size: 20px; }
+}
+
+/* 公開中の発明：行は名前と結果の1〜2行だけなので、タブレットの縦向きでも 3D の横に並べる。積むのはスマホだけ（title.js の rowsControl と同じ条件） */
+@media (max-width: 760px) {
   .others { display: block; margin: 16px var(--edge) 0; padding: 64px 0 40px; }
   .others-head { padding: 0 var(--pad) 32px; }
   .others-stage { position: sticky; top: 0; z-index: 3; height: 38svh; margin: 0 12px; }
@@ -280,12 +291,5 @@
   .shelf-row a { grid-template-columns: 80px minmax(0, 1fr); gap: 4px 14px; padding: 10px 0; }
   .shelf-row.on a { background: transparent; }
   .shelf-row img { width: 80px; height: 60px; }
-  .shelf-row .shelf-req { font-size: 18px; }
-
-  .adopt { display: flex; flex-direction: column; margin: 16px var(--edge) 0; min-height: 0; padding: 0; }
-  .adopt-text { order: 1; padding: 56px var(--pad) 32px; }
-  .publish-text { order: 2; padding: 24px var(--pad) 40px; }
-  .adopt-pic { order: 3; }
-  .adopt-pic img { width: 100%; height: auto; aspect-ratio: 4 / 5; }
-  .steps a { font-size: 20px; }
+  .shelf-row .shelf-name { font-size: 19px; }
 }

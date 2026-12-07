@@ -79,7 +79,7 @@ export function buildSchemas(c: Catalog) {
         // 構造化出力の文法の大きさの上限に収めるため、製品の説明は1つの JSON 文字列で受け取る（読めなければ説明なしで続ける）
         // 使う人と使う場面も、文法の大きさを増やさないようにこの中に書かせる（項目や配列を足すと API の上限を超える。2026-11-29 に再発）
         explain: z.string().describe('Product description as JSON text: {"overview": text, "roles": {partId: text}, "how": [text for each functionMap item, same order], "points": [2-4 short reasons for the design choices], "users": text, "scenes": [1-3 scene ids]}'),
-        plans: z.array(plan).describe("1-3 experiment plans"),
+        // 実験計画は設計の答えに入れず、/v1/plan で別に作る（設計の待ち時間を短くするため。2026-12-03）
       })
       .nullable(),
   });

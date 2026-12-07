@@ -329,6 +329,8 @@ li[hidden] { display: none; }
 .res-v .res-now { font-size: var(--s4); color: var(--cy); }
 .res-v small { font-size: var(--s2); }
 .res-s { font-size: var(--s1); font-weight: 500; }
+/* 目安は1つずつまとめて次の行へ送る。1つで行より長いもの（例：装着部位の重さの目安に対する割合）だけ中で折る */
+.res-s .nw { display: inline-block; max-width: 100%; white-space: normal; }
 .res-n { font-size: var(--s1); color: var(--mut); }
 .empty { margin-top: var(--gap); }
 .empty h2 { font: 500 var(--s3)/1.3 var(--jp); margin-bottom: 8px; }
@@ -615,6 +617,8 @@ button.th-item:hover { background: var(--plate-2); }
   .tbl td, .tbl td:last-child { border: 0; padding: 2px 0; text-align: left; }
   .tbl td.num { text-align: left; }
   .tbl td[data-l]::before { content: attr(data-l) "　"; color: var(--mut); font-family: var(--jp); }
+  /* 電話では行を縦に積むので、長い値（例：付け方の説明）は欄の中で折り返す。折り返さないと板の外へはみ出す */
+  .tbl td.nw { white-space: normal; }
   .dlg { padding: 20px; }
 }
 @media (min-width: 761px) { .phone-only { display: none !important; } }
@@ -757,6 +761,7 @@ button.th-item:hover { background: var(--plate-2); }
   .bar.has-menu .bar-menu {
     display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px;
     background: var(--plate-3); border: 0; color: var(--ink); font-size: var(--s1); cursor: pointer;
+    flex: none; white-space: nowrap; /* 名前に押されて縮むと「メニュ／ー」と折れるので、縮ませない */
   }
   .bar.has-menu.open .bar-menu { background: var(--cy-deep); }
   .bar.has-menu .bar-r {

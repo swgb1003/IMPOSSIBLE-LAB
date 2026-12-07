@@ -123,17 +123,25 @@ const FALLBACK = { betas: ["server-side-fallback-2026-07-01"], fallbacks: "defau
 async function callClaude<T>(system: string, user: string, format: ReturnType<typeof betaZodOutputFormat>) {
   if (!client) throw new HttpError(503, "no_api_key", "プロキシに APIキーが設定されていません");
   const started = Date.now();
-  const res = await client.beta.messages.parse({
+  const params = {
     model: MODEL,
     max_tokens: 16000,
     ...FALLBACK,
     // システムプロンプト（カタログ込み）は起動中は固定なのでキャッシュする。
     // 1 時間ためる（2026-12-03）：利用者は設計 → 実験 → 改良の間に 5 分以上あくことが多く、5 分では切れて毎回書き込みになる。
     // 書き込みは 5 分の 1.6 倍（入力の 2 倍）だが、5〜60 分あいた依頼が読み込みの単価（入力の 0.05 倍）で済む
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral", ttl: "1h" } }],
+    system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const, ttl: "1h" as const } }],
     output_config: { effort: EFFORT, format },
-    messages: [{ role: "user", content: user }],
-  });
+    messages: [{ role: "user" as const, content: user }],
+  };
+  let res;
+  try { res = await client.beta.messages.parse(params); }
+  catch (e) {
+    // 答えが出力の形に合わないこと（カタログに無いタグなど）がまれにある。1 回だけ頼み直す（2026-12-03 の評価で 10 件中 1 件）
+    if (!(e instanceof Anthropic.AnthropicError) || !/Failed to parse structured output/.test(e.message)) throw e;
+    console.warn("[claude] the answer did not match the output format; asking once more:", e.message.split("\n")[0].slice(0, 120));
+    res = await client.beta.messages.parse(params);
+  }
   const ms = Date.now() - started;
   const u = res.usage;
   // 書き込みは 5 分と 1 時間で単価が違う。内訳が無い応答は、頼んだ 1 時間の書き込みとして数える
@@ -170,8 +178,9 @@ async function handleDesign(body: unknown) {
     return { status: "unsupported", message: o.message || "この指示はこの版では設計できません", suggestions: o.suggestions.slice(0, 3), model: r.model, usage: r.usage };
   }
   const { dna, fixes } = toDna(o.design, catalog);
+  // 実験計画は設計の答えに入れない（plansLater）。アプリは承認を待つ間に /v1/plan で頼む（設計の待ち時間を短くするため。2026-12-03）
   return {
-    status: "ok", dna, designPoints: designPoints(o.design), plans: toPlans(o.design.plans, catalog),
+    status: "ok", dna, designPoints: designPoints(o.design), plans: [], plansLater: true,
     fixes, message: o.message, model: r.model, usage: r.usage,
   };
 }

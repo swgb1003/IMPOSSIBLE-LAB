@@ -120,7 +120,7 @@ body.presenter { overflow: hidden; background: #0b0c0e; cursor: default; }
 .pv-title { font: 600 22px/1.4 var(--jp); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pv-timer { font: 600 44px/1 var(--nu); color: var(--cy); background: none; border: 0; cursor: pointer; font-variant-numeric: tabular-nums; }
 .pv-clock { font: 500 26px/1 var(--nu); color: var(--mut); font-variant-numeric: tabular-nums; }
-.pv-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; min-height: 0; }
+.pv-body { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 32px; min-height: 0; }
 .pv-notes { overflow: auto; display: grid; gap: 20px; align-content: start; padding-right: 12px; }
 .pv-notes p { font: 500 32px/1.75 var(--jp); word-break: auto-phrase; }
 .pv-notes .done { color: var(--dim); }
@@ -131,6 +131,14 @@ body.presenter { overflow: hidden; background: #0b0c0e; cursor: default; }
 .pv-label { font: 600 18px/1 var(--jp); color: var(--mut); }
 .pv-next { font: 600 28px/1.5 var(--jp); color: var(--ink); word-break: auto-phrase; }
 .pv-step { font: 500 18px/1.6 var(--jp); color: var(--mut); }
+/* いま映っている画面：スライドの窓をブラウザーの画面共有で取り込んで、そのまま映す（3D と動画も、相手に見えているのと同じ絵） */
+.pv-live { position: relative; aspect-ratio: 16 / 9; margin-bottom: 18px; background: #000; border-radius: 12px; overflow: hidden; }
+.pv-live video { display: none; width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
+.pv-live.on video { display: block; }
+.pv-live-btn { position: absolute; inset: 0; padding: 20px; border: 0; background: none; cursor: pointer;
+  font: 600 20px/1.6 var(--jp); color: var(--ink); word-break: auto-phrase; }
+.pv-live-btn:hover { background: #1c1f23; }
+.pv-live.on .pv-live-btn { display: none; }
 .pv-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .pv-btn { font: 600 24px/1 var(--jp); color: var(--ink); background: #1c1f23; border: 0; border-radius: 999px; padding: 20px 40px; cursor: pointer; }
 .pv-btn:hover { background: #2a2e33; }

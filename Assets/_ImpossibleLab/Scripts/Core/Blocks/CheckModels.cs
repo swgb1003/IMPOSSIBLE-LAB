@@ -94,14 +94,44 @@ namespace ImpossibleLab.Core
         {
             public bool Worn, Head;
             public float Kg, LimitKg, WalkKg, WalkRatio;
-            /// <summary>重心の、取り付けた点からの横のずれ（m）と、それで体（首）を回そうとする力のモーメント（N·m）。</summary>
-            public float ArmM, MomentNm;
+            /// <summary>重心の、取り付けた点からの横のずれ（m）。</summary>
+            public float ArmM;
+            /// <summary>頭に付けたとき：首の付け根にかかる力のモーメント（N·m）と、そのときの付け根から重心までの水平の距離（m）。前に傾けた頭の方が大きいか。</summary>
+            public float MomentNm, NeckArmM;
+            public bool NeckFlexed;
             /// <summary>頭に付けたとき、前の視界のうち部品でさえぎられる割合。</summary>
             public float ViewBlocked;
         }
 
         /// <summary>目の位置（頭に付ける発明の座標。原点は頭のてっぺん）。</summary>
         public static readonly Vector3 EyeFromHeadTop = new Vector3(0f, -0.12f, 0.08f);
+        /// <summary>
+        /// 首の付け根（頭に付ける発明の座標。原点は頭のてっぺん、+Z が前）。実験に出る人（LabHuman.fbx、身長 1.75 m）の
+        /// 人型の骨 Neck の根元を 2026-12-07 に測った値（HumanNeckTests でモデルと合うことを確かめる）。
+        /// </summary>
+        public static readonly Vector3 NeckBaseFromHeadTop = new Vector3(0f, -0.255f, 0.007f);
+
+        /// <summary>首の付け根を支点に、頭（と首）を前に flexDeg 傾けたときの、付け根から点 p（頭の座標）までの水平の距離（m）。</summary>
+        public static float NeckArm(Vector3 p, float flexDeg)
+        {
+            var r = p - NeckBaseFromHeadTop;
+            float a = flexDeg * Mathf.Deg2Rad;
+            float forward = r.z * Mathf.Cos(a) + r.y * Mathf.Sin(a);
+            return new Vector2(r.x, forward).magnitude;
+        }
+
+        /// <summary>
+        /// 頭に付けた物（kg・重心 c）で首の付け根にかかる力のモーメント（N·m）。重さ × g × 歩くときの倍率 × 水平の距離。
+        /// まっすぐな頭と、スマホを見るように前に傾けた頭（neckFlexDeg）の大きい方（2026-12-07。前は重心の横のずれだけで、左右前後に対称な形は 0 になった）。
+        /// </summary>
+        public static float NeckMoment(float kg, Vector3 c, out float armM, out bool flexed)
+        {
+            float up = NeckArm(c, 0f), down = NeckArm(c, BlockCoefficients.V("neckFlexDeg"));
+            flexed = down > up;
+            armM = Mathf.Max(up, down);
+            return kg * G * BlockCoefficients.V("walkLoadFactor") * armM;
+        }
+
         /// <summary>前の視界として見る範囲（左右 ±50°、下 35°〜上 25°）。</summary>
         public const float ViewHalfWidthDeg = 50f, ViewDownDeg = 35f, ViewUpDeg = 25f;
 
@@ -114,8 +144,11 @@ namespace ImpossibleLab.Core
             r.WalkKg = r.Kg * BlockCoefficients.V("walkLoadFactor");
             r.WalkRatio = r.LimitKg > 0f ? r.WalkKg / r.LimitKg : 0f;
             r.ArmM = new Vector2(c.x, c.z).magnitude;
-            r.MomentNm = r.Kg * G * r.ArmM;
-            if (r.Head) r.ViewBlocked = ViewBlocked(dna);
+            if (r.Head)
+            {
+                r.MomentNm = NeckMoment(r.Kg, c, out r.NeckArmM, out r.NeckFlexed);
+                r.ViewBlocked = ViewBlocked(dna);
+            }
             return r;
         }
 

@@ -100,7 +100,8 @@ namespace ImpossibleLab.Core
             {
                 case "stepCleared": return Step(dna, plan);
                 case "walkLoadRatio": return Lighter(dna);
-                case "neckMomentNm": return Center(dna);
+                // 首の負担は、重心を頭の中心へ寄せるか、軽くする（左右前後に対称な形は、寄せても変わらない。2026-12-07）
+                case "neckMomentNm": return Center(dna).Concat(Lighter(dna));
                 case "viewBlockedRatio": return ClearView(dna);
                 case "wetPartCount": return Waterproof(dna, plan);
                 case "surfaceTempC": return Cooler(dna);
