@@ -549,9 +549,10 @@ function experiments(page, inv) {
     collapse(box, groups, 6, "実験");
     if (!detail) box.append(el("p", "note", "条件・ほかの計測・計算の注記は、ログインした開発者が読めます。"));
   }
-  // 写真：実験の様子 → 結果の画面 → 発明台の順
-  const order = ["experiment", "result", "stage"];
-  const images = [...(page.images ?? [])].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).slice(0, 4);
+  // 写真：実験の様子 → 結果の画面の順。発明台の写真は上の回せる試作品と同じ物なので並べない
+  // （3D を出せない時の代わりとして、上の試作品の場所でだけ使う。2026-12-08）
+  const order = ["experiment", "result"];
+  const images = (page.images ?? []).filter((m) => m.kind !== "stage").sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).slice(0, 4);
   const w = { 1: "w6", 2: "w6", 3: "w4", 4: "w3" }[images.length];
   images.forEach((img, i) => {
     const fig = el("figure", `t ${w} h2 pic${i === 0 ? " shutter" : ""}`);

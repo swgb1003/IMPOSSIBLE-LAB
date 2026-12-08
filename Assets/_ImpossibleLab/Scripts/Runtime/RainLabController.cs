@@ -44,6 +44,10 @@ namespace ImpossibleLab
                 var t = man.Find(n);
                 if (t != null) t.gameObject.SetActive(false);
             }
+            // 名札も人に合わせる（「判定用の円筒モデル」は簡易の人型のときの文。円筒は計算にだけ使う。2026-12-08）
+            var zl = man.Find("ZoneLabel");
+            var label = zl != null ? zl.GetComponentInChildren<TMPro.TMP_Text>(true) : null;
+            if (label != null) label.text = $"人物モデル\n<size=75%>濡れ方は半径{RainSimulator.BodyRadius:0.##}mの円筒で計算</size>";
             // 判定の円筒は人の上に重なるので薄くする（当たったときの橙も、人の服や顔の色が分かる濃さに）
             WetZoneNormal = Fainter(WetZoneNormal, 0.06f);
             WetZoneHit = Fainter(WetZoneHit, 0.16f);
