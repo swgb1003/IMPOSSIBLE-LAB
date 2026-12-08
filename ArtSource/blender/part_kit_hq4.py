@@ -73,7 +73,7 @@ def stabilizer_box():
                                                  for sx in (-0.58, 0.58)], smooth=True, angle=40)
     # 上の面のジャイロの輪（機能の色）と軸の印
     obj(P + "__ACC", C, M['blue'], lambda bm: (ring(bm, 0.28, 0.24, 0.255, 0.275, 48), ring(bm, 0.16, 0.13, 0.255, 0.275, 40)), smooth=True, angle=60)
-    obj(P + "__AXIS", C, M['dark'], lambda bm: (box(bm, (0.4, 0.03, 0.012), (0, 0, 0.27)), box(bm, (0.03, 0.4, 0.012), (0, 0, 0.27))), bevel=0.004, seg=1)
+    obj(P + "__AXIS", C, M['dark'], lambda bm: (box(bm, (0.4, 0.03, 0.012), (0, 0, 0.275)), box(bm, (0.03, 0.4, 0.012), (0, 0, 0.275))), bevel=0.004, seg=1)
     return finish(P, x)
 
 
@@ -203,7 +203,7 @@ def speaker_cylinder():
     obj(P + "__RIM", C, M['metal'], lambda bm: ring(bm, 0.5, 0.43, 0.8, 0.9, 48), smooth=True, angle=40)
     # 網（暗い）：円の中に細い格子
     def grille(bm):
-        cyl(bm, 0.43, 0.78, 0.82, 40)
+        cyl(bm, 0.43, 0.78, 0.825, 40)
         for i in range(-7, 8):
             v = i * 0.055
             L = 2 * math.sqrt(max(0.0, 0.42 ** 2 - v ** 2))

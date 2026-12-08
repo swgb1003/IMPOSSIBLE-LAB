@@ -328,7 +328,7 @@ def brake_box():
             a = math.tau * i / 5
             cyl_x(bm, 0.022, 0.06, 0.09, 12, y=0.09 * math.cos(a), z=0.09 * math.sin(a))
     parts.append(obj(P + "__HUB", C, M['dark'], hub, bevel=0.004, seg=1, angle=35))
-    parts.append(obj(P + "__AXLE", C, M['metal'], lambda bm: (cyl_x(bm, 0.045, 0.06, 0.175, 24), cyl_x(bm, 0.075, -0.175, -0.06, 32)), bevel=0.005, seg=1, angle=35))
+    parts.append(obj(P + "__AXLE", C, M['metal'], lambda bm: (cyl_x(bm, 0.045, 0.06, 0.175, 24), cyl_x(bm, 0.075, -0.18, -0.06, 32)), bevel=0.005, seg=1, angle=35))
     parts.append(obj(P + "__ACC", C, M['blue'], lambda bm: ring_x_(bm, 0.497, 0.32, -0.085, 0.085, 14, a0=1.08 * math.pi, a1=1.42 * math.pi), bevel=0.012, seg=2, angle=30))
     parts.append(obj(P + "__MOUNT", C, M['white'], lambda bm: (rod(bm, (-0.13, -0.28, 0.28), (-0.13, 0.0, 0.0), 0.04, 16),
                                                               cyl_x(bm, 0.09, -0.175, -0.1, 32)), bevel=0.004, seg=1, angle=35))
@@ -734,7 +734,7 @@ def shoe_sole_box():
         return 0.02 + 0.012 * ((y - 0.25) / 0.25) ** 2
 
     def mid(bm):
-        B = [bm.verts.new((px, py, -0.035)) for px, py in out]
+        B = [bm.verts.new((px * 0.99, py * 0.995, -0.036)) for px, py in out]   # 外底（〜-0.034）の内側から立ち上げる
         T = [bm.verts.new((px * 0.985, py * 0.99, ztop(py))) for px, py in out]
         n = len(out)
         for i in range(n):

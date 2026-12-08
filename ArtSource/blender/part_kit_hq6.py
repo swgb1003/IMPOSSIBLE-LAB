@@ -136,7 +136,7 @@ def filter_box():
 
     def media(bm):
         top = [(-0.45 + 0.9 * i / N, 0.065 if i % 2 == 0 else -0.065) for i in range(N + 1)]
-        pts = top + [(px, pz - T if (k % 2 == 0) else pz + T) for k, (px, pz) in reversed(list(enumerate(top)))]
+        pts = top + [(px, pz - T) for (px, pz) in reversed(top)]       # 下の線は上の線を T だけ下げる（交差させない。交差すると面が裏返る）
         prism(bm, pts, -0.45, 0.45, 'XZ')
     parts = [obj(P, C, M['white'], media, smooth=False)]
     parts.append(obj(P + "__FRAME", C, M['white'], lambda bm: [box(bm, s, l) for s, l in (((1.0, 0.05, 0.16), (0, 0.475, 0)), ((1.0, 0.05, 0.16), (0, -0.475, 0)),
@@ -238,11 +238,11 @@ def dispenser_box():
         cyl_y(bm, 0.17, 0.44, 0.49, 32, x=0.0, z=0.12)
         for i in range(6):
             a = math.tau * i / 6
-            placed(bm, lambda b: box(b, (0.03, 0.04, 0.17), (0, 0, 0.085)), Matrix.Translation((0, 0.495, 0.12)) @ Matrix.Rotation(a, 4, 'Y'))
+            placed(bm, lambda b: box(b, (0.03, 0.04, 0.17), (0, 0, 0.085)), Matrix.Translation((0, 0.47, 0.12)) @ Matrix.Rotation(a, 4, 'Y'))       # 窓（0.495〜0.515）の後ろ
     parts.append(obj(P + "__WHEEL", C, M['dark'], wheel, bevel=0.004, seg=1, angle=30))
     parts.append(obj(P + "__CHUTE", C, M['dark'], lambda bm: placed(bm, lambda b: rbox(b, 0.34, 0.14, -0.01, 0.01, 0.05), Matrix.Translation((0, 0.505, -0.43)) @ Matrix.Rotation(math.pi / 2, 4, 'X')),
                      smooth=True, angle=40))
-    parts.append(obj(P + "__LIP", C, M['metal'], lambda bm: box(bm, (0.4, 0.05, 0.025), (0, 0.475, -0.515)), bevel=0.008, seg=1))
+    parts.append(obj(P + "__LIP", C, M['metal'], lambda bm: box(bm, (0.4, 0.05, 0.025), (0, 0.49, -0.515)), bevel=0.008, seg=1))
     parts.append(obj(P + "__ACC", C, M['blue'], lambda bm: cyl_y(bm, 0.03, 0.49, 0.508, 16, x=0.34, z=0.36), smooth=True, angle=60))
     parts.append(obj(P + "__FOOT", C, M['rubber'], lambda bm: [merge(bm, lambda b, sx=sx, sy=sy: (cyl(b, 0.06, -0.62, -0.595, 16), bmesh.ops.translate(b, verts=b.verts, vec=(sx, sy, 0))))
                                                              for sx in (-0.36, 0.36) for sy in (-0.36, 0.36)], bevel=0.005, seg=1))
@@ -302,7 +302,7 @@ def holder_box():
                      bevel=0.012, seg=2, angle=30))
     parts.append(obj(P + "__PAD", C, M['rubber'], lambda bm: [box(bm, (0.025, 0.2, 0.36), (sx * 0.418, 0.02, 0)) for sx in (-1, 1)], bevel=0.006, seg=1))
     parts.append(obj(P + "__ARM", C, M['metal'], lambda bm: box(bm, (0.76, 0.05, 0.08), (0, -0.165, 0)), bevel=0.008, seg=1))
-    parts.append(obj(P + "__LIP", C, M['rubber'], lambda bm: rbox(bm, 0.34, 0.26, -0.335, -0.29, 0.05, cy=0.03), bevel=0.01, seg=2))
+    parts.append(obj(P + "__LIP", C, M['rubber'], lambda bm: rbox(bm, 0.34, 0.26, -0.29, -0.235, 0.05, cy=0.03), bevel=0.01, seg=2))
     parts.append(obj(P + "__BALL", C, M['dark'], lambda bm: (cyl_y(bm, 0.09, -0.2, -0.15, 24), placed(bm, lambda b: bmesh.ops.create_uvsphere(b, u_segments=20, v_segments=10, radius=0.06),
                                                                                                       Matrix.Translation((0, -0.205, 0)))), smooth=True, angle=50))
     bake_real(parts, (1.0, 1.0 / 0.44, 1.0 / 0.67))
@@ -341,7 +341,7 @@ def seat_box():
     parts = [obj(P, C, M['white'], cushion, bevel=0.028, seg=5, angle=25)]
     parts.append(obj(P + "__PIPE", C, M['dark'], lambda bm: prism(bm, rr(0.995, 0.995, 0.105, 8), 0.004, 0.012, 'XY'), smooth=True, angle=40))
     parts.append(obj(P + "__BASE", C, M['dark'], lambda bm: rbox(bm, 0.94, 0.94, -0.05, -0.03, 0.08), bevel=0.004, seg=1))
-    parts.append(obj(P + "__BTN", C, M['dark'], lambda bm: [merge(bm, lambda b, sx=sx, sy=sy: (cyl(b, 0.018, 0.064, 0.072, 16), bmesh.ops.translate(b, verts=b.verts, vec=(sx, sy, 0))))
+    parts.append(obj(P + "__BTN", C, M['dark'], lambda bm: [merge(bm, lambda b, sx=sx, sy=sy: (cyl(b, 0.018, 0.042, 0.049, 16), bmesh.ops.translate(b, verts=b.verts, vec=(sx, sy, 0))))   # ふくらみに少し埋める
                                                             for sx in (-0.2, 0.2) for sy in (-0.2, 0.2)], smooth=True, angle=50))
     bake_real(parts, (1.0, 1.0, 10.0))
     return finish(P, x)
@@ -365,7 +365,7 @@ def backrest_box():
         prism(bm, band(-0.38, 0.38, 0.02, 0.018), -0.3, -0.1, 'XY')         # 腰の当て
     parts = [obj(P, C, M['white'], cushion, bevel=0.016, seg=3, angle=25)]
     parts.append(obj(P + "__SHELL", C, M['white'], lambda bm: prism(bm, band(-0.5, 0.5, -0.045, 0.03), -0.535, 0.535, 'XY'), bevel=0.012, seg=2, angle=25))
-    parts.append(obj(P + "__SEAM", C, M['dark'], lambda bm: prism(bm, band(-0.461, 0.461, -0.016, 0.042), 0.0, 0.008, 'XY'), smooth=False))
+    parts.append(obj(P + "__SEAM", C, M['dark'], lambda bm: prism(bm, band(-0.465, 0.465, -0.016, 0.042), 0.0, 0.008, 'XY'), smooth=False))
     bake_real(parts, (1.0, 10.0, 1.0 / 1.07))
     return finish(P, x)
 

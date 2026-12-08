@@ -129,7 +129,7 @@ def handle_box():
         for i in range(5):
             box(bm, (0.025, 1.085, 0.545), (-0.2 + i * 0.1, 0, 0.26))
     obj(P + "__GRIP", C, M['rubber'], grip, bevel=0.03, seg=2, angle=30)
-    obj(P + "__SEAT", C, M['dark'], lambda bm: [box(bm, (0.2, 1.08, 0.05), (sx * 0.43, 0, -0.475)) for sx in (-1, 1)], bevel=0.01, seg=1)
+    obj(P + "__SEAT", C, M['dark'], lambda bm: [box(bm, (0.2, 1.08, 0.05), (sx * 0.43, 0, -0.485)) for sx in (-1, 1)], bevel=0.01, seg=1)
     return finish(P, x)
 
 
@@ -409,7 +409,7 @@ def charger_box():
             bm.faces.new((o1[k], o1[j], i1[j], i1[k]))
             bm.faces.new((i1[k], i1[j], i0[j], i0[k]))
     obj(P + "__PORT_U", C, M['metal'], shell, smooth=True, angle=40)
-    obj(P + "__SLOT_U", C, M['dark'], lambda bm: (box(bm, (1.3, 0.02, 0.38), (0, 0.51, 0)), box(bm, (0.9, 0.02, 0.1), (0, 0.515, 0))), bevel=0.005, seg=1)
+    obj(P + "__SLOT_U", C, M['dark'], lambda bm: (box(bm, (1.3, 0.02, 0.38), (0, 0.505, 0)), box(bm, (0.9, 0.02, 0.1), (0, 0.515, 0))), bevel=0.005, seg=1)
     # 細部の位置はキットの単位、大きさは正面の小さい方 = 1 の単位（真ん中を基準に縮むため）
     obj(P + "__ACC_U", C, M['blue'], lambda bm: front_disc(bm, [(0, 0.0), (0.09, 0.0), (0.09, 0.02), (0, 0.02)], 12, 0.5, 0.4, 0.0), smooth=True, angle=60)
     return finish(P, x)

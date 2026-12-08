@@ -37,9 +37,9 @@ def loop_band(bm, pts, w0, w1, tu, tv, plane="yz"):
     rows = []
     for i in range(n):
         (u0, v0), (u1, v1) = pts[i - 1], pts[(i + 1) % n]
-        tu, tv = u1 - u0, v1 - v0
-        ln = math.hypot(tu, tv) or 1.0
-        nu, nv = tv / ln, -tu / ln                                  # 外向き
+        du, dv = u1 - u0, v1 - v0                                   # 道の向き（厚みの tu, tv とは別の名前にする）
+        ln = math.hypot(du, dv) or 1.0
+        nu, nv = dv / ln, -du / ln                                  # 外向き
         u, v = pts[i]
         iu, iv = u - nu * tu, v - nv * tv
         def P(a, b, w):
@@ -175,7 +175,7 @@ def slide_rail_box():
 
 # ---- 伸縮ポール：太い筒から細い筒が順に伸びる＋継ぎ目の締め具 ----
 def telescopic_cylinder():
-    main = obj("KIT_telescopic_cylinder", C, M['white'], lambda bm: (cyl(bm, 0.5, -1.0, -0.15, S3), cyl(bm, 0.4, -0.15, 0.45, S3), cyl(bm, 0.3, 0.45, 1.0, S3)), bevel=0.02, seg=1)
+    main = obj("KIT_telescopic_cylinder", C, M['white'], lambda bm: (cyl(bm, 0.5, -0.995, -0.15, S3), cyl(bm, 0.4, -0.15, 0.45, S3), cyl(bm, 0.3, 0.45, 0.995, S3)), bevel=0.02, seg=1)
     def collars(bm):
         ring(bm, 0.56, 0.38, -0.22, -0.08, S3)
         ring(bm, 0.46, 0.28, 0.38, 0.52, S3)
@@ -325,8 +325,21 @@ def caster_cylinder():
 def caster_sphere_ball():
     main = obj("KIT_caster_sphere-ball", C, M['white'], lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=0.36, matrix=_t(0, 0, -0.12)), smooth=True, angle=80)
     def cup(bm):
-        ring(bm, 0.5, 0.38, -0.1, 0.35, 32)
-        cyl(bm, 0.5, 0.35, 0.5, 32)
+        # 断面（半径, 高さ）を回した受け皿：外の壁 → 上面 → 中の天井 → 中の壁（玉の半径 0.36 にほぼ触れる 0.365）
+        prof = [(0.5, -0.1), (0.5, 0.5), (0.0, 0.5), (0.0, 0.35), (0.365, 0.35), (0.365, -0.1)]
+        rows = []
+        for r, z in prof:
+            rows.append([bm.verts.new((r * math.cos(math.tau * i / 32), r * math.sin(math.tau * i / 32), z)) for i in range(32)] if r > 0 else bm.verts.new((0, 0, z)))
+        for k in range(len(prof)):
+            A, B = rows[k], rows[(k + 1) % len(prof)]
+            for i in range(32):
+                j = (i + 1) % 32
+                if isinstance(A, list) and isinstance(B, list):
+                    bm.faces.new((A[i], A[j], B[j], B[i]))
+                elif isinstance(A, list):
+                    bm.faces.new((A[i], A[j], B))
+                elif isinstance(B, list):
+                    bm.faces.new((A, B[j], B[i]))
         for a in (0, math.pi):                                       # 取り付けの耳
             box(bm, (0.3, 0.2, 0.08), (0.55 * math.cos(a), 0, 0.46))
     c = obj("KIT_caster_sphere-ball__CUP", C, M['metal'], cup, bevel=0.01, seg=1)
@@ -738,7 +751,7 @@ def battery_box_aa():
     def ends(bm):
         for k in range(4):
             cyl_y(bm, 0.07, 0.42, 0.47, 14, x=-0.33 + k * 0.22, z=0.02)
-            box(bm, (0.16, 0.04, 0.3), (-0.33 + k * 0.22, -0.47, 0.0))
+            box(bm, (0.16, 0.06, 0.4), (-0.33 + k * 0.22, -0.45, -0.05))     # 電池の端と底板に当てる
     e = obj("KIT_battery_box-aa__TERM", C, M['metal'], ends)
     acc = obj("KIT_battery_box-aa__ACC", C, M['blue'], lambda bm: [box(bm, (0.12, 0.6, 0.02), (-0.33 + k * 0.22, 0, 0.13)) for k in range(4)], smooth=False)
     return main, c, e, acc
@@ -812,7 +825,7 @@ def cooler_box_peltier():
             for j in range(6):
                 box(bm, (0.1, 0.1, 0.42), (-0.38 + i * 0.152, -0.38 + j * 0.152, 0))
     c = obj("KIT_cooler_box-peltier__CELL", C, M['metal'], cells)
-    wires = obj("KIT_cooler_box-peltier__WIRE", C, M['dark'], lambda bm: [cyl_y(bm, 0.05, 0.5, 0.75, 10, x=x) for x in (-0.12, 0.12)])
+    wires = obj("KIT_cooler_box-peltier__WIRE", C, M['dark'], lambda bm: [cyl_y(bm, 0.05, 0.38, 0.75, 10, x=x) for x in (-0.076, 0.076)])   # いちばん前の素子（y 0.38）から出す
     acc = obj("KIT_cooler_box-peltier__ACC", C, M['blue'], lambda bm: box(bm, (0.9, 0.9, 0.02), (0, 0, -0.51)), smooth=False)
     return main, c, wires, acc
 
@@ -995,7 +1008,7 @@ def sensor_box_imu():
     chip = obj("KIT_sensor_box-imu__CHIP", C, M['dark'], lambda bm: box(bm, (0.44, 0.44, 0.4), (0, 0, 0.2)), bevel=0.02, seg=1)
     def pins(bm):
         for k in range(6):
-            box(bm, (0.08, 0.06, 0.1), (-0.4 + k * 0.16, 0.47, -0.25))
+            box(bm, (0.08, 0.06, 0.1), (-0.4 + k * 0.16, 0.48, -0.25))
     p = obj("KIT_sensor_box-imu__PIN", C, M['metal'], pins)
     acc = obj("KIT_sensor_box-imu__ACC", C, M['blue'], lambda bm: bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.05, radius2=0.05, depth=0.04, matrix=_t(-0.14, -0.14, 0.41)), smooth=True)
     return main, chip, p, acc
@@ -1034,7 +1047,7 @@ def sensor_box_rain():
             x0 = -0.44 if k % 2 == 0 else 0.44
             box(bm, (0.82, 0.035, 0.04), (x0 * 0.06, y, 0.51))
     c = obj("KIT_sensor_box-rain__TRACE", C, M['metal'], comb, smooth=False)
-    acc = obj("KIT_sensor_box-rain__ACC", C, M['blue'], lambda bm: box(bm, (0.06, 0.06, 0.03), (0.44, -0.44, 0.51)), smooth=False)
+    acc = obj("KIT_sensor_box-rain__ACC", C, M['blue'], lambda bm: box(bm, (0.07, 0.07, 0.03), (0.44, -0.44, 0.51)), smooth=False)
     return main, c, acc
 
 
