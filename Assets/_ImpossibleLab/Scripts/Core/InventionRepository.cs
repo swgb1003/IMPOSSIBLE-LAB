@@ -406,6 +406,8 @@ namespace ImpossibleLab.Core
                 ["limitCount"] = r.Limits.Count,
                 // 動作プログラムの発火の記録（S05 のタイムライン）。長くなりすぎないよう先頭 120 件
                 ["timeline"] = r.Timeline.Count > 0 ? new JArray(r.Timeline.Take(120)) : null,
+                // 結果の画面で計算し直した偶然の幅と係数の幅（2026-12-07。計算していなければ null）
+                ["recheck"] = RecheckJson.ToJson(r),
             };
         }
 
@@ -516,6 +518,7 @@ namespace ImpossibleLab.Core
                 if (o["timeline"] is JArray tl)
                     foreach (var n in tl.Take(120)) if (n.Type == JTokenType.String) res.Timeline.Add(Trunc(n.Value<string>(), 120));
                 res.ModelVersion = o.Value<int?>("modelVersion") ?? 0;
+                RecheckJson.Read(o["recheck"], res);
                 return res;
             }
             catch (Exception) { return null; }

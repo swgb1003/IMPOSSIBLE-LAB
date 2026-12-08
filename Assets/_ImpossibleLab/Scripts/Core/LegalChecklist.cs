@@ -120,8 +120,8 @@ namespace ImpossibleLab.Core
                     Source = "改正道路交通法（警察庁）、自動配送ロボットの資料（経済産業省）",
                 });
 
-            // 自転車に付ける物（要望や説明の文に自転車とある）
-            if (Mentions(dna, "自転車"))
+            // 自転車に付ける物（要望や説明の文に自転車とある）。自転車を吊る・持ち上げてしまう道具（走るときには使わない）は除く（12/07 の評価の h01 で分かった）
+            if (Mentions(dna, "自転車") && dna.FindBehavior("hoist") == null && dna.FindBehavior("lift_load") == null)
                 list.Add(new LegalItem
                 {
                     Id = "bicycle", Law = "都道府県の道路交通規則（自転車）",

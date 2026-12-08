@@ -73,7 +73,9 @@ img, video { display: block; }
 /* ---------- 1 表紙 ---------- */
 /* 見出しの縦の中心を、人が前へ伸ばしている手の高さに（中心が画面の中央より少し上） */
 .s-cover .title { position: absolute; left: var(--m); top: 300px; }
-.s-cover .by { position: absolute; left: var(--m); top: 546px; display: flex; gap: 40px; align-items: baseline; }
+.s-cover .by { position: absolute; left: var(--m); top: 546px; display: flex; gap: 40px; align-items: center; }
+.s-cover .by .names { display: flex; align-items: center; gap: 14px; }
+.s-cover .by .mark { width: 34px; height: 34px; }
 .s-cover .by .note { color: var(--mut); }
 .s-cover .by b { font: 600 26px/1 var(--nu); color: var(--ink); letter-spacing: .04em; }
 
@@ -95,6 +97,8 @@ img, video { display: block; }
 .s-lab .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .52); }
 .s-lab .say, .s-library .say { position: absolute; left: var(--m); bottom: 140px; }
 .s-lab .say .lead, .s-library .say .lead { margin-top: 36px; }
+/* 2つのサービスで共通のマーク（発明台の輪と水色のひし形）を名前の上に */
+.s-lab .say .mark, .s-library .say .mark { display: block; width: 88px; height: 88px; margin-bottom: 36px; }
 /* 6 LIBRARY：公開された発明が発明台の輪に並ぶ 3D を全面に。文字の下（左）だけ暗くする */
 .s-library .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .78) 0%, rgba(0, 0, 0, .5) 34%, rgba(0, 0, 0, 0) 62%); } /* taste-skill-ignore：3D の絵の上で文字を読ませる黒い幕（色の飾りではない） */
 .s-library .say { bottom: 140px; width: 640px; }

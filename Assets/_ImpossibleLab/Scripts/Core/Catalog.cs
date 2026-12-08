@@ -526,7 +526,7 @@ namespace ImpossibleLab.Core
                 ["metrics"] = new Newtonsoft.Json.Linq.JArray(ExperimentCatalog.Metrics.Select(m => new Newtonsoft.Json.Linq.JObject
                 {
                     ["key"] = m.Key, ["labelJa"] = m.LabelJa, ["unit"] = (m.Unit ?? "").Trim(), ["lowerIsBetter"] = m.LowerIsBetter, ["realityOnly"] = m.RealityOnly,
-                    ["scenarios"] = Strs(m.Scenarios), ["anyBlocks"] = Strs(m.AnyBlocks), ["modules"] = Strs(m.Modules), ["standModules"] = Strs(m.StandModules), ["min"] = m.Min, ["max"] = m.Max,
+                    ["scenarios"] = Strs(m.Scenarios), ["anyBlocks"] = Strs(m.AnyBlocks), ["usesBlocks"] = Strs(m.UsesBlocks), ["modules"] = Strs(m.Modules), ["standModules"] = Strs(m.StandModules), ["min"] = m.Min, ["max"] = m.Max,
                     ["needsPower"] = m.NeedsPower, ["needs"] = m.Needs ?? "",
                     // アプリの既定の目安（AI が実験計画の基準に使う。2026-12-03）
                     ["defaultCriterion"] = ExperimentCatalog.DefaultCriteria.FirstOrDefault(d => d.Metric == m.Key) is PlanCriterion dc

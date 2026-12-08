@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { loadCatalog } from "../src/catalog.ts";
-import { checkPlanRules, isHelmet, type AppPlan } from "../src/planrules.ts";
+import { checkPlanRules, isHelmet, planWithRules, type AppPlan } from "../src/planrules.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = loadCatalog(path.join(here, "..", "catalog.json"));
@@ -50,6 +50,18 @@ test("at most one criterion per need (the first one stays)", () => {
   assert.match(r.fixes[0], /要望ごとに 1 つまで/);
 });
 
+test("an attach need keeps the hold criterion (the hold ratio uses the attach behavior)", () => {
+  const dna = {
+    mount: "back", parts: [{ id: "tape", type: "velcro", position: [0, 0, 0], scale: [0.1, 0.03, 0.005] }],
+    behaviors: [{ type: "attach", targetPart: "tape" }],
+    functionMap: [{ need: "ランドセルから外れない", blocks: ["attach"], status: "simulated" }],
+  };
+  assert.deepEqual(catalog.experiments.metrics.find((m) => m.key === "holdRatio")?.usesBlocks, ["attach"]);
+  const r = checkPlanRules([plan("取り付け", "strength_check", ["holdRatio"], [["holdRatio", ">=", 1]])], dna, catalog);
+  assert.deepEqual(r.plans[0].plan.criteria.map((c) => c.metric), ["holdRatio"], "前は「要望に無い基準」として外していた");
+  assert.equal(r.fixes.length, 0);
+});
+
 test("a criterion looser than a verified limit is tightened to the limit", () => {
   const dna = { mount: "fixed", parts: [], behaviors: [], functionMap: [] };
   const r = checkPlanRules([plan("はさみ込み", "safety_check", ["pinchForceN"], [["pinchForceN", "<=", 200]])], dna, catalog);
@@ -81,6 +93,43 @@ test("a detection plan is dropped when the sensor sits inside a box (letter in a
   // センサーが箱の外にあれば外さない
   dna.parts[1].position = [0, 0.3, 0.1];
   assert.equal(checkPlanRules([plan("検知", "stand", ["detectionRate"], [], ["targets"])], dna, catalog).plans.length, 1);
+});
+
+test("when every plan is dropped, the AI is asked once more with the reasons", async () => {
+  const dna = {
+    mount: "fixed",
+    parts: [{ id: "box", type: "container", position: [0, 0, 0], scale: [0.34, 0.4, 0.16] }, { id: "eye", type: "sensor", position: [0, 0.19, 0.03], scale: [0.013, 0.004, 0.018] }],
+    behaviors: [{ type: "detect", targetPart: "eye" }, { type: "notify_phone", targetPart: "" }],
+    functionMap: [{ need: "スマホに知らせる", blocks: ["notify_phone"], status: "simulated" }],
+  };
+  const detect = { ok: true, plans: [plan("検知", "stand", ["detectionRate"], [["detectionRate", ">=", 0.8]], ["targets"])], message: "1 回目" };
+  const notes: string[] = [];
+  const r = await planWithRules(detect, async (note) => {
+    notes.push(note);
+    return { ok: true, plans: [plan("スマホ", "stand", ["phoneMarginDb"], [["phoneMarginDb", ">=", 0]], ["phone"])], message: "2 回目" };
+  }, dna, catalog);
+  assert.equal(notes.length, 1, "1 回だけ頼み直す");
+  assert.match(notes[0], /使えなかった/);
+  assert.match(notes[0], /box/, "外した理由を添える");
+  assert.equal(r.retried, true);
+  assert.deepEqual(r.plans.map((p) => p.title), ["スマホ"]);
+  assert.equal(r.dropped.length, 1);
+  assert.equal(r.message, "2 回目");
+  // 頼み直しでも合う実験が無い（AI が断る・また外れる）：計画は空のまま、2 回目は頼まない
+  let asked = 0;
+  const none = await planWithRules(detect, async () => { asked++; return { ok: false, plans: [], message: "無い" }; }, dna, catalog);
+  assert.equal(asked, 1);
+  assert.equal(none.plans.length, 0);
+  assert.equal(none.retried, true);
+  const again = await planWithRules(detect, async () => { asked++; return detect; }, dna, catalog);
+  assert.equal(asked, 2);
+  assert.equal(again.plans.length, 0);
+  assert.equal(again.dropped.length, 2);
+  // 1 つでも残れば頼み直さない
+  const kept = await planWithRules({ ...detect, plans: [...detect.plans, plan("スマホ", "stand", ["phoneMarginDb"], [], ["phone"])] },
+    async () => { throw new Error("頼み直さない"); }, dna, catalog);
+  assert.equal(kept.retried, false);
+  assert.equal(kept.plans.length, 1);
 });
 
 test("program plans keep one program criterion", () => {

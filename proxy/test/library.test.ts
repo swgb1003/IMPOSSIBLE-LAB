@@ -11,6 +11,7 @@ import { LibraryStore, checkGlb, creatorHashOf, publicCreatorId, resultSummary }
 import { createLibraryRoutes, sendJson } from "../src/library/routes.ts";
 import { Publication, CONSENT_VERSION } from "../src/library/schema.ts";
 import { HttpError } from "../src/http-util.ts";
+import { findWorkerDll, recheckPublication, sameValue, workerRecomputer } from "../src/library/recompute.ts";
 
 const KEY_A = "questA-0123456789abcdef";
 const KEY_B = "questB-0123456789abcdef";
@@ -672,6 +673,106 @@ test("site view: DREAM records stay in the stored data but never reach the pages
   assert.deepEqual(store.showcase(id).invention.experiments.map((e) => e.mode), ["reality"]);
   // 保存したデータは変えない
   assert.equal(JSON.parse(readFileSync(path.join(dir, "pubs", `${id}.json`), "utf8")).invention.experiments.length, 3);
+});
+
+// ---------------- 合否の確かさ（偶然と係数の幅で計算し直した結果。2026-12-07、SERVICE_READINESS 109・47） ----------------
+test("recheck: sweep and coefficient range are kept and shown, but not for safety experiments", () => {
+  const { store } = freshStore();
+  const raw = publication();
+  const rain = raw.invention.experiments[0] as Record<string, unknown>;
+  rain.sweep = { runs: 20, passed: 8, metric: "防護率", unit: "%", min: 75.6, max: 82 };
+  rain.coefRange = { level: "nominal", varied: 2, failedMetric: "防護率", pessimistic: "68.0 %" };
+  raw.invention.experiments.push({
+    revision: 1, title: "やけどの確認", mode: "reality", conditions: [],
+    metrics: [{ key: "surfaceTempC", label: "加熱部の表面温度", value: 41, unit: "°C", display: "41.0", lowerIsBetter: true, primary: true }],
+    passed: true, criteria: "加熱部の表面温度 43 °C 以下", seed: 1, notes: [], at: "2026-11-25T19:00:00",
+    sweep: { runs: 20, passed: 20, metric: "", unit: "", min: 0, max: 0 }, coefRange: { level: "robust", varied: 1, failedMetric: "", pessimistic: "" },
+  } as never);
+  const { id } = store.publish(KEY_A, Publication.parse(raw), tinyGlb()) as { id: string };
+  const shown = store.get(id).invention.experiments;
+  const r = shown.find((e) => e.title === "横風の雨")! as Record<string, unknown>;
+  assert.deepEqual(r.sweep, rain.sweep);
+  assert.deepEqual(r.coefRange, rain.coefRange);
+  const burn = shown.find((e) => e.title === "やけどの確認")! as Record<string, unknown>;
+  assert.equal(burn.safety, true);
+  assert.equal(burn.sweep, undefined, "安全に関わる計測は、合格した回数も出さない");
+  assert.equal(burn.coefRange, undefined);
+  // 前の公開（計算し直した結果が無い）もそのまま通る。回数と幅が合わないものは断る
+  assert.ok(Publication.safeParse(publication()).success);
+  const bad = publication();
+  (bad.invention.experiments[0] as Record<string, unknown>).sweep = { runs: 5, passed: 8, metric: "", unit: "", min: 0, max: 1 };
+  assert.equal(Publication.safeParse(bad).success, false);
+});
+
+test("model basis: the basis of a part model is kept for the parts list", () => {
+  const raw = publication();
+  const part = raw.invention.parts[0] as Record<string, unknown>;
+  part.model = "単3 充電池 ×4 の電池ケース";
+  part.modelBasis = "品番の大きさ・重さ・仕様・価格は、市販の汎用部品のよくある値に近い目安です。品番ごとの出典はありません。";
+  const parsed = Publication.parse(raw);
+  assert.equal(parsed.invention.parts[0].modelBasis, part.modelBasis);
+  assert.equal(parsed.invention.parts[1].modelBasis, undefined, "前の公開（根拠の欄が無い）もそのまま通る");
+  (raw.invention.parts[0] as Record<string, unknown>).modelBasis = "あ".repeat(201);
+  assert.equal(Publication.safeParse(raw).success, false);
+});
+
+// ---------------- サーバーでの計算し直し（SERVICE_READINESS 46） ----------------
+test("server check: recomputed values are compared, the source is not stored and a sent check is ignored", async () => {
+  const raw = publication();
+  const e0 = raw.invention.experiments[0] as Record<string, unknown>;
+  e0.serverCheck = { status: "match", keys: [] }; // 端末が送った照合の結果は使わない
+  raw.invention.experiments.push({ ...raw.invention.experiments[0], title: "強い風の雨", passed: false } as never);
+  raw.invention.experiments.push({ ...raw.invention.experiments[0], title: "やけどの確認" } as never);
+  (raw.invention as Record<string, unknown>).recompute = { dna: { id: "rain-1" }, experiments: [{ at: 0, rain: { seed: 2026 } }, { at: 1, rain: {} }, { at: 2, plan: {} }] };
+  const pub = Publication.parse(raw);
+  let seen: unknown = null;
+  await recheckPublication(pub.invention, async (src) => {
+    seen = src;
+    return { results: [
+      { at: 0, passed: false, metrics: { coverageRatio: 0.40905 } }, // 丸めの差はそろったとみなす
+      { at: 1, passed: true, metrics: { coverageRatio: 0.5 } },
+      { at: 2, error: "計画を読めません" },
+      { at: 9, passed: true, metrics: {} as Record<string, number> },
+    ] };
+  });
+  assert.deepEqual((seen as { experiments: unknown[] }).experiments.length, 3);
+  assert.equal(pub.invention.recompute, undefined, "元は保存しない");
+  assert.deepEqual(pub.invention.experiments.map((e) => e.serverCheck), [
+    { status: "match", keys: [] },
+    { status: "mismatch", keys: ["passed", "coverageRatio"] },
+    { status: "error", keys: [] },
+  ]);
+  // 保存して、だれでも見られる形にも出る
+  const { store } = freshStore();
+  const { id } = store.publish(KEY_A, pub, tinyGlb()) as { id: string };
+  assert.deepEqual(store.get(id).invention.experiments.map((e) => (e as { serverCheck?: { status: string } }).serverCheck?.status), ["match", "mismatch", "error"]);
+  // ワーカーが無い（照合しない）ときは、送られた結果も消える
+  const raw2 = publication();
+  (raw2.invention.experiments[0] as Record<string, unknown>).serverCheck = { status: "match", keys: [] };
+  const pub2 = Publication.parse(raw2);
+  await recheckPublication(pub2.invention, null);
+  assert.equal(pub2.invention.experiments[0].serverCheck, undefined);
+  assert.ok(sameValue(100, 100.4) && !sameValue(100, 101) && sameValue(0, 0.0009));
+});
+
+test("server check: the .NET worker recomputes a rain experiment (skipped without the worker)", async (t) => {
+  const root = path.join(import.meta.dirname, "..", "..");
+  const dll = findWorkerDll(root);
+  if (!dll) { t.skip("worker/bin にワーカーが無い（dotnet build worker/ImpossibleLab.Core.Worker.csproj で作る）"); return; }
+  const dna = JSON.parse(readFileSync(path.join(root, "Assets", "_ImpossibleLab", "Data", "Samples", "Resources", "ImpossibleLabSamples", "handsfree_rain.json"), "utf8"));
+  const run = workerRecomputer({ root, dll, timeoutMs: 60_000 });
+  const rain = { mode: "reality", rainIntensity: 30, windSpeed: 3, windDirectionDeg: 90, seed: 2026, durationSec: 10 };
+  const out = await run({ dna, experiments: [{ at: 0, rain }, { at: 1, plan: { scenario: "no_such" } }] });
+  assert.ok(out, "ワーカーが答える");
+  const [a, b] = out!.results;
+  assert.equal(a.at, 0);
+  assert.equal(a.error, undefined, a.error);
+  assert.equal(typeof a.metrics?.coverageRatio, "number");
+  assert.equal(typeof a.passed, "boolean");
+  assert.ok(b.error, "読めない計画は error");
+  // 同じ元をもう一度：同じ値（シードで再現できる）
+  const again = await run({ dna, experiments: [{ at: 0, rain }] });
+  assert.deepEqual(again!.results[0].metrics, a.metrics);
 });
 
 // ---------------- Unity（C# の PublicationBuilder）が作った公開データ ----------------

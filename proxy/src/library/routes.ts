@@ -15,6 +15,8 @@ import { creatorHashOf, publicCreatorId, type LibraryStore } from "./store.ts";
 import { isLoopback, originAllowed, readCookie, SESSION_COOKIE, setSessionCookie } from "./auth.ts";
 import { whoKey, type Who } from "./members.ts";
 import type { PriceService } from "../prices.ts";
+import { cadOf, stlOf } from "../cad.ts";
+import { recheckPublication, type Recomputer } from "./recompute.ts";
 
 export interface LibraryRouteOptions {
   /** 設定時、Quest の入口に x-ilab-token を要求する。 */
@@ -28,6 +30,8 @@ export interface LibraryRouteOptions {
    * 一覧にはパスワード再設定のリンクが入るので、外から使えるサーバーで出すと、どのアカウントでも乗っ取れる。
    */
   devMail?: boolean;
+  /** 公開を受け取るときに、実験をサーバーで計算し直して照合する（recompute.ts。無ければ照合しない）。 */
+  recompute?: Recomputer | null;
 }
 
 const ID = "[a-z0-9-]{3,40}";
@@ -109,6 +113,8 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     const b = parse(PublishBody, await json(ctx, PUBLISH_BODY));
     const glb = Buffer.from(b.glbBase64, "base64");
     const images = b.images.map((im) => ({ kind: im.kind, caption: im.caption, revision: im.revision, jpg: Buffer.from(im.jpgBase64, "base64") }));
+    // サーバーで同じ計算をし直して照合する（元は保存しない。端末が送った照合の結果は使わない。SERVICE_READINESS 46）
+    await recheckPublication(b.publication.invention, opts.recompute);
     const r = store.publish(key, b.publication, glb, images);
     ctx.res.statusCode = r.created ? 201 : 200;
     return { status: "ok", ...r };
@@ -192,6 +198,27 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
 
   // ---- サイト：詳しい内容つきの1件（ログインした開発者・公開した発案者・運営。開発者が読んだ記録を残す） ----
   add("GET", `/api/library/(${ID})`, "api", (ctx) => store.detail(ctx.params[0], me(ctx)), "any");
+
+  // ---- サイト：図面（STEP）と閉じた形（STL）。詳しい内容と同じ人だけ（2026-12-07。SERVICE_READINESS 115） ----
+  // STEP は OpenCascade（最初の 1 回は読み込みに 10 秒ほど）で作り、公開し直すまで使い回す。STL は部品ごとの閉じたメッシュ（すぐ作れる）
+  const stepCache = new Map<string, Buffer>();
+  const attach = (name: string) => `attachment; filename="${name}"`;
+  add("GET", `/api/library/(${ID})/model\\.step`, "api", async (ctx) => {
+    const c = store.cadSource(ctx.params[0], me(ctx));
+    let step = stepCache.get(c.key);
+    if (!step) {
+      step = Buffer.from((await cadOf(c.parts, c.name)).step, "utf8");
+      if (stepCache.size >= 16) stepCache.delete(stepCache.keys().next().value!);
+      stepCache.set(c.key, step);
+    }
+    sendBody(ctx.req, ctx.res, step, { type: "model/step", cacheControl: "private, no-cache", compress: true, headers: { "content-disposition": attach(`${c.base}.step`) } });
+    return undefined;
+  }, "any");
+  add("GET", `/api/library/(${ID})/model\\.stl`, "api", (ctx) => {
+    const c = store.cadSource(ctx.params[0], me(ctx));
+    sendBody(ctx.req, ctx.res, stlOf(c.parts), { type: "model/stl", cacheControl: "private, no-cache", compress: true, binary: true, headers: { "content-disposition": attach(`${c.base}.stl`) } });
+    return undefined;
+  }, "any");
 
   // ---- サイト：ほしい（ログインした人ごとに1回。発案者が自分の発明に押しても数えない） ----
   add("POST", `/api/library/(${ID})/want`, "api", (ctx) => store.wantSite(ctx.params[0], me(ctx)), "member");

@@ -134,6 +134,9 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual(true, (bool)lr["passed"]);
             Assert.IsNotNull(lr["footIlluminance"]);
             Assert.IsNull(lr["targetDistance"], "飛行の条件は送らない");
+            // 計算の前提の文も 6 件まで添える（値が変わらない理由を AI が知るため。2026-12-07）
+            Assert.Greater(run.Result.Assumptions.Count, 0);
+            Assert.AreEqual(System.Math.Min(6, run.Result.Assumptions.Count), ((JArray)lr["notes"]).Count);
             var pr = JObject.Parse(ProxyProtocol.PlanRequestJson(dna, "車からの見え方"));
             Assert.AreEqual("車からの見え方", (string)pr["wish"]);
         }
@@ -186,7 +189,10 @@ namespace ImpossibleLab.Tests
             Assert.IsTrue(File.Exists(path), path);
             string onDisk = File.ReadAllText(path).Replace("\r\n", "\n").Trim();
             string now = LabCatalog.ToProxyJson().Replace("\r\n", "\n").Trim();
-            Assert.AreEqual(now, onDisk, "proxy/catalog.json が古い：Unity で ProjectSetup.ExportProxyCatalog を実行してください");
+            // 数の書き方（1E+07 と 10000000.0）は実行環境（Unity の Mono と .NET）で変わるので、文字が違う時は中身で比べる
+            if (now != onDisk)
+                Assert.IsTrue(JToken.DeepEquals(JToken.Parse(now), JToken.Parse(onDisk)),
+                    "proxy/catalog.json が古い：Unity で ProjectSetup.ExportProxyCatalog を実行するか、dotnet worker の --catalog で書き出してください");
         }
     }
 }

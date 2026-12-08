@@ -39,6 +39,8 @@ namespace ImpossibleLab
                 case "KIT_scissor_lift_box": case "KIT_weight_box": case "KIT_tray_box": case "KIT_pouch_box": case "KIT_airbag_box":
                 case "KIT_hand_generator_box": case "KIT_piezo_cylinder": case "KIT_power_plug_box": case "KIT_helmet_shell_box": case "KIT_glove_box":
                 case "KIT_shoe_sole_box": case "KIT_garment_box": case "KIT_planter_box": case "KIT_umbrella_frame_cylinder": return false;
+                // 扇風機のガード（2026-12-07、part_kit_hq8.py）：丸い輪がそのまま丸く見えるよう、そのまま縮める
+                case "KIT_mesh_cover_box-fanguard": return false;
                 default: return true;
             }
         }

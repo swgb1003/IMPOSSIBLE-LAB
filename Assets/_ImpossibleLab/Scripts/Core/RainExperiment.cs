@@ -106,7 +106,8 @@ namespace ImpossibleLab.Core
 
     public static class ModeRules
     {
-        public static EffectiveDevice Evaluate(InventionDna dna, RainExperimentConfig cfg)
+        /// <param name="driftCase">流される距離に使う見積もり（既定は中央値。係数の幅の計算し直しで悲観を使う。2026-12-07）。</param>
+        public static EffectiveDevice Evaluate(InventionDna dna, RainExperimentConfig cfg, RealityCase driftCase = RealityCase.Nominal)
         {
             var e = new EffectiveDevice
             {
@@ -157,7 +158,8 @@ namespace ImpossibleLab.Core
                     e.Nominal = n;
                     e.Optimistic = Case(RealityCase.Optimistic);
                     e.Pessimistic = Case(RealityCase.Pessimistic);
-                    e.Drift = WindDir(cfg) * n.DriftM;
+                    var dc = driftCase == RealityCase.Pessimistic ? e.Pessimistic.Value : driftCase == RealityCase.Optimistic ? e.Optimistic.Value : n;
+                    e.Drift = WindDir(cfg) * dc.DriftM;
                     if (!n.CanHoldPosition)
                         e.Limits.Add($"風荷重 {n.WindForceN:0.0} N に対し必要な傾き {n.TiltDeg:0}° が上限 {model.Get("maxTiltDeg").Value:0}° を超え、位置を保てない");
                     var assumed = MassBudget.Of(dna).Assumed.Select(a => a.LabelJa).ToList();
@@ -167,6 +169,9 @@ namespace ImpossibleLab.Core
                     e.Assumptions.Add($"電池 {MassBudget.Of(dna).BatteryKg:0.00} kg × エネルギー密度 × 使用可能割合 = 約 {n.BatteryWh:0} Wh");
                     e.Assumptions.Add($"係数 {model.Coefficients.Count} 件のうち、要調査 {model.CountStatus("estimate")} 件・調整用 {model.CountStatus("tuning")} 件。幅は各係数の上下限で計算");
                 }
+                // 覆いが布なら、布は水を通さないとして計算している（布の耐水圧は分からない。SERVICE_READINESS 111）
+                var fabric = dna.Parts.Where(p => p.Type == "canopy" && p.MaterialOrDefault == "fabric").Select(p => PartNames.Label(dna, p)).Distinct().ToList();
+                if (fabric.Count > 0) e.Assumptions.Add(CheckModels.FabricWaterNote(fabric));
                 e.Assumptions.Add("簡易モデルによる参考値。現実の性能・安全性は保証しない");
             }
             else
@@ -246,6 +251,13 @@ namespace ImpossibleLab.Core
         public bool? Passed;
         /// <summary>RainLab 以外の判定の説明（例：「衝突0回・到着の遅れ3秒以内」）。</summary>
         public string Criteria = "";
+        /// <summary>
+        /// 結果の画面で計算し直した結果（偶然で決まる所を変えた 20 回・係数の幅の 3 段。2026-12-07、SERVICE_READINESS 109・47）。
+        /// Rechecked が true なら計算済み（乱数で変わらない実験の Sweep は null）。保存と公開に載せる（RecheckJson）。
+        /// </summary>
+        public bool Rechecked;
+        public SeedSweepResult Sweep;
+        public CoefficientRangeResult CoefRange;
         /// <summary>動作プログラムの発火の記録（approach_device、表示用。保存はしない）。</summary>
         public List<string> Timeline = new List<string>();
         /// <summary>再生の記録（CourseFrame.Joints）の並びに対応する関節（部品 id）。</summary>
@@ -309,10 +321,10 @@ namespace ImpossibleLab.Core
         public Vector3 DropVelocity => _vel;
         public Vector3 CanopyCenter => new Vector3(_dev.Center.x, _canopyY, _dev.Center.y);
 
-        public RainSimulator(InventionDna dna, RainExperimentConfig config, string experimentId = null, string startTime = null)
+        public RainSimulator(InventionDna dna, RainExperimentConfig config, string experimentId = null, string startTime = null, RealityCase driftCase = RealityCase.Nominal)
         {
             _cfg = config.Clamped();
-            _dev = ModeRules.Evaluate(dna, _cfg);
+            _dev = ModeRules.Evaluate(dna, _cfg, driftCase);
             _rng = new XorShift(_cfg.Seed);
             var w = ModeRules.WindDir(_cfg) * (_cfg.WindSpeed * WindFactor);
             _vel = new Vector3(w.x, -FallSpeed, w.y);

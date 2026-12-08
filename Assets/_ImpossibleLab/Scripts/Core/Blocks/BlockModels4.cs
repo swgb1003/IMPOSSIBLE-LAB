@@ -332,13 +332,17 @@ namespace ImpossibleLab.Core
 
         static readonly string[] Contacts = { "wheel", "caster", "crawler", "leg" };
 
-        /// <summary>ブレーキのかかる接地の割合：ブレーキの部品は後ろの 2 つ（接地が 2 つ以下ならすべて）、車輪・キャスターはその 1 つ。</summary>
+        /// <summary>
+        /// ブレーキのかかる接地の割合：ブレーキの部品は少なくとも後ろの 2 つにかかり、3 つ目からは 1 つで 1 つの接地にかかる（接地の数まで）。
+        /// 車輪・キャスターが対象ならその 1 つ。2026-12-07：前は部品の数を見ず、前輪にブレーキを足しても止める力が変わらなかった（改良の評価の v11）。
+        /// </summary>
         public static float Share(InventionDna dna, PartSpec target)
         {
             int n = dna.Parts.Count(p => Contacts.Contains(p.Type));
             if (n == 0) return 1f;
             if (target != null && (target.Type == "wheel" || target.Type == "caster")) return 1f / n;
-            return Mathf.Min(1f, 2f / n);
+            int brakes = dna.Parts.Count(p => p.Type == "brake");
+            return Mathf.Min(1f, Mathf.Max(2, brakes) / (float)n);
         }
     }
 }

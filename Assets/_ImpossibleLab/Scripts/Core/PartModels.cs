@@ -19,6 +19,8 @@ namespace ImpossibleLab.Core
         /// <summary>防水の等級（IPX の数字）。不明は -1。</summary>
         public int Ip = -1;
         public string[] Tags = new string[0];
+        /// <summary>品番ごとの出典（確かめた資料がある品番だけ。無ければ空で、値は PartModels.Basis の目安）。</summary>
+        public string Source = "";
         public readonly Dictionary<string, float> Specs = new Dictionary<string, float>();
 
         public float? Spec(string key) => Specs.TryGetValue(key, out var v) ? v : (float?)null;
@@ -29,8 +31,19 @@ namespace ImpossibleLab.Core
         public const string ResourcePath = "ImpossibleLabCatalog/part_models";
         public const int MaxIdLength = 40;
 
+        /// <summary>出典の無い品番の値の出し方（part_models.json の basis。読めなければこの文）。</summary>
+        public const string DefaultBasis = "品番の大きさ・重さ・仕様・価格は、市販の汎用部品のよくある値に近い目安です。品番ごとの出典はありません。";
+
         static List<PartModelInfo> _all;
         static Dictionary<string, PartModelInfo> _byId;
+        static string _basis;
+
+        /// <summary>出典の無い品番の値の出し方。</summary>
+        public static string Basis { get { Load(); return _basis; } }
+
+        /// <summary>品番の値の根拠の 1 文：出典があれば「出典：…」、無ければ Basis。</summary>
+        public static string BasisOf(PartModelInfo m) =>
+            m == null ? "" : m.Source.Length > 0 ? "出典：" + m.Source : Basis;
 
         /// <summary>すべての品番（読めなければ空）。</summary>
         public static IReadOnlyList<PartModelInfo> All { get { Load(); return _all; } }
@@ -49,9 +62,18 @@ namespace ImpossibleLab.Core
             if (_all != null) return;
             _all = new List<PartModelInfo>();
             _byId = new Dictionary<string, PartModelInfo>();
+            _basis = DefaultBasis;
             var ta = Resources.Load<TextAsset>(ResourcePath);
             if (ta == null) { Debug.LogError("[ImpossibleLab] 品番のデータ（" + ResourcePath + "）が見つかりません"); return; }
             foreach (var m in Parse(ta.text)) { _all.Add(m); _byId[m.Id] = m; }
+            _basis = ParseBasis(ta.text);
+        }
+
+        /// <summary>ファイルの先頭の basis（無い・空なら DefaultBasis）。</summary>
+        public static string ParseBasis(string json)
+        {
+            var b = (JObject.Parse(json)["basis"] as JValue)?.Value as string;
+            return string.IsNullOrWhiteSpace(b) ? DefaultBasis : b.Trim();
         }
 
         public static List<PartModelInfo> Parse(string json)
@@ -69,6 +91,7 @@ namespace ImpossibleLab.Core
                     Size = size != null && size.Count == 3 ? new Vector3((float)size[0], (float)size[1], (float)size[2]) : Vector3.one * 0.05f,
                     MassKg = (float?)o["massKg"] ?? 0f, PriceJpy = (float?)o["priceJpy"] ?? 0f, Ip = (int?)o["ip"] ?? -1,
                     Tags = (o["tags"] as JArray)?.Select(x => (string)x).ToArray() ?? new string[0],
+                    Source = ((o["source"] as JValue)?.Value as string ?? "").Trim(),
                 };
                 if (o["specs"] is JObject sp) foreach (var kv in sp) m.Specs[kv.Key] = (float)kv.Value;
                 if (m.Id.Length == 0 || LabCatalog.Part(m.Type) == null || LabCatalog.Shape(m.Shape) == null) continue;

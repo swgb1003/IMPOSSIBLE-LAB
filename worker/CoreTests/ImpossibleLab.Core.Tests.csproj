@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unity の EditMode の試験（Core だけを使うもの）を、.NET でそのまま流す。Unity のエディターを開いたままでも Core を確かめられる。2026-12-07 -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CS0162;CS0168;CS0219;CS0414;CS0649;CS0660;CS0661;CS8321;NUnit2005;NUnit2007</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../UnityShim/*.cs" />
+    <Compile Include="../Recompute.cs" />
+    <Compile Include="../../Assets/_ImpossibleLab/Scripts/Core/**/*.cs" />
+    <!-- 人のモデル（Unity のアセット）を読む試験は Unity でだけ流す -->
+    <Compile Include="../../Assets/_ImpossibleLab/Tests/EditMode/*.cs" Exclude="../../Assets/_ImpossibleLab/Tests/EditMode/HumanNeckTests.cs" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+  </ItemGroup>
+</Project>

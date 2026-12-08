@@ -198,6 +198,14 @@ test("new shapes (dome, cone, ring) are in the catalog and explained to the AI",
   assert.match(prompt, /ring for bumpers/);
 });
 
+test("design prompt gives the typical product forms (2026-12-07)", () => {
+  const d = designSystemPrompt(catalog);
+  assert.match(d, /read as that product at a glance/);
+  for (const w of ["Table-top products", "Floor-standing appliances", "Robots that move on the floor", "Hand-held tools", "Worn items", "Mounted items", "Furniture", "Carts and trolleys"]) assert.ok(d.includes(w), w);
+  // 改良の指示には入れない（部品を足すだけの小さな変更で形を作り直させない）
+  assert.ok(!reviseSystemPrompt(catalog).includes("read as that product at a glance"));
+});
+
 test("schema rejects values outside the catalog", () => {
   const bad = (patch: Record<string, unknown>) => () => schemas.design.parse({ status: "ok", message: "", suggestions: [], design: { ...nightLight, ...patch } });
   assert.throws(bad({ parts: [{ id: "a", type: "laser_cannon", shape: "box", material: "steel", position: [0, 0, 0], scale: [1, 1, 1], model: "" }] }));
@@ -324,6 +332,12 @@ test("only known experiment fields are forwarded", () => {
     { temperatureGain: 5.43, environment: "ScenarioLab", scenario: "sit_still", passed: false });
   assert.deepEqual(pickExperiment({ environment: "FlightDeck", stabilityScore: 46.4, scenario: "moonwalk" }, keys, ids), { stabilityScore: 46.4, environment: "FlightDeck" });
   assert.equal(pickExperiment({ environment: "Moon" }, keys, ids), null);
+  // 計算の前提の文：6 件まで、改行と山かっこは空白に。数値が 1 つも無いときは送らない
+  const notes = pickExperiment({ operatingNoiseDb: 32, notes: ["a<b>\nc", 3, ...Array(8).fill("x".repeat(200))] }, keys, ids)!.notes as string[];
+  assert.equal(notes.length, 6);
+  assert.equal(notes[0], "a b  c");
+  assert.equal(notes[1].length, 160);
+  assert.equal(pickExperiment({ notes: ["だけ"] }, keys, ids), null);
 });
 
 test("only RIFF/WAVE audio is forwarded to speech-to-text", () => {

@@ -1,0 +1,4 @@
+# dotnet が作るもの（試験の結果も含む）
+bin/
+obj/
+TestResults/

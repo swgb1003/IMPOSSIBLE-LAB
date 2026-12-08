@@ -32,6 +32,45 @@ namespace ImpossibleLab.Core
         }
     }
 
+    /// <summary>
+    /// 体格の統計（平均の身長と体重。2026-12-07。SERVICE_READINESS 110・113）。大人は国民健康・栄養調査 令和6年の第14表（20 歳以上）、
+    /// 子どもは学校保健統計 令和7年度（令和8年2月13日公表）の年齢別の平均（男女の軽い方）。実験に出る人のモデル（身長 1.75 m）とは別の、体重に対する割合を出すための値。
+    /// </summary>
+    public static class BodyStats
+    {
+        public struct Body { public string LabelJa; public float HeightCm, Kg; }
+
+        public static readonly Body Man = new Body { LabelJa = "大人の男性", HeightCm = 168.4f, Kg = 67.5f };
+        public static readonly Body Woman = new Body { LabelJa = "大人の女性", HeightCm = 154.9f, Kg = 53.2f };
+        /// <summary>70 歳以上の女性（国民健康・栄養調査 令和6年の第14表）。</summary>
+        public static readonly Body OldWoman = new Body { LabelJa = "70 歳以上の女性", HeightCm = 150.5f, Kg = 51.1f };
+        public static readonly Body Age15 = new Body { LabelJa = "15 歳", HeightCm = 157.0f, Kg = 51.0f };
+        public static readonly Body Age12 = new Body { LabelJa = "12 歳", HeightCm = 152.4f, Kg = 44.4f };
+        public static readonly Body Age9 = new Body { LabelJa = "9 歳", HeightCm = 133.8f, Kg = 30.4f };
+        public static readonly Body Age6 = new Body { LabelJa = "6 歳", HeightCm = 115.6f, Kg = 21.0f };
+
+        /// <summary>体重に対する割合を並べる体（重い順）。</summary>
+        public static readonly Body[] Listed = { Man, Woman, Age12, Age9, Age6 };
+
+        /// <summary>子どものかばんの重さの目安：体重の 15 % 以下（米国小児科学会の HealthyChildren.org「Backpack Safety」）。</summary>
+        public const float ChildBackpackRatio = 0.15f;
+
+        /// <summary>
+        /// 使う人（DNA の Users）に合う体。小学生・子どもは 6 歳（小学 1 年）、中学生は 12 歳、高校生は 15 歳、高齢の人は 70 歳以上の女性、
+        /// ほかは大人の女性（大人の平均の軽い方）。どれも軽い方の体で比べる。
+        /// </summary>
+        public static Body ForUsers(string users)
+        {
+            string u = users ?? "";
+            bool Has(params string[] words) { foreach (var w in words) if (u.Contains(w)) return true; return false; }
+            if (Has("幼児", "園児", "小学生", "児童", "子ども", "子供", "こども", "キッズ", "低学年")) return Age6;
+            if (Has("中学生")) return Age12;
+            if (Has("高校生")) return Age15;
+            if (Has("高齢", "お年寄り", "シニア")) return OldWoman;
+            return Woman;
+        }
+    }
+
     // ================= 照明 illuminate =================
 
     public struct IlluminationResult

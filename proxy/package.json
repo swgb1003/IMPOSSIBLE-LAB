@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.4.0",
+    "opencascade.js": "2.0.0-beta.b5ff984",
     "three": "^0.170.0",
     "zod": "^4.6.7"
   },

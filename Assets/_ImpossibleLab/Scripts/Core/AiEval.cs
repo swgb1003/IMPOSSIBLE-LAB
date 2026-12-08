@@ -19,6 +19,9 @@ namespace ImpossibleLab.Core
         public string Label => Rep > 1 ? Id + "#" + Rep : Id;
         public long HttpStatus;
         public double Ms, CostUsd;
+        /// <summary>部品ごとに受け取る入口（--stream）で、名前が届くまで・最初の部品が届くまでの時間と届いた部品の数、計画を頼んだ時間（ミリ秒。無ければ 0。2026-12-07）。</summary>
+        public double HeadMs, FirstPartMs, PlanMs;
+        public int StreamParts;
 
         public static AiEvalRecord FromJsonLine(string line)
         {
@@ -29,6 +32,8 @@ namespace ImpossibleLab.Core
                 HttpStatus = o.Value<long?>("httpStatus") ?? 0, Ms = o.Value<double?>("ms") ?? 0, CostUsd = o.Value<double?>("cost") ?? 0,
                 TransportError = o.Value<string>("transportError") ?? "", Body = o.Value<string>("body") ?? "",
                 ParaphraseOf = o.Value<string>("paraphraseOf") ?? "", Rep = Math.Max(1, o.Value<int?>("rep") ?? 1),
+                HeadMs = o.Value<double?>("headMs") ?? 0, FirstPartMs = o.Value<double?>("firstPartMs") ?? 0, PlanMs = o.Value<double?>("planMs") ?? 0,
+                StreamParts = o.Value<int?>("streamParts") ?? 0,
             };
             if (o["expect"] is JObject e)
             {
@@ -55,6 +60,11 @@ namespace ImpossibleLab.Core
         /// <summary>手順の条件が、近づいて離れる実験で変わらないセンサー（周りの明るさ・雨・気温など）だけで、実験で確かめられない。</summary>
         public bool ProgramUntestable;
         public float BlockCoverage = -1f;
+        /// <summary>確かめる法律（LegalChecklist の法律の名前）と、雨と寒さの実験のうち横風の条件を足した計画の数・その実験の数（2026-12-07。114・111 番）。</summary>
+        public readonly List<string> Laws = new List<string>();
+        public int WeatherPlans, WindPlans;
+        /// <summary>確かめられる要望のうち、実験の候補（AI 案＋標準の計画。アプリの機能対応表と同じ作り方）のどれでも確かめられないもの（2026-12-07）。</summary>
+        public readonly List<string> NeedsNoPlan = new List<string>();
         public readonly List<string> Notes = new List<string>();
         public bool ExpectedDesign => Rec.ExpectKind != "unsupported";
         public bool Correct => ExpectedDesign ? Status == "設計OK" : Status == "断った";
@@ -108,6 +118,11 @@ namespace ImpossibleLab.Core
                     row.ProgramUntestable = !dna.Program.Rules.Any(r => r.When.Any(c => ApproachSensors.Contains(c.Sensor)));
                 }
                 row.Joints = dna.Parts.Count(p => p.Joint != null);
+                row.Laws.AddRange(LegalChecklist.For(dna).Select(l => l.Law).Distinct());
+                row.WeatherPlans = o.Plans.Count(p => p.Plan.Scenario == ExperimentCatalog.OutdoorWeather);
+                row.WindPlans = o.Plans.Count(p => p.Plan.Scenario == ExperimentCatalog.OutdoorWeather && p.Plan.Has("wind"));
+                if (dna.FunctionMap.Count > 0)
+                    row.NeedsNoPlan.AddRange(FunctionMapView.Build(dna, PlanCandidates.Build(dna, o.Plans), out _).Where(f => f.NoPlan).Select(f => f.Need));
                 if (rec.ExpectBlocks.Count > 0) row.BlockCoverage = (float)rec.ExpectBlocks.Count(b => dna.FindBehavior(b) != null) / rec.ExpectBlocks.Count;
                 foreach (var pp in o.Plans)
                 {
@@ -177,12 +192,21 @@ namespace ImpossibleLab.Core
             sb.AppendLine($"| 　検証を通った計画が1つ以上ある設計 | {ok.Count(r => r.PlansValid > 0)} / {ok.Count} 件（{Pct(ok.Count(r => r.PlansValid > 0), ok.Count)}） |");
             sb.AppendLine($"| 　検証を通った計画を実行できた・そのうち合格 | {ran} 案・{passed} 案 |");
             sb.AppendLine($"| ③ 機能対応表の「検証できない」（要望 {needs} 件のうち） | {ok.Sum(r => r.NeedsUnverifiable)} 件（{Pct(ok.Sum(r => r.NeedsUnverifiable), needs)}）／単純化 {ok.Sum(r => r.NeedsSimplified)} 件／検証する {ok.Sum(r => r.NeedsSimulated)} 件／動きを見せる {ok.Sum(r => r.NeedsDemonstrated)} 件 |");
+            int checkable = ok.Sum(r => r.NeedsSimulated + r.NeedsSimplified + r.NeedsDemonstrated);
+            sb.AppendLine($"| 　確かめる要望のうち、実験の候補（AI 案＋標準の計画）のどれでも確かめられないもの | {ok.Sum(r => r.NeedsNoPlan.Count)} / {checkable} 件{(ok.Any(r => r.NeedsNoPlan.Count > 0) ? "（" + Cell(string.Join("、", ok.Where(r => r.NeedsNoPlan.Count > 0).Select(r => $"{r.Rec.Label}：{string.Join("・", r.NeedsNoPlan)}"))) + "）" : "")} |");
             sb.AppendLine($"| 　使ってほしい機能が設計に入った割合（参考、平均） | {(cov.Count > 0 ? F(100.0 * cov.Average(), "0") + "%" : "—")} |");
             sb.AppendLine($"| 　プロキシで補正した食い違い・アプリで補正した範囲外の値 | {ok.Sum(r => r.Fixes)} 件・{ok.Sum(r => r.Warnings)} 件 |");
             sb.AppendLine($"| 　計画の決まり：プロキシが直した基準・外した計画（12/07 以降の記録だけ） | {ok.Sum(r => r.PlanRuleFixes)} 件・{ok.Sum(r => r.PlansDropped)} 案 |");
             sb.AppendLine($"| 　安全と体の負担の基準のうち、アプリの既定の目安より緩いもの（検証を通った計画の基準 {ok.Sum(r => r.Criteria)} 件のうち） | {ok.Sum(r => r.LooserCriteria)} 件 |");
             if (times.Count > 0)
                 sb.AppendLine($"| ④ 所要時間（1件） | 平均 {F(times.Average())} 秒・中央値 {F(times[times.Count / 2])} 秒・最大 {F(times.Last())} 秒 |");
+            var heads = rows.Where(r => r.Rec.HeadMs > 0).Select(r => r.Rec.HeadMs / 1000.0).OrderBy(x => x).ToList();
+            var firsts = rows.Where(r => r.Rec.FirstPartMs > 0).Select(r => r.Rec.FirstPartMs / 1000.0).OrderBy(x => x).ToList();
+            var planTimes = rows.Where(r => r.Rec.PlanMs > 0).Select(r => r.Rec.PlanMs / 1000.0).OrderBy(x => x).ToList();
+            if (firsts.Count > 0)
+                sb.AppendLine($"| 　部品ごとに受け取る入口：名前が届くまで・最初の部品が届くまで（{firsts.Count} 件） | 平均 {F(heads.DefaultIfEmpty(0).Average())} 秒・{F(firsts.Average())} 秒（中央値 {F(firsts[firsts.Count / 2])} 秒・最大 {F(firsts.Last())} 秒） |");
+            if (planTimes.Count > 0)
+                sb.AppendLine($"| 　実験計画を別に頼んだ時間（{planTimes.Count} 件） | 平均 {F(planTimes.Average())} 秒・最大 {F(planTimes.Last())} 秒 |");
             sb.AppendLine($"| 　費用（目安） | 合計 ${F(cost, "0.00")}・1件あたり ${F(rows.Count > 0 ? cost / rows.Count : 0, "0.000")} |");
             sb.AppendLine("| ⑤ 依頼との合致度（人の5段階評価） | 未実施（同じ名前の .csv に記入する） |");
             var prog = ok.Where(r => r.Rules > 0).ToList();
@@ -196,6 +220,10 @@ namespace ImpossibleLab.Core
                 sb.AppendLine($"| 　近づいて離れる実験：実行・期待どおりに動いた | {aRan} 案・{aOk} 案（{Pct(aOk, aRan)}） |");
                 sb.AppendLine($"| 　実験で確かめられない手順（近づく以外の条件だけ） | {prog.Count(r => r.ProgramUntestable)} 件 |");
             }
+            int weather = ok.Sum(r => r.WeatherPlans), wind = ok.Sum(r => r.WindPlans);
+            if (weather > 0) sb.AppendLine($"| ⑦ 雨と寒さの実験のうち、横風の条件を足した計画 | {wind} / {weather} 案（{Pct(wind, weather)}） |");
+            var legal = ok.Where(r => r.Laws.Count > 0).ToList();
+            sb.AppendLine($"| ⑧ 確かめる法律が並ぶ設計 | {legal.Count} / {ok.Count} 件（法律 計 {legal.Sum(r => r.Laws.Count)} 行） |");
             sb.AppendLine();
             sb.AppendLine("## 2. 1件ごと");
             sb.AppendLine();
@@ -219,9 +247,36 @@ namespace ImpossibleLab.Core
                     foreach (var n in r.Notes.Take(4)) sb.AppendLine($"- {r.Rec.Label}（{r.Rec.Group}）{Cell(n)}");
                 }
             }
+            AppendLaws(sb, rows);
             AppendVariation(sb, rows);
             AppendParaphrases(sb, rows);
             return sb.ToString();
+        }
+
+        /// <summary>確かめる法律（114 番）：法律ごとの件数と、法律に関わる要望の扱い。</summary>
+        static void AppendLaws(StringBuilder sb, List<AiEvalRow> rows)
+        {
+            var ok = rows.Where(r => r.Status == "設計OK" && r.Laws.Count > 0).ToList();
+            if (ok.Count == 0) return;
+            sb.AppendLine();
+            sb.AppendLine("## 4. 確かめる法律");
+            sb.AppendLine();
+            sb.AppendLine("設計の確認の画面に並ぶ「確かめる法律」（`LegalChecklist`。合否は出さない）。");
+            sb.AppendLine();
+            sb.AppendLine("| 法律 | 件数 | 依頼 |");
+            sb.AppendLine("|---|---|---|");
+            foreach (var g in ok.SelectMany(r => r.Laws.Select(l => (law: l, id: r.Rec.Label))).GroupBy(x => x.law).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
+                sb.AppendLine($"| {Cell(g.Key)} | {g.Count()} | {string.Join(", ", g.Select(x => x.id))} |");
+            var needs = rows.Where(r => r.Status == "設計OK" && r.Outcome?.Dna != null)
+                .SelectMany(r => r.Outcome.Dna.FunctionMap.Where(LegalChecklist.IsLegalNeed).Select(n => (r, n))).ToList();
+            if (needs.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine($"法律に関わる要望 {needs.Count} 件（設計の確認の画面で「確かめる法律」を見るよう出す）：");
+                sb.AppendLine();
+                foreach (var (r, n) in needs.Take(20))
+                    sb.AppendLine($"- {r.Rec.Label}：{Cell(n.Need)}（{n.Status}）→ 並んだ法律：{(r.Laws.Count > 0 ? string.Join("・", r.Laws) : "なし")}");
+            }
         }
 
         /// <summary>発明に入った機能の名前（比べる用、並べ替え済み）。設計できなかったときは判定の文字。</summary>
@@ -245,7 +300,7 @@ namespace ImpossibleLab.Core
             int sameStatus = groups.Count(g => g.Select(r => r.Status).Distinct().Count() == 1);
             int sameBehaviors = groups.Count(g => g.Select(BehaviorKey).Distinct().Count() == 1);
             sb.AppendLine();
-            sb.AppendLine("## 4. 同じ依頼を繰り返したときのばらつき");
+            sb.AppendLine("## 5. 同じ依頼を繰り返したときのばらつき");
             sb.AppendLine();
             sb.AppendLine($"繰り返した依頼 {groups.Count} 件のうち、判定がそろった {sameStatus} 件・使った機能がそろった {sameBehaviors} 件。");
             sb.AppendLine();
@@ -269,7 +324,7 @@ namespace ImpossibleLab.Core
                 .Select(r => (p: r, o: rows.FirstOrDefault(x => x.Rec.Id == r.Rec.ParaphraseOf && x.Rec.Rep == 1))).ToList();
             if (pairs.Count == 0) return;
             sb.AppendLine();
-            sb.AppendLine("## 5. 言い換えた依頼");
+            sb.AppendLine("## 6. 言い換えた依頼");
             sb.AppendLine();
             var both = pairs.Where(x => x.o != null).ToList();
             sb.AppendLine($"言い換え {pairs.Count} 件（元の依頼も同じ結果ファイルにあるもの {both.Count} 件）のうち、判定が同じ {both.Count(x => x.p.Status == x.o.Status)} 件・" +

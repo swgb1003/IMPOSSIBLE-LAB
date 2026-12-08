@@ -739,6 +739,7 @@ namespace ImpossibleLab
         void ClearView()
         {
             if (View != null) { View.SetActive(false); _builder.Clear(View); View = null; }
+            ClearTrialStand();
         }
 
         // ================= S03 編集・改良 =================
@@ -759,7 +760,7 @@ namespace ImpossibleLab
             if (!on) View.transform.SetPositionAndRotation(DisplayPoint.position, DisplayRotation);
             // 動きの手順がある発明は、座ったままでも試せるよう人型モデルを 3m 先に立たせる（近づける／遠ざけるで動かす）
             if (on && program != null) { TrialPersonDistance = TrialPersonMax; PlaceTrialPerson(); }
-            if (!on) ClearTrialPerson();
+            if (!on) { ClearTrialPerson(); ClearTrialStand(); }
             bool hover = View.Get<HoverBehavior>() != null;
             string what = follow != null ? "頭上に追従します" : followUser != null ? "床に降りて、あなたの後ろをついてきます"
                 : inFront ? (hover ? "あなたの前で浮き上がります" : "あなたの前に置きました")
@@ -771,8 +772,8 @@ namespace ImpossibleLab
         /// <summary>
         /// 試用：発明を、あなたと発明台のあいだ（右前のパネルを避けた正面）に実物の大きさで置き、前（+Z）をあなたに向ける。
         /// 床に置く・足に付ける・浮かぶ発明はいちばん下を床に、部品を実際の高さに置いた設置する発明（玄関の板など）は原点を床に、
-        /// 天井から吊る発明（巻き上げる）は上の端を 2.4 m に、ほかの設置する発明（卓上の扇風機・郵便受けなど）は机の高さ 0.75 m に、
-        /// 手に持つ・体に付ける発明は胸の高さに出す。置けなければ false（発明台のまま）。
+        /// 天井から吊る発明（巻き上げる）は上の端を 2.4 m に、ほかの設置する発明（卓上の扇風機・郵便受けなど）と
+        /// 手に持つ・体に付ける発明は机の高さ 0.75 m に置く（下に机を出す。PlaceTrialStand）。置けなければ false（発明台のまま）。
         /// </summary>
         bool PlaceTrialInFront()
         {
@@ -794,6 +795,7 @@ namespace ImpossibleLab
             bool real = !overhead && mount == "fixed" && CourseLabController.PartsAtRealHeight(View.Dna);
             bool floor = real || mount == "ground" || mount == "foot" || mount == "air";
             bool desk = mount == "fixed" && !real && !overhead;
+            bool carried = !floor && !overhead && !desk && !real; // 手に持つ・体に付ける発明も、浮かせずに机の上に置く（2026-12-07）
             float near = overhead ? 1.2f : floor ? 1.0f : desk ? 0.7f : 0.6f;
             float far = Mathf.Max(near, toBench - 0.9f - reach); // 発明台（半径 約 0.8 m）の手前まで
             float d = Mathf.Clamp((floor || overhead ? 0.75f : 0.45f) + reach, near, desk || floor || overhead ? far : Mathf.Min(far, 1.2f));
@@ -803,9 +805,9 @@ namespace ImpossibleLab
             float y = overhead ? floorY + BodyGeometry.MountHeight("fixed") - top // 天井から吊る：上の端を設置の高さ 2.4 m に
                 : real ? Mathf.Max(floorY, floorY - low) // 原点を床に（部品はその高さ）。床より下にはみ出す分だけ上げる
                 : floor ? floorY - low
-                : desk ? floorY + TrialDeskHeight - low
-                : Mathf.Max(eye.y - 0.35f - c.y, floorY - low);
+                : floorY + TrialDeskHeight - low; // 机の高さ（設置する発明・手に持つ発明）
             View.transform.position = new Vector3(at.x - c.x, y, at.z - c.z);
+            PlaceTrialStand(desk, carried, real, overhead); // 机・壁の板・天井の枠（使う場所を見せる）
             return true;
         }
 
@@ -1476,6 +1478,8 @@ namespace ImpossibleLab
         public CoefficientRangeResult CoefRangeFor(RainExperimentResult r, out bool busy)
         {
             busy = false;
+            // 保存してある計算し直しの結果（2026-12-07）。計算中の同じ実験が無ければ、それを使う
+            if ((_coef == null || !SameExperiment(_coef.Shown, r)) && r != null && r.Rechecked) return r.CoefRange;
             if (_coef == null || r == null || !SameExperiment(_coef.Shown, r)) return null;
             busy = !_coef.Done;
             return _coef.Result;
@@ -1488,6 +1492,8 @@ namespace ImpossibleLab
         public SeedSweepResult SweepFor(RainExperimentResult r, out bool busy)
         {
             busy = false;
+            // 前に計算して保存した結果があれば、計算し直さない（2026-12-07。保存と公開に載せる。SERVICE_READINESS 109）
+            if (r != null && r.Rechecked && (_sweep == null || !SameExperiment(_sweep.Shown, r))) return r.Sweep;
             var dna = Current?.Current;
             if (r == null || dna == null || r.Revision != dna.Revision) return null;
             // 同じ実験（記録の ID と版が同じ）なら、読み直した写しでも計算し直さない
@@ -1497,6 +1503,7 @@ namespace ImpossibleLab
                 _sweep = SeedSweep.Start(dna, r);
                 _coef = CoefficientRange.Start(dna, r);
                 _sweepCo = _sweep.Done && _coef.Done ? null : StartCoroutine(RunSweep(_sweep));
+                if (_sweepCo == null) KeepRecheck(_sweep, _coef); // 乱数でも係数でも変わらない実験は、すぐに済む
                 Debug.Log($"[ILAB] seed sweep start {r.ExperimentId} rev={r.Revision} state={Sm.State} done={_sweep.Done}");
             }
             busy = !_sweep.Done;
@@ -1530,9 +1537,27 @@ namespace ImpossibleLab
                 catch (Exception e) { Debug.LogWarning("[ILAB] coefficient range failed: " + e.Message); yield break; }
             }
             _sweepCo = null;
+            if (coef != null && coef.Done) KeepRecheck(run, coef);
             if (coef?.Result != null)
                 Debug.Log($"[ILAB] coefficient range {coef.Result.Level} varied={coef.Result.Varied} top={coef.Result.TopCoefficient} failed={coef.Result.FailedCriterion} value={coef.Result.PessimisticValue}, {(Time.realtimeSinceStartup - started):0.0}s");
             if (Sm.State == LabState.ReviewingResult) Notify();
+        }
+
+        /// <summary>
+        /// 計算し直した偶然の幅と係数の幅を、実験の記録に入れて保存する（2026-12-07。SERVICE_READINESS 109・47）。
+        /// 結果の画面の記録が読み直した写しでも、保存している記録（同じ ID と版）に入れる。合否そのものは変えない。
+        /// </summary>
+        void KeepRecheck(SeedSweep.SeedSweepRun run, CoefficientRange.Run coef)
+        {
+            var shown = run.Shown;
+            if (shown == null || Current == null) return;
+            void Put(RainExperimentResult x) { x.Sweep = run.Result; x.CoefRange = coef.Result; x.Rechecked = true; }
+            Put(shown);
+            var stored = Current.Experiments.Find(e => SameExperiment(e, shown));
+            if (stored == null) return;
+            if (!ReferenceEquals(stored, shown)) Put(stored);
+            try { SaveCurrent(); }
+            catch (Exception e) { Debug.LogWarning("[ILAB] saving the recheck failed: " + e.Message); }
         }
 
         /// <summary>改良の案を新しい版にして、同じ条件でもう一度実験する。</summary>

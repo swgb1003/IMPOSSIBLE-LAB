@@ -110,6 +110,20 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual("横風で斜めに降る雨が当たる", CheckModels.Weather(roofed, 0.03f, 20f, 10f).Wet.Single().Why);
             roofed.Parts[2].Scale = new Vector3(0.6f, 0.01f, 0.6f);
             Assert.IsEmpty(CheckModels.Weather(roofed, 0.03f, 20f, 10f).Wet, "広い覆いなら横風の雨も防げる");
+            // 布の覆い（2026-12-07。SERVICE_READINESS 111）：布は水を通さないとして計算し、その旨と EN 343 の耐水圧を前提に出す
+            Assert.IsEmpty(CheckModels.Weather(roofed, 0.03f, 20f).FabricCovers, "板の覆いは布ではない");
+            var tarp = Dna("back", P("body", "body", Vector3.zero, new Vector3(0.3f, 0.2f, 0.1f)),
+                P("lamp", "light", new Vector3(0f, 0.11f, 0f), new Vector3(0.04f, 0.02f, 0.04f), "cylinder"),
+                P("tarp", "canopy", new Vector3(0f, 0.2f, 0f), new Vector3(0.3f, 0.01f, 0.2f)));
+            var fw = CheckModels.Weather(tarp, 0.03f, 20f);
+            Assert.IsEmpty(fw.Wet, "布の覆いも真上の雨を防ぐ（水を通さないとして計算）");
+            CollectionAssert.AreEqual(new[] { "キャノピー" }, fw.FabricCovers);
+            string note = CheckModels.FabricWaterNote(fw.FabricCovers);
+            StringAssert.StartsWith("キャノピーの布は水を通さないとして計算した", note);
+            StringAssert.Contains("EN 343", note);
+            StringAssert.Contains("8,000 Pa＝水柱 約 82 cm", note);
+            var res = ScenarioRunner.RunPlan(tarp, Plan(ExperimentCatalog.OutdoorWeather, M("outdoor", ("puddleM", 0.03f), ("ambientC", 20f)))).Result;
+            CollectionAssert.Contains(res.Assumptions, note);
             Assert.AreEqual(0f, CheckModels.RainSlantDeg(0f), 1e-4f);
             Assert.AreEqual(Mathf.Atan2(10f * RainSimulator.WindFactor, RainSimulator.FallSpeed) * Mathf.Rad2Deg, CheckModels.RainSlantDeg(10f), 1e-3f, "雨と風の実験場と同じ傾き");
             CollectionAssert.Contains(ExperimentCatalog.Scenario(ExperimentCatalog.OutdoorWeather).AllowedModules, "wind");
@@ -282,6 +296,88 @@ namespace ImpossibleLab.Tests
                 }
             }
             Assert.Greater(checks, 15, "見本のどれかに、確かめる実験の候補がひととおり出る");
+        }
+
+        /// <summary>取っ手の握りやすさ（SERVICE_READINESS 113）：運ぶ取っ手は NIOSH の持ち上げの手引き、手に持つ道具は手工具の手引きの範囲。</summary>
+        [Test] public void Grip_HandleSizeAgainstNiosh()
+        {
+            var box = P("box", "body", new Vector3(0f, 0.1f, 0f), new Vector3(0.3f, 0.2f, 0.2f));
+            Assert.IsNull(CheckModels.Grip(Dna("ground", box)), "取っ手が無ければ測らない");
+            StringAssert.Contains("取っ手", CheckModels.WhyNot("handle", Dna("ground", box)));
+            // 運ぶ取っ手：太さ 30 mm・長さ 120 mm は範囲の中（19〜38 mm・115 mm 以上）
+            var carry = Dna("ground", box, P("grip", "handle", new Vector3(0f, 0.22f, 0f), new Vector3(0.12f, 0.03f, 0.03f)));
+            var g = CheckModels.Grip(carry).Value;
+            Assert.IsFalse(g.Tool);
+            Assert.AreEqual(30f, g.ThickMm, 0.01f);
+            Assert.AreEqual(120f, g.LengthMm, 0.01f);
+            Assert.AreEqual(0f, g.OffMm, 1e-3f);
+            // 細くて短い取っ手（太さ 10 mm・長さ 80 mm）：短い方の 35 mm が外れる量
+            carry.Parts[1].Scale = new Vector3(0.08f, 0.01f, 0.01f);
+            Assert.AreEqual(35f, CheckModels.Grip(carry).Value.OffMm, 0.01f);
+            // 手に持つ道具：同じ 30 mm の取っ手は、力を入れる握りの 31.75 mm に 1.75 mm 足りない
+            var tool = Dna("hand", P("head", "body", new Vector3(0f, 0.1f, 0f), new Vector3(0.05f, 0.05f, 0.05f)), P("grip", "handle", Vector3.zero, new Vector3(0.03f, 0.12f, 0.03f), "cylinder"));
+            var t = CheckModels.Grip(tool).Value;
+            Assert.IsTrue(t.Tool);
+            Assert.AreEqual(1.75f, t.OffMm, 0.01f);
+            // 安全の確認の実験に計測と前提の文が出る
+            var res = ScenarioRunner.RunPlan(carry, Plan(ExperimentCatalog.SafetyCheck)).Result;
+            Assert.AreEqual(35f, res.Metrics.Single(m => m.Key == "handleOffMm").Value, 0.01f);
+            Assert.IsTrue(res.Assumptions.Any(a => a.Contains("NIOSH の持ち上げの手引きの表 6")), string.Join(" / ", res.Assumptions));
+            Assert.IsTrue(SafetyCriteria.BodyAndSafetyMetrics.Contains("handleOffMm"));
+        }
+
+        /// <summary>体重に対する重さの割合（SERVICE_READINESS 110・113）：使う人の言葉で体を選び、体格ごとの割合を前提に並べる。</summary>
+        [Test] public void BodyWeightRatio_UsesTheUsersBody()
+        {
+            Assert.AreEqual(BodyStats.Age6.Kg, BodyStats.ForUsers("小学生").Kg);
+            Assert.AreEqual(BodyStats.Age12.Kg, BodyStats.ForUsers("中学生と大人").Kg);
+            Assert.AreEqual(BodyStats.OldWoman.Kg, BodyStats.ForUsers("高齢の人").Kg);
+            Assert.AreEqual(BodyStats.Woman.Kg, BodyStats.ForUsers("").Kg, "指定なしは大人の女性");
+            Assert.AreEqual(BodyStats.Woman.Kg, BodyStats.ForUsers(null).Kg);
+            var pack = Dna("back", P("pack", "body", Vector3.zero, new Vector3(0.3f, 0.4f, 0.15f)));
+            pack.Users = "小学生";
+            float kg = MassModel.TotalKg(pack);
+            var res = ScenarioRunner.RunPlan(pack, Plan(ExperimentCatalog.WearWalk)).Result;
+            Assert.AreEqual(kg / 21.0f, res.Metrics.Single(m => m.Key == "bodyWeightRatio").Value, 1e-4f);
+            Assert.IsTrue(res.Assumptions.Any(a => a.StartsWith("使う人（小学生）は6 歳の平均の体重 21.0 kg で比べる")), string.Join(" / ", res.Assumptions));
+            Assert.IsTrue(res.Assumptions.Any(a => a.StartsWith("体格ごとの体重に対する割合：大人の男性 ")));
+            // 体に付けない発明は測らない
+            Assert.IsNotNull(CheckModels.WhyNot("worn", Dna("ground", P("box", "body", Vector3.zero, Vector3.one * 0.2f))));
+        }
+
+        /// <summary>
+        /// 要望を確かめる実験の候補（2026-12-07。AI 評価で「確かめる実験が無い」要望が出た 3 つの穴）：
+        /// くっつく機能の要望は取り付けの実験で確かめる・もみ玉を動かすモーターは音を出す・取り付け具の無い置く物でも風を確かめる。
+        /// </summary>
+        [Test] public void FunctionMap_EveryCheckableNeedHasAPlan()
+        {
+            // ランドセルに面ファスナーで付けるカバー：「外れない」の要望は機能 attach で書かれる
+            var cover = Dna("back", P("sheet", "panel", Vector3.zero, new Vector3(0.3f, 0.35f, 0.01f), material: "fabric"),
+                                    P("tape", "velcro", new Vector3(0f, 0.15f, -0.01f), new Vector3(0.1f, 0.03f, 0.005f)));
+            cover.Behaviors.Add(new BehaviorSpec { Type = "attach", TargetPart = "tape", Parameters = { ["holdForceN"] = 40f } });
+            cover.FunctionMap.Add(new FunctionNeed { Need = "ランドセルから外れない", Blocks = { "attach" }, Status = "simulated" });
+            var row = FunctionMapView.Build(cover, PlanCandidates.Build(cover, null), out _).Single();
+            Assert.AreEqual("取り付けと風", row.PlanTitle, "取り付けの余裕は、くっつく機能の取り付けの力で決まる");
+            var strength = PlanCandidates.Build(cover, null).Single(c => c.Title == "取り付けと風").Plan;
+            Assert.IsTrue(PlanCandidates.BlocksExercised(strength, cover).Contains("attach"));
+
+            // いすの背に掛ける肩もみ：モーターはもみ玉（機能の対象）を動かすので、動く音を出す
+            var massager = Dna("fixed", P("back", "backrest", Vector3.zero, new Vector3(0.4f, 0.5f, 0.08f)),
+                                        P("ball", "massage_ball", new Vector3(0f, 0.1f, 0.06f), new Vector3(0.05f, 0.05f, 0.05f), "sphere"),
+                                        P("drive", "motor", new Vector3(0f, 0f, 0.02f), new Vector3(0.05f, 0.05f, 0.05f), "cylinder"));
+            massager.Behaviors.Add(new BehaviorSpec { Type = "massage", TargetPart = "ball", Parameters = { ["pressN"] = 30f } });
+            Assert.IsNull(CheckModels.WhyNot("noisy", massager), "前はモーターが機能の対象でないと音を数えなかった");
+            Assert.IsTrue(CheckModels.Noise(massager, 55f).OperatingDb.HasValue);
+
+            // 壁に据え付けるひさし（取り付け具なし）：「風で飛ばされない」の要望があれば風の実験を候補にする
+            var awning = Dna("fixed", P("base", "body", Vector3.zero, new Vector3(0.3f, 0.2f, 0.1f)),
+                                      P("roof", "canopy", new Vector3(0f, 0.15f, 0.3f), new Vector3(0.8f, 0.02f, 0.6f)));
+            Assert.IsFalse(PlanCandidates.Build(awning, null).Any(c => c.Plan.Scenario == ExperimentCatalog.StrengthCheck), "要望が無ければ候補にしない");
+            awning.FunctionMap.Add(new FunctionNeed { Need = "風で飛ばされない", Metrics = { "windRatio" }, Status = "simplified" });
+            var awningRow = FunctionMapView.Build(awning, PlanCandidates.Build(awning, null), out _).Single();
+            Assert.AreEqual("風で飛ばされないか", awningRow.PlanTitle);
+            var wind = ScenarioRunner.RunPlan(awning, PlanCandidates.Build(awning, null).Single(c => c.Title == "風で飛ばされないか").Plan).Result;
+            Assert.IsNotNull(wind.Metric("windRatio"));
         }
     }
 }

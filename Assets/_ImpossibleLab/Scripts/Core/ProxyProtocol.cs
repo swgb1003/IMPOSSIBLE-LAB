@@ -23,6 +23,8 @@ namespace ImpossibleLab.Core
                 else if (last.Environment == LabEnvironments.FlightDeck) { lr["targetDistance"] = c.TargetDistance; lr["windSpeed"] = c.WindSpeed; lr["windDirectionDeg"] = c.WindDirectionDeg; }
                 if (!string.IsNullOrEmpty(last.Scenario)) lr["scenario"] = last.Scenario;
                 if (last.Passed.HasValue) lr["passed"] = last.Passed.Value;
+                // 計算の前提の文（アプリが作る文。6 件まで）：値が変わらない理由（例：ファンが小さくて回転を下げられない）を AI が知るため（2026-12-07）
+                if (last.Assumptions.Count > 0) lr["notes"] = new JArray(last.Assumptions.Take(6));
                 o["lastResult"] = lr;
             }
             else if (last != null)

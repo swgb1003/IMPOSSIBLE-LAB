@@ -115,6 +115,8 @@ namespace ImpossibleLab.Tests
             var b = new BehaviorSpec { Type = "heat", TargetPart = "heat" };
             b.Parameters["powerW"] = powerW;
             dna.Behaviors.Add(b);
+            // 改良案を当てるときの検証（目的と分類が要る）を通すため
+            dna.Purpose = "温める"; dna.Tags.Add("daily");
             return dna;
         }
 
@@ -132,6 +134,74 @@ namespace ImpossibleLab.Tests
             Assert.IsTrue(plastic.Assumptions.Any(a => a.Contains("1〜10 秒 77 °C")));
             var fabric = ScenarioRunner.RunPlan(Heater("ground", "fabric", 2f), plan).Result;
             Assert.IsTrue(fabric.Assumptions.Any(a => a.Contains("布の部品の、触れる時間ごとの上限は、確かめた資料に無い")));
+        }
+
+        [Test] public void Burn_DefaultCriterionUsesTheLimitThatFitsTheUse()
+        {
+            // 表面温度 = 室温 ＋ k × 電力（電力に比例）。45.5 °C にする電力で、身に付ける物は不合格・机に置く物は合格
+            float k = (CheckModels.Safety(Heater("ground", "aluminum", 1f)).SurfaceC.Value - CheckModels.RoomC) / 1f;
+            float w = (45.5f - CheckModels.RoomC) / k;
+            var plan = new ExperimentPlan { Scenario = ExperimentCatalog.SafetyCheck, Mode = LabModes.Dream, Seed = 1 };
+            var worn = ScenarioRunner.RunPlan(Heater("back", "aluminum", w), plan).Result;
+            var desk = ScenarioRunner.RunPlan(Heater("ground", "aluminum", w), plan).Result;
+            Assert.AreEqual(45.5f, worn.Metric("surfaceTempC").Value, 0.01f);
+            Assert.AreEqual(43f - 45.5f, worn.Metric("burnMarginC").Value, 0.01f);
+            Assert.AreEqual(48f - 45.5f, desk.Metric("burnMarginC").Value, 0.01f);
+            Assert.AreEqual(false, worn.Passed, "身に付ける物は長く触れる 43 °C で判定する");
+            Assert.AreEqual(true, desk.Passed, "身に付けない物は 1 分を超えて触れる 48 °C で判定する");
+            // 冷やす改良案は、使い方に合う上限まで電力を下げる
+            var fixes = FixSuggestions.For(Heater("back", "aluminum", w), worn);
+            Assert.IsTrue(fixes.Count > 0, "不合格なら冷やす案が出る");
+        }
+
+        // ---------- 音：ファンは求める風量に合わせた回転の音（112 番。2026-12-07） ----------
+
+        static InventionDna Purifier(string fanModel, float airflowM3h)
+        {
+            var fan = P("fan", "fan", new Vector3(0f, 0.1f, 0f), new Vector3(0.12f, 0.04f, 0.12f));
+            fan.Model = fanModel;
+            var dna = Dna("ground", P("body", "body", Vector3.zero, new Vector3(0.2f, 0.2f, 0.2f)), P("filter", "filter", new Vector3(0f, -0.05f, 0f), new Vector3(0.15f, 0.03f, 0.15f)), fan);
+            var b = new BehaviorSpec { Type = "purify_air", TargetPart = "filter" };
+            b.Parameters["airflowM3h"] = airflowM3h;
+            dna.Behaviors.Add(b);
+            dna.Purpose = "空気をきれいにする"; dna.Tags.Add("daily");
+            return dna;
+        }
+
+        [Test] public void Noise_FanFollowsTheAirflowItIsAskedFor()
+        {
+            var plan = new ExperimentPlan { Scenario = ExperimentCatalog.NoiseCheck, Mode = LabModes.Dream, Seed = 1 };
+            // 120 mm のファン（最大 110 m³/時・32 dB）で 55 m³/時：回転は半分、音は 50 log10(0.5) ≈ −15.1 dB
+            var half = ScenarioRunner.RunPlan(Purifier("fan-120", 55f), plan).Result;
+            Assert.AreEqual(32f + 50f * Mathf.Log10(0.5f), half.Metric("operatingNoiseDb").Value, 0.05f);
+            Assert.IsTrue(half.Assumptions.Any(a => a.Contains("最大の 50 %") && a.Contains("ASHRAE")), string.Join(" / ", half.Assumptions));
+            // 下げられるのは最大の 40 % まで（20 m³/時 でも 40 % の音）
+            var slow = ScenarioRunner.RunPlan(Purifier("fan-120", 20f), plan).Result;
+            Assert.AreEqual(32f + 50f * Mathf.Log10(0.4f), slow.Metric("operatingNoiseDb").Value, 0.05f);
+            // 最大の風量を超えて求めるときは、最大の回転の音のまま（足りないと書く）
+            var over = ScenarioRunner.RunPlan(Purifier("fan-120", 200f), plan).Result;
+            Assert.AreEqual(32f, over.Metric("operatingNoiseDb").Value, 0.05f);
+            Assert.IsTrue(over.Assumptions.Any(a => a.Contains("最大の回転の音のまま") && a.Contains("求める 200 m³/時、最大 110 m³/時")));
+            // 風量を決める機能が無いファンは、品番の音（最大の回転）のまま
+            var fanOnly = Purifier("fan-120", 55f);
+            fanOnly.Behaviors.Clear();
+            var full = ScenarioRunner.RunPlan(fanOnly, plan).Result;
+            Assert.AreEqual(32f, full.Metric("operatingNoiseDb").Value, 0.05f);
+            Assert.IsFalse(full.Assumptions.Any(a => a.Contains("回転を、求める風量")));
+        }
+
+        [Test] public void Noise_QuieterFixPicksAFanThatCanRunSlowly()
+        {
+            // 30 mm のファン（最大 5 m³/時・25 dB）で 4.5 m³/時 → 22.7 dB。120 mm を 40 % で回すと 12.1 dB
+            Assert.AreEqual(25f + 50f * Mathf.Log10(0.9f), CheckModels.FanDbAt(PartModels.Find("fan-30"), 4.5f).Value, 0.01f);
+            Assert.IsNull(CheckModels.FanDbAt(PartModels.Find("fan-30"), 6f), "最大の風量が足りない品番は使えない");
+            var plan = new ExperimentPlan { Scenario = ExperimentCatalog.NoiseCheck, Mode = LabModes.Dream, Seed = 1 };
+            plan.Criteria.Add(new PlanCriterion { Metric = "operatingNoiseDb", Op = "<=", Value = 15f });
+            var dna = Purifier("fan-30", 4.5f);
+            var r = ScenarioRunner.RunPlan(dna, plan).Result;
+            Assert.AreEqual(false, r.Passed);
+            var fixes = FixSuggestions.For(dna, r);
+            Assert.IsTrue(fixes.Any(f => f.Title.Contains("ゆっくり回せる")), string.Join(" / ", fixes.Select(f => f.Title)));
         }
 
         [Test] public void Burn_CriteriaAboveTheMinuteLimitAreRejected_AndWornDevicesShowTheLongContactTarget()
@@ -185,6 +255,11 @@ namespace ImpossibleLab.Tests
             var cover = Dna("fixed", P("c", "canopy", Vector3.zero, Vector3.one * 0.5f));
             cover.Purpose = "自転車に付ける雨よけ";
             CollectionAssert.Contains(Ids(cover), "bicycle");
+            // 自転車を天井へ吊ってしまう道具は、走るときに使わないので出さない（12/07 の評価の h01）
+            var lift = Dna("fixed", P("m", "motor", Vector3.zero, Vector3.one * 0.1f));
+            lift.Purpose = "ガレージの天井から自転車を吊り上げてしまう";
+            lift.Behaviors.Add(new BehaviorSpec { Type = "hoist", TargetPart = "m" });
+            CollectionAssert.DoesNotContain(Ids(lift), "bicycle");
         }
 
         [Test] public void Legal_NeedsAndChallenges()

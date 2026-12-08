@@ -82,6 +82,13 @@ namespace ImpossibleLab.Core
                     ctx.AddMetric("loadArmM", r.ArmM);
                     res.Assumptions.Add($"総質量 {F(r.Kg, "0.00")} kg × 歩くときの倍率 {F(BlockCoefficients.V("walkLoadFactor"), "0.0")} = {F(r.WalkKg, "0.00")} kg を、{LabCatalog.Mount(dna.Mount)?.LabelJa}の重さの目安 {F(r.LimitKg, "0.0")} kg と比べる");
                     res.Assumptions.Add($"重心は取り付けた点から横に {F(r.ArmM * 100f, "0")} cm ずれている");
+                    // 使う人の体重に対する割合と、体格ごとの割合（2026-12-07。SERVICE_READINESS 110・113）
+                    var body = BodyStats.ForUsers(dna.Users);
+                    ctx.AddMetric("bodyWeightRatio", r.Kg / body.Kg);
+                    res.Assumptions.Add($"使う人（{(string.IsNullOrWhiteSpace(dna.Users) ? "指定なし" : dna.Users.Trim())}）は{body.LabelJa}の平均の体重 {F(body.Kg, "0.0")} kg で比べる：総質量は体重の {F(r.Kg / body.Kg * 100f, "0.0")}%。"
+                        + $"子どものかばんは体重の {F(BodyStats.ChildBackpackRatio * 100f, "0")}% 以下が目安（米国小児科学会）");
+                    res.Assumptions.Add("体格ごとの体重に対する割合：" + string.Join("・", BodyStats.Listed.Select(b => $"{b.LabelJa} {F(r.Kg / b.Kg * 100f, "0.0")}%"))
+                        + "（平均の体重。大人は国民健康・栄養調査 令和6年、子どもは学校保健統計 令和7年度の軽い方の性別）");
                     if (r.Head)
                     {
                         ctx.AddMetric("neckMomentNm", r.MomentNm);
@@ -108,6 +115,7 @@ namespace ImpossibleLab.Core
                     if (wind > 0f)
                         res.Assumptions.Add($"横風 {F(wind, "0.#")} m/s：雨粒は落ちる速さ {F(RainSimulator.FallSpeed, "0")} m/s のまま横へ風速の {F(RainSimulator.WindFactor * 100f, "0")}% で流され（雨と風の実験場と同じ）、真上から {F(CheckModels.RainSlantDeg(wind), "0")}° 傾いて降る。使う人がどちらを向いても濡れないかを、8 方向から確かめる");
                     if (r.HasBattery) res.Assumptions.Add($"気温 {F(air, "0")} °C で電池の使える容量は {F(r.ColdRatio * 100f, "0")}%。20 °C 以上なら 100%");
+                    if (r.FabricCovers.Count > 0) res.Assumptions.Add(CheckModels.FabricWaterNote(r.FabricCovers));
                     foreach (var w in r.Wet.Take(3))
                         res.Limits.Add($"{w.Name}：{w.Why}のに防水の等級が足りない。IPX{w.Need} が要るが、品番は{(w.Have < 0 ? "等級なし" : "IPX" + w.Have)}");
                     if (r.Wet.Count > 3) res.Limits.Add($"ほか {r.Wet.Count - 3} 個の電気部品も濡れるおそれがある");
@@ -126,12 +134,14 @@ namespace ImpossibleLab.Core
                     if (r.SurfaceC.HasValue)
                     {
                         ctx.AddMetric("surfaceTempC", r.SurfaceC.Value);
+                        // 既定の合格条件は、使い方に合う上限までの余裕で判定する（身に付ける物 43 °C・ほか 48 °C。D-81）
+                        ctx.AddMetric("burnMarginC", CheckModels.BurnLimitC(dna) - r.SurfaceC.Value);
                         res.Assumptions.Add($"{r.HotPart}の表面温度 = 室温 {CheckModels.RoomC:0} °C ＋ 熱 ÷ (熱伝達率 × 表面積) = {F(r.SurfaceC.Value, "0.0")} °C");
                         // 触れる時間で、やけどの目安が変わる（2026-12-07。SERVICE_READINESS 112）
                         string longC = F(BlockCoefficients.V("burnLimitC"), "0"), minuteC = F(BlockCoefficients.V("burnLimitMinuteC"), "0");
                         res.Assumptions.Add(CheckModels.WornOnBody(dna)
                             ? $"身に付けて長く触れるので、目安は {longC} °C（低温やけどは 44 °C で 3〜4 時間触れると起きる：NITE）"
-                            : $"身に付けない物も、倒れかかって離れられないと 1 分を超えて触れる。その上限は {minuteC} °C（IEC 62368-1）。アプリの既定の合格条件は、長く触れる場合の {longC} °C");
+                            : $"身に付けない物も、倒れかかって離れられないと 1 分を超えて触れる。その上限は {minuteC} °C（IEC 62368-1）");
                         string col = CheckModels.TouchColumn(r.HotMaterial);
                         string matJa = LabCatalog.Material(r.HotMaterial)?.LabelJa ?? r.HotMaterial;
                         res.Assumptions.Add(col == null
@@ -158,7 +168,19 @@ namespace ImpossibleLab.Core
                         res.Limits.Add(l.HasHandle ? "NIOSH の式は健康な大人の作業者が対象。子ども・片手・体をひねる持ち方は扱わない"
                             : "取っ手が無いので、側面の高さの真ん中を持つとした。NIOSH の式は健康な大人の作業者が対象で、子ども・片手・体をひねる持ち方は扱わない");
                     }
-                    if (!r.PinchN.HasValue && !r.SurfaceC.HasValue && !r.TipDeg.HasValue && !r.FallJ.HasValue && !r.Lift.HasValue && dna.FindBehavior("support_body") == null)
+                    // 取っ手の握りやすさ（2026-12-07。SERVICE_READINESS 113）
+                    var grip = CheckModels.Grip(dna);
+                    if (grip.HasValue)
+                    {
+                        var g = grip.Value;
+                        ctx.AddMetric("handleOffMm", g.OffMm);
+                        res.Assumptions.Add($"{g.Part}：太さ {F(g.ThickMm, "0")} mm・長さ {F(g.LengthMm, "0")} mm（いちばん細い寸法と長い寸法）。"
+                            + (g.Tool
+                                ? $"手に持って力を入れる道具の取っ手は、太さ {F(g.MinMm, "0")}〜{F(g.MaxMm, "0")} mm で、手のいちばん広い所より長く（ふつう 4〜6 インチ。{F(g.MinLengthMm, "0")} mm を下限にした）：NIOSH の手工具の手引き"
+                                : $"運ぶ取っ手は、太さ {F(g.MinMm, "0")}〜{F(g.MaxMm, "0")} mm・長さ {F(g.MinLengthMm, "0")} mm 以上が握りやすい：NIOSH の持ち上げの手引きの表 6")
+                            + $"。外れる量 {F(g.OffMm, "0")} mm");
+                    }
+                    if (!r.PinchN.HasValue && !r.SurfaceC.HasValue && !r.TipDeg.HasValue && !r.FallJ.HasValue && !r.Lift.HasValue && !grip.HasValue && dna.FindBehavior("support_body") == null)
                         res.Limits.Add("関節・加熱部・床に置く形・空中に浮かぶ機能がないため、測れる項目がない");
                     res.Limits.Add("角のとがり・電気の感電・誤った使い方は扱わない");
                     break;
@@ -228,6 +250,7 @@ namespace ImpossibleLab.Core
                     {
                         ctx.AddMetric("operatingNoiseDb", r.OperatingDb.Value);
                         res.Assumptions.Add($"動く部品 {r.Sources} 個の音を足し合わせた 1 m 先の大きさ = {F(r.OperatingDb.Value, "0")} dB。いちばん大きいのは{r.Loudest}。品番がなければ同じ種類の中央値");
+                        if (r.FanNote != null) res.Assumptions.Add(r.FanNote);
                     }
                     if (r.HeardM.HasValue)
                     {

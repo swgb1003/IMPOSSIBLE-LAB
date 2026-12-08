@@ -34,6 +34,7 @@ namespace ImpossibleLab.Core
         /// <summary>体に付ける取り付け位置（頭の上に浮いてついていく物は除く）。</summary>
         public static bool WornOnBody(InventionDna dna) => MassModel.BodyLoadLimitKg(dna).HasValue;
 
+        static string Inv(float v, string f) => v.ToString(f, System.Globalization.CultureInfo.InvariantCulture);
         static string Name(PartSpec p) => p.ModelInfo?.LabelJa ?? LabCatalog.Part(p.Type)?.LabelJa ?? p.Type;
 
         /// <summary>a の箱が b の箱の中に入っている（内蔵）。</summary>
@@ -84,6 +85,7 @@ namespace ImpossibleLab.Core
                 case "tank": return dna.Parts.Any(p => p.Type == "tank") ? null : "タンクのある発明だけで測れます";
                 case "hopper": return dna.Parts.Any(p => p.Type == "hopper") ? null : "ホッパーのある発明だけで測れます";
                 case "backrest": return dna.Parts.Any(p => p.Type == "backrest") && dna.Mount == "ground" ? null : "背もたれのある、床に置く発明だけで測れます";
+                case "handle": return dna.Parts.Any(p => p.Type == "handle") ? null : "取っ手のある発明だけで測れます";
                 default: return null;
             }
         }
@@ -183,7 +185,9 @@ namespace ImpossibleLab.Core
             public readonly List<WetPart> Wet;
             public bool HasBattery, Sealed;
             public float ColdRatio;
-            public WeatherResult(int n) { ElectricCount = n; Wet = new List<WetPart>(); HasBattery = false; Sealed = false; ColdRatio = 1f; }
+            /// <summary>電気部品を真上の雨から守っている布の部品の名前（布は水を通さないとして計算している。SERVICE_READINESS 111）。</summary>
+            public readonly List<string> FabricCovers;
+            public WeatherResult(int n) { ElectricCount = n; Wet = new List<WetPart>(); HasBattery = false; Sealed = false; ColdRatio = 1f; FabricCovers = new List<string>(); }
         }
 
         /// <summary>
@@ -209,6 +213,10 @@ namespace ImpossibleLab.Core
                 float bottom = baseY + p.Position.y - h.y;
                 int have = p.ModelInfo?.Ip ?? -1;
                 bool under = !inside && Covered(dna, p, Vector3.up);
+                // 布が無ければ雨が当たる部品：布の覆いに頼っている（布の耐水圧は分からない）
+                if (under && !Covered(dna, p, Vector3.up, q => q.MaterialOrDefault == "fabric"))
+                    foreach (var cover in dna.Parts.Where(q => q != p && q.MaterialOrDefault == "fabric" && Ray(p.Position + new Vector3(0f, h.y + 1e-3f, 0f), Vector3.up, q) is float t && t >= 0f))
+                        if (!r.FabricCovers.Contains(Name(cover))) r.FabricCovers.Add(Name(cover));
                 // 真上からの雨は覆いで防げても、横風で斜めに降る雨が当たる
                 bool slantHits = under && windSpeed > 0f && RainDirections(windSpeed).Any(d => !Covered(dna, p, d));
                 if (bottom < puddleM)
@@ -228,14 +236,27 @@ namespace ImpossibleLab.Core
         /// 部品の上に、ほかの部品（覆い・板・本体）があり、toRain の向きから落ちる雨が当たらない。
         /// 部品の上の面の中央と四隅から、雨の来る向き（toRain。真上なら Vector3.up）へ光線を出して調べる。
         /// </summary>
-        static bool Covered(InventionDna dna, PartSpec p, Vector3 toRain)
+        static bool Covered(InventionDna dna, PartSpec p, Vector3 toRain, System.Func<PartSpec, bool> ignore = null)
         {
             var h = LayoutFixer.Half(p);
             var top = p.Position + new Vector3(0f, h.y + 1e-3f, 0f);
             var pts = new[] { top, top + new Vector3(h.x, 0, h.z) * 0.9f, top + new Vector3(-h.x, 0, h.z) * 0.9f, top + new Vector3(h.x, 0, -h.z) * 0.9f, top + new Vector3(-h.x, 0, -h.z) * 0.9f };
             foreach (var o in pts)
-                if (!dna.Parts.Any(q => q != p && q.Type != "mesh_cover" && Ray(o, toRain, q) is float t && t >= 0f)) return false;
+                if (!dna.Parts.Any(q => q != p && q.Type != "mesh_cover" && (ignore == null || !ignore(q)) && Ray(o, toRain, q) is float t && t >= 0f)) return false;
             return true;
+        }
+
+        /// <summary>
+        /// 布の覆いは水を通さないとして計算している、という前提の文（雨と寒さの確認・雨と風の実験場。SERVICE_READINESS 111）。
+        /// 布の耐水圧は布ごとの値の出典が無いので計算に入れず、雨具の規格 EN 343 のいちばん下のクラスの値を並べる。
+        /// </summary>
+        public static string FabricWaterNote(IEnumerable<string> parts)
+        {
+            var names = parts?.Take(2).ToList() ?? new List<string>();
+            float pa = BlockCoefficients.V("rainwearWaterHeadPa");
+            string who = names.Count > 0 ? string.Join("・", names) + "の布" : "布の部品";
+            return $"{who}は水を通さないとして計算した。布の耐水圧は分からない（雨具の規格 EN 343 のいちばん下のクラスは "
+                + $"{((int)pa).ToString("#,0", System.Globalization.CultureInfo.InvariantCulture)} Pa＝水柱 約 {(pa / 9.80665f / 10f).ToString("0", System.Globalization.CultureInfo.InvariantCulture)} cm 以上）";
         }
 
         /// <summary>横風の雨が来る向き（部品から雨の来る方へ）を 8 方向。雨と風の実験場と同じ速さの比で傾ける。</summary>
@@ -345,6 +366,12 @@ namespace ImpossibleLab.Core
             ("1 秒未満", 70f, 94f),
         };
 
+        /// <summary>
+        /// 使い方に合うやけどの上限（°C）：身に付ける物は長く触れる 43 °C（低温やけど：NITE）、ほかは 1 分を超えて触れる 48 °C（IEC 62368-1）。
+        /// 既定の合格条件「やけどの目安までの余裕 ≥ 0」に使う（2026-12-07。SERVICE_READINESS 112・D-81）。
+        /// </summary>
+        public static float BurnLimitC(InventionDna dna) => BlockCoefficients.V(WornOnBody(dna) ? "burnLimitC" : "burnLimitMinuteC");
+
         /// <summary>触れる時間ごとの目安の列（"metal"：金属 ／ "plastic"：樹脂とゴム ／ null：表に無い素材）。</summary>
         public static string TouchColumn(string material) =>
             material == "aluminum" || material == "steel" ? "metal" : material == "plastic" || material == "rubber" ? "plastic" : null;
@@ -409,6 +436,51 @@ namespace ImpossibleLab.Core
             r.RwlKg = 23f * r.HM * r.VM * r.DM * r.CM;
             r.Index = r.RwlKg > 1e-4f ? Mathf.Min(LiftIndexCap, r.Kg / r.RwlKg) : LiftIndexCap;
             return r;
+        }
+
+        // ---------------- 握りやすさ（取っ手。2026-12-07。SERVICE_READINESS 113） ----------------
+
+        public struct GripResult
+        {
+            public string Part;
+            /// <summary>取っ手の太さ（いちばん細い寸法）と長さ（いちばん長い寸法）（mm）。</summary>
+            public float ThickMm, LengthMm;
+            /// <summary>握りやすい太さの範囲と、長さの下限（mm）。</summary>
+            public float MinMm, MaxMm, MinLengthMm;
+            /// <summary>太さが範囲から外れる量と、長さが足りない量の大きい方（mm）。0 なら範囲の中。</summary>
+            public float OffMm;
+            /// <summary>手に持って使う道具の取っ手として見た（取り付け位置が手）。false なら運ぶ取っ手。</summary>
+            public bool Tool;
+        }
+
+        /// <summary>手に持って力を入れる道具の取っ手：太さ 1¼〜2 インチ、長さは手のいちばん広い所より長く、ふつう 4〜6 インチ（NIOSH 2004-164。4 インチを下限にする）。</summary>
+        public const float ToolGripMinMm = 31.75f, ToolGripMaxMm = 50.8f, ToolGripMinLengthMm = 101.6f;
+        /// <summary>運ぶ取っ手：太さ 1.9〜3.8 cm・長さ 11.5 cm 以上（NIOSH の持ち上げの手引き 94-110 の表 6。持ち上げ指数の「握りやすい取っ手」と同じ）。</summary>
+        public const float CarryGripMinMm = 19f, CarryGripMaxMm = 38f, CarryGripMinLengthMm = 115f;
+
+        /// <summary>
+        /// 取っ手の太さと長さが、握りやすい範囲から外れる量（mm）。取り付け位置が手の発明は手に持って使う道具の取っ手、ほかは運ぶ取っ手として見る。
+        /// 太さは取っ手のいちばん細い寸法、長さはいちばん長い寸法（持ち上げ指数と同じ）。取っ手が何本かあれば、いちばん外れるもの。取っ手が無ければ null。
+        /// </summary>
+        public static GripResult? Grip(InventionDna dna)
+        {
+            GripResult? worst = null;
+            bool tool = dna.Mount == "hand";
+            foreach (var p in dna.Parts.Where(x => x.Type == "handle"))
+            {
+                var d = LayoutFixer.Half(p) * 2000f; // mm
+                var g = new GripResult
+                {
+                    Part = Name(p), Tool = tool,
+                    ThickMm = Mathf.Min(d.x, Mathf.Min(d.y, d.z)), LengthMm = Mathf.Max(d.x, Mathf.Max(d.y, d.z)),
+                    MinMm = tool ? ToolGripMinMm : CarryGripMinMm, MaxMm = tool ? ToolGripMaxMm : CarryGripMaxMm,
+                    MinLengthMm = tool ? ToolGripMinLengthMm : CarryGripMinLengthMm,
+                };
+                g.OffMm = Mathf.Max(Mathf.Max(g.MinMm - g.ThickMm, g.ThickMm - g.MaxMm), g.MinLengthMm - g.LengthMm);
+                g.OffMm = Mathf.Max(0f, g.OffMm);
+                if (worst == null || g.OffMm > worst.Value.OffMm) worst = g;
+            }
+            return worst;
         }
 
         /// <summary>関節の部品か、その親の部品の品番の力のモーメント（N·m）。なければ駆動部の品番の最大。</summary>
@@ -606,21 +678,99 @@ namespace ImpossibleLab.Core
             public float? OperatingDb, AlertDb, HeardM;
             public string Loudest;
             public int Sources;
+            /// <summary>ファンの回転を求める風量に合わせたときの説明（風量を決める機能が無ければ null）。</summary>
+            public string FanNote;
         }
 
-        /// <summary>動く音（1 m、dB）：動く部品の音の大きさを足し合わせる L = 10 log10(Σ 10^(Li/10))。知らせる音は騒音の中で聞こえる距離。</summary>
+        /// <summary>ファンの品番を、求める風量（m³/時）で回したときの音（1 m、dB）。最大の風量が足りない品番は null。</summary>
+        public static float? FanDbAt(PartModelInfo m, float needM3h)
+        {
+            float max = m.Spec("airflowM3h") ?? 0f, db = m.Spec("noiseDb") ?? 0f;
+            if (max <= 0f || db <= 0f || needM3h > max) return null;
+            return db + BlockCoefficients.V("fanNoiseSpeedDb") * Mathf.Log10(Mathf.Max(needM3h / max, BlockCoefficients.V("fanMinSpeedRatio")));
+        }
+
+        /// <summary>ファンの最大の風量（m³/時）：品番の値か、同じ種類の中央値。</summary>
+        public static float FanMaxM3h(PartSpec p) => p.ModelInfo?.Spec("airflowM3h") ?? Median("fan", "airflowM3h") ?? 0f;
+
+        /// <summary>
+        /// ファンごとの、求める風量（m³/時）。吸い込む・空気をきれいにするは風量の値、風を送るは 吹き出しの風速 × 口の面積。
+        /// 機能の相手がファンならそのファン、ほかの部品（吸い込み口・フィルター）なら、相手にされていないファンが最大の風量の比で分ける。
+        /// 風量を決める機能が無いファンは入れない（最大の回転とみなす）。
+        /// </summary>
+        public static Dictionary<string, float> FanNeedM3h(InventionDna dna)
+        {
+            var fans = dna.Parts.Where(p => p.Type == "fan").ToList();
+            var need = new Dictionary<string, float>();
+            if (fans.Count == 0) return need;
+            float shared = 0f;
+            float P(BehaviorSpec b, string k, float d) => b.Parameters.TryGetValue(k, out var v) ? v : d;
+            foreach (var b in dna.Behaviors)
+            {
+                var target = b.TargetPart != null ? dna.FindPart(b.TargetPart) : null;
+                float q;
+                if (b.Type == "vacuum") q = P(b, "airflowM3h", 40f);
+                else if (b.Type == "purify_air") q = P(b, "airflowM3h", 120f);
+                else if (b.Type == "blow_air")
+                {
+                    float d = target != null ? BlockParts.FaceDiameter(target) : 0.08f;
+                    q = P(b, "airSpeed", 4f) * Mathf.PI * d * d * 0.25f * 3600f;
+                }
+                else continue;
+                if (target != null && target.Type == "fan") need[target.Id] = (need.TryGetValue(target.Id, out var n) ? n : 0f) + Mathf.Max(0f, q);
+                else shared += Mathf.Max(0f, q);
+            }
+            if (shared > 0f)
+            {
+                var free = fans.Where(f => !need.ContainsKey(f.Id)).ToList();
+                if (free.Count == 0) free = fans;
+                float total = free.Sum(FanMaxM3h);
+                foreach (var f in free)
+                {
+                    float part = total > 0f ? shared * FanMaxM3h(f) / total : shared / free.Count;
+                    need[f.Id] = (need.TryGetValue(f.Id, out var n) ? n : 0f) + part;
+                }
+            }
+            return need;
+        }
+
+        /// <summary>
+        /// モーターで物を動かす機能（もむ・拭く・流して運ぶ・回す・開け閉め・吊り上げる・出す）。機能の対象が別の部品（もみ玉など）でも、
+        /// 発明にモーターがあれば、そのモーターが動いて音を出すとみなす（音の計算だけ。電力は機能の値で数えているので変えない。2026-12-07）。
+        /// </summary>
+        static readonly HashSet<string> MotorDriven = new HashSet<string> { "massage", "scrub", "convey", "rotate_table", "open_close", "hoist", "dispense" };
+
+        /// <summary>
+        /// 動く音（1 m、dB）：動く部品の音の大きさを足し合わせる L = 10 log10(Σ 10^(Li/10))。知らせる音は騒音の中で聞こえる距離。
+        /// ファンは、品番の音（最大の回転）を、求める風量に合わせた回転で出し直す：風量は回転数に比例し、音は fanNoiseSpeedDb × log10(回転数の比) 変わる
+        /// （2026-12-07。下げられるのは fanMinSpeedRatio まで。求める風量が最大を超えるときは最大の回転のまま）。
+        /// </summary>
         public static NoiseResult Noise(InventionDna dna, float ambientDb)
         {
             var r = new NoiseResult();
             double sum = 0; float loud = 0f;
+            var fanNeed = FanNeedM3h(dna);
+            var slowed = new List<string>();
+            var shortOf = new List<string>();
             foreach (var p in dna.Parts)
             {
                 float? db = null;
                 switch (p.Type)
                 {
                     case "motor": case "fan":
-                        if (p.Type == "motor" && !EnergyModel.IsMoved(dna, p)) break;
-                        db = p.ModelInfo?.Spec("noiseDb") ?? Median(p.Type, "noiseDb"); break;
+                        if (p.Type == "motor" && !EnergyModel.IsMoved(dna, p) && !dna.Behaviors.Any(b => MotorDriven.Contains(b.Type))) break;
+                        db = p.ModelInfo?.Spec("noiseDb") ?? Median(p.Type, "noiseDb");
+                        if (p.Type == "fan" && db.HasValue && fanNeed.TryGetValue(p.Id, out var need))
+                        {
+                            float max = FanMaxM3h(p);
+                            if (max <= 0f) break;
+                            if (need > max) { shortOf.Add($"{Name(p)}（求める {Inv(need, "0")} m³/時、最大 {Inv(max, "0")} m³/時）"); break; }
+                            float ratio = Mathf.Max(need / max, BlockCoefficients.V("fanMinSpeedRatio"));
+                            float change = BlockCoefficients.V("fanNoiseSpeedDb") * Mathf.Log10(ratio);
+                            db += change;
+                            slowed.Add($"{Name(p)} 最大の {Inv(ratio * 100f, "0")} %（{Inv(change, "0.0")} dB）");
+                        }
+                        break;
                     case "thruster": db = BlockCoefficients.V("thrusterNoiseDb"); break;
                     // 2026-12-01：機能 第3弾。モーターで動く部品は、動かす機能があるときモーターと同じ音で数える
                     case "winch": case "conveyor": case "turntable": case "scissor_lift":
@@ -634,6 +784,12 @@ namespace ImpossibleLab.Core
                 if (db.Value > loud) { loud = db.Value; r.Loudest = Name(p); }
             }
             if (r.Sources > 0) r.OperatingDb = (float)(10.0 * System.Math.Log10(sum));
+            var notes = new List<string>();
+            if (slowed.Count > 0)
+                notes.Add($"ファンの回転を、求める風量に合わせて下げた：{string.Join("、", slowed)}。音は {Inv(BlockCoefficients.V("fanNoiseSpeedDb"), "0")} × log10(回転数の比) dB 変わる（ASHRAE・AMCA の相似則。下げられるのは最大の {Inv(BlockCoefficients.V("fanMinSpeedRatio") * 100f, "0")} % まで）");
+            if (shortOf.Count > 0)
+                notes.Add($"求める風量が最大の風量を超えるので、最大の回転の音のまま：{string.Join("、", shortOf)}");
+            if (notes.Count > 0) r.FanNote = string.Join("。", notes);
             float alert = 0f;
             var al = dna.FindBehavior("alert");
             if (al != null && al.Parameters.TryGetValue("loudnessDb", out var ld)) alert = ld;

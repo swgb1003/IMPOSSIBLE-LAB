@@ -30,10 +30,10 @@ const ENVIRONMENTS = ["RainLab", "ObstacleCourse", "FlightDeck", "ScenarioLab"];
  * 実験結果は既知の項目だけを Claude に渡す。数値は従来の項目と実験カタログの計測項目（metricKeys）、
  * 文字列はモード・実験場・シナリオ（scenarioIds にあるもの）だけ。
  */
-export function pickExperiment(v: unknown, metricKeys: string[] = [], scenarioIds: string[] = []): Record<string, number | string | boolean> | null {
+export function pickExperiment(v: unknown, metricKeys: string[] = [], scenarioIds: string[] = []): Record<string, number | string | boolean | string[]> | null {
   if (typeof v !== "object" || v === null) return null;
   const src = v as Record<string, unknown>;
-  const out: Record<string, number | string | boolean> = {};
+  const out: Record<string, number | string | boolean | string[]> = {};
   for (const k of new Set([...LEGACY_FIELDS, ...metricKeys])) {
     const x = src[k];
     if (typeof x === "number" && Number.isFinite(x)) out[k] = Math.round(x * 1000) / 1000;
@@ -42,6 +42,11 @@ export function pickExperiment(v: unknown, metricKeys: string[] = [], scenarioId
   if (typeof src.environment === "string" && ENVIRONMENTS.includes(src.environment)) out.environment = src.environment;
   if (typeof src.scenario === "string" && scenarioIds.includes(src.scenario)) out.scenario = src.scenario;
   if (typeof src.passed === "boolean") out.passed = src.passed;
+  // 計算の前提の文（アプリの実験が書いた文。2026-12-07）：6 件・1 件 160 字まで。改行と山かっこは空白にする（指示文のタグと混ざらないように）
+  if (Array.isArray(src.notes)) {
+    const notes = src.notes.filter((x): x is string => typeof x === "string").slice(0, 6).map((x) => x.replace(/[\r\n<>]/g, " ").slice(0, 160));
+    if (notes.length && Object.keys(out).length) out.notes = notes;
+  }
   return Object.keys(out).length ? out : null;
 }
 

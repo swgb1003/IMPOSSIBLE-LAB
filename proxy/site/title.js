@@ -356,15 +356,18 @@ async function galleryStage(list) {
 function fillShelf(items, sample) {
   $("others-count").textContent = `${items.length} 件${sample ? "・すべて見本" : ""}`;
   $("rows").replaceChildren(...items.map((x, i) => {
-    const li = el("li", x.thumb ? "shelf-row" : "shelf-row nopic");
+    const li = el("li", "shelf-row");
     li.dataset.i = i;
     const a = el("a");
     a.href = x.page;
-    if (x.thumb) {
-      const img = el("img");
-      Object.assign(img, { src: x.thumb, alt: `IMPOSSIBLE LAB の発明台に置いた、${x.name}`, width: 132, height: 99, loading: "lazy" });
-      a.append(img);
-    }
+    // 絵は 3D から止めた絵を後で入れる。3D が使えない時だけ研究所の写真（rowPhoto）
+    const img = el("img");
+    Object.assign(img, { alt: `IMPOSSIBLE LAB の発明台に置いた、${x.name}`, width: 160, height: 120 });
+    img.dataset.photo = x.thumb ?? "";
+    // 絵ができるまでは、左の台と同じ黒い枠だけを見せる（壊れた画像の印と代わりの文字を出さない）
+    const pic = el("span", "shelf-pic");
+    pic.append(img);
+    a.append(pic);
     // 行は製品名と、何回直してどうだったかだけ（説明の文は発明のページで読む）
     const txt = el("span", "shelf-txt");
     txt.append(el("span", "shelf-name", x.name), sub(x));
@@ -375,6 +378,15 @@ function fillShelf(items, sample) {
   $("sample-note").textContent = sample ? "載っている発明は見本です。IMPOSSIBLE LAB の動作確認で作った記録で、実在の発案者はいません。" : "";
   phraseBreaks($("rows").parentElement);
   phraseBreaks(document.querySelector("footer"));
+}
+
+/** 行の絵を研究所の写真に戻す。写真も無い行は文字だけにする。 */
+function rowPhoto(row) {
+  const img = row?.querySelector("img");
+  if (!img || img.getAttribute("src")) return;
+  if (img.dataset.photo) { img.loading = "lazy"; img.src = img.dataset.photo; return; }
+  img.parentElement.remove();
+  row.classList.add("nopic");
 }
 
 /** 一覧が読めなかったとき：新しい発明と公開中の発明品の場所に、理由と「もう一度読む」を出す。 */
@@ -699,12 +711,12 @@ async function shelf(items) {
   const cam = new THREE.PerspectiveCamera(26, 1, 0.01, 100);
   const cache = new Map();
   let cur = null, want = -1, yaw = 0.5, last = null, since = 0;
+  const STILL_YAW = 0.6;
+  const rows = [...document.querySelectorAll(".shelf-row")];
 
-  async function show(i) {
-    want = i;
-    let s = cache.get(i);
-    if (!s) {
-      s = loadModel(items[i].model, items[i].key).then(async (root) => {
+  const prepare = (i) => {
+    if (!cache.has(i)) {
+      cache.set(i, loadModel(items[i].model, items[i].key).then(async (root) => {
         const sc = createScene(renderer);
         sc.add(root);
         const m = measure(root);
@@ -713,11 +725,39 @@ async function shelf(items) {
         if (!floating) sc.add(stageRing(m.center, m.floor, m.halfWidth));
         const lights = await dress(sc, root, m, { floating });
         return { sc, m, root, baseY: root.position.y, lights, floating };
-      });
-      cache.set(i, s);
+      }));
     }
-    const ready = await s;
+    return cache.get(i);
+  };
+
+  function draw(s, y, w, h) {
+    fit(renderer, w, h);
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+    aim(cam, s.m.center, s.m.fit * 1.02, y, s.floating ? -0.2 : 0.32);
+    s.lights.light(y);
+    renderer.render(s.sc, cam);
+  }
+
+  async function show(i) {
+    want = i;
+    const ready = await prepare(i);
     if (want === i) { cur = ready; since = performance.now(); wake(); }
+  }
+
+  // 行の絵：左の台と同じ撮影台・同じ向きで止めた絵にする（研究所の写真は撮る向きや明るさがまちまちなため。2026-12-08）
+  async function still(i) {
+    const img = rows[i]?.querySelector("img");
+    if (!img || img.getAttribute("src")) return;
+    const s = await prepare(i);
+    const w = img.clientWidth, h = img.clientHeight;
+    if (!w || !h) throw new Error("no size");
+    s.root.position.y = s.baseY;
+    draw(s, STILL_YAW, w, h);
+    img.src = canvas.toDataURL("image/webp", 0.9);
+    // 左の台を描き戻す（まだ何も選んでいなければ空にする）
+    last = null;
+    if (cur) frame(performance.now()); else renderer.clear();
   }
 
   function frame(now) {
@@ -726,15 +766,11 @@ async function shelf(items) {
     if (!cur) return;
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    fit(renderer, w, h);
-    cam.aspect = w / h;
     if (!reduced) yaw += dt * 0.35;
     // 入れ替わった頭の上の試作品は、少し下から上がって止まる（床に置いたものは床から動かさない）
     const k = reduced || !cur.floating ? 1 : ease((now - since) / 450);
     cur.root.position.y = cur.baseY - (1 - k) * cur.m.radius * 0.15;
-    aim(cam, cur.m.center, cur.m.fit * 1.02, yaw, cur.floating ? -0.2 : 0.32);
-    cur.lights.light(yaw);
-    renderer.render(cur.sc, cam);
+    draw(cur, yaw, w, h);
   }
 
   let visible = false, raf = 0;
@@ -747,6 +783,29 @@ async function shelf(items) {
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); }).observe(canvas);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
   new ResizeObserver(wake).observe(canvas);
+
+  // 行が見え始めたら、上から順に1枚ずつ作る。作れなかった行は研究所の写真に戻す
+  const queue = [];
+  let busy = false;
+  const drain = async () => {
+    if (busy) return;
+    busy = true;
+    while (queue.length) {
+      const i = queue.shift();
+      try { await still(i); } catch { rowPhoto(rows[i]); }
+    }
+    busy = false;
+  };
+  const near = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      near.unobserve(e.target);
+      queue.push(rows.indexOf(e.target));
+    }
+    queue.sort((a, b) => a - b);
+    drain();
+  }, { rootMargin: "300px 0px" });
+  rows.forEach((r) => near.observe(r));
   return { show };
 }
 
@@ -798,7 +857,7 @@ async function loadLists() {
   if (got.items.length === 0) { document.querySelector(".others")?.remove(); return got; }
   // 3D が使えないときは、行の写真をそのまま左に出す
   let picker = null;
-  try { picker = await shelf(got.items); } catch { picker = null; }
+  try { picker = await shelf(got.items); } catch { picker = null; document.querySelectorAll(".shelf-row").forEach(rowPhoto); }
   const stageBox = document.querySelector(".others-stage");
   rowsControl(got.items, (i) => {
     if (picker) { picker.show(i); return; }

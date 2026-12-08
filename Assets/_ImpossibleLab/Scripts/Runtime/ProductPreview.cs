@@ -144,7 +144,8 @@ namespace ImpossibleLab
         {
             _focus = focus;
             string id = focus >= 0 ? _dna.Parts[focus].Id : null;
-            if (_frame != null) { Destroy(_frame); _frame = null; }
+            // Destroy はフレームの終わりに消すので、先に隠す（部品を選んだまま公開すると、同じフレームで撮る写真に枠が写っていた。2026-12-08）
+            if (_frame != null) { _frame.SetActive(false); Destroy(_frame); _frame = null; }
             // ほかの部品は暗くする（寄っていないときは元の色）
             foreach (var kv in _orig)
             {

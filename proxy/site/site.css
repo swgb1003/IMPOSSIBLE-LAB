@@ -196,6 +196,8 @@ button { font: inherit; color: inherit; }
 .cad-pic img { width: 100%; height: clamp(200px, 20vw, 300px); object-fit: contain; } /* 図を替えても板の高さを変えない */
 .cad-pic figcaption { font-size: var(--s1); color: var(--mut); min-height: 3.2em; }
 .tbl .line { display: block; }
+/* 合否の確かさ（偶然と係数の幅で計算し直した結果）：合否の下に小さく */
+.tbl .line.recheck, .tbl .line.src { font-size: var(--s1); color: var(--mut); margin-top: 4px; }
 .tbl td.safety { color: var(--ink); }
 .tbl tr.total td { font-weight: 500; }
 .tbl tr.sub-row td { border-top: 0; padding-top: 0; }

@@ -44,11 +44,16 @@ namespace ImpossibleLab.Core
         public string[] Scenarios = new string[0];
         /// <summary>このどれかの機能が発明にあること（空なら不要）。</summary>
         public string[] AnyBlocks = new string[0];
+        /// <summary>
+        /// 発明にあれば値に効く機能（必須ではない。無くても測れる）。機能対応表とプロキシの計画の点検は、この機能の要望をこの計測で確かめられるとみなす
+        /// （例：取り付けの余裕は、くっつく機能の取り付けの力を使う。2026-12-07）。
+        /// </summary>
+        public string[] UsesBlocks = new string[0];
         /// <summary>動作プログラムが必要（仕様 28.7）。</summary>
         public bool RequiresProgram;
         /// <summary>電気を使う部品か機能が必要（1日使う：EnergyModel.UsesPower）。</summary>
         public bool NeedsPower;
-        /// <summary>確かめる実験の計測に要る発明の形（CheckModels.WhyNot のキー：worn・head・electric・battery・joint・heater・ground・flying・container・attacher・wind_resist・noisy・speaker）。</summary>
+        /// <summary>確かめる実験の計測に要る発明の形（CheckModels.WhyNot のキー：worn・head・electric・battery・joint・heater・ground・flying・container・attacher・wind_resist・noisy・speaker・handle）。</summary>
         public string Needs;
         /// <summary>すべて必要な環境モジュール。</summary>
         public string[] Modules = new string[0];
@@ -280,20 +285,26 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "loadArmM", LabelJa = "重心のずれ", Unit = " m", Format = "0.000", Primary = false, Scenarios = new[] { WearWalk }, Needs = "worn", Min = 0, Max = 10 },
             new MetricInfo { Key = "neckMomentNm", LabelJa = "首にかかる力のモーメント", Unit = " N·m", Format = "0.00", Scenarios = new[] { WearWalk }, Needs = "head", Min = 0, Max = 1000 },
             new MetricInfo { Key = "viewBlockedRatio", LabelJa = "前の視界をさえぎる割合", Format = "0.00", Scenarios = new[] { WearWalk }, Needs = "head", Min = 0, Max = 1 },
+            // 2026-12-07：使う人の体重に対する重さの割合（BodyStats。子どものかばんは体重の 15 % 以下：米国小児科学会。既定の合格条件には入れない）
+            new MetricInfo { Key = "bodyWeightRatio", LabelJa = "使う人の体重に対する重さの割合", Format = "0.00", Scenarios = new[] { WearWalk }, Needs = "worn", Min = 0, Max = 1000 },
             new MetricInfo { Key = "wetPartCount", LabelJa = "濡れて壊れるおそれのある電気部品", Unit = " 個", Format = "0", Scenarios = new[] { OutdoorWeather }, Modules = new[] { "outdoor" }, Needs = "electric", Min = 0, Max = 100 },
             new MetricInfo { Key = "coldBatteryRatio", LabelJa = "寒さでの電池の容量", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { OutdoorWeather }, Modules = new[] { "outdoor" }, Needs = "battery", Min = 0, Max = 1 },
             new MetricInfo { Key = "pinchForceN", LabelJa = "関節にはさまれる力", Unit = " N", Format = "0", Scenarios = new[] { SafetyCheck }, Needs = "joint", Min = 0, Max = 100000 },
             new MetricInfo { Key = "surfaceTempC", LabelJa = "加熱部の表面温度", Unit = " °C", Format = "0.0", Scenarios = new[] { SafetyCheck }, Needs = "heater", Min = -50, Max = 1000 },
+            // 2026-12-07：使い方に合うやけどの上限（身に付ける物 43 °C・ほか 48 °C）− 表面温度。既定の合格条件はこちら（D-81）
+            new MetricInfo { Key = "burnMarginC", LabelJa = "やけどの目安までの余裕", Unit = " °C", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { SafetyCheck }, Needs = "heater", Min = -1000, Max = 100 },
             new MetricInfo { Key = "standTipDeg", LabelJa = "置いたときに倒れない傾き", Unit = "°", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { SafetyCheck }, Needs = "ground", Min = 0, Max = 90 },
             new MetricInfo { Key = "fallEnergyJ", LabelJa = "落ちたときのエネルギー", Unit = " J", Format = "0.0", Scenarios = new[] { SafetyCheck }, Needs = "flying", Min = 0, Max = 1000000 },
             // 2026-12-07：1 人で床から持ち上げる負担（NIOSH の持ち上げ指数。CheckModels.Lift。既定の合格条件には入れない）
             new MetricInfo { Key = "liftIndex", LabelJa = "1 人で持ち上げる負担（持ち上げ指数）", Format = "0.00", Scenarios = new[] { SafetyCheck }, Needs = "ground", Min = 0, Max = CheckModels.LiftIndexCap },
+            // 2026-12-07：取っ手の太さと長さが握りやすい範囲から外れる量（NIOSH。CheckModels.Grip。既定の合格条件には入れない）
+            new MetricInfo { Key = "handleOffMm", LabelJa = "取っ手の寸法の、握りやすい範囲からのずれ", Unit = " mm", Format = "0", Scenarios = new[] { SafetyCheck }, Needs = "handle", Min = 0, Max = 10000 },
             new MetricInfo { Key = "keepRatio", LabelJa = "保てる時間と保ちたい時間の比", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = 0, Max = 1000 },
             new MetricInfo { Key = "holdHours", LabelJa = "温度を保てる時間", Unit = " 時間", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = 0, Max = CheckModels.MaxHoldHours },
             new MetricInfo { Key = "endTempC", LabelJa = "最後の中身の温度", Unit = " °C", Format = "0.0", Primary = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = -100, Max = 200 },
-            new MetricInfo { Key = "holdRatio", LabelJa = "取り付けの力の余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { StrengthCheck }, Needs = "attacher", Min = 0, Max = 100000 },
-            new MetricInfo { Key = "windRatio", LabelJa = "風に耐える余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { StrengthCheck }, Modules = new[] { "wind" }, Needs = "wind_resist", Min = 0, Max = 100000 },
-            new MetricInfo { Key = "blowAwayMs", LabelJa = "飛ばされる風速", Unit = " m/s", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { StrengthCheck }, Modules = new[] { "wind" }, Needs = "wind_resist", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "holdRatio", LabelJa = "取り付けの力の余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { StrengthCheck }, UsesBlocks = new[] { "attach" }, Needs = "attacher", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "windRatio", LabelJa = "風に耐える余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { StrengthCheck }, Modules = new[] { "wind" }, UsesBlocks = new[] { "attach" }, Needs = "wind_resist", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "blowAwayMs", LabelJa = "飛ばされる風速", Unit = " m/s", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { StrengthCheck }, Modules = new[] { "wind" }, UsesBlocks = new[] { "attach" }, Needs = "wind_resist", Min = 0, Max = 100000 },
             new MetricInfo { Key = "squeezeRatio", LabelJa = "つかむ力とつぶれる力の比", Format = "0.00", Scenarios = new[] { StrengthCheck }, AnyBlocks = new[] { "grip" }, Modules = new[] { "fragile" }, Min = 0, Max = 100000 },
             new MetricInfo { Key = "visibleM", LabelJa = "車から見える距離", Unit = " m", Format = "0", LowerIsBetter = false, Scenarios = new[] { NightRoad }, Modules = new[] { "car" }, Min = 0, Max = AlertModel.MaxRangeM },
             new MetricInfo { Key = "visibleMarginM", LabelJa = "車が止まれる距離との差", Unit = " m", Format = "0", LowerIsBetter = false, Scenarios = new[] { NightRoad }, Modules = new[] { "car" }, Min = -1000, Max = AlertModel.MaxRangeM },
@@ -311,7 +322,7 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "readableM", LabelJa = "文字が読める距離", Unit = " m", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "show_display" }, Min = 0, Max = 1000 },
             new MetricInfo { Key = "readMarginM", LabelJa = "読める距離と見る人までの距離の差", Unit = " m", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "show_display" }, Modules = new[] { "viewer" }, Min = -1000, Max = 1000 },
             new MetricInfo { Key = "screenContrast", LabelJa = "周りの明るさの中のコントラスト比", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "show_display" }, Modules = new[] { "viewer" }, Min = 0, Max = 1000 },
-            new MetricInfo { Key = "holdKg", LabelJa = "揺れても支えられる重さ", Unit = " kg", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { StrengthCheck }, Needs = "attacher", Min = 0, Max = 100000 },
+            new MetricInfo { Key = "holdKg", LabelJa = "揺れても支えられる重さ", Unit = " kg", Format = "0.0", LowerIsBetter = false, Primary = false, Scenarios = new[] { StrengthCheck }, UsesBlocks = new[] { "attach" }, Needs = "attacher", Min = 0, Max = 100000 },
             new MetricInfo { Key = "openWaitSec", LabelJa = "着いてから開き切るまで待つ時間", Unit = " 秒", Format = "0.0", Scenarios = new[] { ApproachDevice }, AnyBlocks = new[] { "open_close" }, Modules = new[] { "approach" }, Min = 0, Max = 60 },
             new MetricInfo { Key = "voiceClearM", LabelJa = "騒音の中で声が聞き取れる距離", Unit = " m", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { NoiseCheck }, AnyBlocks = new[] { "play_audio" }, Modules = new[] { "noise" }, Min = 0, Max = AlertModel.MaxRangeM },
             new MetricInfo { Key = "phoneMarginDb", LabelJa = "スマホの場所での電波の余裕", Unit = " dB", Format = "0", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "notify_phone" }, Modules = new[] { "phone" }, Min = -200, Max = 200 },
@@ -387,7 +398,7 @@ namespace ImpossibleLab.Core
             new PlanCriterion { Metric = "viewBlockedRatio", Op = "<=", Value = 0.1f, Reason = "前の視界の 1 割まで" },
             new PlanCriterion { Metric = "wetPartCount", Op = "<=", Value = 0f, Reason = "濡れて壊れる電気部品がない" },
             new PlanCriterion { Metric = "pinchForceN", Op = "<=", Value = BlockCoefficients.V("pinchLimitN"), Reason = "ISO/TS 15066 で手・指が耐えられる力" },
-            new PlanCriterion { Metric = "surfaceTempC", Op = "<=", Value = BlockCoefficients.V("burnLimitC"), Reason = "長く触れても低温やけどしにくい温度" },
+            new PlanCriterion { Metric = "burnMarginC", Op = ">=", Value = 0f, Reason = "使い方に合うやけどの目安以下" },
             new PlanCriterion { Metric = "standTipDeg", Op = ">=", Value = BlockCoefficients.V("standTipLimitDeg"), Reason = "少し傾いても倒れない" },
             new PlanCriterion { Metric = "keepRatio", Op = ">=", Value = 1f, Reason = "保ちたい時間のあいだ温度を保つ" },
             new PlanCriterion { Metric = "holdRatio", Op = ">=", Value = 1f, Reason = "揺れても外れない" },

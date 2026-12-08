@@ -23,7 +23,7 @@ namespace ImpossibleLab.Core
         public string Line()
         {
             if (Level == Robust)
-                return Varied == 0 ? "係数の幅：幅のある係数を使わない計算で、合格" : $"係数の幅：悲観の値でも合格（結果を動かす係数 {Varied} 個）";
+                return Varied == 0 ? "係数の幅：係数の幅で結果が変わらず、合格" : $"係数の幅：悲観の値でも合格（結果を動かす係数 {Varied} 個）";
             if (Level == NominalOnly)
                 return $"係数の幅：悲観の値では不合格（{FailedMetric}：{PessimisticValue}）";
             return null;
@@ -34,7 +34,8 @@ namespace ImpossibleLab.Core
     /// 合否を、根拠の弱い係数の真ん中の値 1 つで決めない（2026-12-07。SERVICE_READINESS 47）。実験と同じ条件で、計算に使った係数
     /// （BlockCoefficients。合格の線になる「目安」の係数は除く）を 1 つずつ幅の下限・上限にして計算し直し、合格条件ごとに
     /// 悪くなる側をそろえて、まとめてもう 1 回計算する（悲観の値）。悲観の値でも合格 ／ 真ん中の値なら合格 ／ 不合格 の 3 段にする。
-    /// 雨具の係数（reality_model.json）と雨の実験場は対象にしない（雨の実験場は前から楽観・悲観の見積もりを出している）。
+    /// 雨の実験場（重さと電力を入れた計算）は、雨具の係数（reality_model.json）の悲観の値で流される距離を出し、同じ雨粒で防いだ割合を
+    /// 計算し直す（2026-12-07）。頭に付ける形は流されないので、係数で結果は変わらない。
     /// 乱数のシードは見せた 1 回と同じ。画面では 1 フレームに 1 回ずつ計算する。
     /// </summary>
     public static class CoefficientRange
@@ -66,6 +67,7 @@ namespace ImpossibleLab.Core
             readonly List<float?[]> _atMin = new List<float?[]>(), _atMax = new List<float?[]>();
             readonly Dictionary<string, float?[]> _combined = new Dictionary<string, float?[]>();
             int _phase, _i;
+            readonly bool _rain;
             public bool Done { get; private set; }
             public CoefficientRangeResult Result { get; private set; }
             public RainExperimentResult Shown => _shown;
@@ -74,6 +76,7 @@ namespace ImpossibleLab.Core
             {
                 _dna = dna; _shown = shown;
                 _criteria = CriteriaOf(shown);
+                if (dna != null && shown != null && shown.IsRain && shown.IsReality && shown.Config != null) { _rain = true; return; }
                 if (dna == null || shown == null || !shown.IsScenarioLab || shown.Plan == null || _criteria.Count == 0) { Done = true; return; }
                 if (shown.Passed != true) { Result = new CoefficientRangeResult { Level = CoefficientRangeResult.Failed }; Done = true; }
             }
@@ -84,6 +87,7 @@ namespace ImpossibleLab.Core
                 if (Done) return;
                 try
                 {
+                    if (_rain) { FinishRain(); return; }
                     if (_phase == 0)
                     {
                         var used = new HashSet<string>();
@@ -144,6 +148,29 @@ namespace ImpossibleLab.Core
                 }
                 key = string.Join(",", set.OrderBy(p => p.Key).Select(p => p.Key + "=" + p.Value));
                 return set;
+            }
+
+            /// <summary>雨の実験場：悲観の係数で流される距離にして、同じ雨粒で防いだ割合を計算し直す（1 回）。</summary>
+            void FinishRain()
+            {
+                Done = true;
+                if (!_shown.Success) { Result = new CoefficientRangeResult { Level = CoefficientRangeResult.Failed }; return; }
+                var dev = ModeRules.Evaluate(_dna, _shown.Config.Clamped(), RealityCase.Pessimistic);
+                // 頭に付ける形・見積もりの無い形は流されない：係数で結果は変わらない
+                if (!dev.Pessimistic.HasValue) { Result = new CoefficientRangeResult { Level = CoefficientRangeResult.Robust }; return; }
+                var r = new RainSimulator(_dna, _shown.Config, driftCase: RealityCase.Pessimistic).RunToEnd();
+                var model = RealityModel.Default;
+                int ranged = model?.Coefficients.Count(c => c.Max > c.Min) ?? 0;
+                bool moved = Math.Abs(r.CoverageRatio - _shown.CoverageRatio) > 1e-6f;
+                var res = new CoefficientRangeResult { Level = CoefficientRangeResult.Robust, Varied = moved ? ranged : 0 };
+                if (!r.Success)
+                {
+                    res.Level = CoefficientRangeResult.NominalOnly;
+                    res.FailedCriterion = $"雨を防いだ割合 {RainExperimentResult.SuccessCoverage * 100f:0} % 以上";
+                    res.FailedMetric = "雨を防いだ割合";
+                    res.PessimisticValue = (r.CoverageRatio * 100f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " %";
+                }
+                Result = res;
             }
 
             void Finish()

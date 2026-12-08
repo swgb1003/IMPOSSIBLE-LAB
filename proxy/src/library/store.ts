@@ -13,6 +13,7 @@ import {
   type CreatorLoginRecord, type MailRecord, type MailTokenRecord, type NoticeRecord, type OperatorRecord, type ReportRecord,
   type SessionRecord, type Who,
 } from "./members.ts";
+import { cadPartsOf, type CadPart } from "../cad.ts";
 
 /**
  * 安全に関わる計測（人がはさまれる・やけど・倒れる・落ちる・衝撃・首の負担・視界・車からの見え方）。
@@ -20,7 +21,7 @@ import {
  * 計測の名前（key）は Quest のアプリの実験カタログ（catalog.json の experiments.metrics）と同じ。
  */
 export const SAFETY_METRICS: ReadonlySet<string> = new Set([
-  "pinchForceN", "surfaceTempC", "standTipDeg", "fallEnergyJ", "peakImpactG", "cushionCompression",
+  "pinchForceN", "surfaceTempC", "burnMarginC", "standTipDeg", "fallEnergyJ", "peakImpactG", "cushionCompression",
   "neckMomentNm", "viewBlockedRatio", "visibleM", "visibleMarginM",
 ]);
 export const isSafetyExperiment = (e: { metrics: { key: string }[] }) => e.metrics.some((m) => SAFETY_METRICS.has(m.key));
@@ -121,6 +122,10 @@ export function publicInvention(inv: Invention) {
         revision: e.revision, title: e.title, mode: e.mode, safety,
         passed: safety ? null : e.passed, criteria: safety ? "" : e.criteria,
         metrics: e.metrics.filter((m) => m.primary),
+        // 偶然と係数の幅で計算し直した結果（合否の確かさ。安全に関わる計測は合否を出さないので載せない。2026-12-07）
+        ...(safety ? {} : { sweep: e.sweep, coefRange: e.coefRange }),
+        // サーバーで同じ計算をし直した照合の結果（プロキシが付けたもの。2026-12-07）
+        serverCheck: e.serverCheck,
       };
     }),
   };
@@ -304,6 +309,8 @@ export class LibraryStore {
     for (const im of images) { const e = checkJpeg(im.jpg); if (e) throw new HttpError(400, "bad_image", e); }
     const creatorHash = creatorHashOf(creatorKey);
     const inv = publication.invention;
+    // 計算し直しの元（DNA と計画）は保存しない（入口で照合に使ったあと。直接呼ばれたときも残さない）
+    delete inv.recompute;
     const partIds = new Set(inv.parts.map((p) => p.id));
     if (partIds.size !== inv.parts.length) throw new HttpError(400, "bad_publication", "部品の ID が重なっています");
     // 部品表と実験の重さなどが食い違う公開は受け付けない（アプリでも同じ検査をしてから送る。D-61）
@@ -435,7 +442,9 @@ export class LibraryStore {
     // VR で押した発案者も、押した人として扱う（数は1人）
     const wanted = !own && who.kind !== "operator" && ((rec.wantsMembers ?? []).includes(this.memberWant(who)) || (who.kind === "creator" && rec.wantsVr.includes(who.hash)));
     if (who.kind === "creator" && !own) return { ...this.get(id), mine: null, wanted, own };
-    const page = { ...this.get(id), detail: true, invention: detailInvention(this.pubData.get(rec.id)!.invention), wanted, own };
+    const inv = this.pubData.get(rec.id)!.invention;
+    // cad：図面（STEP）と閉じた形（STL）をサーバーで作れるか（部品の形と位置の記録がある版だけ。2026-12-07）
+    const page = { ...this.get(id), detail: true, invention: detailInvention(inv), cad: cadPartsOf(inv.parts).length > 0, wanted, own };
     if (who.kind !== "account") return { ...page, mine: null };
     this.accountOrThrow(who.id);
     const now = this.now();
@@ -445,6 +454,19 @@ export class LibraryStore {
     this.save();
     const a = rec.adoptions.find((x) => x.accountId === who.id);
     return { ...page, mine: { adopted: !!a, threadId: a?.threadId ?? null, considering: rec.considering.some((c) => c.accountId === who.id) } };
+  }
+
+  /**
+   * 図面（STEP）と形（STL）を作る部品（設計の部品で、形と位置の記録があるもの）。読めるのは、詳しい内容と同じ人
+   * （ログインした開発者・公開した発案者・運営）だけ。記録の無い版は 404。key は作った図面を使い回す目印（公開し直すと変わる）。
+   */
+  cadSource(id: string, who: Who): { parts: CadPart[]; name: string; base: string; key: string } {
+    const rec = this.pubOrThrow(id);
+    if (who.kind === "creator" && who.hash !== rec.creatorHash) throw new HttpError(403, "detail_only", "図面は、ログインした開発者が取り出せます");
+    const inv = this.pubData.get(rec.id)!.invention;
+    const parts = cadPartsOf(inv.parts);
+    if (!parts.length) throw new HttpError(404, "no_cad", "この版には部品の形と位置の記録が無いので、図面を作れません");
+    return { parts, name: `${inv.name} Rev.${inv.revision}`, base: `${rec.id}-rev${inv.revision}`, key: `${rec.id}@${rec.updatedAt}` };
   }
 
   /** 公開の状態（サイトの画面の入口で、見つからない・取り下げたを分ける）。 */

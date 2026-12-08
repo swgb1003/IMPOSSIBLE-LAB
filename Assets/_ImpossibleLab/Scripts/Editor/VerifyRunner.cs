@@ -15,7 +15,15 @@ namespace ImpossibleLab.EditorTools
     public static class VerifyRunner
     {
         static bool Requested => Array.IndexOf(Environment.GetCommandLineArgs(), "-ilabVerify") >= 0 || SessionState.GetBool("ilabVerify", false);
-        static readonly string OutDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "verify"));
+        static readonly string OutDir = OutDirFromArgs() ?? Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "verify"));
+
+        /// <summary>-ilabVerifyOut &lt;フォルダ&gt;：画像と記録の出力先を変える（一部だけ通すときに、前の通し検証の画像を消さないため。2026-12-07）。</summary>
+        static string OutDirFromArgs()
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "-ilabVerifyOut");
+            return i >= 0 && i + 1 < args.Length ? Path.GetFullPath(args[i + 1]) : null;
+        }
         static double _deadline;
 
         static VerifyRunner()
@@ -29,6 +37,7 @@ namespace ImpossibleLab.EditorTools
         public static void Run()
         {
             if (Directory.Exists(OutDir)) foreach (var f in Directory.GetFiles(OutDir)) File.Delete(f);
+            Directory.CreateDirectory(OutDir);
             EditorSceneManager.OpenScene(SceneBuilder.ScenePath);
             SessionState.SetBool("ilabVerify", true);
             DemoAutopilot.Finished = false;

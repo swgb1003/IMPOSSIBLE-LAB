@@ -6,6 +6,8 @@
 # size は DNA の scale と同じ決まり（m）：箱 [幅, 高さ, 奥行き]、円柱・カプセル [直径, 高さ, 直径]、球 [直径×3]、
 #   円すい [下の直径, 高さ, 下の直径]、輪 [外の直径, 太さ, 外の直径]、ドーム [直径, 盛り上がり, 直径]。
 # variant は 3D の見た目（部品キット KIT_<type>_<shape>-<variant>）。無ければその種類の標準の見た目。
+# source は品番ごとの出典（2026-12-07。SERVICE_READINESS 47）。確かめた資料がある品番だけ書く（URL か資料名）。無い品番は書かない。
+#   ファイルの先頭の basis が、出典の無い品番の値の出し方（画面とサイトに出す）。
 # specs のキー：capacityWh・voltageV・powerW・lumens・rangeM・fovDeg・db・flowLpm・airflowM3h・noiseDb・torqueNm・rpm・
 #   forceN・loadKg・strokeM・volumeL・inch・thrustN。ip は防水の等級（IPX の数字。不明は -1）。
 import json, os
@@ -15,10 +17,16 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "..", "Assets", "_Impossible
 M = []
 
 
-def add(id, type, label, shape, size, kg, yen, ip=-1, variant=None, tags=(), **specs):
-    M.append({"id": id, "type": type, "labelJa": label, "shape": shape, "size": [round(v, 4) for v in size],
-              "massKg": round(kg, 4), "priceJpy": int(yen), "ip": ip, "variant": variant or "", "tags": list(tags),
-              "specs": {k: round(float(v), 4) for k, v in specs.items()}})
+BASIS = "品番の大きさ・重さ・仕様・価格は、市販の汎用部品のよくある値に近い目安です。品番ごとの出典はありません。"
+
+
+def add(id, type, label, shape, size, kg, yen, ip=-1, variant=None, tags=(), source="", **specs):
+    m = {"id": id, "type": type, "labelJa": label, "shape": shape, "size": [round(v, 4) for v in size],
+         "massKg": round(kg, 4), "priceJpy": int(yen), "ip": ip, "variant": variant or "", "tags": list(tags),
+         "specs": {k: round(float(v), 4) for k, v in specs.items()}}
+    if source:
+        m["source"] = source
+    M.append(m)
 
 
 # ---------------- 電池 ----------------
@@ -440,7 +448,7 @@ def check():
 check()
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w", encoding="utf-8", newline="\n") as f:
-    json.dump({"version": 1, "models": M}, f, ensure_ascii=False, indent=1)
+    json.dump({"version": 1, "basis": BASIS, "models": M}, f, ensure_ascii=False, indent=1)
     f.write("\n")
 types = {}
 for m in M:

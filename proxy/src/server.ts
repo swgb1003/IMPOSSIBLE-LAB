@@ -10,7 +10,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { loadCatalog } from "./catalog.ts";
 import { buildSchemas, designPoints, sanitizeId, toDna, toPlans, toProposal } from "./schemas.ts";
 import { line, previewPart, scanJson } from "./stream.ts";
-import { checkPlanRules } from "./planrules.ts";
+import { planWithRules } from "./planrules.ts";
 import { modelsTextFor } from "./models.ts";
 import type { DesignOutput, PlanOutput, ReviseOutput } from "./schemas.ts";
 import { designSystemPrompt, planSystemPrompt, reviseSystemPrompt } from "./prompts.ts";
@@ -18,6 +18,7 @@ import { checkRequestText, pickExperiment, RateLimiter, readJsonBody, readWavBod
 import { estimateCostUsd, type Usage } from "./cost.ts";
 import { LibraryStore } from "./library/store.ts";
 import { createLibraryRoutes, sessionReader } from "./library/routes.ts";
+import { findWorkerDll, workerRecomputer } from "./library/recompute.ts";
 import { createPriceService } from "./prices.ts";
 import { hostAllowed } from "./library/auth.ts";
 import { createSite } from "./site.ts";
@@ -105,7 +106,12 @@ const libraryStore = new LibraryStore({ dir: LIBRARY_DIR });
 const prices = createPriceService({ clientId: process.env.YAHOO_CLIENT_ID, root: path.join(here, "..", "..") });
 // 送ったメールの一覧と画面は、メールを外へ送らない開発とデモのときだけ（ILAB_DEV_MAIL=on。start_lab.cmd が付ける）
 const DEV_MAIL = process.env.ILAB_DEV_MAIL === "on";
-const library = createLibraryRoutes(libraryStore, { token: TOKEN, prices, devMail: DEV_MAIL });
+// 公開を受け取るときに、実験を .NET のワーカー（worker/ilab-core-worker.dll。dotnet build で作る）で計算し直して照合する。
+// ワーカーが無ければ照合しない。止めるときは ILAB_RECOMPUTE=off（SERVICE_READINESS 46）
+const REPO_ROOT = path.join(here, "..", "..");
+const workerDll = process.env.ILAB_RECOMPUTE === "off" ? null : findWorkerDll(REPO_ROOT);
+const library = createLibraryRoutes(libraryStore, { token: TOKEN, prices, devMail: DEV_MAIL, recompute: workerDll ? workerRecomputer({ root: REPO_ROOT, dll: workerDll }) : null });
+console.log(workerDll ? `[library] 公開の実験をサーバーで計算し直す：${path.relative(REPO_ROOT, workerDll)}` : "[library] ワーカーが無いので、公開の実験は計算し直さない");
 // サイトの画面（http://127.0.0.1:8787/ を PC のブラウザで開く）。ログインが要る画面は、ログインの記録を確かめてから出す。
 // 発明のページは、見つからなければ 404、取り下げなら 410。共有の札（OGP）のアドレスの元は ILAB_PUBLIC_URL（無ければ開いたアドレス）
 const site = createSite(path.join(here, "..", "site"), path.join(here, "..", "node_modules", "three"), sessionReader(libraryStore), {
@@ -205,28 +211,19 @@ async function handlePlan(body: unknown) {
   const r = await callClaude<PlanOutput>(PLAN_SYSTEM, user, betaZodOutputFormat(schemas.planOnly));
   const o = r.output;
   if (o.status !== "ok" || o.plans.length === 0) return { status: "unsupported", message: o.message || "この発明に合う実験を作れませんでした", model: r.model, usage: r.usage };
-  // 指示文の決まりを点検する（106 番。2026-12-07）。直せるものは直し、測れない計画は外す
-  let checked = checkPlanRules(toPlans(o.plans, catalog), b.dna, catalog, { wish: Boolean(wish) });
-  const fixes = [...checked.fixes], dropped = [...checked.dropped];
-  let usage = r.usage, message = o.message, retried = false;
-  if (checked.plans.length === 0 && dropped.length > 0) {
-    // 全部が外れたときだけ、外した理由を添えて 1 回だけ頼み直す
-    retried = true;
-    console.warn(`[plan] all ${dropped.length} plans broke the rules; asking once more`);
-    const again = await callClaude<PlanOutput>(PLAN_SYSTEM,
-      user + "\n前の答えの実験計画は、次の理由で使えなかった。指示の決まりを守って作り直す（合う実験が無ければ status を unsupported にする）：\n"
-        + dropped.map((d) => `- ${d}`).join("\n"),
-      betaZodOutputFormat(schemas.planOnly));
+  // 指示文の決まりを点検する（106 番。2026-12-07）。直せるものは直し、測れない計画は外す。全部が外れたときだけ 1 回だけ頼み直す
+  let usage = r.usage;
+  const run = await planWithRules({ ok: true, plans: toPlans(o.plans, catalog), message: o.message }, async (note) => {
+    console.warn("[plan] all plans broke the rules; asking once more");
+    const again = await callClaude<PlanOutput>(PLAN_SYSTEM, user + note, betaZodOutputFormat(schemas.planOnly));
     usage = sumUsage(usage, again.usage);
-    if (again.output.status === "ok" && again.output.plans.length > 0) {
-      checked = checkPlanRules(toPlans(again.output.plans, catalog), b.dna, catalog, { wish: Boolean(wish) });
-      fixes.push(...checked.fixes); dropped.push(...checked.dropped);
-      message = again.output.message;
-    }
-  }
+    const ok = again.output.status === "ok";
+    return { ok, plans: ok ? toPlans(again.output.plans, catalog) : [], message: again.output.message };
+  }, b.dna, catalog, { wish: Boolean(wish) });
+  const { fixes, dropped, retried } = run;
   if (fixes.length || dropped.length) console.log(`[plan] rules: ${fixes.length} fixed, ${dropped.length} dropped${retried ? ", retried once" : ""}`);
-  if (checked.plans.length === 0) return { status: "unsupported", message: "この発明に合う実験を作れませんでした", fixes, dropped, retried, model: r.model, usage };
-  return { status: "ok", plans: checked.plans, fixes, dropped, retried, message, model: r.model, usage };
+  if (run.plans.length === 0) return { status: "unsupported", message: "この発明に合う実験を作れませんでした", fixes, dropped, retried, model: r.model, usage };
+  return { status: "ok", plans: run.plans, fixes, dropped, retried, message: run.message, model: r.model, usage };
 }
 
 /** 2 回分の料金の目安を足す（頼み直したとき）。 */

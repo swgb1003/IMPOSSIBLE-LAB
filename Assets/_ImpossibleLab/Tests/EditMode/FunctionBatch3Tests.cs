@@ -263,6 +263,21 @@ namespace ImpossibleLab.Tests
             FailsThenFixes(weak, run, "slopeHoldRatio");
         }
 
+        /// <summary>ブレーキの部品を足すと、ブレーキのかかる接地が増える（2026-12-07。改良の評価の v11：前輪にも付けても変わらなかった）。</summary>
+        [Test] public void Brake_MoreBrakeParts_BrakeMoreContacts()
+        {
+            var cart = Cart(200f, "brk");
+            var brk = cart.FindPart("brk");
+            Assert.AreEqual(0.5f, BrakeModel.Share(cart, brk), 1e-6f, "1 つでも後ろの 2 つにかかる（今までと同じ）");
+            cart.Parts.Add(new PartSpec { Id = "brk2", Type = "brake", Position = brk.Position, Scale = brk.Scale });
+            Assert.AreEqual(0.5f, BrakeModel.Share(cart, brk), 1e-6f, "2 つまでは今までと同じ");
+            cart.Parts.Add(new PartSpec { Id = "brk3", Type = "brake", Position = brk.Position, Scale = brk.Scale });
+            Assert.AreEqual(0.75f, BrakeModel.Share(cart, brk), 1e-6f);
+            cart.Parts.Add(new PartSpec { Id = "brk4", Type = "brake", Position = brk.Position, Scale = brk.Scale });
+            Assert.AreEqual(1f, BrakeModel.Share(cart, brk), 1e-6f, "4 輪すべて");
+            Assert.AreEqual(0.25f, BrakeModel.Share(cart, cart.FindPart("c1")), 1e-6f, "車輪が対象ならその 1 つのまま");
+        }
+
         // ---------- 電力・電気部品 ----------
 
         [Test] public void Energy_NewPartsAndBehaviors()

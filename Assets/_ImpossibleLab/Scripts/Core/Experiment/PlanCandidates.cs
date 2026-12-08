@@ -221,6 +221,10 @@ namespace ImpossibleLab.Core
                         M("wind", ("speed", 8f), ("directionDeg", 90f)), M("fragile", ("crushN", 50f)))
                     : C("取り付けと風", "揺れても外れないか、風速 8 m/s で飛ばされないか", ExperimentCatalog.StrengthCheck,
                         M("wind", ("speed", 8f), ("directionDeg", 90f)));
+            // 取り付け具のない、床に置く・据え付ける発明でも、風で飛ばされないかの要望があれば風だけを確かめる（2026-12-07。評価で候補が無かった要望）
+            else if ((ground || dna.Mount == "fixed") && dna.FunctionMap.Any(n => n.Status != "unverifiable" && n.Metrics.Any(k => k == "windRatio" || k == "blowAwayMs")))
+                yield return C("風で飛ばされないか", "風速 8 m/s で飛ばされないか", ExperimentCatalog.StrengthCheck,
+                    M("wind", ("speed", 8f), ("directionDeg", 90f)));
             if ((Part("light") || Part("reflector") || Has("illuminate") || Has("alert")) && (worn || ground))
                 yield return C("夜道で車から見えるか", "時速 40 km の車が止まれる距離より先から見えるか", ExperimentCatalog.NightRoad, M("car", ("speedKmh", 40f)));
             if (CheckModels.WhyNot("noisy", dna) == null || CheckModels.WhyNot("speaker", dna) == null)
@@ -282,7 +286,7 @@ namespace ImpossibleLab.Core
                 return set;
             }
             foreach (var m in PlanEditor.ExpectedMetrics(plan, dna))
-                foreach (var b in m.AnyBlocks) if (dna.FindBehavior(b) != null) set.Add(b);
+                foreach (var b in m.AnyBlocks.Concat(m.UsesBlocks)) if (dna.FindBehavior(b) != null) set.Add(b);
             return set;
         }
 

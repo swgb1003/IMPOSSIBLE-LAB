@@ -152,6 +152,19 @@ namespace ImpossibleLab.Tests
             Assert.IsFalse(RevisionEngine.TryParseProposal(@"{""operations"":[{""op"":""set_model"",""partId"":""fan""}]}", out _, out _));
         }
 
+        [Test] public void Revise_AddPart_ReadsTheModelOfTheNewPart()
+        {
+            // 足す部品に品番を付けられる（12/07 の改良の評価で、版 2 の検査が「未知のフィールド: model」で 4 件を断っていた）
+            var bat = PartModels.OfType("battery").First();
+            string Op(string extra) => "{\"summary\":\"電池を足す\",\"operations\":[{\"op\":\"add_part\",\"part\":{\"id\":\"bat2\",\"type\":\"battery\",\"shape\":\"box\",\"material\":\"plastic\",\"position\":[0,0,0],\"scale\":[0.05,0.02,0.07]" + extra + "}}]}";
+            Assert.IsTrue(RevisionEngine.TryParseProposal(Op(",\"model\":\"" + bat.Id + "\""), out var p, out var err), err);
+            Assert.AreEqual(bat.Id, p.Operations[0].Part.Model);
+            Assert.IsTrue(RevisionEngine.TryParseProposal(Op(",\"model\":\"\""), out var p2, out err), err);
+            Assert.IsTrue(string.IsNullOrEmpty(p2.Operations[0].Part.Model), "空の品番は標準の部品");
+            // 関節は add_joint で足す
+            Assert.IsFalse(RevisionEngine.TryParseProposal(Op(",\"joint\":{\"kind\":\"hinge\"}"), out _, out _));
+        }
+
         // ---------------- 設計の評価：同じ依頼の繰り返しと、言い換えた依頼 ----------------
         static AiEvalRecord DesignRec(string id, int rep, string paraphraseOf, string kind, long http, string body, string err = "") =>
             AiEvalRecord.FromJsonLine(new JObject

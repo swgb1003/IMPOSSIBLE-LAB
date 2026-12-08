@@ -387,3 +387,41 @@ test("wants and contract questions: only signed-in people press want; the creato
     assert.deepEqual([t.turn, t.purpose], ["partner", "research"]);
   });
 });
+
+test("cad: STEP and closed STL are for the same people as the details; versions without positions say so", { timeout: 120_000 }, async () => {
+  await withServer(async (base) => {
+    const old = await publishOne(base);
+    assert.equal((await get(base, `/api/library/${old}/model.step`)).status, 401, "ログインしていない人は取り出せない");
+    const dev = sid(await post(base, "/api/signup", SIGNUP));
+    const page = await (await get(base, `/api/library/${old}`, dev)).json() as { cad: boolean };
+    assert.equal(page.cad, false, "前の公開（形と位置の記録が無い）");
+    assert.equal((await (await get(base, `/api/library/${old}/model.stl`, dev)).json() as { code: string }).code, "no_cad");
+
+    // 形と位置のある公開（アプリの PublicationBuilder と同じ欄）
+    const pub = publication();
+    pub.invention.id = "rain-cad";
+    const place: Record<string, [string, number[], string?]> = {
+      core: ["cylinder", [0, 1.9, 0]], shield: ["dome", [0, 2.0, 0]], eye: ["sphere", [0.1, 1.9, 0.1]], gyro: ["box", [0, 1.85, -0.1]],
+    };
+    for (const p of pub.invention.parts) if (place[p.id]) { p.shapeId = place[p.id][0]; p.positionM = place[p.id][1]; }
+    const id = (await (await post(base, "/library", { publication: pub, glbBase64: tinyGlb().toString("base64") }, { "x-ilab-creator": KEY_A })).json() as { id: string }).id;
+    assert.equal((await (await get(base, `/api/library/${id}`, dev)).json() as { cad: boolean }).cad, true);
+    const stl = await get(base, `/api/library/${id}/model.stl`, dev);
+    assert.equal(stl.status, 200);
+    assert.match(stl.headers.get("content-disposition") ?? "", /attachment; filename="p-[a-z0-9]+-rev\d+\.stl"/);
+    const buf = Buffer.from(await stl.arrayBuffer());
+    assert.equal(buf.length, 84 + buf.readUInt32LE(80) * 50);
+    const step = await get(base, `/api/library/${id}/model.step`, dev);
+    assert.equal(step.status, 200);
+    const text = await step.text();
+    assert.equal((text.match(/MANIFOLD_SOLID_BREP/g) ?? []).length, 4, "仮定の部品は入れず、設計の 4 部品");
+    // ほかの発案者は、詳しい内容と同じく取り出せない
+    const KEY_B = "questB-0123456789abcdef";
+    await post(base, "/library", { publication: publication(), glbBase64: tinyGlb().toString("base64") }, { "x-ilab-creator": KEY_B });
+    const { code } = await (await post(base, "/library/pair", {}, { "x-ilab-creator": KEY_B })).json() as { code: string };
+    const other = sid(await post(base, "/api/pair", { code }));
+    assert.equal((await get(base, `/api/library/${id}/model.step`, other)).status, 403);
+    // 公開した発案者は取り出せる
+    assert.equal((await get(base, `/api/library/${id}/model.stl`, await creatorCookie(base))).status, 200);
+  });
+});

@@ -188,7 +188,9 @@ namespace ImpossibleLab
         {
             if (IsThinFrame(part)) return CreateThinFrame(part, dna);
             if (FormMesher.IsMadeShape(part.ShapeOrDefault)) return CreateMadeShape(part, dna);
-            var kit = PartKitLibrary.Find(_assets, part.Type, part.ShapeOrDefault, part.ModelInfo?.Variant);
+            string variant = part.ModelInfo?.Variant;
+            if (variant == null && ProductLook.Enabled && CoversFan(part, dna)) variant = "fanguard"; // ファンの前の覆いは丸いガード（見た目だけ）
+            var kit = PartKitLibrary.Find(_assets, part.Type, part.ShapeOrDefault, variant);
             if (kit != null) return CreateFromKit(part, dna, kit);
             // 見た目は DNA の素材（機能部品は機能の色）、形は DNA の shape（未指定なら部品タイプの既定）で決める（PartLook）
             Material mat = _assets.For(PartLook.Surface(part));
@@ -267,6 +269,33 @@ namespace ImpossibleLab
             if (baseSensor && kit.HasAccent && _assets.LensGlow != null) AddLensGlow(go.transform, scale);
             return go;
         }
+
+        /// <summary>
+        /// ファンの前（風の抜ける向き）に付いた、ほぼ正方形のメッシュの覆いか（2026-12-07）。そうなら格子ではなく、
+        /// 羽根が透けて見える丸いガード（KIT_mesh_cover_box-fanguard）にする。見た目だけで、DNA・品番・実験の計算は変えない。
+        /// </summary>
+        public static bool CoversFan(PartSpec cover, InventionDna dna)
+        {
+            if (cover == null || dna == null || cover.Type != "mesh_cover" || cover.ShapeOrDefault != "box") return false;
+            var s = Abs(cover.Scale);
+            int axis = s.x < s.y && s.x < s.z ? 0 : s.y < s.z ? 1 : 2; // 抜ける向き＝いちばん薄い向き
+            int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            float thin = s[axis], a = s[u], b = s[v];
+            if (thin > 0.8f * Mathf.Min(a, b) || Mathf.Max(a, b) > 1.3f * Mathf.Min(a, b)) return false;
+            foreach (var p in dna.Parts)
+            {
+                if (p.Type != "fan" || p == cover) continue;
+                var d = p.Position - cover.Position;
+                var f = Abs(p.Scale);
+                bool inFace = Mathf.Abs(d[u]) <= a * 0.5f && Mathf.Abs(d[v]) <= b * 0.5f;
+                bool near = Mathf.Abs(d[axis]) <= (f[axis] + thin) * 0.5f + 0.03f;
+                bool sized = Mathf.Max(f[u], f[v]) >= 0.5f * Mathf.Min(a, b);
+                if (inFace && near && sized) return true;
+            }
+            return false;
+        }
+
+        static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
 
         /// <summary>向こうが見える・風が通る板のキット（ファン・メッシュの覆い・窓・フィルター）。キットでは上下（y）に抜けている。</summary>
         static readonly string[] ThroughKits = { "KIT_fan_box", "KIT_mesh_cover_box", "KIT_window_box", "KIT_filter_box" };

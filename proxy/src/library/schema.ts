@@ -34,9 +34,15 @@ const part = z.object({
   shape: line(40),
   material: line(40),
   sizeM: z.tuple([num(0, 10), num(0, 10), num(0, 10)]),
+  /** 図面（STEP）用：形の種類（box・cylinder・sphere・capsule・dome・cone・ring）、中心の位置（アプリの座標、上が y・前が z）、横倒しの円柱は axis "x"。設計の部品だけ。前の公開には無い（2026-12-07）。 */
+  shapeId: z.enum(["box", "cylinder", "sphere", "capsule", "dome", "cone", "ring"]).optional(),
+  positionM: z.tuple([num(-10, 10), num(-10, 10), num(-10, 10)]).optional(),
+  axis: z.enum(["x"]).optional(),
   massKg: optNum(0, 1000),
   /** 品番（任意）の名前と、推定価格（円。品番の無い部品・計算で仮定した部品にもある。アプリの CostModel）。 */
   model: line(60).optional(),
+  /** 品番の値の根拠（出典か、市販の汎用部品のよくある値に近い目安である旨）。前の公開には無い（2026-12-07）。 */
+  modelBasis: text(200).optional(),
   priceJpy: optNum(0, 10000000).optional(),
   /** design：設計の部品 / function：機能の値から決まる部品（雨よけの側面カバー）/ assumed：設計に無いが計算で仮定した部品。 */
   origin: z.enum(["design", "function", "assumed"]).default("design"),
@@ -63,7 +69,32 @@ const experiment = z.object({
   seed: int(0, 1e9),
   notes: z.array(text(160)).max(10),
   at: line(32),
+  /** 結果の画面で、偶然で決まる所を変えて計算し直した結果（アプリの SeedSweep。割合は % にした値）。前の公開と、計算していない実験には無い（2026-12-07）。 */
+  sweep: z.object({
+    runs: int(1, 1000), passed: int(0, 1000), metric: line(40), unit: line(12), min: num(-1e9, 1e9), max: num(-1e9, 1e9),
+  }).refine((s) => s.passed <= s.runs && s.min <= s.max, "計算し直した回数と幅が合いません").optional(),
+  /** 係数の幅（悲観の値）で計算し直した合否の 3 段（アプリの CoefficientRange）。robust：悲観の値でも合格／nominal：真ん中の値なら合格／fail：不合格。 */
+  coefRange: z.object({
+    level: z.enum(["robust", "nominal", "fail"]), varied: int(0, 1000), failedMetric: line(40), pessimistic: line(40),
+  }).optional(),
+  /**
+   * サーバーで同じ計算をし直した結果（プロキシが付ける。端末から送られた値は使わない。2026-12-07、SERVICE_READINESS 46）。
+   * match：計測と合否がそろった／mismatch：違った（keys に違った計測。合否は "passed"）／error：計算し直せなかった。
+   */
+  serverCheck: z.object({ status: z.enum(["match", "mismatch", "error"]), keys: z.array(line(40)).max(16).default([]) }).optional(),
 });
+
+/** 計算し直しの元の大きさの上限（JSON の文字数）。DNA は部品 24 個・動作プログラムを入れても数十 KB。 */
+export const MAX_RECOMPUTE_CHARS = 400_000;
+const jsonObject = z.record(z.string(), z.unknown());
+/**
+ * サーバーで計算し直すための元（アプリの PublicationBuilder.RecomputeSource）：今の版の DNA と、今の版の実験の計画か雨の条件。
+ * at は experiments の番号。プロキシはワーカーで計算し直して serverCheck を付け、この元は保存しない。前の公開には無い。
+ */
+const recompute = z.object({
+  dna: jsonObject,
+  experiments: z.array(z.object({ at: int(0, 39), plan: jsonObject.optional(), rain: jsonObject.optional() })).max(40),
+}).refine((r) => JSON.stringify(r).length <= MAX_RECOMPUTE_CHARS, "計算し直しの元が大きすぎます");
 
 const revision = z.object({
   revision: int(1, 100000),
@@ -110,6 +141,7 @@ export const Invention = z.object({
     spec: z.array(z.object({ label: line(40), value: line(80), range: line(40).default(""), note: text(120).default("") })).max(12).default([]),
     challenges: z.array(text(200)).max(12),
   }),
+  recompute: recompute.optional(),
 });
 export type Invention = z.infer<typeof Invention>;
 
@@ -218,8 +250,8 @@ const FIELD_NAMES: Record<string, string> = {
   images: "写真", parts: "部品", experiments: "実験", revisions: "改良の履歴", needs: "要望", metrics: "計測", summary: "説明",
   request: "依頼の文", id: "ID", label: "名前", tags: "分類", sceneTags: "使う場面", mount: "付ける所",
   conditions: "条件", criteria: "目安", notes: "注記", caption: "写真の説明", kind: "種類", revision: "版", version: "版",
-  users: "使う人", spec: "仕様", origin: "部品の出どころ", basis: "重さの出し方", terms: "製品にするときの希望", range: "幅", value: "値",
-  developer: "開発者向けの情報", challenges: "課題", research: "計算の前提",
+  users: "使う人", spec: "仕様", origin: "部品の出どころ", basis: "重さの出し方", modelBasis: "品番の値の根拠", terms: "製品にするときの希望", range: "幅", value: "値",
+  developer: "開発者向けの情報", challenges: "課題", research: "計算の前提", recompute: "計算し直しの元", serverCheck: "サーバーでの計算し直し",
 };
 
 /**

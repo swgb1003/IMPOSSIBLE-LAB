@@ -30,3 +30,9 @@ proxy/library/
 /ArtSource/blender/*.blend1
 /ArtSource/polyhaven/
 proxy/stt/.venv/
+
+# サーバーで実験を計算し直す .NET の部品（worker/）。プロジェクトファイルは残す
+!/worker/**/*.csproj
+
+# 発表スライドを固めた zip（GitHub の 100 MB の上限を超えるので上げない）
+/docs/presentation/web.zip

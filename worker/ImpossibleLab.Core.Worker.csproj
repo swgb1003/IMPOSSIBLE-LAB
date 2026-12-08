@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ImpossibleLab.Core（Unity のアプリと同じソース）を、Unity の代わり（UnityShim）と合わせて .NET でビルドする。2026-12-07（SERVICE_READINESS 46） -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ilab-core-worker</AssemblyName>
+    <RootNamespace>ImpossibleLab.Worker</RootNamespace>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CS0162;CS0168;CS0219;CS0414;CS0649;CS0660;CS0661;CS8321</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="UnityShim/*.cs" />
+    <Compile Include="../Assets/_ImpossibleLab/Scripts/Core/**/*.cs" />
+    <Compile Include="Program.cs" />
+    <Compile Include="Recompute.cs" />
+    <Compile Include="EvalTools.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

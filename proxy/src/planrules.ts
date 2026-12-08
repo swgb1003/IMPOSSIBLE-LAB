@@ -61,7 +61,8 @@ export function checkPlanRules(plans: AppPlan[], dnaIn: unknown, c: Catalog, opt
   const fixes: string[] = [], dropped: string[] = [];
   const info = new Map<string, MetricInfo>(c.experiments.metrics.map((m) => [m.key, m]));
   const byBlock = new Map<string, string[]>();
-  for (const m of c.experiments.metrics) for (const b of m.anyBlocks ?? []) byBlock.set(b, [...(byBlock.get(b) ?? []), m.key]);
+  // 要望の機能で測れる計測：その機能が要る計測と、その機能の値を使う計測（くっつく → 取り付けの余裕など。アプリの PlanCandidates.BlocksExercised と同じ）
+  for (const m of c.experiments.metrics) for (const b of [...(m.anyBlocks ?? []), ...(m.usesBlocks ?? [])]) byBlock.set(b, [...(byBlock.get(b) ?? []), m.key]);
   // 確かめられる要望ごとの計測（要望の metrics と、要望の機能で測れる計測）
   const needs = (dna.functionMap ?? []).filter((n) => n.status !== "unverifiable")
     .map((n) => new Set([...(n.metrics ?? []), ...(n.blocks ?? []).flatMap((b) => byBlock.get(b) ?? [])]));
@@ -108,4 +109,29 @@ export function checkPlanRules(plans: AppPlan[], dnaIn: unknown, c: Catalog, opt
     out.push({ ...p, plan: { ...p.plan, criteria: kept } });
   }
   return { plans: out, fixes, dropped };
+}
+
+/** AI の計画の答え（アプリの形に直したもの）。ok は status が "ok" か。 */
+export interface PlanAnswer { ok: boolean; plans: AppPlan[]; message: string }
+export interface PlanRun extends PlanRuleResult { retried: boolean; message: string }
+
+/**
+ * 計画を点検し、全部が外れたときだけ、外した理由を添えて AI に 1 回だけ頼み直す（106 番）。
+ * ask は頼み直しの添え書きを受け取り、AI の答えを返す（サーバーは Claude を呼ぶ。試験は作り物を渡す）。
+ */
+export async function planWithRules(first: PlanAnswer, ask: (note: string) => Promise<PlanAnswer>, dna: unknown, c: Catalog, opts: { wish?: boolean } = {}): Promise<PlanRun> {
+  let checked = checkPlanRules(first.plans, dna, c, opts);
+  const fixes = [...checked.fixes], dropped = [...checked.dropped];
+  let message = first.message, retried = false;
+  if (checked.plans.length === 0 && dropped.length > 0) {
+    retried = true;
+    const again = await ask("\n前の答えの実験計画は、次の理由で使えなかった。指示の決まりを守って作り直す（合う実験が無ければ status を unsupported にする）：\n"
+      + dropped.map((d) => `- ${d}`).join("\n"));
+    if (again.ok && again.plans.length > 0) {
+      checked = checkPlanRules(again.plans, dna, c, opts);
+      fixes.push(...checked.fixes); dropped.push(...checked.dropped);
+      message = again.message;
+    }
+  }
+  return { plans: checked.plans, fixes, dropped, retried, message };
 }

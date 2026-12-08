@@ -34,12 +34,18 @@ namespace ImpossibleLab
         {
             var c = _con;
             int cur = StepIndex();
-            c.T(40f, 46f, "IMPOSSIBLE LAB", 22f, bold: true);
+            // 名前の前に、LAB と LIBRARY で共通のマーク（発明台の橙の輪と水色のひし形。docs/design/logo/mark.svg と同じ比率）。
+            // 中心の高さは、大文字の真ん中（基準線 46 から字の高さの半分ほど上）
+            var mk = new Vector2(53f, 38f);
+            c.G.Circle(mk, 11.5f, 2.5f, LabTheme.ConOr);
+            c.G.Poly(LabTheme.ConCy, mk + new Vector2(0f, -5.5f), mk + new Vector2(5.5f, 0f), mk + new Vector2(0f, 5.5f), mk + new Vector2(-5.5f, 0f));
+            var title = c.T(76f, 46f, "IMPOSSIBLE LAB", 22f, bold: true);
             if (App.Current != null && cur > 0 && cur < 5)
             {
                 var dna = App.Current.Current;
-                var name = c.T(248f, 46f, ConsoleLayer.Fit(dna.Name, 14), 20f);
-                c.T(248f + name.preferredWidth + 14f, 46f, "Rev." + dna.Revision, 20f, LabTheme.ConCy, bold: true);
+                float nx = Mathf.Max(248f, 76f + title.preferredWidth + 24f);
+                var name = c.T(nx, 46f, ConsoleLayer.Fit(dna.Name, 13), 20f); // マークの分だけ右へずれたので、段階の表示と重ならないよう 1 字短く
+                c.T(nx + name.preferredWidth + 14f, 46f, "Rev." + dna.Revision, 20f, LabTheme.ConCy, bold: true);
             }
             // 今の段階（押せない）。済んだ段階は白、今は太字と下線、まだの段階は灰
             float sx = 664f;

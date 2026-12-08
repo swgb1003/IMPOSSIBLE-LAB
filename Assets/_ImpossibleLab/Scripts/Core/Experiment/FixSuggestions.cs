@@ -104,7 +104,7 @@ namespace ImpossibleLab.Core
                 case "neckMomentNm": return Center(dna).Concat(Lighter(dna));
                 case "viewBlockedRatio": return ClearView(dna);
                 case "wetPartCount": return Waterproof(dna, plan);
-                case "surfaceTempC": return Cooler(dna);
+                case "surfaceTempC": case "burnMarginC": return Cooler(dna);
                 case "standTipDeg": return Wider(dna);
                 case "keepRatio": return Insulate(dna);
                 case "holdRatio": return MoreHold(dna);
@@ -282,11 +282,11 @@ namespace ImpossibleLab.Core
             var pad = heat != null ? dna.FindPart(heat.TargetPart ?? "") : dna.Parts.FirstOrDefault(p => p.Type == "heater");
             if (pad == null) yield break;
             float area = MassModel.Part(pad).AreaM2;
-            float maxW = (BlockCoefficients.V("burnLimitC") - CheckModels.RoomC) * BlockCoefficients.V("convectionH") * area / BlockCoefficients.V("heaterEfficiency") * 0.95f;
+            float maxW = (CheckModels.BurnLimitC(dna) - CheckModels.RoomC) * BlockCoefficients.V("convectionH") * area / BlockCoefficients.V("heaterEfficiency") * 0.95f;
             if (heat != null) yield return ($"加温の電力を {maxW.ToString("0.#", Ci)} W に下げる", P(Param("heat", "powerW", maxW)));
             if (s.SurfaceC.HasValue)
             {
-                float k = Mathf.Sqrt((s.SurfaceC.Value - CheckModels.RoomC) / (BlockCoefficients.V("burnLimitC") - CheckModels.RoomC)) * 1.05f;
+                float k = Mathf.Sqrt((s.SurfaceC.Value - CheckModels.RoomC) / (CheckModels.BurnLimitC(dna) - CheckModels.RoomC)) * 1.05f;
                 yield return ($"加熱部の縦と横を {k.ToString("0.0#", Ci)} 倍にして熱を広げる", P(Update(pad, scale: new Vector3(pad.Scale.x * k, pad.Scale.y, pad.Scale.z * k))));
             }
         }
@@ -385,7 +385,19 @@ namespace ImpossibleLab.Core
         // ---------- 音：静かな品番 ----------
         static IEnumerable<(string, RevisionProposal)> Quieter(InventionDna dna)
         {
-            var loud = dna.Parts.Where(p => p.Type == "motor" || p.Type == "fan")
+            // 風量が決まっているファンは、その風量で回したときにいちばん静かな品番（大きいファンをゆっくり回す。2026-12-07）
+            var need = CheckModels.FanNeedM3h(dna);
+            var paced = new HashSet<string>();
+            foreach (var f in dna.Parts.Where(p => p.Type == "fan" && need.ContainsKey(p.Id)).Take(RevisionEngine.MaxOperations))
+            {
+                float? now = f.ModelInfo != null ? CheckModels.FanDbAt(f.ModelInfo, need[f.Id]) : null;
+                var best = PartModels.OfType("fan").Select(m => (m, db: CheckModels.FanDbAt(m, need[f.Id])))
+                    .Where(x => x.db.HasValue).OrderBy(x => x.db.Value).FirstOrDefault();
+                paced.Add(f.Id);
+                if (best.m == null || best.m.Id == f.Model || (now.HasValue && best.db.Value >= now.Value - 0.5f)) continue;
+                yield return ($"ファンを、求める風量でゆっくり回せる{best.m.LabelJa}にする", P(Update(f, model: best.m.Id)));
+            }
+            var loud = dna.Parts.Where(p => (p.Type == "motor" || p.Type == "fan") && !paced.Contains(p.Id))
                 .OrderByDescending(p => p.ModelInfo?.Spec("noiseDb") ?? 0f).ToList();
             foreach (var type in loud.Select(p => p.Type).Distinct())
             {

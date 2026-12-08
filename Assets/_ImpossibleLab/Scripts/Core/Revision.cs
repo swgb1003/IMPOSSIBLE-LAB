@@ -549,7 +549,10 @@ namespace ImpossibleLab.Core
                     var partJson = jo["part"] is JObject pj ? (JObject)pj.DeepClone() : null;
                     string role = partJson?.Value<string>("role");
                     partJson?.Remove("role");
-                    var wrapper = new JObject { ["schemaVersion"] = 2, ["id"] = "tmp", ["name"] = "tmp", ["tags"] = new JArray("daily"), ["mount"] = "fixed", ["purpose"] = "tmp",
+                    // 関節は add_joint で足す（部品と一緒には受け取らない）
+                    if (partJson != null && partJson["joint"] != null && partJson["joint"].Type != JTokenType.Null) { error = "追加部品の関節は add_joint で足します"; return false; }
+                    // 版 3 で検証する（品番 model を読むため。版 2 では「未知のフィールド: model」で断っていた。12/07 の改良の評価で 12 件中 4 件）
+                    var wrapper = new JObject { ["schemaVersion"] = 3, ["id"] = "tmp", ["name"] = "tmp", ["tags"] = new JArray("daily"), ["mount"] = "fixed", ["purpose"] = "tmp",
                         ["parts"] = new JArray(partJson ?? jo["part"]), ["behaviors"] = new JArray() };
                     var rep = DnaJson.Parse(wrapper.ToString());
                     if (!rep.IsValid) { error = "追加部品が不正: " + rep.Summary; return false; }

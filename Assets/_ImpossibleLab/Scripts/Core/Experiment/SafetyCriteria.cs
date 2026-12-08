@@ -38,7 +38,7 @@ namespace ImpossibleLab.Core
         public static readonly HashSet<string> BodyAndSafetyMetrics = new HashSet<string>
         {
             "pinchForceN", "peakImpactG", "surfaceTempC", "operatingNoiseDb", "neckMomentNm", "walkLoadRatio", "mountLoadRatio",
-            "viewBlockedRatio", "painRatio", "standTipDeg", "ropeSafetyRatio", "seatLoadRatio", "backTipRatio", "slopeHoldRatio", "liftIndex",
+            "viewBlockedRatio", "painRatio", "standTipDeg", "ropeSafetyRatio", "seatLoadRatio", "backTipRatio", "slopeHoldRatio", "liftIndex", "burnMarginC", "handleOffMm", "bodyWeightRatio",
         };
 
         /// <summary>頭を守るヘルメットか（ヘルメットの殻の部品がある、または頭に付けて衝撃を和らげる機能がある）。</summary>
@@ -69,6 +69,12 @@ namespace ImpossibleLab.Core
             bool wornBurn = c.Metric == "surfaceTempC" && CheckModels.WornOnBody(dna);
             if (!wornBurn && Verified.Any(v => v.Metric == c.Metric && v.Applies(dna))) return null;
             if (c.Metric == "peakImpactG" && IsHelmet(dna)) return null;
+            // 表面温度の既定の条件は「やけどの目安までの余裕」に移した（D-81）。身に付ける物は、長く触れる目安と比べる
+            if (wornBurn)
+            {
+                var longTerm = new PlanCriterion { Metric = "surfaceTempC", Op = "<=", Value = BlockCoefficients.V("burnLimitC"), Reason = "長く触れても低温やけどしにくい温度" };
+                return c.Op != longTerm.Op || Looser(c, longTerm.Op, longTerm.Value) ? longTerm : null;
+            }
             var def = ExperimentCatalog.DefaultCriteria.FirstOrDefault(d => d.Metric == c.Metric);
             if (def == null) return null;
             return c.Op != def.Op || Looser(c, def.Op, def.Value) ? def : null;

@@ -20,12 +20,35 @@ const TERMS = { free: "無償で使ってほしい", royalty: "使用料を相�
 
 const id = /^\/inventions\/([a-z0-9-]{3,40})$/.exec(location.pathname)?.[1] ?? "";
 const enc = encodeURIComponent;
+/** 図面（STEP）と閉じた形（STL）をサーバーで作れる発明の入口（詳しい内容を読める人で、部品の形と位置の記録がある版だけ）。 */
+let cadApi = null;
 const PHONE = matchMedia("(max-width: 760px)");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** 目安を満たしたかの言葉（合格・不合格とは言わない）。 */
 const verdict = (e) => (e.safety ? SAFETY_NOTE : e.passed === true ? "目安を満たした" : e.passed === false ? "目安に届かない" : "合否なし");
 const primaries = (e) => e.metrics.filter((m) => m.primary);
+/** 計算し直した数の見せ方（100 以上は整数、10 以上は小数 1 桁、ほかは 2 桁まで）。 */
+const short = (v) => String(Number(v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2)));
+/**
+ * 合否の確かさ（アプリの結果の画面の「この実験の条件」と同じ文。2026-12-07）：偶然で決まる所を変えた計算し直しと、係数の幅（悲観の値）。
+ * 安全に関わる計測は合否を出さないので、何も出さない。計算していない実験も出さない。
+ */
+function recheckLines(e) {
+  // サーバーで同じ計算をし直した照合（プロキシが付けたもの。2026-12-07）。安全に関わる実験にも出す（合否は出さず、値がそろったかだけ）
+  const v = e.serverCheck;
+  const server = !v ? [] : v.status === "match" ? ["サーバーで同じ計算をし直して、値が一致"]
+    : v.status === "error" ? ["サーバーで計算し直せなかった"]
+    : [`サーバーで計算し直すと値が違う（${v.keys.map((k) => (k === "passed" ? "合否" : e.metrics.find((m) => m.key === k)?.label ?? k)).join("・")}）`];
+  if (e.safety) return server;
+  const out = [...server];
+  const s = e.sweep;
+  if (s) out.push(`偶然で決まる所を変えた ${s.runs} 回のうち ${s.passed} 回合格${s.metric ? `（${s.metric} ${short(s.min)}〜${short(s.max)}${s.unit ? ` ${s.unit}` : ""}）` : ""}`);
+  const c = e.coefRange;
+  if (c?.level === "robust") out.push(c.varied === 0 ? "係数の幅：係数の幅で結果が変わらず、合格" : "係数の幅：悲観の値でも合格"); // taste-skill-ignore robust はアプリの段の名前（画面には出さない）
+  else if (c?.level === "nominal") out.push(`係数の幅：悲観の値では不合格（${c.failedMetric}：${c.pessimistic}）`);
+  return out;
+}
 const metricText = (m) => `${m.label} ${m.display} ${m.unit}`.trim();
 /** 部品の ID（core など）を文から外す。 */
 const noIds = (s) => s.replace(/（[a-z0-9_-]+(?:・[a-z0-9_-]+)*）/gi, "").replace(/\s{2,}/g, " ").trim();
@@ -85,6 +108,7 @@ function render(page, me, live) {
   demand(page, me, live);
   actions(page, me, live);
   experiments(page, inv);
+  cadApi = live && page.detail && page.cad ? `/api/library/${enc(page.id)}` : null;
   if (page.detail) details(inv);
   else locked(page, me, live);
   $("sample-note").textContent = page.sample
@@ -463,6 +487,22 @@ function collapse(container, items, limit, what) {
   container.append(b);
 }
 
+/** 結果の欄：合否と、その下に合否の確かさ（計算し直した結果）。 */
+function verdictCell(e) {
+  const lines = recheckLines(e);
+  if (!lines.length) return verdict(e);
+  const d = el("div");
+  d.append(el("span", "line", verdict(e)));
+  for (const t of lines) {
+    // 括弧の中（計測の名前と幅）は途中で折り返さない
+    const s = el("span", "line recheck");
+    const i = t.indexOf("（");
+    if (i > 0) s.append(t.slice(0, i), el("span", "nw", t.slice(i))); else s.textContent = t;
+    d.append(s);
+  }
+  return d;
+}
+
 // ---------------- 実験の記録（REALITY の全件）と写真 ----------------
 function experiments(page, inv) {
   const list = [...inv.experiments].sort((a, b) => b.revision - a.revision);
@@ -480,7 +520,7 @@ function experiments(page, inv) {
       for (const m of primaries(e)) ms.append(el("span", "line nw", metricText(m)));
       tr.append(
         cell(`Rev.${e.revision}`, { cls: "nw" }), cell(what), cell(ms, { label: "主な計測" }),
-        cell(verdict(e), { cls: e.safety ? "safety" : null, label: "結果" }),
+        cell(verdictCell(e), { cls: e.safety ? "safety" : null, label: "結果" }),
         cell(e.safety && !detail ? "—" : e.criteria || "—", { label: "目安" }),
       );
       if (detail) {
@@ -611,6 +651,8 @@ function details(inv) {
     if (g.model) {
       const box = el("span");
       box.append(el("span", "line", g.model));
+      // 出典のある品番だけ、品番の下に出典を出す（出典の無い品番は表の下にまとめて 1 文。2026-12-07）
+      if (p.modelBasis?.startsWith("出典：")) box.append(el("span", "line src", p.modelBasis));
       const pb = el("button", "txt", "今の価格を見る");
       pb.type = "button";
       pb.setAttribute("aria-expanded", "false");
@@ -645,6 +687,7 @@ function details(inv) {
   if (gaps.length) $("parts").append(el("p", "note", `合計に入れていないもの：${gaps.join("・")}。`));
   const assumed = inv.parts.filter((p) => p.origin === "assumed");
   if (assumed.length) $("parts").append(el("p", "note", `${assumed.map((p) => p.label).join("・")}は設計に無く、実験の計算のために仮定した部品です。重さと推定価格の合計、実験の値には入っています。`));
+  for (const basis of new Set(inv.parts.filter((p) => p.model && p.modelBasis && !p.modelBasis.startsWith("出典：")).map((p) => p.modelBasis))) $("parts").append(el("p", "note", basis));
   collapse($("parts"), rows.map((r) => (priceRows.has(r) ? [r, priceRows.get(r)] : r)), 8, "部品");
 
   // しくみ（要望ごと）。部品の ID は出さない
@@ -740,20 +783,34 @@ function specSize(size) {
   body.prepend(tr);
 }
 
-/** 図面と 3D の保存：三面図（DXF）と形（STL）はこのブラウザで GLB から作る。 */
+/**
+ * 図面と 3D の保存：三面図（DXF）はこのブラウザで GLB から作る。図面（STEP）と形（STL）は、部品の形と位置の記録がある版なら
+ * サーバーが部品ごとの閉じた立体で作る（2026-12-07）。記録の無い前の版は、形（STL）だけをこのブラウザで GLB から作る。
+ */
 function cad(inv) {
   const base = `${inv.id}-rev${inv.revision}`;
   const glb = $("cad-glb");
   glb.href = source.model;
   glb.setAttribute("download", `${base}.glb`);
   const note = $("cad-note");
+  $("cad-step").hidden = !cadApi;
+  note.textContent = cadApi
+    ? "図面（STEP）と形（STL）は、部品ごとの閉じた立体です。単位は mm です。"
+    : "この版には部品の位置の記録が無いので、図面（STEP）は書き出せません。";
   const run = (btn, kind) => btn.addEventListener("click", async () => {
     btn.disabled = true;
     const was = note.textContent;
-    note.textContent = "書き出しています";
+    note.textContent = kind === "step" ? "書き出しています。最初の 1 回は 10 秒ほどかかります" : "書き出しています";
     try {
-      const m = await import("./cad.js");
-      const { blob, ext } = kind === "dxf" ? await m.dxfOf(source.model, `${inv.id} Rev.${inv.revision}`) : await m.stlOf(source.model);
+      let blob, ext;
+      if (cadApi && kind !== "dxf") {
+        const r = await fetch(`${cadApi}/model.${kind}`);
+        if (!r.ok) throw new Error((await r.json().catch(() => null))?.message ?? `HTTP ${r.status}`);
+        blob = await r.blob(); ext = kind;
+      } else {
+        const m = await import("./cad.js");
+        ({ blob, ext } = kind === "dxf" ? await m.dxfOf(source.model, `${inv.id} Rev.${inv.revision}`) : await m.stlOf(source.model));
+      }
       const a = el("a");
       a.href = URL.createObjectURL(blob);
       a.download = `${base}.${ext}`;
@@ -763,6 +820,7 @@ function cad(inv) {
     } catch (x) { note.textContent = `書き出せませんでした：${x.message}`; }
     btn.disabled = false;
   });
+  run($("cad-step"), "step");
   run($("cad-dxf"), "dxf");
   run($("cad-stl"), "stl");
   cadPreview();
@@ -776,17 +834,22 @@ function cadPreview() {
   const tile = $("cad-pic").closest(".t"), img = $("cad-img"), cap = $("cad-cap");
   const CAP = {
     dxf: "三面図：正面・平面・右側面と、幅・高さ・奥行の寸法",
+    // 英字の後ろの空白で折り返さない（keep-all では空白だけが折り返し位置になる）
+    step: "図面：部品ごとの立体。CAD で寸法を測り、形を直せます",
     stl: "形：色の無い立体。3D プリンタや CAD で読めます",
     glb: "3D：色と質感のある立体。このページの試作品と同じです",
   };
   let thumbs = null;
   const show = (kind) => {
-    const k = thumbs?.[kind] ? kind : "dxf";
-    if (!thumbs?.[k]) return;
-    img.src = thumbs[k]; img.alt = CAP[k]; img.hidden = false;
+    // STEP の図は、形（STL）と同じ色の無い立体で見せる
+    const pic = kind === "step" ? "stl" : kind;
+    const k = thumbs?.[pic] ? kind : "dxf";
+    const src = thumbs?.[k === "step" ? "stl" : k];
+    if (!src) return;
+    img.src = src; img.alt = CAP[k]; img.hidden = false;
     cap.textContent = CAP[k];
   };
-  for (const [slot, kind] of [["cad-dxf", "dxf"], ["cad-stl", "stl"], ["cad-glb", "glb"]]) {
+  for (const [slot, kind] of [["cad-step", "step"], ["cad-dxf", "dxf"], ["cad-stl", "stl"], ["cad-glb", "glb"]]) {
     const b = $(slot);
     b.addEventListener("pointerenter", () => show(kind));
     b.addEventListener("focus", () => show(kind));

@@ -66,10 +66,23 @@ function row(x) {
 
   // 発明台で撮った写真を先に出し、広い画面では試作品の 3D がゆっくり回る（スマホは写真だけ。読み込みを軽くする）
   const fig = el("figure", "thumb");
+  // スマホで写真が無いか真っ黒なときは、同じ撮影台で止めた 3D の絵を1枚だけ描く（2026-12-08）
+  const still = () => {
+    if (fig.querySelector("canvas")) return;
+    const canvas = el("canvas", "spin");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", `IMPOSSIBLE LAB の発明台に置いた${x.name}の試作品`);
+    fig.append(canvas);
+    spinner.add(fig, canvas, x, () => canvas.remove(), { still: true });
+  };
   if (x.thumb) {
     const img = el("img");
     img.src = x.thumb; img.width = 640; img.height = 480; img.loading = "lazy"; img.decoding = "async";
     img.alt = `IMPOSSIBLE LAB の発明台に置いた${x.name}の試作品`;
+    if (PHONE.matches) {
+      img.addEventListener("load", () => { if (blank(img)) still(); }, { once: true });
+      img.addEventListener("error", still, { once: true });
+    }
     fig.append(img);
   }
   li.append(fig);
@@ -79,7 +92,7 @@ function row(x) {
     canvas.setAttribute("aria-label", `${x.name}の試作品の立体。ゆっくり回っています`);
     fig.append(canvas);
     spinner.add(fig, canvas, x, () => canvas.remove());
-  }
+  } else if (!x.thumb) still();
 
   const body = el("div", "body");
   const h = el("h2", "row-name");
@@ -119,7 +132,21 @@ function row(x) {
   return li;
 }
 
-// ---------------- ゆっくり回る試作品（広い画面だけ） ----------------
+/** 写真がほとんど真っ黒か（研究所で撮り損ねた写真）。小さく縮めた明るさの平均で見る。 */
+function blank(img) {
+  try {
+    const c = document.createElement("canvas");
+    c.width = 16; c.height = 12;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0, 16, 12);
+    const d = g.getImageData(0, 0, 16, 12).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+    return sum / (d.length / 4) < 10;
+  } catch { return false; }
+}
+
+// ---------------- ゆっくり回る試作品（広い画面だけ。スマホは写真が使えない板の止めた絵だけ） ----------------
 const spinner = (() => {
   let renderer = null, failed = false, running = false, last = 0, acc = 0;
   const all = [];
@@ -177,7 +204,7 @@ const spinner = (() => {
 
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; acc += dt;
-    const live = all.filter((it) => it.ready && it.visible && it.canvas.isConnected);
+    const live = all.filter((it) => it.ready && it.visible && it.canvas.isConnected && !it.still);
     if (!reduced && acc >= 1 / 30) {
       for (const it of live) { it.yaw += acc * (it.fast ? 1.1 : 0.35); draw(it, now / 1000); }
       acc = 0;
@@ -187,9 +214,9 @@ const spinner = (() => {
   }
 
   return {
-    add(fig, canvas, x, fail) {
+    add(fig, canvas, x, fail, { still = false } = {}) {
       const it = { fig, canvas, fail: () => { if (!it.failed) { it.failed = true; fail(); } }, model: x.model, key: x.key, floating: x.mount?.id === "head",
-        yaw: all.length * 0.9 + 0.5, phase: all.length * 1.7, visible: false, loading: false, ready: false, fast: false };
+        yaw: still ? 0.6 : all.length * 0.9 + 0.5, phase: all.length * 1.7, visible: false, loading: false, ready: false, fast: false, still };
       all.push(it);
       // 板にのせると少し速く回る
       fig.parentElement?.addEventListener("pointerenter", () => { it.fast = true; });

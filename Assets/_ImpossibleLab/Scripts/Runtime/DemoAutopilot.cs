@@ -402,6 +402,13 @@ namespace ImpossibleLab
                 yield return CheckFlows();
                 yield break;
             }
+            // -ilabVerifyOnly samples：見本の設計図の試用だけを通す（試用の机・壁の板・枠を早く確かめるため。2026-12-07）
+            if (oi >= 0 && oi + 1 < onlyArgs.Length && onlyArgs[oi + 1] == "samples")
+            {
+                yield return new WaitForSeconds(1f);
+                yield return SampleRequestFlows();
+                yield break;
+            }
             yield return Shot("overview_lab", overview: true);
             yield return Shot("lab_left_wall", eyeAt: new Vector3(-4.0f, 1.7f, 1.0f), lookAt: new Vector3(-8f, 2.0f, -2.5f));
             yield return Shot("lab_gate", eyeAt: new Vector3(4.5f, 1.6f, -4.5f), lookAt: new Vector3(8f, 1.0f, -1.0f));
@@ -683,7 +690,8 @@ namespace ImpossibleLab
                 int rev = saved.Current.Revision;
                 WriteSample(saved, new[]
                 {
-                    ("stage", $"IMPOSSIBLE LAB の発明台に置いた Rev.{rev}", rev, CropJpg(_lastShot, 300, 60, 1000, 700)),
+                    // 一覧の写真は、利用者の公開と同じく真ん中の試作品を撮ったもの（研究室の画面の切り抜きを混ぜない。2026-12-08）
+                    ("stage", $"IMPOSSIBLE LAB で組み立てた Rev.{rev} の試作品", rev, StagePhoto(saved.Current)),
                     ("experiment", "Rev.1 の実験。横風 4 m/s、雨量 30 mm/h の中で人型の頭が濡れた", 1, CropJpg(_rainRunningShot, 440, 0, 720, 400)),
                     ("experiment", $"Rev.{rev} の実験。雨の傾きに合わせて風上へ寄せ、目安の 80 % に届いた", rev, CropJpg(_rainRealityShot, 440, 0, 720, 400)),
                     ("result", "IMPOSSIBLE LAB の操作パネルで見た Rev.1 の結果", 1, CropJpg(_rainResultShot, 40, 80, 1060, 670)),
@@ -1355,6 +1363,15 @@ namespace ImpossibleLab
             _app.LeaveDiscardAndGo();
         }
 
+        /// <summary>見本の一覧の写真：アプリの公開と同じ撮り方（真ん中の試作品・同じ向き・同じ地の色）。撮れなければ研究室の画面の切り抜き。</summary>
+        byte[] StagePhoto(InventionDna dna)
+        {
+            byte[] jpg = null;
+            try { jpg = _app.CaptureProduct?.Invoke(dna); } catch (Exception e) { Log("stage photo: " + e.Message); }
+            Check(jpg != null, $"sample-{dna?.Id}: stage photo is the product shot used by publishing");
+            return jpg ?? CropJpg(_lastShot, 300, 60, 1000, 700);
+        }
+
         void WriteSample(SavedInvention inv, (string kind, string caption, int revision, byte[] jpg)[] images)
         {
             var pub = PublicationBuilder.Build(inv, new PublishOptions { Anonymous = true, AgreedAt = LabClock.NowIso() });
@@ -1522,7 +1539,7 @@ namespace ImpossibleLab
                 int rev = saved.Current.Revision;
                 WriteSample(saved, new[]
                 {
-                    ("stage", $"IMPOSSIBLE LAB の発明台に置いた Rev.{rev}", rev, CropJpg(_lastShot, 300, 60, 1000, 700)),
+                    ("stage", $"IMPOSSIBLE LAB で組み立てた Rev.{rev} の試作品", rev, StagePhoto(saved.Current)),
                     ("experiment", $"Rev.{r1.Revision} の実験。{planTitle}", r1.Revision, CropJpg(rev1Shot, 300, 120, 1000, 560)),
                     ("experiment", $"Rev.{rev} の実験。依頼：{req}", rev, CropJpg(experimentShot, 300, 120, 1000, 560)),
                     ("result", $"IMPOSSIBLE LAB の操作パネルで見た Rev.{r1.Revision} の結果", r1.Revision, CropJpg(rev1ResultShot, 40, 80, 1060, 670)),
@@ -1778,6 +1795,9 @@ namespace ImpossibleLab
                 yield return Shot($"S02_preview_sample_{file}");
                 _app.ApprovePreview();
                 yield return WaitState(LabState.Editing);
+                if (file == "desk_fan") // ファンの前の覆いは丸いガード（2026-12-07、part_kit_hq8.py）
+                    Check(_app.View != null && _app.View.Parts.TryGetValue("guard", out var guard) && guard.GetComponentsInChildren<Transform>().Any(t => t.name == "BADGE"),
+                        "sample-desk_fan: the cover in front of the fan is a round fan guard");
                 yield return Shot($"S03_device_sample_{file}", device: true);
                 yield return TrialInFront(file);
             }
@@ -1815,14 +1835,29 @@ namespace ImpossibleLab
             bool floor = m == "ground" || m == "foot";
             bool hang = LabApp.TrialHangsFromCeiling(v.Dna);
             bool desk = m == "fixed" && !hang && !CourseLabController.PartsAtRealHeight(v.Dna);
+            bool carried = !floor && m != "air" && m != "fixed"; // 手に持つ・体に付ける発明も机の上（2026-12-07）
             Check(_app.DeviceRunning && dist < bench - 0.8f && b.min.y >= floorY - 0.02f && (!floor || b.min.y <= floorY + 0.02f)
-                    && (!desk || Mathf.Abs(b.min.y - floorY - LabApp.TrialDeskHeight) < 0.02f) && (!hang || Mathf.Abs(b.max.y - floorY - 2.4f) < 0.02f)
+                    && (!(desk || carried) || Mathf.Abs(b.min.y - floorY - LabApp.TrialDeskHeight) < 0.02f) && (!hang || Mathf.Abs(b.max.y - floorY - 2.4f) < 0.02f)
                     && b.min.y < floorY + 1.6f,
                 $"sample-{file}: trial puts it in front of you (mount={m} dist={dist:0.00} bench={bench:0.00} bottom={b.min.y - floorY:0.00} top={b.max.y - floorY:0.00})");
+            // 使う場所の小物（2026-12-07）：机に置く発明と手に持つ発明は机の上、吊る発明は天井の板の下、くっつける発明は壁の板の前。床に置く発明には出さない
+            var stand = _app.TrialStand;
+            string kind = _app.TrialStandKind;
+            bool attach = v.Dna.FindBehavior("attach") != null;
+            var srs = stand != null ? stand.GetComponentsInChildren<Renderer>() : new Renderer[0];
+            var sb = srs.Length > 0 ? srs[0].bounds : new Bounds(v.transform.position, Vector3.zero);
+            foreach (var r in srs) sb.Encapsulate(r.bounds);
+            bool standOk = hang ? kind == "frame" && Mathf.Abs(sb.max.y - b.max.y - 0.04f) < 0.01f && sb.min.y <= floorY + 0.01f
+                : carried || desk && !attach ? kind == "desk" && Mathf.Abs(sb.max.y - b.min.y) < 0.01f && sb.min.y <= floorY + 0.01f
+                    && b.center.x > sb.min.x && b.center.x < sb.max.x && b.center.z > sb.min.z && b.center.z < sb.max.z
+                : attach && m == "fixed" ? (kind == "wall" || kind == "desk") && sb.min.y <= floorY + 0.01f
+                : stand == null && kind == null;
+            Check(standOk, $"sample-{file}: trial shows where it is used (stand={kind ?? "none"} top={sb.max.y - floorY:0.00})");
             yield return Shot($"S03_trial_{file}", eyeAt: eye, lookAt: b.center);
             _app.ToggleDevice();
             yield return null;
-            Check(!_app.DeviceRunning && (v.transform.position - _app.DisplayPoint.position).sqrMagnitude < 1e-4f, $"sample-{file}: stopping puts it back on the bench");
+            Check(!_app.DeviceRunning && (v.transform.position - _app.DisplayPoint.position).sqrMagnitude < 1e-4f && _app.TrialStand == null,
+                $"sample-{file}: stopping puts it back on the bench and clears the stand");
         }
 
         /// <summary>

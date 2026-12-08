@@ -26,6 +26,8 @@ export interface ModuleInfo { id: string; labelJa: string; params: ParameterInfo
 export interface MetricInfo {
   key: string; labelJa: string; unit: string; lowerIsBetter: boolean; realityOnly: boolean;
   scenarios: string[]; anyBlocks: string[]; modules: string[]; min: number; max: number;
+  /** 発明にあれば値に効く機能（必須ではない。例：取り付けの余裕はくっつく機能の力を使う。古い catalog.json には無い。2026-12-07）。 */
+  usesBlocks?: string[];
   /** stand で測るときだけ追加で必要なモジュール（古い catalog.json には無い）。 */
   standModules?: string[];
   /** 電気を使う部品か機能が必要（1日使う。古い catalog.json には無い）。 */

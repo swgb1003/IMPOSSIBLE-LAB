@@ -79,7 +79,7 @@ namespace ImpossibleLab.Core
             var needs = Needs(dna);
             var experiments = PublishedExperiments(inv);
             var current = DeveloperInfo.CurrentExperiments(inv);
-            return new JObject
+            var o = new JObject
             {
                 ["id"] = dna.Id,
                 ["revision"] = dna.Revision,
@@ -106,6 +106,75 @@ namespace ImpossibleLab.Core
                 ["research"] = Research(dna, needs, current),
                 ["developer"] = Developer(dna, needs, current),
             };
+            var source = RecomputeSource(dna, experiments);
+            if (source != null) o["recompute"] = source;
+            return o;
+        }
+
+        // ---------------- サーバーでの計算し直し（2026-12-07。SERVICE_READINESS 46。D-83） ----------------
+
+        /// <summary>
+        /// サーバーで同じ計算をし直すための元：今の版の DNA と、今の版の実験の計画（組み立て式）か条件（雨の実験場）。at は公開の実験の並びの番号。
+        /// プロキシはワーカー（worker/ilab-core-worker）で計算し直して結果と比べ、比べた結果だけを残す（この元は保存しない）。今の版の実験が無ければ null。
+        /// </summary>
+        public static JObject RecomputeSource(InventionDna dna, IList<RainExperimentResult> experiments)
+        {
+            var list = new JArray();
+            for (int i = 0; i < experiments.Count; i++)
+            {
+                var r = experiments[i];
+                if (r.Revision != dna.Revision) continue;
+                if (r.IsScenarioLab && r.Plan != null) list.Add(new JObject { ["at"] = i, ["plan"] = ExperimentPlanJson.ToJObject(r.Plan) });
+                else if (r.IsRain && r.Config != null) list.Add(new JObject { ["at"] = i, ["rain"] = RainConfigJson(r.Config) });
+            }
+            return list.Count == 0 ? null : new JObject { ["dna"] = DnaJson.ToJObject(dna), ["experiments"] = list };
+        }
+
+        static JObject RainConfigJson(RainExperimentConfig c) => new JObject
+        {
+            ["mode"] = c.Mode, ["rainIntensity"] = c.RainIntensity, ["windSpeed"] = c.WindSpeed,
+            ["windDirectionDeg"] = c.WindDirectionDeg, ["seed"] = c.Seed, ["durationSec"] = c.DurationSec,
+        };
+
+        static RainExperimentConfig RainConfigFromJson(JObject o) => new RainExperimentConfig
+        {
+            Mode = LabModes.IsValid(o.Value<string>("mode")) ? o.Value<string>("mode") : LabModes.Dream, Environment = LabEnvironments.RainLab,
+            RainIntensity = o.Value<float?>("rainIntensity") ?? 20f, WindSpeed = o.Value<float?>("windSpeed") ?? 0f,
+            WindDirectionDeg = o.Value<float?>("windDirectionDeg") ?? 90f, Seed = o.Value<int?>("seed") ?? 0,
+            DurationSec = o.Value<float?>("durationSec") ?? 10f,
+        }.Clamped();
+
+        /// <summary>
+        /// 計算し直す（ワーカーが呼ぶ）。元 { dna, experiments: [{ at, plan } か { at, rain }] } → { results: [{ at, passed, metrics: { key: value } } か { at, error }] }。
+        /// DNA と計画はアプリの検証器で検証してから使う（送られてきた値をそのまま信じない）。計測は公開と同じ形（Metrics）。
+        /// </summary>
+        public static JObject Recompute(JObject source)
+        {
+            var rep = DnaJson.Parse(source?["dna"]?.ToString(Newtonsoft.Json.Formatting.None) ?? "");
+            if (!rep.IsValid) throw new ArgumentException("DNA を読めません：" + rep.Summary);
+            var results = new JArray();
+            foreach (var e in ((source["experiments"] as JArray) ?? new JArray()).OfType<JObject>().Take(MaxExperiments))
+            {
+                int at = e.Value<int?>("at") ?? -1;
+                try
+                {
+                    RainExperimentResult r;
+                    if (e["plan"] is JObject pj)
+                    {
+                        var pr = ExperimentPlanJson.Parse(pj.ToString(Newtonsoft.Json.Formatting.None), rep.Dna);
+                        if (!pr.IsValid) { results.Add(new JObject { ["at"] = at, ["error"] = "計画を読めません：" + pr.Summary }); continue; }
+                        r = ScenarioRunner.RunPlan(rep.Dna, pr.Plan).Result;
+                    }
+                    else if (e["rain"] is JObject rj) r = new RainSimulator(rep.Dna, RainConfigFromJson(rj)).RunToEnd();
+                    else { results.Add(new JObject { ["at"] = at, ["error"] = "計画も条件もありません" }); continue; }
+                    var metrics = new JObject();
+                    foreach (var m in Metrics(r)) metrics[(string)m["key"]] = m["value"];
+                    bool? passed = r.IsRain ? r.Success : r.Passed;
+                    results.Add(new JObject { ["at"] = at, ["passed"] = passed.HasValue ? new JValue(passed.Value) : JValue.CreateNull(), ["metrics"] = metrics });
+                }
+                catch (Exception ex) { results.Add(new JObject { ["at"] = at, ["error"] = ex.Message }); }
+            }
+            return new JObject { ["results"] = results };
         }
 
         /// <summary>公開する実験の数の上限（PC 側の schema.ts の experiments と同じ）。</summary>
@@ -152,8 +221,20 @@ namespace ImpossibleLab.Core
                 ["origin"] = i.Origin,
                 ["basis"] = Text(i.BasisJa, 200),
             };
+            // 図面（STEP）を基本の形から作るための形の種類・中心の位置・向き（設計の部品だけ。2026-12-07。SERVICE_READINESS 115）
+            if (p != null)
+            {
+                o["shapeId"] = Line(p.ShapeOrDefault, 16);
+                o["positionM"] = new JArray(Pos(p.Position.x), Pos(p.Position.y), Pos(p.Position.z));
+                if (LayoutFixer.Sideways(p)) o["axis"] = "x";
+            }
             var model = p?.ModelInfo;
-            if (model != null) o["model"] = Line(model.LabelJa, 60);
+            if (model != null)
+            {
+                o["model"] = Line(model.LabelJa, 60);
+                // 品番の値の根拠：出典があれば「出典：…」、無ければ目安である旨（2026-12-07。SERVICE_READINESS 47）
+                o["modelBasis"] = Text(PartModels.BasisOf(model), 200);
+            }
             // 推定価格：品番の無い部品・計算で仮定した部品も出す（CostModel。実験の部品代と同じ値）
             var price = CostModel.Of(i);
             if (price.Basis != CostModel.Basis.None) o["priceJpy"] = (long)price.Jpy;
@@ -161,6 +242,7 @@ namespace ImpossibleLab.Core
         }
 
         static double Size(float v) => Math.Round(Mathf.Clamp(Mathf.Abs(v), 0f, 10f), 3);
+        static double Pos(float v) => Math.Round(Mathf.Clamp(v, -10f, 10f), 4);
 
         // ---------------- 実験 ----------------
         static JObject Experiment(RainExperimentResult r)
@@ -170,7 +252,7 @@ namespace ImpossibleLab.Core
             bool? passed = r.IsRain ? r.Success : r.Passed;
             string criteria = !string.IsNullOrEmpty(r.Criteria) ? RatioCriteria(r.Criteria)
                 : r.IsRain ? $"雨を防いだ割合 {RainExperimentResult.SuccessCoverage * 100:0} % 以上" : "";
-            return new JObject
+            var o = new JObject
             {
                 ["revision"] = Math.Max(1, r.Revision),
                 ["title"] = Line(Title(r), 80),
@@ -183,6 +265,12 @@ namespace ImpossibleLab.Core
                 ["notes"] = new JArray(r.Limits.Concat(r.Assumptions).Distinct().Take(10).Select(n => Text(n, 160))),
                 ["at"] = Line(r.StartTime ?? "", 32),
             };
+            // 結果の画面で計算し直した偶然の幅と係数の幅（2026-12-07。計算していない実験には無い。合否は真ん中の値のまま）
+            var sweep = RecheckJson.SweepForPublication(r);
+            if (sweep != null) o["sweep"] = sweep;
+            var coef = RecheckJson.CoefForPublication(r);
+            if (coef != null) o["coefRange"] = coef;
+            return o;
         }
 
         /// <summary>実験の名前：組み立て式は場面（＋主な条件）、既存の実験場はその名前。</summary>
