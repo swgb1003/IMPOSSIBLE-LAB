@@ -61,7 +61,11 @@ const noIds = (s) => s.replace(/（[a-z0-9_-]+(?:・[a-z0-9_-]+)*）/gi, "").rep
 async function load(user) {
   try {
     if (user) {
-      try { return { page: await api(`/api/library/${enc(id)}`), model: `/library/${enc(id)}/model.glb`, live: true }; }
+      // 詳しい内容を読める人は、部品の名前が入った 3D（部品を押すと光る）。ほかの人には名前を外した 3D（2026-12-09）
+      try {
+        const page = await api(`/api/library/${enc(id)}`);
+        return { page, model: page.detail ? `/api/library/${enc(id)}/model.glb` : `/library/${enc(id)}/model.glb`, live: true };
+      }
       catch (x) { if (x.status !== 401) throw x; } // ログインが切れていたら、だれでも見られる形で読む
     }
     return { page: await api(`/library/${enc(id)}`), model: `/library/${enc(id)}/model.glb`, live: true };
@@ -705,21 +709,27 @@ function details(inv) {
     needs.append(li);
   }
 
-  // まだ確かめていないこと：実験で確かめられるのに、まだ実験していない要望（未実験）と、研究所では確かめられない要望。
-  // 確かめたかはサーバーが実験の記録から決める（check）。無い時は、確かめられない要望だけを出す
+  // まだ確かめていないこと：実験で確かめられるのに、まだ実験していない要望（未実験）、今の版で測ったが目安に届かない・
+  // 目安を決めていない要望と、研究所では確かめられない要望。
+  // 確かめたかはサーバーが今の版の実験の記録から決める（check）。無い時は、確かめられない要望だけを出す
   const judged = inv.needs.some((n) => n.check);
   const todo = inv.needs.filter((n) => (n.check ? n.check.state !== "checked" : n.status === "unverifiable"));
   $("todo-count").textContent = `${todo.length} 件`;
-  if (todo.length === 0) $("todo").append(el("p", "note", judged ? "設計の要望は、すべて実験で確かめました。" : "記録なし"));
+  if (todo.length === 0) $("todo").append(el("p", "note", judged ? "設計の要望は、すべて今の版の実験で目安を満たしました。" : "記録なし"));
   else {
     const trows = todo.map((n) => {
       const tr = el("tr");
-      const open = n.check?.state === "untested";
+      const state = n.check?.state ?? "unverifiable";
+      const open = state !== "unverifiable";
       const plans = n.check?.plans ?? [];
+      const by = `「${(n.check?.by ?? []).join("」「")}」`;
       const how = !open ? noIds(n.note) || "この研究所の実験では確かめられない"
+        : state === "short" ? `今の版の${by}の実験で測ったが、目安に届かなかった`
+        : state === "measured" ? `今の版の${by}の実験で測ったが、この要望の目安を決めていない`
         : plans.length ? `「${plans.join("」か「")}」の実験で確かめられる`
-        : n.check.anyExperiment ? "どの実験でも確かめられる" : "確かめる実験がまだ決まっていない";
-      tr.append(cell(n.need, { label: "要望" }), cell(open ? "未実験" : "確かめられない", { cls: "nw", label: "状態" }), cell(how, { label: open ? "確かめるには" : "理由" }));
+        : n.check.anyExperiment ? "目安を決めれば、どの実験でも確かめられる" : "確かめる実験がまだ決まっていない";
+      const label = { untested: "未実験", short: "目安に届かない", measured: "測っただけ", unverifiable: "確かめられない" }[state] ?? "未実験";
+      tr.append(cell(n.need, { label: "要望" }), cell(label, { cls: "nw", label: "状態" }), cell(how, { label: open ? "確かめるには" : "理由" }));
       return tr;
     });
     $("todo").append(table([["要望", false], ["状態", false], ["確かめるには・理由", false]], trows));

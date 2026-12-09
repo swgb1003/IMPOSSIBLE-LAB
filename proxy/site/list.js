@@ -49,7 +49,8 @@ function ordered() {
   const by = {
     new: newer,
     wants: (a, b) => wants(b) - wants(a) || newer(a, b),
-    adoptions: (a, b) => b.creatorAdoptions - a.creatorAdoptions || newer(a, b),
+    // 匿名の発明は発案者の採用実績が null（後ろに回す）
+    adoptions: (a, b) => (b.creatorAdoptions ?? -1) - (a.creatorAdoptions ?? -1) || newer(a, b),
     name: (a, b) => a.name.localeCompare(b.name, "ja") || newer(a, b),
   }[view.sort];
   return list.sort(by);
@@ -117,6 +118,8 @@ function row(x) {
     // 数値のすぐ下の1行：目安を満たしたか・目安（条件の途中では折り返さない）
     const s = el("p", "res-s");
     s.append(el("span", "nw", verdict(r, r.after.passed)));
+    // 偶然で決まる所を変えて計算し直した回数（1 回の値だけで見出しを決めない。2026-12-09）
+    if (!r.safety && r.sweep) s.append("　", el("span", "nw", `偶然を変えた ${r.sweep.runs} 回中 ${r.sweep.passed} 回で満たす`));
     if (!r.safety && r.criteria) {
       s.append("　");
       // 区切りの「・」は前の目安の終わりに付ける（「・」だけが行に残ったり、行の頭に来たりしないように）

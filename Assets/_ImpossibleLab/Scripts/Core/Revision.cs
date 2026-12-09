@@ -74,6 +74,8 @@ namespace ImpossibleLab.Core
         public string Label;
         public string Before;
         public string After;
+        /// <summary>機能の値の変更なら、その機能と値のキー（適用の中だけで使う。保存しない）。</summary>
+        public string Behavior, Parameter;
     }
 
     public sealed class RevisionResult
@@ -127,7 +129,23 @@ namespace ImpossibleLab.Core
             var report = DnaJson.Parse(DnaJson.ToJson(next));
             if (!report.IsValid) { result.Errors.AddRange(report.Errors); return result; }
             result.Warnings.AddRange(report.Warnings);
-            if (result.Changes.Count == 0) result.Errors.Add("設計に変化がありません。上限か下限かもしれません");
+            // 部品の能力で切られた値は、切られたあとの値で変更を書き直し、変わらなくなった変更は外す（SERVICE_READINESS 126）
+            foreach (var c in result.Changes.Where(c => c.Parameter != null).ToList())
+            {
+                var pinfo = LabCatalog.Behavior(c.Behavior)?.Param(c.Parameter);
+                var fb = report.Dna.FindBehavior(c.Behavior);
+                if (pinfo == null || fb == null || !fb.Parameters.TryGetValue(c.Parameter, out float final)) continue;
+                string cut = LabCatalog.FormatValue(pinfo, final);
+                if (cut == c.After) continue; // 切られていない
+                c.After = cut;
+                // 表示の桁で変わらない（能力いっぱいのまま）なら、変更から外す
+                if (c.After == c.Before) result.Changes.Remove(c);
+            }
+            if (result.Changes.Count == 0)
+            {
+                var capped = report.Warnings.FirstOrDefault(w => w.Contains("部品の能力の上限"));
+                result.Errors.Add(capped != null ? "設計に変化がありません：" + capped : "設計に変化がありません。上限か下限かもしれません");
+            }
             result.NewDna = report.Dna;
             return result;
         }
@@ -147,7 +165,7 @@ namespace ImpossibleLab.Core
             b.Parameters[pinfo.Key] = after;
             // 頭に付ける形は、頭上からの高さを形（覆いと支柱）で持つので、形も動かす
             if (op.BehaviorType == "follow_head" && pinfo.Key == "heightOffset") HeadForm.ShiftCanopy(dna, after - before);
-            r.Changes.Add(new ChangeLine { Label = $"{info.LabelJa}：{pinfo.LabelJa}", Before = LabCatalog.FormatValue(pinfo, before), After = LabCatalog.FormatValue(pinfo, after) });
+            r.Changes.Add(new ChangeLine { Label = $"{info.LabelJa}：{pinfo.LabelJa}", Before = LabCatalog.FormatValue(pinfo, before), After = LabCatalog.FormatValue(pinfo, after), Behavior = op.BehaviorType, Parameter = pinfo.Key });
         }
 
         static void ApplyAdd(InventionDna dna, RevisionOperation op, RevisionResult r)

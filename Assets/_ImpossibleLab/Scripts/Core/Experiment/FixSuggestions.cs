@@ -124,16 +124,17 @@ namespace ImpossibleLab.Core
                 // 届かなければ圧力を上げ、飛び越すなら下げる（どちらも計算し直して花壇にかかる値だけが残る）
                 case "gardenCoverRatio": return Toward(dna, "spray_water", "pressureKPa", now => new[] { now * 2f, now * 4f, now * 8f, now * 0.5f, now * 0.25f, 150f })
                         .Concat(Stronger(dna, "spray_water", ("sprayDeg", 1.5f)));
-                case "breezeAtTargetMs": return Stronger(dna, "blow_air", ("airSpeed", 1.8f));
+                case "breezeAtTargetMs": return Stronger(dna, "blow_air", ("airSpeed", 1.8f)).Concat(StrongerFan(dna, "blow_air", "airSpeed"));
                 case "readMarginM": return Stronger(dna, "show_display", ("charHeightMm", 2f), ("brightnessNits", 3f));
                 case "openWaitSec": return Stronger(dna, "open_close", ("triggerM", 2f)).Concat(Toward(dna, "open_close", "openSec", now => new[] { now * 0.5f, now * 0.25f, 0f }));
                 case "voiceClearM": return Stronger(dna, "play_audio", ("loudnessDb", 1.15f));
                 case "phoneMarginDb": return Toward(dna, "notify_phone", "txPowerDbm", now => new[] { now + 6f, now + 12f, 20f });
                 case "turnRate": return Stronger(dna, "navigate", ("noticeM", 1.8f), ("vibrationG", 2f));
                 // 2026-12-01：機能 第2弾
-                case "pickedRatio": return Stronger(dna, "vacuum", ("airflowM3h", 1.6f), ("sweepSpeed", 1.5f)).Concat(AddBrush(dna));
+                case "pickedRatio": return Stronger(dna, "vacuum", ("airflowM3h", 1.6f), ("sweepSpeed", 1.5f)).Concat(StrongerFan(dna, "vacuum", "airflowM3h")).Concat(AddBrush(dna));
                 case "stainLeft": return Stronger(dna, "scrub", ("pressN", 2f), ("sweepSpeed", 1.5f));
-                case "airChangesH": return Stronger(dna, "purify_air", ("airflowM3h", 1.6f)).Concat(BetterModel(dna, "purify_air", "efficiency", true));
+                case "airChangesH": return Stronger(dna, "purify_air", ("airflowM3h", 1.6f)).Concat(StrongerFan(dna, "purify_air", "airflowM3h"))
+                        .Concat(BetterModel(dna, "purify_air", "efficiency", true)).Concat(BetterFilterFullAir(dna));
                 case "humidityPct": return Stronger(dna, "humidify", ("mistMlH", 1.6f));
                 case "doseCvPct": return BetterModel(dna, "dispense", "cvPct", false)
                         .Concat(Toward(dna, "dispense", "portionG", now => new[] { Mathf.Max(now, BlockCoefficients.V("dispenseGrainG")) }));
@@ -339,11 +340,22 @@ namespace ImpossibleLab.Core
         static IEnumerable<(string, RevisionProposal)> MoreHold(InventionDna dna, bool wind = false)
         {
             var att = dna.Parts.Where(p => AttachTypes.Contains(p.Type)).ToList();
-            var strongest = att.OrderByDescending(p => p.ModelInfo?.Spec("forceN") ?? 0f).FirstOrDefault();
+            // 品番の力（フックは耐荷重 × 重力）
+            float Force(PartModelInfo m) => m == null ? 0f : m.Type == "hook" ? (m.Spec("loadKg") ?? 0f) * RealityModel.Gravity : m.Spec("forceN") ?? 0f;
+            var strongest = att.OrderByDescending(p => Force(p.ModelInfo)).FirstOrDefault();
             if (strongest != null)
             {
-                var best = PartModels.OfType(strongest.Type).Where(m => (m.Spec("forceN") ?? 0f) > (strongest.ModelInfo?.Spec("forceN") ?? 0f)).OrderByDescending(m => m.Spec("forceN")).FirstOrDefault();
-                if (best != null) yield return ($"{TypeName(strongest.Type)}を強い{best.LabelJa}にする", P(att.Where(p => p.Type == strongest.Type).Select(p => Update(p, model: best.Id)).ToArray()));
+                var best = PartModels.OfType(strongest.Type).Where(m => Force(m) > Force(strongest.ModelInfo)).OrderByDescending(Force).FirstOrDefault();
+                if (best != null)
+                {
+                    // 取り付けの力は部品の能力で切られるので、品番を替えたら、くっつく機能の取り付けの力も新しい品番の力まで上げる（SERVICE_READINESS 126）
+                    var ops = att.Where(p => p.Type == strongest.Type).Select(p => Update(p, model: best.Id)).ToList();
+                    var at = dna.FindBehavior("attach");
+                    var aimed = at != null ? dna.FindPart(at.TargetPart ?? "") : null;
+                    if (aimed != null && aimed.Type == strongest.Type && at.Parameters.TryGetValue("holdForceN", out var hold) && Force(best) > hold + 1e-3f)
+                        ops.Add(Param("attach", "holdForceN", Mathf.Min(LabCatalog.Behavior("attach")?.Param("holdForceN")?.Max ?? Force(best), Force(best))));
+                    yield return ($"{TypeName(strongest.Type)}を強い{best.LabelJa}にする", P(ops.ToArray()));
+                }
                 foreach (int n in new[] { 1, 2, 4 })
                 {
                     var ops = Enumerable.Range(0, n).Select(i => Add(dna, $"{strongest.Id}-plus{i + 1}", strongest.Type,
@@ -426,13 +438,54 @@ namespace ImpossibleLab.Core
                 var pi = info.Param(key);
                 if (pi == null) continue;
                 float now = dna.GetParameter(behavior, key, pi.Default);
+                // 部品の能力を超える値は検証で切られるので、能力の上限までにする（SERVICE_READINESS 126）
+                var cap = PartModels.CapacityOf(dna, dna.FindBehavior(behavior), key);
+                float top = cap.HasValue ? Mathf.Min(pi.Max, cap.Value.Value) : pi.Max;
+                var tried = new HashSet<float>();
                 // 1 段・2 段・上限まで（計算し直して届くものだけが残る）
                 foreach (float k in new[] { factor, factor * factor, 0f })
                 {
-                    float v = k == 0f ? pi.Max : Mathf.Min(pi.Max, now * k);
-                    if (v <= now + 1e-6f) continue;
-                    yield return ($"{pi.LabelJa}を {LabCatalog.FormatValue(pi, v)} にする", P(Param(behavior, key, v)));
+                    float v = k == 0f ? top : Mathf.Min(top, now * k);
+                    if (v <= now + 1e-6f || !tried.Add(v)) continue;
+                    string full = cap.HasValue && v >= cap.Value.Value * 0.999f ? "（部品の能力いっぱい）" : "";
+                    yield return ($"{pi.LabelJa}を {LabCatalog.FormatValue(pi, v)}{full} にする", P(Param(behavior, key, v)));
                 }
+            }
+        }
+
+        /// <summary>
+        /// 風の値がファンの能力いっぱいなら、最大風量の大きいファンの品番に替えて、値を新しい上限まで上げる
+        /// （数字だけ上げても、ファンの能力で切られる。SERVICE_READINESS 126）。
+        /// </summary>
+        static IEnumerable<(string, RevisionProposal)> StrongerFan(InventionDna dna, string behavior, string key)
+        {
+            var b = dna.FindBehavior(behavior);
+            var info = LabCatalog.Behavior(behavior)?.Param(key);
+            var cap = PartModels.CapacityOf(dna, b, key);
+            if (info == null || !cap.HasValue) yield break;
+            float now = dna.GetParameter(behavior, key, info.Default);
+            if (now < cap.Value.Value * 0.999f) yield break; // まだ能力に余裕がある
+            foreach (var (part, m, next) in PartModels.StrongerModels(dna, b, key))
+            {
+                float v = Mathf.Min(info.Max, next);
+                if (v <= now + 1e-4f) continue;
+                yield return ($"{Name(part)}を{m.LabelJa}にして、{info.LabelJa}を {LabCatalog.FormatValue(info, v)} にする", P(Update(part, model: m.Id), Param(behavior, key, v)));
+            }
+        }
+
+        /// <summary>フィルターを良い品番にして、風量もファンの能力いっぱいにする（風量の上限があるので、片方だけでは届かないとき）。</summary>
+        static IEnumerable<(string, RevisionProposal)> BetterFilterFullAir(InventionDna dna)
+        {
+            var b = dna.FindBehavior("purify_air");
+            var info = LabCatalog.Behavior("purify_air")?.Param("airflowM3h");
+            var cap = PartModels.CapacityOf(dna, b, "airflowM3h");
+            if (info == null || !cap.HasValue) yield break;
+            float now = dna.GetParameter("purify_air", "airflowM3h", info.Default), v = Mathf.Min(info.Max, cap.Value.Value);
+            if (v <= now + 1e-3f) yield break;
+            foreach (var (title, p) in BetterModel(dna, "purify_air", "efficiency", true))
+            {
+                p.Operations.Add(Param("purify_air", "airflowM3h", v));
+                yield return ($"{title}、風量を {LabCatalog.FormatValue(info, v)}（ファンの能力いっぱい）にする", p);
             }
         }
 

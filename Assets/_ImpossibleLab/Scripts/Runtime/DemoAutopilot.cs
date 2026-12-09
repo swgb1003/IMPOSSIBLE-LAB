@@ -1610,8 +1610,8 @@ namespace ImpossibleLab
                 motionAt: new[] { 2.5f, 6f }, eye: new Vector3(1.6f, 1.3f, -1.4f), look: new Vector3(0.3f, 0.2f, 1.6f));
             yield return PlanLabFlow("breeze", @"{ ""schemaVersion"": 3, ""id"": ""verify-desk-breeze"", ""name"": ""卓上の送風機"", ""purpose"": ""机から人に風を当てる"", ""tags"": [""thermal""], ""mount"": ""fixed"",
   ""parts"": [ { ""id"": ""base"", ""type"": ""body"", ""position"": [0, 0.025, 0], ""scale"": [0.15, 0.05, 0.15] },
-             { ""id"": ""fan"", ""type"": ""fan"", ""position"": [0, 0.13, 0], ""scale"": [0.12, 0.12, 0.04] } ],
-  ""behaviors"": [ { ""type"": ""blow_air"", ""targetPart"": ""fan"", ""parameters"": { ""airSpeed"": 4 } } ], ""revision"": 1, ""parentRevision"": null }",
+             { ""id"": ""fan"", ""type"": ""fan"", ""model"": ""fan-120"", ""position"": [0, 0.13, 0], ""scale"": [0.12, 0.12, 0.04] } ],
+  ""behaviors"": [ { ""type"": ""blow_air"", ""targetPart"": ""fan"", ""parameters"": { ""airSpeed"": 2.7 } } ], ""revision"": 1, ""parentRevision"": null }",
                 ExperimentCatalog.Stand, "breezeAtTargetMs", addModule: null, stepModule: "breeze", stepKey: "distanceM",
                 motionAt: new[] { 2.5f, 6f }, eye: new Vector3(-1.3f, 0.9f, -0.8f), look: new Vector3(-0.1f, 0.5f, 1.0f));
             yield return PlanLabFlow("screen", @"{ ""schemaVersion"": 3, ""id"": ""verify-door-sign"", ""name"": ""玄関の案内画面"", ""purpose"": ""玄関で来た人に文字で案内する"", ""tags"": [""daily""], ""mount"": ""fixed"",
@@ -1644,7 +1644,7 @@ namespace ImpossibleLab
   ""parts"": [ { ""id"": ""body"", ""type"": ""body"", ""position"": [0, 0.08, 0], ""scale"": [0.3, 0.08, 0.3] },
              { ""id"": ""inlet"", ""type"": ""suction_inlet"", ""model"": ""inlet-robot"", ""position"": [0, 0.015, 0.16], ""scale"": [0.17, 0.03, 0.05] },
              { ""id"": ""brush"", ""type"": ""brush"", ""model"": ""brs-rotary"", ""position"": [0, 0.025, 0.08], ""scale"": [0.2, 0.05, 0.05] },
-             { ""id"": ""fan"", ""type"": ""fan"", ""position"": [0, 0.08, -0.05], ""scale"": [0.08, 0.025, 0.08] } ],
+             { ""id"": ""fan"", ""type"": ""fan"", ""model"": ""fan-80"", ""position"": [0, 0.08, -0.05], ""scale"": [0.08, 0.025, 0.08] } ],
   ""behaviors"": [ { ""type"": ""vacuum"", ""targetPart"": ""inlet"", ""parameters"": { ""airflowM3h"": 40, ""sweepSpeed"": 0.3 } } ], ""revision"": 1, ""parentRevision"": null }",
                 ExperimentCatalog.Stand, "pickedRatio", addModule: null, stepModule: "floor", stepKey: "minutes",
                 motionAt: new[] { 2f, 5f, 8.5f }, eye: new Vector3(1.6f, 1.5f, -1.2f), look: new Vector3(0f, 0f, 0.3f));
@@ -1657,8 +1657,8 @@ namespace ImpossibleLab
             yield return PlanLabFlow("purify", @"{ ""schemaVersion"": 3, ""id"": ""verify-air-purifier"", ""name"": ""部屋の空気清浄機"", ""purpose"": ""部屋の空気のほこりを取る"", ""tags"": [""daily""], ""mount"": ""ground"",
   ""parts"": [ { ""id"": ""case"", ""type"": ""body"", ""position"": [0, 0.25, 0], ""scale"": [0.3, 0.5, 0.2] },
              { ""id"": ""flt"", ""type"": ""filter"", ""model"": ""flt-hepa"", ""position"": [0, 0.25, 0.12], ""scale"": [0.25, 0.25, 0.04] },
-             { ""id"": ""fan"", ""type"": ""fan"", ""position"": [0, 0.45, 0], ""scale"": [0.14, 0.04, 0.14] } ],
-  ""behaviors"": [ { ""type"": ""purify_air"", ""targetPart"": ""flt"", ""parameters"": { ""airflowM3h"": 150 } } ], ""revision"": 1, ""parentRevision"": null }",
+             { ""id"": ""fan"", ""type"": ""fan"", ""model"": ""fan-120"", ""position"": [0, 0.45, 0], ""scale"": [0.12, 0.04, 0.12] } ],
+  ""behaviors"": [ { ""type"": ""purify_air"", ""targetPart"": ""flt"", ""parameters"": { ""airflowM3h"": 110 } } ], ""revision"": 1, ""parentRevision"": null }",
                 ExperimentCatalog.Stand, "airChangesH", addModule: null, stepModule: "room", stepKey: "areaM2",
                 motionAt: new[] { 1.5f, 6f }, eye: new Vector3(-1.4f, 1.7f, -1.6f), look: new Vector3(-0.2f, 0.9f, 1.4f));
             yield return PlanLabFlow("humidify", @"{ ""schemaVersion"": 3, ""id"": ""verify-humidifier"", ""name"": ""卓上の加湿器"", ""purpose"": ""部屋を加湿する"", ""tags"": [""daily""], ""mount"": ""ground"",

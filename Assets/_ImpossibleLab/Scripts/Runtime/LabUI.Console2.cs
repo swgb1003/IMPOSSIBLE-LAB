@@ -143,6 +143,12 @@ namespace ImpossibleLab
             bool legacy = App.PlanIsLegacy;
             var errors = new List<string>();
             if (plan != null) ExperimentPlanJson.Validate(plan, dna, errors);
+            // 条件を外して測れなくなった合格条件があれば実行しない（外した基準を除いて合格にしない。2026-12-09）
+            if (!legacy && errors.Count == 0)
+            {
+                var lost = PlanEditor.LostCriteria(App.EditPlan, dna);
+                if (lost.Count > 0) errors.Add(LabApp.LostCriteriaText(lost));
+            }
             var mods = plan?.Modules ?? new List<PlanModule>();
 
             c.Dial();

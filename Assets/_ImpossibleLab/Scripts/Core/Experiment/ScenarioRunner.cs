@@ -113,8 +113,29 @@ namespace ImpossibleLab.Core
                 foreach (var m in models) m.AfterFrame(ctx);
             }
             foreach (var m in models) m.End(ctx);
+            AddCapacityNotes(ctx);
             if (ExperimentCatalog.Scenario(plan.Scenario)?.JudgedByCriteria == true) Judge(ctx, models.Count);
             return run;
+        }
+
+        /// <summary>
+        /// 測った値に効く機能のうち、部品の能力いっぱいで動かしている値を、前提の先頭に出す（値が決まった出どころを見せる。SERVICE_READINESS 126）。
+        /// </summary>
+        static void AddCapacityNotes(SimContext ctx)
+        {
+            var used = new HashSet<string>();
+            foreach (var m in ctx.Result.Metrics)
+            {
+                var info = ExperimentCatalog.Metric(m.Key);
+                if (info == null) continue;
+                used.UnionWith(info.AnyBlocks);
+                used.UnionWith(info.UsesBlocks);
+                if (m.Key == "peakImpactG" || m.Key == "cushionCompression") used.Add("impact_cushion");
+                if (m.Key == "operatingNoiseDb") { used.Add("blow_air"); used.Add("vacuum"); used.Add("purify_air"); }
+            }
+            if (used.Count == 0) return;
+            var notes = PartModels.FullCapacityNotes(ctx.Dna, used).Where(n => !ctx.Result.Assumptions.Contains(n)).ToList();
+            ctx.Result.Assumptions.InsertRange(0, notes);
         }
 
         /// <summary>

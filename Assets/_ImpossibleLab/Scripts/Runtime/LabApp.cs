@@ -562,6 +562,7 @@ namespace ImpossibleLab
             Stages[DesignStage.Assembly] = StageStatus.Done;
             Stages[DesignStage.Complete] = StageStatus.Done;
             dna.Id = Repo.UniqueIdFor(dna.Id, UsedForPublication);
+            DropRevision(); // 前の発明の改良案を、新しい発明に持ち込まない
             Current = new SavedInvention { Current = dna, RequestText = _previewRequest ?? "", DesignSource = _previewSource == "ai" || _previewSource == "offline" ? _previewSource : "" };
             _savedSig = null; // まだ保存していない
             _planKey = null; // 新しい発明では実験計画の候補を作り直す
@@ -921,12 +922,25 @@ namespace ImpossibleLab
         async Task ReviseAsync(string text)
         {
             RevisionBusy = true; RevisionMessage = "改良案を作っています…"; PendingProposal = null; PendingRevision = null;
+            // 頼んだときの発明と版。届いた案は、この発明のこの版にだけ当てる（2026-12-09）
+            var inv = Current; var baseDna = Current.Current;
+            _reviseCts?.Cancel();
+            var cts = _reviseCts = new CancellationTokenSource();
             Notify();
             RevisionOutcome outcome;
-            try { outcome = await Design.ReviseAsync(Current.Current, LastResult, text, CancellationToken.None); }
+            try { outcome = await Design.ReviseAsync(baseDna, LastResult, text, cts.Token); }
             catch (Exception) { outcome = new RevisionOutcome { Status = DesignStatus.Failed, Message = "改良案の作成に失敗しました" }; }
             if (this == null) return;
+            if (_reviseCts != cts) return; // 取り消したか、次の頼みに置き換わった（その頼みの表示は変えない）
+            _reviseCts = null; cts.Dispose();
             RevisionBusy = false;
+            if (Current != inv || Current?.Current != baseDna)
+            {
+                // 待っている間に別の発明を開いたか、設計を変えた。前の発明の案を今の発明に当てない
+                RevisionMessage = Current == inv ? "改良案を作っている間に設計が変わったので、この案は使いません。もう一度頼んでください" : null;
+                Notify();
+                return;
+            }
             if (outcome.Status != DesignStatus.Success)
             {
                 RevisionMessage = outcome.Message + (outcome.Proposal != null && outcome.Proposal.Notes.Count > 0 ? "\n" + string.Join("\n", outcome.Proposal.Notes) : "");
@@ -938,17 +952,43 @@ namespace ImpossibleLab
             PendingProposal = outcome.Proposal;
             PendingRevision = res;
             _pendingRevisionRequest = text;
+            _pendingRevisionFor = inv; _pendingRevisionBase = baseDna;
             RevisionMessage = null;
             Notify();
+        }
+
+        /// <summary>承認待ちの改良案を作った発明と、元にした版（承認するときに、今の発明と版と照らし合わせる）。</summary>
+        SavedInvention _pendingRevisionFor;
+        InventionDna _pendingRevisionBase;
+        /// <summary>作っている途中の改良の頼み（別の発明に移ったら取り消す）。</summary>
+        CancellationTokenSource _reviseCts;
+
+        /// <summary>承認待ちの改良案と、作っている途中の改良の頼みを捨てる（発明を切り替える・新しく組み立てるとき）。</summary>
+        void DropRevision()
+        {
+            _reviseCts?.Cancel(); _reviseCts = null;
+            RevisionBusy = false;
+            PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null;
+            _pendingRevisionFor = null; _pendingRevisionBase = null;
+            RevisionMessage = null; RevisionText = "";
         }
 
         public void ApproveRevision()
         {
             if (PendingRevision == null || !PendingRevision.Success) return;
+            // 別の発明の案か、案を作ったあとに設計を変えた：当てると前の発明のファイルや手で直した値を上書きするので使わない（2026-12-09）
+            if (Current == null || Current != _pendingRevisionFor || Current.Current != _pendingRevisionBase)
+            {
+                DropRevision();
+                RevisionMessage = "案を作ったあとに設計が変わったので、この改良案は使えません。もう一度頼んでください";
+                Notify();
+                return;
+            }
             var res = PendingRevision;
             var proposal = PendingProposal;
             var request = _pendingRevisionRequest;
             PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null; RevisionText = "";
+            _pendingRevisionFor = null; _pendingRevisionBase = null;
             Commit(res, proposal, request);
             // AI の改良は時間と料金がかかるので、承認したらすぐ保存する（次の実験の前に落ちても消えないように。2026-12-03）。
             // 手で値を変えた版は、実験の終わり・一時停止・終了のときの保存と、保存していない変更の確認で守る（押すたびに書くと重い）
@@ -966,6 +1006,8 @@ namespace ImpossibleLab
         /// <summary>新しい版にする。何を頼み、何を変えたかを版の記録に残す（request は手動の調整では null）。</summary>
         void Commit(RevisionResult res, RevisionProposal proposal, string request)
         {
+            // 元に戻して捨てた版の番号は使わない（捨てた版の実験を、今の版の実験として扱わないように。2026-12-09）
+            Current.Renumber(res.NewDna);
             Current.History.Add(Current.Current);
             Current.Current = res.NewDna;
             Current.RecordRevision(res, proposal, request, LabClock.NowIso());
@@ -1102,6 +1144,10 @@ namespace ImpossibleLab
         /// <summary>既存の実験場（雨・障害物コース・飛行デッキ）の計画か。</summary>
         public bool PlanIsLegacy => SelectedPlan == null || SelectedPlan.Legacy;
 
+        /// <summary>測れなくなった合格条件の知らせ（実験の画面と、実行を止めたときの表示）。</summary>
+        public static string LostCriteriaText(List<string> lost) =>
+            $"目安「{lost[0]}」が今の条件では測れません。外した条件を戻してください";
+
         /// <summary>
         /// 実行する計画（モード・シード込み）。既存の実験場は TestConfig から作る。組み立て式は、今のモード・発明で測れない計測項目と合格条件を外す
         /// （外したものは removed へ）。
@@ -1168,6 +1214,8 @@ namespace ImpossibleLab
             if (PlanOptions[keep].Legacy) { EditPlan = null; return; }
             var errors = new List<string>();
             if (prevEdit != null) ExperimentPlanJson.Validate(PlanEditor.Effective(prevEdit, TestConfig.Mode, TestConfig.Seed, dna), dna, errors);
+            // 設計を変えて測れなくなった合格条件がある計画は引き継がない（選んだ候補の計画に戻す）
+            if (prevEdit != null && errors.Count == 0 && PlanEditor.LostCriteria(prevEdit, dna).Count > 0) errors.Add("lost");
             EditPlan = prevEdit != null && errors.Count == 0 ? prevEdit : PlanEditor.Clone(PlanOptions[keep].Plan);
         }
 
@@ -1227,7 +1275,10 @@ namespace ImpossibleLab
         public void StepExpect(string key, int dir)
         {
             if (Sm.State != LabState.ConfiguringTest || PlanIsLegacy) return;
-            if (PlanEditor.StepExpect(EditPlan, Current?.Current, key, dir)) Notify();
+            // 時間の割合は、選んだ計画の元の値より下げない
+            var original = PlanIndex >= 0 && PlanIndex < PlanOptions.Count ? PlanOptions[PlanIndex].Plan : null;
+            float floor = (original?.Expect ?? ProgramExpectation.FromProgram(Current?.Current))?.MinRatio ?? 0.05f;
+            if (PlanEditor.StepExpect(EditPlan, Current?.Current, key, dir, floor)) Notify();
         }
 
         public void AddPlanModule(string module)
@@ -1302,8 +1353,11 @@ namespace ImpossibleLab
                 var errors = new List<string>();
                 ExperimentPlanJson.Validate(custom, dna, errors);
                 if (errors.Count > 0) { ShowToast("この実験計画は実行できません：" + errors[0]); return; }
+                // 条件を外して測れなくなった合格条件があれば、残りの基準だけで合否を決めない（2026-12-09）
+                var lost = PlanEditor.LostCriteria(EditPlan, dna);
+                if (lost.Count > 0) { ShowToast(LostCriteriaText(lost)); return; }
                 string key = PlanCandidates.ConditionKey(custom);
-                BaselineResult = Current.Experiments.LastOrDefault(e => e.IsScenarioLab && e.Revision != dna.Revision && e.Plan != null
+                BaselineResult = Current.Experiments.LastOrDefault(e => e.IsScenarioLab && e.Revision != dna.Revision && Current.InLineage(e.Revision) && e.Plan != null
                     && e.Plan.Mode == custom.Mode && PlanCandidates.ConditionKey(e.Plan) == key);
             }
             else BaselineResult = FindComparable(snapshot, dna.Revision, sameRevision: false);
@@ -1403,7 +1457,7 @@ namespace ImpossibleLab
         public static bool IsRealityResult(RainExperimentResult e) => e != null && e.IsReality;
 
         RainExperimentResult FindComparable(RainExperimentConfig cfg, int revision, bool sameRevision) =>
-            Current.Experiments.LastOrDefault(e => cfg.SameConditions(e.Config) && (sameRevision ? e.Revision == revision : e.Revision != revision));
+            Current.Experiments.LastOrDefault(e => cfg.SameConditions(e.Config) && (sameRevision ? e.Revision == revision : e.Revision != revision && Current.InLineage(e.Revision)));
 
 
         public void RerunSameConditions() { if (Sm.State == LabState.ReviewingResult) StartExperiment(); }
@@ -1663,7 +1717,7 @@ namespace ImpossibleLab
             _planKey = null;
             LastResult = inv.Experiments.LastOrDefault(IsRealityResult);
             BaselineResult = null;
-            PendingRevision = null; PendingProposal = null;
+            DropRevision();
             ClearView();
             DisplayYaw = 0f;
             var r = _builder.Build(inv.Current, DisplayPoint);
@@ -1803,6 +1857,7 @@ namespace ImpossibleLab
             if (Sm.State != LabState.Saved && Sm.State != LabState.Editing && Sm.State != LabState.Gallery) return;
             if (DeviceRunning) ToggleDevice(); // 試用中の人型モデルも片付ける
             ClearView();
+            DropRevision(); // 承認待ちの改良案と作っている途中の頼みを捨てる（前の発明に当てないように。2026-12-09）
             Current = null; LastResult = null; RequestText = "";
             ResetStages();
             Sm.Transition(LabState.Drafting);
@@ -2113,6 +2168,6 @@ namespace ImpossibleLab
                 foreach (var j in RobotArmJoints) if (j != null) j.localRotation = Quaternion.Slerp(j.localRotation, Quaternion.identity, Time.deltaTime * 2f);
         }
 
-        void CancelPending() { _cts?.Cancel(); _cts?.Dispose(); }
+        void CancelPending() { _cts?.Cancel(); _cts?.Dispose(); _reviseCts?.Cancel(); }
     }
 }

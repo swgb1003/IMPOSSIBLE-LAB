@@ -951,7 +951,29 @@ Editor からはメニュー「IMPOSSIBLE LAB」→ 1〜5 で同じ操作がで�
   - 確認：プロキシのテスト **126/126**（増やしたもの：`data`・`version`・`limits`・`operator`・`tts` の 2 件の 19 件。`library` の通しの試験にメール確認を足した）、型チェック成功。.NET **474/475**（失敗は前から知っている `Samples_StayValid_AndFixIsStable` だけ）。確認用のサーバー（8797 番）で、版の確認（409）、運営を作る道具から本番設定のログイン（確認コードなし 401 → 違うコード 401 → 正しいコード 200）、本番で見本の読み込みが止まること、送ったメールの画面が出ないことを確かめた。ワーカーに空のフォルダーを渡すと品番が読めなくなり、指定した場所だけを読むことを確かめた。
   - 画面の検査：ログイン（確認コードの欄を出した状態を含む）は画面用の判定（`--app`）で **FAIL 0**、lint **FAIL 0**。メール未確認の開発者で見た発明のページは `--app` で **FAIL 0**（警告 4 件は前からある見た目）。スマホの幅で確認のボタンが続けて 2 つ出たので、詳しい内容の枠からはボタンを外した。
   - 8週目 72 に書いた「価格のテストが 7 件失敗」は、この作業（116）の途中で `prices.ts` を変えてテストを直す前の状態を拾ったもの。今は通る。
-  - 未確認：Runtime の変更（`ProxyDesignService.cs`・`LibraryClient.cs`・`VoiceFeedback.cs`）は Unity でのコンパイルと EditMode・通し検証を未実施（Editor が開いていたため）。**Quest 実機は未確認**。
+  - 未確認：Runtime の変更（`ProxyDesignService.cs`・`LibraryClient.cs`・`VoiceFeedback.cs`）は、この時点では Unity でのコンパイルと EditMode・通し検証を未実施だった（Editor が開いていたため。8週目 74 で確かめた）。**Quest 実機は未確認**。
+- **8週目 74（2026-12-09）点検で見つかった、発明の保存と公開ページの数値を守る 8 件（SERVICE_READINESS 118〜125、D-92）**
+  - 3 つの点検（サイトとサーバー・Quest のアプリ・AI 設計と実験）で見つかった 32 件を SERVICE_READINESS の 118〜149 に足し、そのうち 8 件を直した。
+  - 118：承認待ちの改良案を、頼んだときの発明と版に結び付ける（`LabApp.ReviseAsync`・`ApproveRevision`・`DropRevision`）。新しい発明・保存した発明を開く・組み立てで、案を捨て、頼みを取り消す。
+  - 119：新しい版には記録に残っている番号より大きい番号を付ける（`SavedInvention.UsedMaxRevision`・`Renumber`、`LabApp.Commit`）。捨てた版の実験は、前の版との比べ（`BaselineResult`・`FindComparable`）と公開（`PublicationBuilder.PublishedExperiments`）に使わない（`InLineage`）。
+  - 120：要望の確かめ方（`needcheck.ts`）を、今の版で目安を満たした実験だけにした。状態に `short`（目安に届かない）と `measured`（測っただけ）を足し、発明のページの「まだ確かめていないこと」に出す（`invention.js`）。
+  - 121：一覧の見出し（`resultSummary`）を題名と条件でまとめ、偶然を変えて計算し直した回数と目安を満たした回数を足した（`list.js`）。
+  - 122：サイトの `SAFETY_METRICS` に、アプリの安全と体の負担の計測を足した（`mountLoadRatio` は除く）。
+  - 123：一覧の `creatorAdoptions` を、表示名で公開した公開中の発明だけで数える。匿名の発明は null（並びでは後ろ）。
+  - 124：だれでも取れる 3D から名前と付加情報を外す（`anonymizeGlb`）。名前の入った 3D は `GET /api/library/:id/model.glb`（`store.fullModel`）。発明のページは、詳しい内容を読めるときにこちらを読む。
+  - 125：条件を外して測れなくなった合格条件があれば実験を始めない（`PlanEditor.LostCriteria`、実験の画面の「実行できません」と `StartExperiment`）。期待の割合は元の計画より下げない（`StepExpect` の下限）。設計を変えて測れなくなった計画は引き継がない。
+  - 確認：プロキシのテスト **132/132**、型チェック成功。.NET **479/480**（失敗は前からの `Samples_StayValid_AndFixIsStable` だけ。足した `AuditFixesTests` 5 件は通った）。Unity のバッチで EditMode **486/486**、通し検証 **2204 チェック合格 / 失敗 0**（1 回目は、実験する前に元に戻した版の番号まで飛ばしていて、版の番号を確かめる 2 件が落ちた。捨てた版の記録が残っているときだけ飛ばすように直し、2 回目で 0 件）。確認用のサーバー（8797 番）で、だれでも取れる 3D に名前が無いこと、ログインした開発者の 3D には部品の ID があること、ログインしていないと 401 になることを確かめた。発明のページ（ログインした開発者で、「目安に届かない」の行が出る発明）と一覧は、画面用の判定（`--app`）で **FAIL 0**、lint **FAIL 0**（警告は前からある見た目）。
+  - 8週目 73 の Runtime の変更も、このバッチの EditMode と通し検証でコンパイルと動作を確かめた。
+  - 未確認：**Quest 実機は未確認**。リポジトリの見本の 3D（`proxy/site/sample/models`）は、次に `npm run samples` で作り直すまで部品の名前が残る。
+- **8週目 75（2026-12-09）性能の値を部品の能力までにし、合格の基準の向きを確かめる（SERVICE_READINESS 126・127、D-93）**
+  - 126：性能の値ごとの上限（`PartModels.CapacityOf`・`TypicalSpec`・`SpecOrTypical`）。品番が無い部品は同じ種類の上側の中央の値（`CheckModels.Median` もこれを使う）。`ApplySpecLimits` はすべての性能の値を上限まで切って警告する。上限で回している値は、実験の前提の文の先頭に出す（`FullCapacityNotes`、`ScenarioRunner.AddCapacityNotes`）。
+  - 126 の改良：上限にある風・風量は、能力の高いファンに変える案（`StrongerModels`、`FixSuggestions.StrongerFan`）、空気清浄機は良いフィルターと風量を上限まで上げる案（`BetterFilterFullAir`）。取り付けの力は品番を変えたら値もその品番の力まで上げる（`MoreHold`）。オフラインの改良（`DesignService`）も、上限を超える目標は品番を変えてから値を上げる。`Revision` は上限で切った値を変更の一覧に出し、変化が無ければ止める。保留中の改良案の画面は切ったあとの値を出す（`LabUI.Console.cs`）。
+  - 127：基準の向き（`ExperimentPlan.CriterionDirectionError`、両側に目安がある `endTempC` は除く）。サーバーは `planrules.ts` の `directionProblem` で既定の目安に置き換えるか外す。照度は周りの明るさを足さない（`BlockScenarios` の照らす実験）。
+  - AI への指示（`prompts.ts`）に、部品の能力の上限と、基準の良い向きを書いた。
+  - 見本 4 件を上限に合わせた：卓上の扇風機（`fan-120`、4 → 2.7 m/s）、空気清浄機（`fan-120`、200 → 110 m³/時、ファンとフィルターの覆いの位置）、天井の自転車の吊り上げ（`hook-carabiner`、600 → 196 N）、ドアの掲示板（80 → 49 N）。
+  - 試験：`AuditFixesTests` に 6 件、`planrules.test.ts` に 1 件を足した。今までの試験は、上限と照度に合わせて値を直した（`BlockScenarioTests`・`FunctionBatch1Tests`・`FunctionBatch2Tests`・`ReliabilityTests`）。通し検証の検証用の設計（卓上の送風機・床の掃除機・空気清浄機、`DemoAutopilot`）も品番の無いファンで上限を超えていたので、品番のあるファン（`fan-120`・`fan-80`・`fan-120`）にして値を上限の中にした（送風機 4 → 2.7 m/s、空気清浄機 150 → 110 m³/時）。
+  - 確認：プロキシのテスト **133/133**、型チェック成功。.NET **485/486**（失敗は前からの `Samples_StayValid_AndFixIsStable` だけ）。Unity のバッチで EditMode **492/492**。通し検証 **2202 チェック合格 / 失敗 0**（送風機と空気清浄機の検証の流れは、距離と部屋を広げると目安に届かず不合格の道を通るので、合格のときだけの 2 チェックが減った）。
+  - 未確認：**Quest 実機は未確認**。API を使う評価は流し直していない。8787 番で動いているプロキシは、指示と基準の直しを使うには起動し直しが要る。つかむ力と姿勢を保つ強さには上限が無い。ファンの電力は風の式で数え、品番の消費電力を使わない（120 mm で 0.5 W、品番は 3.0 W。前からの数え方）。
 
 ## 6. 次のタスク（2026-11-23 更新）
 

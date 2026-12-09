@@ -18,13 +18,19 @@ import type { Catalog } from "../catalog.ts";
 import { needChecks } from "./needcheck.ts";
 
 /**
- * 安全に関わる計測（人がはさまれる・やけど・倒れる・落ちる・衝撃・首の負担・視界・車からの見え方）。
+ * 安全と体の負担に関わる計測（人がはさまれる・やけど・倒れる・落ちる・衝撃・首と体の負担・痛み・音・視界・車からの見え方・吊る・座る・坂で止まる）。
  * 仮想の計算で目安を満たしても安全を確かめたことにはならないので、だれでも見られるページでは合否と目安を出さない。
  * 計測の名前（key）は Quest のアプリの実験カタログ（catalog.json の experiments.metrics）と同じ。
  */
 export const SAFETY_METRICS: ReadonlySet<string> = new Set([
   "pinchForceN", "surfaceTempC", "burnMarginC", "standTipDeg", "fallEnergyJ", "peakImpactG", "cushionCompression",
   "neckMomentNm", "viewBlockedRatio", "visibleM", "visibleMarginM",
+  // アプリが安全と体の負担に関わるとする計測（SafetyCriteria.BodyAndSafetyMetrics・カタログの bodyOrSafety）も入れる。
+  // 抜けていると、ロープの余裕や坂で止まる余裕に「目安を満たした」と出ていた（2026-12-09。食い違いは library.test.ts で確かめる）。
+  // ただし体に付ける重さの比（mountLoadRatio）は、体に付ける発明の REALITY の実験すべてに付く共通の計測なので入れない
+  // （入れると雨よけの実験などの合否まで消える）
+  "walkLoadRatio", "bodyWeightRatio", "liftIndex", "handleOffMm", "operatingNoiseDb", "painRatio",
+  "seatLoadRatio", "backTipRatio", "ropeSafetyRatio", "slopeHoldRatio",
 ]);
 export const isSafetyExperiment = (e: { metrics: { key: string }[] }) => e.metrics.some((m) => SAFETY_METRICS.has(m.key));
 
@@ -55,8 +61,11 @@ export function siteInvention(inv: Invention): Invention {
 }
 
 /** その版の実験の主な計測か合否が、同じ実験（題名と条件が同じ）の前の版から変わったか。アプリの PublicationBuilder.ResultChanged と同じ考え方。 */
+/** 同じ実験か：題名と条件がそろっている（改良の前後は、同じ実験どうしだけで比べる）。 */
+const sameRunKey = (e: Experiment) => `${e.title}|${e.conditions.map((c) => `${c.label}=${c.value}`).join("・")}`;
+
 function resultChangedAt(exps: Experiment[], revision: number) {
-  const key = (e: Experiment) => `${e.title}|${e.conditions.map((c) => `${c.label}=${c.value}`).join("・")}`;
+  const key = sameRunKey;
   for (const r of exps.filter((e) => e.revision === revision)) {
     const before = exps.filter((e) => e.revision < revision && key(e) === key(r)).at(-1);
     if (!before) continue;
@@ -77,15 +86,18 @@ export interface ResultSummary {
   /** 改良の前の版。主な計測の値が変わったときだけ（0 → 0 のような変わらない比べは出さない）。 */
   before: { revision: number; display: string; passed: boolean | null } | null;
   after: { revision: number; display: string; passed: boolean | null };
+  /** 後の版で、偶然で決まる所を変えて計算し直した回数と、目安を満たした回数（安全に関わる計測と、計算していない実験には無い）。 */
+  sweep: { runs: number; passed: number } | null;
 }
 
 /** 一覧の結果の欄：REALITY の実験だけで作る（無ければ null。サイトは「実験の結果はまだありません」と出す）。 */
 export function resultSummary(inv: Invention): ResultSummary | null {
   const runs = inv.experiments.filter((e) => isShownExperiment(e) && e.metrics.some((m) => m.primary));
   if (runs.length === 0) return null;
-  // いちばん多くの版で測った実験を選ぶ（改良の前後を比べられる）。同じなら新しい版で測ったもの
+  // いちばん多くの版で測った実験を選ぶ（改良の前後を比べられる）。同じなら新しい版で測ったもの。
+  // 同じ実験は題名と条件の両方で決める（題名だけでまとめると、雨の強さを変えた実験を「改良の前 → 後」として比べていた。2026-12-09）
   const byTitle = new Map<string, typeof runs>();
-  for (const r of runs) byTitle.set(r.title, [...(byTitle.get(r.title) ?? []), r]);
+  for (const r of runs) byTitle.set(sameRunKey(r), [...(byTitle.get(sameRunKey(r)) ?? []), r]);
   const revs = (g: typeof runs) => new Set(g.map((x) => x.revision)).size;
   const top = (g: typeof runs) => Math.max(...g.map((x) => x.revision));
   const group = [...byTitle.values()].sort((a, b) => revs(b) - revs(a) || top(b) - top(a))[0];
@@ -104,6 +116,7 @@ export function resultSummary(inv: Invention): ResultSummary | null {
     criteria: safety ? "" : last.criteria, safety,
     before: first && fm && fm.value !== m.value ? { revision: first.revision, display: fm.display, passed: pass(first.passed) } : null,
     after: { revision: last.revision, display: m.display, passed: pass(last.passed) },
+    sweep: !safety && last.sweep ? { runs: last.sweep.runs, passed: last.sweep.passed } : null,
   };
 }
 
@@ -137,7 +150,7 @@ export function publicInvention(inv: Invention) {
 function detailInvention(inv: Invention, catalog?: Catalog) {
   const v = siteInvention(inv);
   // 要望ごとに、公開した実験（REALITY）で確かめたか。カタログが無ければ付けない（サイトは確かめられない要望だけを出す）
-  const checks = catalog ? needChecks(v.needs, v.experiments, catalog) : null;
+  const checks = catalog ? needChecks(v.needs, v.experiments, catalog, v.revision) : null;
   return {
     ...v, partCount: v.parts.length, experimentCount: v.experiments.length,
     experiments: v.experiments.map((e) => ({ ...e, safety: isSafetyExperiment(e) })),
@@ -268,6 +281,32 @@ export function checkGlb(b: Buffer): string | null {
   return null;
 }
 
+/**
+ * だれでも取れる 3D から、部品の名前と種類を外す（形と色は残す）。
+ * アプリの GLB は、部品ごとの節に部品の ID（core・shield など）と種類（extras.type）を入れている。部品の内訳は
+ * 詳しい内容（ログインした開発者だけ）なので、だれでも見られる入口ではすべての name と extras を消す（2026-12-09）。
+ * 3D の部品を押して光らせるのは、詳しい内容を読める人だけ（部品の一覧が無いと光らせない）なので、表示は変わらない。
+ */
+export function anonymizeGlb(b: Buffer): Buffer {
+  const jsonLen = b.readUInt32LE(12);
+  const j = JSON.parse(b.subarray(20, 20 + jsonLen).toString("utf8")) as Record<string, unknown>;
+  const strip = (o: unknown) => { if (o && typeof o === "object") { delete (o as Record<string, unknown>).name; delete (o as Record<string, unknown>).extras; } };
+  for (const [k, v] of Object.entries(j)) {
+    if (Array.isArray(v)) v.forEach(strip);
+    else if (k !== "asset") strip(v);
+  }
+  delete j.extras;
+  if (j.asset && typeof j.asset === "object") delete (j.asset as Record<string, unknown>).extras;
+  const text = Buffer.from(JSON.stringify(j), "utf8");
+  const pad = (4 - (text.length % 4)) % 4;
+  const json = Buffer.concat([text, Buffer.alloc(pad, 0x20)]);
+  const rest = b.subarray(20 + jsonLen); // BIN の区切り（そのまま）
+  const head = Buffer.alloc(20);
+  head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(20 + json.length + rest.length, 8);
+  head.writeUInt32LE(json.length, 12); head.writeUInt32LE(0x4e4f534a, 16);
+  return Buffer.concat([head, json, rest]);
+}
+
 export class LibraryStore {
   private dir: string;
   private catalog?: Catalog;
@@ -389,8 +428,11 @@ export class LibraryStore {
 
   // ---------------- 一覧と1件（サイト・VR のライブラリ） ----------------
   list(q: { sort?: string; tag?: string; scene?: string; status?: string } = {}) {
+    // 発案者の採用実績は、表示名で公開した公開中の発明だけで数える（発案者のページと同じ）。匿名の公開を足すと、
+    // 匿名の発明が採用されたときに同じ人の表示名の発明の値も増え、匿名の公開と発案者を結び付けられる（2026-12-09）
     const adoptionsByCreator = new Map<string, number>();
-    for (const p of this.db.pubs) adoptionsByCreator.set(p.creatorHash, (adoptionsByCreator.get(p.creatorHash) ?? 0) + p.adoptions.length);
+    for (const p of this.db.pubs.filter((x) => !x.withdrawn && !x.anonymous)) adoptionsByCreator.set(p.creatorHash, (adoptionsByCreator.get(p.creatorHash) ?? 0) + p.adoptions.length);
+    const creatorAdoptions = (p: PubRecord) => (p.anonymous ? null : adoptionsByCreator.get(p.creatorHash) ?? 0);
     let items = this.db.pubs.filter((p) => !p.withdrawn).map((p) => ({ rec: p, inv: this.pubData.get(p.id)!.invention }));
     if (q.tag) items = items.filter((x) => x.inv.tags.some((t) => t.id === q.tag));
     if (q.scene) items = items.filter((x) => x.inv.sceneTags.some((t) => t.id === q.scene));
@@ -402,7 +444,8 @@ export class LibraryStore {
       switch (sort) {
         case "new": return newer(a.rec, b.rec);
         case "name": return a.inv.name.localeCompare(b.inv.name, "ja") || newer(a.rec, b.rec);
-        case "adoptions": return (adoptionsByCreator.get(b.rec.creatorHash)! - adoptionsByCreator.get(a.rec.creatorHash)!) || newer(a.rec, b.rec);
+        // 匿名の発明は発案者の実績を出さないので後ろに回す
+        case "adoptions": return ((creatorAdoptions(b.rec) ?? -1) - (creatorAdoptions(a.rec) ?? -1)) || newer(a.rec, b.rec);
         // ほしいは VR とサイトの合計で並べる（同じ数なら新しい順）
         default: return (wants(b.rec).total - wants(a.rec).total) || newer(a.rec, b.rec);
       }
@@ -412,7 +455,7 @@ export class LibraryStore {
       items: items.map(({ rec, inv }) => ({
         id: rec.id, name: inv.name, summary: inv.summary,
         tags: inv.tags, sceneTags: inv.sceneTags, mount: inv.mount, status: this.status(rec), revision: inv.revision,
-        creator: this.creatorPublic(rec), creatorAdoptions: adoptionsByCreator.get(rec.creatorHash) ?? 0,
+        creator: this.creatorPublic(rec), creatorAdoptions: creatorAdoptions(rec),
         wants: wants(rec).total, wantsVr: wants(rec).vr, wantsSite: wants(rec).site,
         adoptions: rec.adoptions.length, considering: rec.considering.length,
         publishedAt: rec.publishedAt, updatedAt: rec.updatedAt, sample: rec.sample,
@@ -503,8 +546,15 @@ export class LibraryStore {
     return this.db.pubs.filter((p) => !p.withdrawn).map((p) => ({ id: p.id, updatedAt: p.updatedAt }));
   }
 
+  /** だれでも取れる 3D（部品の名前と種類を外したもの）。 */
   model(id: string): Buffer {
+    return anonymizeGlb(this.fullModel(id));
+  }
+
+  /** 部品の名前と種類が入った 3D（詳しい内容を読める人だけ。入口で確かめる）。 */
+  fullModel(id: string, who?: Who): Buffer {
     const rec = this.pubOrThrow(id);
+    if (who?.kind === "creator" && who.hash !== rec.creatorHash) throw new HttpError(403, "detail_only", "部品ごとの 3D は、ログインした開発者が読めます");
     return readFileSync(this.pubPath(rec.id, ".glb"));
   }
 

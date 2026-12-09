@@ -54,7 +54,8 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual(1.3f, BlockCoefficients.Get("walkLoadFactor").Value, 1e-6f);
         }
 
-        static float ScenarioRunnerMetric(InventionDna dna) => NeckRun(dna, 1000f).Metric("neckMomentNm").Value;
+        // 値を読むだけの基準（≤ 1000 は範囲の端で、どんな結果でも満たすので検証で断られる。SERVICE_READINESS 127）
+        static float ScenarioRunnerMetric(InventionDna dna) => NeckRun(dna, 500f).Metric("neckMomentNm").Value;
 
         [Test] public void CoefficientRange_DoesNotMoveTargets_AndSkipsTheRainLab()
         {

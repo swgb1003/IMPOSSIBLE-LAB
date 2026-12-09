@@ -70,7 +70,7 @@ Quest で公開した発明を PC の中のサイトに載せ、開発者が採�
 | POST | `/library/:id/withdraw`・`/tried`・`/want` | 取り下げ（公開した端末だけ）・VR で試した・ほしい（試した端末だけ） |
 | POST | `/library/pair` | サイトに入る6桁の番号（10 分有効、1回だけ使える） |
 | GET・POST | `/threads`・`/threads/:id`・`/threads/:id/messages` | 採用した人とのやりとり |
-| GET | `/library?sort=&tag=&scene=&status=`・`/library/:id`・`model.glb`・`images/<0〜3>.jpg` | 一覧・1件（だれでも見られる形）・3D・写真（サイトも読む） |
+| GET | `/library?sort=&tag=&scene=&status=`・`/library/:id`・`model.glb`・`images/<0〜3>.jpg` | 一覧・1件（だれでも見られる形）・3D（部品の名前と種類を外したもの）・写真（サイトも読む） |
 
 **サイトの入口**（`/api/`。この PC の中からだけ。本人はログインの記録の cookie で決める）
 
@@ -83,6 +83,7 @@ Quest で公開した発明を PC の中のサイトに載せ、開発者が採�
 | GET・POST | `/api/notifications`・`/api/notifications/read` | ログインした人 | 知らせ（採用・検討中・返事・所属の確認・取り下げ） |
 | GET | `/api/creators/:publicId` | だれでも | 表示名で公開した発案者のページ |
 | GET | `/api/library/:id` | ログインした人 | 詳しい内容つきの1件（開発者・公開した発案者・運営。ほかの発案者にはだれでも見られる形）。開発者が読んだ記録を残す |
+| GET | `/api/library/:id/model.glb` | 詳しい内容を読める人 | 部品の名前と種類が入った 3D（部品を押すと光る。メール確認の前の開発者とほかの発案者には出さない） |
 | POST | `/api/library/:id/want` | ログインした人 | ほしい（1人1回。運営は押せない。発案者が自分の発明に押しても数えない） |
 | POST | `/api/library/:id/consider`・`/consider/cancel`・`/adopt` | 開発者 | 検討中・検討中の取り消し・採用（`{purpose, reason}`。目的は research か product、理由は 30 字以上） |
 | POST | `/api/library/:id/report` | だれでも | 運営に知らせる（通報） |

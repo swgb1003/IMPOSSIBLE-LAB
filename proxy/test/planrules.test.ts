@@ -143,3 +143,24 @@ test("program plans keep one program criterion", () => {
   // 期待の達成率を残し、開く機能の要望の計測（待つ時間）も残す
   assert.deepEqual(r.plans[0].plan.criteria.map((c) => c.metric), ["expectationRate", "openWaitSec"]);
 });
+
+test("a criterion in the wrong direction becomes the default target, or is dropped; one any result meets is dropped (SERVICE_READINESS 127)", () => {
+  const dna = {
+    mount: "fixed", parts: [{ id: "f", type: "fan", position: [0, 0, 0], scale: [0.12, 0.12, 0.03] }],
+    behaviors: [{ type: "blow_air", targetPart: "f" }],
+    functionMap: [{ need: "顔に風を当てる", blocks: ["blow_air"], status: "simulated" }],
+  };
+  // 相手に当たる風速 ≤ 100 m/s：大きいほど良い計測に逆向き → 既定の ≥ 1 にする
+  const r = checkPlanRules([plan("風", "stand", ["breezeAtTargetMs"], [["breezeAtTargetMs", "<=", 100]], ["breeze"])], dna, catalog);
+  assert.deepEqual(r.plans[0].plan.criteria.map((c) => [c.metric, c.op, c.value]), [["breezeAtTargetMs", ">=", 1]]);
+  assert.match(r.fixes[0], /逆向き/);
+  // 風が届く距離 ≥ 0：どんな結果でも満たす。既定の目安が無いので外す（計測は残す）
+  const z = checkPlanRules([plan("風", "stand", ["breezeReachM"], [["breezeReachM", ">=", 0]], ["breeze"])], dna, catalog);
+  assert.equal(z.plans[0].plan.criteria.length, 0);
+  assert.deepEqual(z.plans[0].plan.metrics, ["breezeReachM"]);
+  assert.match(z.fixes[0], /どんな結果でも満たす/);
+  // 良い向きの基準はそのまま
+  const ok = checkPlanRules([plan("風", "stand", ["breezeAtTargetMs"], [["breezeAtTargetMs", ">=", 1.5]], ["breeze"])], dna, catalog);
+  assert.deepEqual(ok.plans[0].plan.criteria.map((c) => [c.op, c.value]), [[">=", 1.5]]);
+  assert.equal(ok.fixes.length, 0);
+});

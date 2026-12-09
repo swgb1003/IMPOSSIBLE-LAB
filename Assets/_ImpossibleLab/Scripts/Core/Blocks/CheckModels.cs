@@ -596,11 +596,7 @@ namespace ImpossibleLab.Core
             return m?.Spec("forceN") ?? Median(p.Type, "forceN") ?? 0f;
         }
 
-        static float? Median(string type, string spec)
-        {
-            var v = PartModels.OfType(type).Select(x => x.Spec(spec) ?? 0f).Where(x => x > 0f).OrderBy(x => x).ToList();
-            return v.Count == 0 ? (float?)null : v[v.Count / 2];
-        }
+        static float? Median(string type, string spec) => PartModels.TypicalSpec(type, spec);
 
         public static StrengthResult Strength(InventionDna dna, float windMs, float? crushN)
         {

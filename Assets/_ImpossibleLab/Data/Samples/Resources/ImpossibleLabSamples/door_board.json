@@ -22,7 +22,7 @@
   "behaviors": [
     {"type": "show_display", "targetPart": "screen", "parameters": {"charHeightMm": 60, "brightnessNits": 400}},
     {"type": "detect", "targetPart": "eye", "parameters": {"rangeM": 3, "fovDeg": 110}},
-    {"type": "attach", "targetPart": "hook-l", "parameters": {"holdForceN": 80}}
+    {"type": "attach", "targetPart": "hook-l", "parameters": {"holdForceN": 49}}
   ],
   "functionMap": [
     {"need": "大きな文字で見せる", "blocks": ["show_display"], "status": "simulated", "how": "画面が文字の高さ6cmで表示し、離れても読めるようにする"},

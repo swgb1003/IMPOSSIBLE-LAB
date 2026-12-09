@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { LibraryStore, checkGlb, creatorHashOf, publicCreatorId, resultSummary } from "../src/library/store.ts";
+import { LibraryStore, SAFETY_METRICS, checkGlb, creatorHashOf, isSafetyExperiment, publicCreatorId, resultSummary } from "../src/library/store.ts";
 import { createLibraryRoutes, sendJson } from "../src/library/routes.ts";
 import { Publication, CONSENT_VERSION } from "../src/library/schema.ts";
 import { HttpError } from "../src/http-util.ts";
@@ -909,4 +909,71 @@ test("http: a named creator has a public page", async () => {
     const page = await (await fetch(`${base}/api/creators/${publicCreatorId(creatorHashOf(KEY_A))}`)).json() as { displayName: string };
     assert.equal(page.displayName, "あおい");
   });
+});
+
+// ---------------- 2026-12-09 の点検で直したもの ----------------
+test("creator adoptions count only named, live publications; anonymous items carry none", () => {
+  const { store } = freshStore();
+  const named = store.publish(KEY_A, pub({ id: "n1", displayName: "あおい" }), tinyGlb()).id;
+  const anon = store.publish(KEY_A, pub({ id: "a1", anonymous: true }), tinyGlb()).id;
+  const res = store.createAccount({ name: "山田", affiliation: "大学", field: "", intro: "" });
+  store.adopt(anon, res.id, "研究に使える");
+  const items = store.list({ sort: "adoptions" }).items;
+  // 匿名の発明の採用を同じ人の表示名の発明に足すと、匿名の公開と発案者を結び付けられる
+  assert.equal(items.find((x) => x.id === named)!.creatorAdoptions, 0);
+  assert.equal(items.find((x) => x.id === anon)!.creatorAdoptions, null);
+  assert.equal(items.at(-1)!.id, anon, "匿名の発明は採用実績の並びで後ろ");
+  store.adopt(named, res.id, "研究に使える");
+  assert.equal(store.list().items.find((x) => x.id === named)!.creatorAdoptions, 1);
+  // 取り下げた発明の採用も数えない（発案者のページと同じ）
+  const other = store.publish(KEY_A, pub({ id: "n2", displayName: "あおい" }), tinyGlb()).id;
+  store.withdraw(named, KEY_A);
+  assert.equal(store.list().items.find((x) => x.id === other)!.creatorAdoptions, 0);
+});
+
+test("list: before and after compare only runs with the same conditions; the sweep count comes along", () => {
+  const p = publication();
+  const base = p.invention.experiments[0];
+  const run = (revision: number, value: number, rain: string, passed: boolean, sweep?: { runs: number; passed: number }) => ({
+    ...base, revision, passed, conditions: [{ label: "雨量", value: rain }],
+    metrics: [{ ...base.metrics[0], value, display: String(value) }],
+    ...(sweep ? { sweep: { ...sweep, metric: "防護率", unit: "%", min: 60, max: 75 } } : {}),
+  });
+  // Rev.3 で雨を弱くした実験だけが合格した。同じ条件（50 mm/h）の Rev.3 は不合格
+  p.invention.experiments = [run(1, 62, "50 mm/h", false), run(3, 70, "50 mm/h", false, { runs: 20, passed: 3 }), run(3, 86, "5 mm/h", true)];
+  const s = resultSummary(Publication.parse(p).invention)!;
+  assert.deepEqual([s.before?.display, s.after.display, s.after.passed], ["62", "70", false]);
+  assert.deepEqual(s.sweep, { runs: 20, passed: 3 });
+});
+
+test("safety: every measurement the app treats as safety or body load hides the verdict, except the common mass ratio", () => {
+  const catalog = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "catalog.json"), "utf8")) as { experiments: { metrics: { key: string; bodyOrSafety?: boolean }[] } };
+  const app = catalog.experiments.metrics.filter((m) => m.bodyOrSafety).map((m) => m.key);
+  assert.ok(app.length >= 18);
+  assert.deepEqual(app.filter((k) => k !== "mountLoadRatio" && !SAFETY_METRICS.has(k)), [], "アプリの安全と体の負担の計測が、サイトの一覧から抜けている");
+  const m = (key: string) => ({ key });
+  assert.equal(isSafetyExperiment({ metrics: [m("ropeSafetyRatio"), m("totalMassKg")] }), true, "吊り上げのロープの余裕");
+  assert.equal(isSafetyExperiment({ metrics: [m("slopeHoldRatio")] }), true, "坂で止まる余裕");
+  // 体に付ける発明の実験には、どれにも体に付ける重さの比が付く。雨よけの実験の合否まで消さない
+  assert.equal(isSafetyExperiment({ metrics: [m("coverageRatio"), m("totalMassKg"), m("mountLoadRatio")] }), false);
+});
+
+test("3D: the public model carries no part names or kinds; the full one is for those who can read the details", () => {
+  const { store } = freshStore();
+  const src = readFileSync(path.join(import.meta.dirname, "..", "site", "sample", "models", "p-3897b44f0f.glb"));
+  const jsonOf = (b: Buffer) => b.subarray(20, 20 + b.readUInt32LE(12)).toString("utf8");
+  assert.ok(jsonOf(src).includes('"partId":"core"'), "見本の 3D には部品の ID と種類が入っている");
+  const { id } = store.publish(KEY_A, pub(), src);
+  const pub3d = store.model(id);
+  assert.equal(checkGlb(pub3d), null);
+  assert.ok(!/"name"|"extras"/.test(jsonOf(pub3d)), "だれでも取れる 3D に名前と種類を残さない");
+  // 形（BIN）はそのまま
+  const binOf = (b: Buffer) => b.subarray(20 + b.readUInt32LE(12));
+  assert.ok(binOf(pub3d).equals(binOf(src)));
+  assert.equal(JSON.parse(jsonOf(pub3d)).nodes.length, JSON.parse(jsonOf(src)).nodes.length);
+  // 詳しい内容を読める人には元の 3D。ほかの発案者には出さない
+  const dev = store.createAccount({ name: "山田", affiliation: "", field: "", intro: "" });
+  assert.ok(store.fullModel(id, { kind: "account", id: dev.id }).equals(src));
+  assert.ok(store.fullModel(id, { kind: "creator", hash: creatorHashOf(KEY_A) }).equals(src));
+  assert.equal(code(() => store.fullModel(id, { kind: "creator", hash: creatorHashOf(KEY_B) })), "403 detail_only");
 });

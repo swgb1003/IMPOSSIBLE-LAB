@@ -70,7 +70,8 @@ namespace ImpossibleLab.Tests
             var dna = NightLight();
             var run = Run(dna, Plan(ExperimentCatalog.Stand, modules: M("darkness", ("lux", 2f))));
             var b = dna.FindBehavior("illuminate");
-            var expect = IlluminateModel.Evaluate(150, 60, 50, BodyGeometry.MountHeight("back"), 2f);
+            // 照度は照明が足した分だけ（周りの 2 lx は足さない。SERVICE_READINESS 127）
+            var expect = IlluminateModel.Evaluate(150, 60, 50, BodyGeometry.MountHeight("back"));
             Assert.AreEqual(expect.AverageLx, V(run, "footIlluminance"), 1e-4f, "式と同じ値");
             Assert.AreEqual(AlertModel.Evaluate(0, 30, 2, 2f).RangeM, V(run, "alertRange"), 1e-3f);
             Assert.IsTrue(run.Result.Passed, run.Result.Criteria + " / " + string.Join(" / ", run.Result.Limits));

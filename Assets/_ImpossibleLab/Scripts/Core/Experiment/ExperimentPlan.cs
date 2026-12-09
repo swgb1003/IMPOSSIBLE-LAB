@@ -268,12 +268,32 @@ namespace ImpossibleLab.Core
                 if (mi == null) { errors.Add($"合格条件に未対応の計測項目: {Short(c.Metric)}"); continue; }
                 if (c.Op != ">=" && c.Op != "<=") errors.Add($"合格条件の比較は >= か <= です: {Short(c.Op)}");
                 if (c.Value < mi.Min || c.Value > mi.Max) errors.Add($"合格条件の値が{mi.LabelJa}の範囲外です（{mi.Min}〜{mi.Max}）");
+                else if (CriterionDirectionError(mi, c) is string why) errors.Add(why);
                 if ((c.Reason ?? "").Length > ExperimentCatalog.MaxReasonLength) errors.Add("合格条件の理由が長すぎます");
                 // 規格で確かめた安全の上限より緩い基準は断る（2026-12-03）
                 SafetyCriteria.Check(c, dna, errors);
                 if (p.Metrics.Count > 0 && !metricSet.Contains(c.Metric)) errors.Add($"合格条件の {c.Metric} が計測項目にありません");
                 if (p.Metrics.Count == 0) CheckMetric(mi, p, dna, errors);
             }
+        }
+
+        /// <summary>使い方で良い向きが変わる計測（保温なら高いほど、保冷なら低いほど良い最後の温度）。合格条件の向きを問わない。</summary>
+        public static readonly HashSet<string> TwoSidedMetrics = new HashSet<string> { "endTempC" };
+
+        /// <summary>
+        /// 計測の良い向きと逆の合格条件（例：相手に当たる風速 ≤ 100 m/s）と、どんな結果でも満たす合格条件（例：検知率 ≥ 0）を断る理由（使えるなら null）。
+        /// 逆向きの条件は、性能が悪いほど合格になり、何もしない発明でも合格する（SERVICE_READINESS 127。D-93）。
+        /// </summary>
+        public static string CriterionDirectionError(MetricInfo mi, PlanCriterion c)
+        {
+            if (mi == null || c == null || (c.Op != ">=" && c.Op != "<=")) return null;
+            string text = MetricText.Criterion(mi, c.Op, c.Value);
+            string good = mi.LowerIsBetter ? "<=" : ">=";
+            if (!TwoSidedMetrics.Contains(mi.Key) && c.Op != good)
+                return $"{mi.LabelJa}は{(mi.LowerIsBetter ? "小さい" : "大きい")}ほど良い計測なので、逆向きの合格条件（{text}）は使えません（性能が悪いほど合格になります）";
+            if ((c.Op == ">=" && c.Value <= mi.Min) || (c.Op == "<=" && c.Value >= mi.Max))
+                return $"合格条件（{text}）は、どんな結果でも満たすので使えません";
+            return null;
         }
 
         /// <summary>この計画とこの発明でその計測項目を測れるか（測れない理由を返す。測れるなら null）。</summary>

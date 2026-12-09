@@ -14,7 +14,8 @@ type Need = Invention["needs"][number];
 type Exp = Invention["experiments"][number];
 const need = (n: string, status: Need["status"], blocks: string[], metrics?: string[]): Need =>
   ({ need: n, status, blocks: blocks.map((id) => ({ id, label: id })), ...(metrics ? { metrics } : {}), how: "", note: "" });
-const exp = (title: string, keys: string[]): Exp => ({ title, metrics: keys.map((key) => ({ key })) }) as unknown as Exp;
+const exp = (title: string, keys: string[], o: { revision?: number; passed?: boolean | null; criteria?: string } = {}): Exp =>
+  ({ title, metrics: keys.map((key) => ({ key })), revision: o.revision ?? 1, passed: o.passed === undefined ? true : o.passed, criteria: o.criteria ?? "" }) as unknown as Exp;
 
 test("a need is checked only when a published experiment measured a metric it links to", () => {
   const needs = [
@@ -43,4 +44,34 @@ test("the rain field exercises following and stabilizing, as in the app's legacy
   const [head, stab, follow] = needChecks(needs, [exp("雨と風の実験場", ["coverageRatio", "wetnessScore", "energyWh"])], catalog);
   assert.deepEqual([head.state, stab.state, follow.state], ["checked", "checked", "untested"]);
   assert.ok(follow.plans.length > 0, "ついてくる機能は、道の実験で確かめられる");
+});
+
+test("only a passing experiment of the current revision checks a need; failing, old and unrelated runs do not", () => {
+  const needs = [
+    need("軽くて持ち運べる", "simplified", [], ["totalMassKg"]),
+    need("一日中使える", "simulated", [], ["batteryHours"]),
+    need("風を当てる", "simulated", ["blow_air"]),
+  ];
+  const runs = [
+    exp("1日使う", ["batteryHours", "totalMassKg"], { revision: 1, passed: false }), // 前の版の不合格の電池の実験
+    exp("音を確かめる", ["operatingNoiseDb", "totalMassKg"], { revision: 2, passed: true, criteria: "1 m 先の動く音 ≤ 40 dB" }), // 関係のない実験（総質量 9.5 kg）
+    exp("その場に立つ（風）", ["breezeAtTargetMs", "totalMassKg"], { revision: 2, passed: false }), // 不合格の風の実験
+  ];
+  const [light, allDay, wind] = needChecks(needs, runs, catalog, 2);
+  // 総質量はどの実験にも付く。目安を決めていない実験で測っただけ
+  assert.deepEqual([light.state, light.anyExperiment], ["measured", true]);
+  // 電池の実験は前の版だけ：今の版では未実験
+  assert.deepEqual([allDay.state, allDay.plans], ["untested", ["1日使う"]]);
+  // 風の実験は今の版で目安に届かなかった
+  assert.deepEqual([wind.state, wind.by], ["short", ["その場に立つ（風）"]]);
+  // 版を渡さないとき（前の呼び方）も、不合格の実験では確かめたにしない
+  assert.equal(needChecks([needs[2]], runs, catalog)[0].state, "short");
+});
+
+test("a metric measured in every experiment checks a need only when its criterion was set and met", () => {
+  const n = [need("軽くて持ち運べる", "simplified", [], ["totalMassKg"])];
+  const run = (criteria: string, passed: boolean) => needChecks(n, [exp("音を確かめる", ["operatingNoiseDb", "totalMassKg"], { revision: 3, passed, criteria })], catalog, 3)[0].state;
+  assert.equal(run("1 m 先の動く音 ≤ 40 dB・総質量 ≤ 1.5 kg", true), "checked");
+  assert.equal(run("1 m 先の動く音 ≤ 40 dB・総質量 ≤ 1.5 kg", false), "short");
+  assert.equal(run("1 m 先の動く音 ≤ 40 dB", true), "measured");
 });

@@ -77,7 +77,7 @@ namespace ImpossibleLab.Core
     {
         /// <summary>光度（cd）。</summary>
         public float IntensityCd;
-        /// <summary>足元〜前方の床の平均照度・最小・最大（lx、周りの明るさを含む）。</summary>
+        /// <summary>足元〜前方の床の平均照度・最小・最大（lx。ambientLx を渡したときだけ周りの明るさを足す。実験の計測は照明が足した分だけで、0 を渡す）。</summary>
         public float AverageLx, MinLx, MaxLx;
         /// <summary>計測点のうち光の円錐に入った割合。</summary>
         public float CoveredRatio;

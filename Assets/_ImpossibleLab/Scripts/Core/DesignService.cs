@@ -475,6 +475,23 @@ namespace ImpossibleLab.Core
                 if (b == null || info == null) { p.Notes.Add($"{rule.Text}には、この発明に無い機能が必要です"); continue; }
                 float now = b.Parameters.TryGetValue(rule.Parameter, out var cur) ? cur : info.Default; // あとから足した値（風上への寄せなど）は既定値から
                 float target = UnityEngine.Mathf.Clamp(now + rule.Delta, info.Min, info.Max);
+                // 部品の能力を超える分は切られる（SERVICE_READINESS 126）：能力の高い品番があれば品番も替え、無ければ能力の上限まで
+                var cap = rule.Delta > 0f ? PartModels.CapacityOf(current, b, rule.Parameter) : null;
+                if (cap.HasValue && target > cap.Value.Value * 1.001f)
+                {
+                    var up = PartModels.StrongerModels(current, b, rule.Parameter);
+                    var pick = up.FirstOrDefault(x => x.cap >= target * 0.999f);
+                    if (pick.model == null && up.Count > 0) pick = up[up.Count - 1];
+                    if (pick.model != null)
+                    {
+                        p.Operations.Add(new RevisionOperation { Op = RevisionOps.SetModel, PartId = pick.part.Id, Model = pick.model.Id });
+                        p.Operations.Add(new RevisionOperation { Op = RevisionOps.UpdateParameter, BehaviorType = rule.Behavior, Parameter = rule.Parameter, Value = UnityEngine.Mathf.Min(target, pick.cap) });
+                        texts.Add($"{rule.Text}（{LabCatalog.Part(pick.part.Type)?.LabelJa ?? pick.part.Type}を{pick.model.LabelJa}にする）");
+                        continue;
+                    }
+                    target = UnityEngine.Mathf.Max(now, cap.Value.Value);
+                    if (UnityEngine.Mathf.Approximately(now, target) || target <= now) { p.Notes.Add($"{info.LabelJa}は、部品の能力の上限の {LabCatalog.FormatValue(info, now)} です（{cap.Value.BasisJa}）"); continue; }
+                }
                 if (UnityEngine.Mathf.Approximately(now, target)) { p.Notes.Add($"{info.LabelJa}は、すでに範囲の端の {LabCatalog.FormatValue(info, now)} です"); continue; }
                 p.Operations.Add(new RevisionOperation { Op = RevisionOps.UpdateParameter, BehaviorType = rule.Behavior, Parameter = rule.Parameter, Value = target });
                 texts.Add(rule.Text);

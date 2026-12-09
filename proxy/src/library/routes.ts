@@ -239,6 +239,13 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     sendBody(ctx.req, ctx.res, step, { type: "model/step", cacheControl: "private, no-cache", compress: true, headers: { "content-disposition": attach(`${c.base}.step`) } });
     return undefined;
   }, "any");
+  // 部品の名前と種類が入った 3D（部品を押して光らせる）。だれでも取れる 3D からは外している（2026-12-09）
+  add("GET", `/api/library/(${ID})/model\\.glb`, "api", (ctx) => {
+    mustVerify(ctx);
+    const glb = store.fullModel(ctx.params[0], me(ctx));
+    sendBody(ctx.req, ctx.res, glb, { type: "model/gltf-binary", cacheControl: "private, no-cache", compress: true, binary: true, etag: etagOf(glb) });
+    return undefined;
+  }, "any");
   add("GET", `/api/library/(${ID})/model\\.stl`, "api", (ctx) => {
     mustVerify(ctx);
     const c = store.cadSource(ctx.params[0], me(ctx));

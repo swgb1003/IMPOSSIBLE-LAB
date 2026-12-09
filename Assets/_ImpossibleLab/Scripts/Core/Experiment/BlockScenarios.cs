@@ -104,7 +104,7 @@ namespace ImpossibleLab.Core
         public virtual void End(SimContext ctx) { }
     }
 
-    /// <summary>照明：前方の床の照度（暗さモジュールの明るさを足す）。</summary>
+    /// <summary>照明：前方の床の照度。発明の照明が足した分だけを測る（周りの明るさは足さない。足すと、周りを明るくするだけで合格になる。SERVICE_READINESS 127）。</summary>
     public sealed class IlluminateBlock : StaticBlockModel
     {
         public override void Begin(SimContext ctx)
@@ -112,11 +112,11 @@ namespace ImpossibleLab.Core
             var dna = ctx.Dna;
             float lm = dna.GetParameter("illuminate", "lumens", 150f), beam = dna.GetParameter("illuminate", "beamAngleDeg", 60f), tilt = dna.GetParameter("illuminate", "tiltDeg", 45f);
             float h = BodyGeometry.MountHeight(dna.Mount), amb = ctx.Plan.Get("darkness", "lux");
-            var r = IlluminateModel.Evaluate(lm, beam, tilt, h, amb);
+            var r = IlluminateModel.Evaluate(lm, beam, tilt, h);
             ctx.AddMetric("footIlluminance", r.AverageLx);
             ctx.AddMetric("illuminanceMin", r.MinLx);
             ctx.BlockPowerW += r.PowerW;
-            ctx.Result.Assumptions.Add($"照明：高さ {h:0.00} m から {lm:0} lm・広がり {beam:0}°・下向き {tilt:0}° → 光度 {r.IntensityCd:0} cd。周りの明るさ {amb:0.#} lx を含めた、前方 {IlluminateModel.NearM}〜{IlluminateModel.FarM} m の床の平均照度");
+            ctx.Result.Assumptions.Add($"照明：高さ {h:0.00} m から {lm:0} lm・広がり {beam:0}°・下向き {tilt:0}° → 光度 {r.IntensityCd:0} cd。前方 {IlluminateModel.NearM}〜{IlluminateModel.FarM} m の床の平均照度。照明が足した分だけで、周りの明るさ {amb:0.#} lx は含めない");
             if (r.CoveredRatio < 1f) ctx.Result.Limits.Add($"光の円錐に入るのは前方の床の {r.CoveredRatio * 100f:0}% だけ。向きか広がりを見直す");
         }
     }

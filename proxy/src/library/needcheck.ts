@@ -1,20 +1,26 @@
 // 要望ごとに、公開した実験の記録で確かめたかを決める（発明のページの「まだ確かめていないこと」。2026-12-09）。
 // 要望の機能（blocks）と計測項目（metrics）から、その要望を確かめられる計測を出し、
-// 公開した実験（REALITY）にその計測が 1 つでもあれば「確かめた」とする。
+// 今の版の公開した実験（REALITY）が目安を満たし、その計測を測っていれば「確かめた」とする。
+// 前の版の実験・目安に届かなかった実験・どの実験にも付く計測（総質量・部品代）を測っただけの実験では「確かめた」にしない
+// （それまでは、不合格の実験や関係のない音の実験でも「すべて実験で確かめました」と出ていた。2026-12-09）。
 // 考え方はプロキシの計画の点検（planrules.ts）とアプリの FunctionMapView と同じ：
 // 機能が要る計測（anyBlocks）と、機能の値を使う計測（usesBlocks）は、その機能の要望を確かめる。
 import type { Catalog, MetricInfo } from "../catalog.ts";
 import type { Invention } from "./schema.ts";
 
-/** checked：実験で確かめた。untested：実験で確かめられるが、まだしていない。unverifiable：研究所では確かめられない。 */
-export type NeedCheckState = "checked" | "untested" | "unverifiable";
+/**
+ * checked：今の版の実験で目安を満たした。short：今の版で測ったが、その実験は目安に届かなかった。
+ * measured：今の版で測ったが、目安を決めていない（どの実験にも付く計測だけ、または合否の無い実験）。
+ * untested：実験で確かめられるが、まだしていない。unverifiable：研究所では確かめられない。
+ */
+export type NeedCheckState = "checked" | "short" | "measured" | "untested" | "unverifiable";
 export interface NeedCheck {
   state: NeedCheckState;
   /** untested のとき、確かめられる実験の名前（カタログの実験の名前。最大 2 つ）。結び付く計測が無ければ空。 */
   plans: string[];
   /** untested のとき、どの実験でも測れる計測（部品代など）で確かめられる。 */
   anyExperiment: boolean;
-  /** checked のとき、確かめた実験の題名（公開した記録の題名。最大 3 つ）。 */
+  /** checked・short・measured のとき、その実験の題名（公開した記録の題名。最大 3 つ）。 */
   by: string[];
 }
 
@@ -74,17 +80,39 @@ function plansFor(keys: Set<string>, c: Catalog): { plans: string[]; anyExperime
   return { plans, anyExperiment: plans.length === 0 && metrics.some((m) => m.scenarios.length >= ANY_EXPERIMENT) };
 }
 
-/** 要望ごとの確かめた状態（inv.needs と同じ順）。experiments は、サイトに出す実験（REALITY）だけを渡す。 */
-export function needChecks(needs: Need[], experiments: Exp[], c: Catalog): NeedCheck[] {
+/** 合格の目安の文（「総質量 ≤ 1.5 kg・…」。アプリの MetricText.Criterion）に、その計測の目安が入っているか。 */
+const inCriteria = (criteria: string, m: MetricInfo | undefined) =>
+  !!m && criteria.split("・").some((t) => t.startsWith(m.labelJa + " ") || t.startsWith(m.labelJa + "："));
+
+/**
+ * 要望ごとの確かめた状態（inv.needs と同じ順）。experiments は、サイトに出す実験（REALITY）だけを渡す。
+ * revision を渡すと、その版（今の版）の実験だけで決める。
+ */
+export function needChecks(needs: Need[], experiments: Exp[], c: Catalog, revision?: number): NeedCheck[] {
   const info = new Map<string, MetricInfo>(c.experiments.metrics.map((m) => [m.key, m]));
-  const runs = experiments.map((e) => ({ title: e.title, blocks: exercised(e, info), keys: new Set(e.metrics.map((m) => m.key)) }));
+  const current = revision == null ? experiments : experiments.filter((e) => e.revision === revision);
+  const runs = current.map((e) => ({
+    title: e.title, passed: e.passed, criteria: e.criteria ?? "",
+    blocks: exercised(e, info), keys: new Set(e.metrics.map((m) => m.key)),
+  }));
+  // どの実験にも付く計測（総質量・部品代など）。測っただけでは、その要望を確かめたことにしない
+  const common = (k: string) => (info.get(k)?.scenarios.length ?? 0) >= ANY_EXPERIMENT;
   return needs.map((n) => {
     if (n.status === "unverifiable") return { state: "unverifiable", plans: [], anyExperiment: false, by: [] };
     const keys = linkedMetrics(n, c);
-    // 確かめた：要望の機能が実験で動いたか、要望の計測（動きで見せる要望は近づいて離れる実験の計測）を測った
-    const hit = (r: (typeof runs)[number]) => n.blocks.some((b) => r.blocks.has(b.id)) || [...keys].some((k) => r.keys.has(k));
-    const by = [...new Set(runs.filter(hit).map((r) => r.title))].slice(0, 3);
-    if (by.length) return { state: "checked", plans: [], anyExperiment: false, by };
+    type Run = (typeof runs)[number];
+    // 要望の機能が実験で動いたか、要望に結び付く実験ごとの計測（どの実験にも付く計測は除く）を測った
+    const specific = (r: Run) => n.blocks.some((b) => r.blocks.has(b.id)) || [...keys].some((k) => !common(k) && r.keys.has(k));
+    // どの実験にも付く計測は、その計測の目安を決めた実験だけで確かめる
+    const judged = (r: Run) => specific(r) || [...keys].some((k) => common(k) && r.keys.has(k) && inCriteria(r.criteria, info.get(k)));
+    const measured = (r: Run) => judged(r) || [...keys].some((k) => r.keys.has(k));
+    const titles = (rs: Run[]) => [...new Set(rs.map((r) => r.title))].slice(0, 3);
+    const met = runs.filter((r) => judged(r) && r.passed === true);
+    if (met.length) return { state: "checked", plans: [], anyExperiment: false, by: titles(met) };
+    const short = runs.filter((r) => judged(r) && r.passed === false);
+    if (short.length) return { state: "short", plans: [], anyExperiment: false, by: titles(short) };
+    const seen = runs.filter(measured);
+    if (seen.length) return { state: "measured", ...plansFor(keys, c), by: titles(seen) };
     return { state: "untested", ...plansFor(keys, c), by: [] };
   });
 }

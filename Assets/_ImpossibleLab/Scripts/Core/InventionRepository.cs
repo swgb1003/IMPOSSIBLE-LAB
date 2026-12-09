@@ -22,6 +22,45 @@ namespace ImpossibleLab.Core
         public List<RevisionNote> RevisionNotes = new List<RevisionNote>();
         public bool Tested => Experiments.Count > 0;
 
+        /// <summary>
+        /// 記録に残っている版の番号の最大（今の版・履歴・実験・改良の記録）。元に戻して捨てた版の実験も数える。
+        /// 元に戻したあとに同じ番号を使い直すと、捨てた版の実験が今の版の実験として扱われていた（2026-12-09）。
+        /// </summary>
+        public int UsedMaxRevision
+        {
+            get
+            {
+                int max = Current?.Revision ?? 0;
+                foreach (var h in History) max = Math.Max(max, h.Revision);
+                foreach (var e in Experiments) max = Math.Max(max, e.Revision);
+                foreach (var n in RevisionNotes) max = Math.Max(max, n.Revision);
+                return max;
+            }
+        }
+
+        /// <summary>
+        /// 新しい版 dna に、記録に残っている番号より大きい番号を付ける。親の版の番号はそのまま。
+        /// 捨てた版の実験が残っていれば番号が飛ぶ。何も残っていなければ（実験する前に元に戻した）同じ番号を使う。
+        /// </summary>
+        public void Renumber(InventionDna dna)
+        {
+            if (dna == null) return;
+            int used = UsedMaxRevision;
+            if (dna.Revision <= used) dna.Revision = used + 1;
+        }
+
+        /// <summary>
+        /// 今の版に至る版か（今の版・履歴にある版・履歴より古い版）。元に戻して捨てた版は false。
+        /// 捨てた版の実験は、前の版との比べと公開に使わない。
+        /// </summary>
+        public bool InLineage(int revision)
+        {
+            if (Current != null && revision == Current.Revision) return true;
+            if (History.Count == 0) return Current == null || revision < Current.Revision;
+            if (History.Any(h => h.Revision == revision)) return true;
+            return revision < History.Min(h => h.Revision);
+        }
+
         public RevisionNote NoteFor(int revision) => RevisionNotes.Find(n => n.Revision == revision);
 
         /// <summary>

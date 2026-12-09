@@ -16,7 +16,7 @@ namespace ImpossibleLab.Tests
 
         static InventionDna Dna(string mount, string parts, string behaviors)
         {
-            string json = $@"{{ ""schemaVersion"": 2, ""id"": ""f1-{mount}"", ""name"": ""テスト"", ""purpose"": ""テスト"", ""tags"": [""daily""], ""mount"": ""{mount}"",
+            string json = $@"{{ ""schemaVersion"": 3, ""id"": ""f1-{mount}"", ""name"": ""テスト"", ""purpose"": ""テスト"", ""tags"": [""daily""], ""mount"": ""{mount}"",
   ""parts"": [ {{ ""id"": ""body"", ""type"": ""body"", ""position"": [0, 0.1, 0], ""scale"": [0.2, 0.2, 0.2] }}, {parts} ],
   ""behaviors"": [ {behaviors} ], ""revision"": 1, ""parentRevision"": null }}";
             var r = DnaJson.Parse(json);
@@ -30,7 +30,8 @@ namespace ImpossibleLab.Tests
 
         static InventionDna Sprinkler(float kpa = 150f) => Dna("ground", Part("noz", "nozzle") + ", " + Part("pump", "pump") + ", " + Part("tank", "tank", 0.12f, 0.22f, 0.12f, 0.11f),
             Beh("spray_water", "noz", $@"""flowLpm"": 2, ""pressureKPa"": {kpa}, ""sprayDeg"": 30, ""aimDeg"": 20"));
-        static InventionDna Fan(float speed = 4f) => Dna("fixed", Part("fan", "fan", 0.12f, 0.12f, 0.04f), Beh("blow_air", "fan", $@"""airSpeed"": {speed}"));
+        // 品番「ファン（120 mm）」：最大風量 110 m³/時 ÷ 口の面積 → 吹き出しの風速は 2.7 m/s まで（SERVICE_READINESS 126）
+        static InventionDna Fan(float speed = 2.7f) => Dna("fixed", Part("fan", "fan", 0.12f, 0.12f, 0.04f, extra: @", ""model"": ""fan-120"""), Beh("blow_air", "fan", $@"""airSpeed"": {speed}"));
         static InventionDna Sign(float mm = 20f, float nits = 400f) => Dna("fixed", Part("disp", "display", 0.17f, 0.11f, 0.006f), Beh("show_display", "disp", $@"""charHeightMm"": {mm}, ""brightnessNits"": {nits}"));
         static InventionDna Holder(float n = 30f) => Dna("fixed", Part("mag", "magnet", 0.02f, 0.004f, 0.02f), Beh("attach", "mag", $@"""holdForceN"": {n}"));
         static InventionDna Bin(float trigger = 1f, float sec = 1.5f) => Dna("fixed", Part("hng", "hinge", 0.05f, 0.004f, 0.04f) + ", " + Part("mot", "motor"),
@@ -168,7 +169,7 @@ namespace ImpossibleLab.Tests
             Assert.IsFalse(run.Result.Passed);
             var fixes = FixSuggestions.For(dna, run.Result);
             Assert.IsNotEmpty(fixes);
-            Assert.IsTrue(Run(Fan(4f), Candidate(Fan(4f), "風を当てる").Plan).Result.Passed);
+            Assert.IsTrue(Run(Fan(2.7f), Candidate(Fan(2.7f), "風を当てる").Plan).Result.Passed);
         }
 
         [Test] public void Screen_Candidate_SmallTextFails_BigTextPasses()
@@ -185,10 +186,15 @@ namespace ImpossibleLab.Tests
             var plan = PlanCandidates.Standard(weak).First(c => c.Plan.Scenario == ExperimentCatalog.StrengthCheck).Plan;
             var run = Run(weak, plan);
             Assert.Less(V(run, "holdRatio"), 1f, "1 N では外れる");
-            var strong = Holder(200f);
-            var r2 = Run(strong, plan);
+            // 品番の無い磁石は、磁石の品番の中央値 80 N までしか付かない（200 N と書いても 80 N。SERVICE_READINESS 126）
+            var typical = Holder(200f);
+            Assert.AreEqual(80f, typical.FindBehavior("attach").Parameters["holdForceN"], 1e-3f);
+            var r2 = Run(typical, plan);
             Assert.Greater(V(r2, "holdRatio"), 1f);
-            Assert.AreEqual(200f / (RealityModel.Gravity * BlockCoefficients.V("shakeFactor")), V(r2, "holdKg"), 0.01f);
+            Assert.AreEqual(80f / (RealityModel.Gravity * BlockCoefficients.V("shakeFactor")), V(r2, "holdKg"), 0.01f);
+            // 強い品番（250 N）なら 200 N のまま
+            var pot = Dna("fixed", Part("mag", "magnet", 0.04f, 0.01f, 0.04f, extra: @", ""model"": ""mag-pot40"""), Beh("attach", "mag", @"""holdForceN"": 200"));
+            Assert.AreEqual(200f / (RealityModel.Gravity * BlockCoefficients.V("shakeFactor")), V(Run(pot, plan), "holdKg"), 0.01f);
         }
 
         [Test] public void OpenClose_ApproachCandidate_WaitDependsOnTrigger()

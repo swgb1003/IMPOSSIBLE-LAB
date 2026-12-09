@@ -370,8 +370,11 @@ namespace ImpossibleLab.Core
             return rows;
         }
 
-        /// <summary>期待の値を1段階変える（距離 0.1 m・角度 5°・長さ 1 cm・割合 5%）。範囲で止める。変わったら true。</summary>
-        public static bool StepExpect(ExperimentPlan plan, InventionDna dna, string key, int dir)
+        /// <summary>
+        /// 期待の値を1段階変える（距離 0.1 m・角度 5°・長さ 1 cm・割合 5%）。範囲で止める。変わったら true。
+        /// 時間の割合は minRatioFloor（元の計画の値）より下げない。下げられると、5 % まで緩めて合格にできた（2026-12-09）。
+        /// </summary>
+        public static bool StepExpect(ExperimentPlan plan, InventionDna dna, string key, int dir, float minRatioFloor = 0.05f)
         {
             if (plan == null || dir == 0 || plan.Scenario != ExperimentCatalog.ApproachDevice) return false;
             var e = plan.Expect?.Clone() ?? ProgramExpectation.FromProgram(dna);
@@ -399,7 +402,7 @@ namespace ImpossibleLab.Core
                 }
                 case "minRatio":
                 {
-                    float next = Step(e.MinRatio, 0.05f, 0.05f, 1f);
+                    float next = Step(e.MinRatio, 0.05f, Mathf.Clamp(minRatioFloor, 0.05f, 1f), 1f);
                     if (Mathf.Approximately(next, e.MinRatio)) return false;
                     e.MinRatio = next; break;
                 }
@@ -496,6 +499,26 @@ namespace ImpossibleLab.Core
                     removed.Add($"{mi?.LabelJa ?? c.Metric}：{why}");
             }
             return p;
+        }
+
+        /// <summary>
+        /// 今の条件と発明では測れない合格条件（モードのせいで測れないものは除く）。実験の画面で条件を外すと、その条件で測る基準が
+        /// 黙って外れ、残りの基準だけで合格になっていた。これがあるときは実行しない（2026-12-09）。
+        /// 重さと電力を入れた計算でだけ測れる基準は、空想の条件（DREAM）では外してよい（DREAM の結果は公開しない）。
+        /// </summary>
+        public static List<string> LostCriteria(ExperimentPlan plan, InventionDna dna)
+        {
+            var lost = new List<string>();
+            if (plan == null) return lost;
+            var reality = Clone(plan);
+            reality.Mode = LabModes.Reality;
+            foreach (var c in plan.Criteria)
+            {
+                var mi = ExperimentCatalog.Metric(c.Metric);
+                if (mi == null) continue; // 未対応の計測項目は検証で断る
+                if (ExperimentPlanJson.WhyCannotMeasure(mi, reality, dna) != null) lost.Add(PlanText.Criterion(c));
+            }
+            return lost;
         }
 
         /// <summary>

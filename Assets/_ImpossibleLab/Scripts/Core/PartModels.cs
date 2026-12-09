@@ -124,7 +124,7 @@ namespace ImpossibleLab.Core
 
         /// <summary>
         /// 品番の仕様で、機能の値の上限を決める（例：光の明るさ ≤ 品番の光束）。対象の部品に品番があるときだけ。
-        /// キーは（機能, パラメータ）、値は品番の仕様のキー。
+        /// キーは（機能, パラメータ）、値は品番の仕様のキー。取り付けの力・巻き上げる重さなど、品番が無くても上限をかける値は CapacityOf が先に決める。
         /// </summary>
         public static readonly (string behavior, string parameter, string spec)[] SpecLimits =
         {
@@ -149,28 +149,204 @@ namespace ImpossibleLab.Core
             ("brake_stop", "brakeForceN", "forceN"),
         };
 
-        /// <summary>機能の値を、対象の部品の品番の仕様までに丸める。丸めたら警告を残す。</summary>
+        /// <summary>部品の能力から出した、機能の値の上限（SERVICE_READINESS 126。D-93）。</summary>
+        public struct Capacity
+        {
+            public float Value;
+            /// <summary>上限の出どころ（例：品番「ファン（80 mm）」の最大風量 55 m³/時 ÷ 口の面積）。</summary>
+            public string BasisJa;
+            /// <summary>上限を決めた部品（ファンを分け合うときは最初の 1 つ）。</summary>
+            public PartSpec Part;
+            /// <summary>品番の無い部品を、同じ種類の品番の中央値で数えたか。</summary>
+            public bool Typical;
+        }
+
+        /// <summary>同じ種類の品番の仕様の中央値（上側の値。0 と値の無い品番は除く）。品番の無い部品の能力に使う（CheckModels の取り付けの力・ファンの風量と同じ値）。</summary>
+        public static float? TypicalSpec(string type, string spec)
+        {
+            var v = OfType(type).Select(x => x.Spec(spec) ?? 0f).Where(x => x > 0f).OrderBy(x => x).ToList();
+            return v.Count == 0 ? (float?)null : v[v.Count / 2];
+        }
+
+        /// <summary>部品の仕様：品番があれば品番の値（その仕様を持たない品番は null）、無ければ同じ種類の品番の中央値。</summary>
+        public static float? SpecOrTypical(PartSpec p, string spec, out bool typical)
+        {
+            typical = p?.ModelInfo == null;
+            if (p == null) return null;
+            var v = typical ? TypicalSpec(p.Type, spec) : p.ModelInfo.Spec(spec);
+            return v.HasValue && v.Value > 0f ? v : null;
+        }
+
+        static string Source(PartSpec p, bool typical, string what) =>
+            typical ? $"部品「{p.Id}」は品番が無いので、{LabCatalog.Part(p.Type)?.LabelJa ?? p.Type}の品番の中央値の{what}"
+                    : $"品番「{p.ModelInfo?.LabelJa}」の{what}";
+
+        static string Num(float v, string f) => v.ToString(f, System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// 機能の値の、部品の能力からの上限（無ければ null）。風の強さ・風量はファンの最大風量、取り付けの力は取り付け具の力（フックは耐荷重 × 重力）、
+        /// 持ち上げる・巻き上げる重さは対象の部品の耐荷重、緩衝材の厚みは部品のいちばん薄い寸法。ここまでは品番が無くても同じ種類の中央値で数える。
+        /// ほかの値（光の明るさなど、SpecLimits）は、対象の部品に品番があるときだけ品番の仕様で決める。
+        /// </summary>
+        public static Capacity? CapacityOf(InventionDna dna, BehaviorSpec b, string parameter)
+        {
+            if (dna == null || b == null) return null;
+            var target = string.IsNullOrEmpty(b.TargetPart) ? null : dna.FindPart(b.TargetPart);
+            switch (b.Type + "." + parameter)
+            {
+                case "blow_air.airSpeed":
+                {
+                    if (target == null || target.Type != "fan") return null;
+                    float q = CheckModels.FanMaxM3h(target), d = BlockParts.FaceDiameter(target);
+                    if (q <= 0f) return null;
+                    bool typical = target.ModelInfo == null;
+                    return new Capacity
+                    {
+                        Value = q / 3600f / (Mathf.PI * d * d * 0.25f), Part = target, Typical = typical,
+                        BasisJa = $"{Source(target, typical, "最大風量")} {Num(q, "0")} m³/時 ÷ 口の面積（直径 {Num(d * 100f, "0.#")} cm）",
+                    };
+                }
+                case "vacuum.airflowM3h":
+                case "purify_air.airflowM3h":
+                {
+                    var fans = AirFans(dna, target);
+                    if (fans.Count == 0) return null;
+                    float q = fans.Sum(CheckModels.FanMaxM3h);
+                    if (q <= 0f) return null;
+                    bool typical = fans.Any(f => f.ModelInfo == null);
+                    string basis = fans.Count == 1 ? $"{Source(fans[0], typical, "最大風量")} {Num(q, "0")} m³/時"
+                        : $"ファン {fans.Count} 個の最大風量の合計 {Num(q, "0")} m³/時" + (typical ? "（品番の無いファンは中央値）" : "");
+                    return new Capacity { Value = q, Part = fans[0], Typical = typical, BasisJa = basis };
+                }
+                case "attach.holdForceN":
+                {
+                    if (target == null) return null;
+                    if (target.Type == "hook")
+                    {
+                        var kg = SpecOrTypical(target, "loadKg", out bool th);
+                        if (!kg.HasValue) return null;
+                        return new Capacity { Value = kg.Value * RealityModel.Gravity, Part = target, Typical = th, BasisJa = $"{Source(target, th, "耐荷重")} {Num(kg.Value, "0.#")} kg × 重力" };
+                    }
+                    var f = SpecOrTypical(target, "forceN", out bool t);
+                    if (!f.HasValue) return null;
+                    return new Capacity { Value = f.Value, Part = target, Typical = t, BasisJa = $"{Source(target, t, "力")} {Num(f.Value, "0")} N" };
+                }
+                case "lift_load.maxLoadKg":
+                case "hoist.maxLoadKg":
+                {
+                    if (target == null) return null;
+                    // モーター：直動の品番（押す力のある品番）だけ、押す力 ÷ 重力。回るモーターは、巻く半径が分からないので上限なし
+                    if (target.Type == "motor")
+                    {
+                        if (b.Type == "hoist") return null;
+                        var fn = SpecOrTypical(target, "forceN", out bool tm);
+                        if (!fn.HasValue) return null;
+                        return new Capacity { Value = fn.Value / RealityModel.Gravity, Part = target, Typical = tm, BasisJa = $"{Source(target, tm, "押す力")} {Num(fn.Value, "0")} N ÷ 重力" };
+                    }
+                    var load = SpecOrTypical(target, "loadKg", out bool tl);
+                    if (!load.HasValue) return null;
+                    return new Capacity { Value = load.Value, Part = target, Typical = tl, BasisJa = $"{Source(target, tl, "耐荷重")} {Num(load.Value, "0.#")} kg" };
+                }
+                case "impact_cushion.thicknessM":
+                {
+                    if (target == null) return null;
+                    var s = target.Scale;
+                    float thin = Mathf.Min(Mathf.Abs(s.x), Mathf.Min(Mathf.Abs(s.y), Mathf.Abs(s.z)));
+                    if (thin <= 0f) return null;
+                    return new Capacity { Value = thin, Part = target, BasisJa = $"部品「{target.Id}」のいちばん薄い寸法 {Num(thin * 1000f, "0")} mm" };
+                }
+            }
+            // 品番の仕様の上限（対象の部品に品番があるときだけ）
+            var model = target?.ModelInfo;
+            if (model == null) return null;
+            foreach (var (behavior, prm, spec) in SpecLimits)
+            {
+                if (b.Type != behavior || prm != parameter) continue;
+                var cap = model.Spec(spec);
+                // 仕様が 0（その働きを持たない品番。例：距離を測らない温度センサー）は丸めない
+                if (!cap.HasValue || cap.Value <= 0f) return null;
+                var pi = LabCatalog.Behavior(b.Type)?.Param(parameter);
+                return new Capacity { Value = cap.Value, Part = target, BasisJa = $"品番「{model.LabelJa}」の仕様 {(pi != null ? LabCatalog.FormatValue(pi, cap.Value) : Num(cap.Value, "0.##"))}" };
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 上限を決めている部品を、同じ種類の能力の高い品番に替えたときの上限（低い順。今の上限より 5 % 以上高い品番だけ）。
+        /// 値が能力いっぱいのとき、数字だけでなく品番を替える改良案に使う。
+        /// </summary>
+        public static List<(PartSpec part, PartModelInfo model, float cap)> StrongerModels(InventionDna dna, BehaviorSpec b, string parameter)
+        {
+            var list = new List<(PartSpec, PartModelInfo, float)>();
+            var cap = CapacityOf(dna, b, parameter);
+            if (!cap.HasValue || cap.Value.Part == null || parameter == "thicknessM") return list;
+            var part = cap.Value.Part;
+            foreach (var m in OfType(part.Type))
+            {
+                if (m.Id == part.Model) continue;
+                var trial = dna.Clone();
+                trial.FindPart(part.Id).Model = m.Id;
+                var next = CapacityOf(trial, trial.FindBehavior(b.Type), parameter);
+                if (next.HasValue && next.Value.Value > cap.Value.Value * 1.05f) list.Add((part, m, next.Value.Value));
+            }
+            return list.OrderBy(x => x.Item3).ToList();
+        }
+
+        /// <summary>吸い込む・空気をきれいにする機能の風を送るファン：対象がファンならそのファン、ほかの部品なら、風を決めるほかの機能の対象でないファン（CheckModels.FanNeedM3h と同じ分け方）。</summary>
+        static List<PartSpec> AirFans(InventionDna dna, PartSpec target)
+        {
+            if (target != null && target.Type == "fan") return new List<PartSpec> { target };
+            var fans = dna.Parts.Where(p => p.Type == "fan").ToList();
+            var aimed = new HashSet<string>(dna.Behaviors.Where(x => x.Type == "vacuum" || x.Type == "purify_air" || x.Type == "blow_air")
+                .Select(x => x.TargetPart).Where(id => !string.IsNullOrEmpty(id)));
+            var free = fans.Where(f => !aimed.Contains(f.Id)).ToList();
+            return free.Count > 0 ? free : fans;
+        }
+
+        /// <summary>機能の値を、対象の部品の能力までに丸める。丸めたら、どこから出した上限かを警告に残す。</summary>
         public static void ApplySpecLimits(InventionDna dna, ValidationReport report)
         {
             foreach (var b in dna.Behaviors)
             {
-                if (string.IsNullOrEmpty(b.TargetPart)) continue;
-                var part = dna.FindPart(b.TargetPart);
-                var model = Find(part?.Model);
-                if (model == null) continue;
-                foreach (var (behavior, parameter, spec) in SpecLimits)
+                var binfo = LabCatalog.Behavior(b.Type);
+                foreach (var parameter in b.Parameters.Keys.ToList())
                 {
-                    if (b.Type != behavior || !b.Parameters.TryGetValue(parameter, out float v)) continue;
-                    var cap = model.Spec(spec);
-                    // 仕様が 0（その働きを持たない品番。例：距離を測らない温度センサー）は丸めない
-                    if (!cap.HasValue || cap.Value <= 0f || v <= cap.Value + 1e-4f) continue;
-                    var info = LabCatalog.Behavior(behavior)?.Parameters.FirstOrDefault(x => x.Key == parameter);
-                    float floor = info?.Min ?? 0f;
-                    float to = Mathf.Max(floor, cap.Value);
+                    float v = b.Parameters[parameter];
+                    var cap = CapacityOf(dna, b, parameter);
+                    if (!cap.HasValue || v <= cap.Value.Value * (1f + 1e-4f)) continue;
+                    var info = binfo?.Param(parameter);
+                    float to = Mathf.Max(info?.Min ?? 0f, cap.Value.Value);
                     b.Parameters[parameter] = to;
-                    report?.Warnings.Add($"{LabCatalog.Behavior(behavior)?.LabelJa ?? behavior}の{info?.LabelJa ?? parameter}を、品番「{model.LabelJa}」の仕様 {to:0.##} までにしました");
+                    string shown = info != null ? LabCatalog.FormatValue(info, to) : Num(to, "0.##");
+                    string more = cap.Value.Part != null && parameter != "thicknessM" ? "。強くするには、能力の高い品番にする" : "";
+                    report?.Warnings.Add($"{binfo?.LabelJa ?? b.Type}の{info?.LabelJa ?? parameter}を、部品の能力の上限 {shown} までにしました（{cap.Value.BasisJa}）{more}");
                 }
             }
+        }
+
+        /// <summary>
+        /// 部品の能力いっぱいで動かしている値の説明（実験の結果の前提に出す。値が AI や利用者の決めた数でなく、部品の上限で決まったことを示す）。
+        /// behaviors を渡したら、その機能だけ。
+        /// </summary>
+        public static List<string> FullCapacityNotes(InventionDna dna, ICollection<string> behaviors = null)
+        {
+            var notes = new List<string>();
+            if (dna == null) return notes;
+            foreach (var b in dna.Behaviors)
+            {
+                if (behaviors != null && !behaviors.Contains(b.Type)) continue;
+                var binfo = LabCatalog.Behavior(b.Type);
+                foreach (var kv in b.Parameters)
+                {
+                    var cap = CapacityOf(dna, b, kv.Key);
+                    if (!cap.HasValue || kv.Value < cap.Value.Value * 0.999f) continue;
+                    var info = binfo?.Param(kv.Key);
+                    string shown = info != null ? LabCatalog.FormatValue(info, kv.Value) : Num(kv.Value, "0.##");
+                    bool fan = b.Type == "blow_air" || b.Type == "vacuum" || b.Type == "purify_air";
+                    notes.Add($"{binfo?.LabelJa ?? b.Type}の{info?.LabelJa ?? kv.Key} {shown} は、部品の能力の上限（{cap.Value.BasisJa}）" + (fan ? "。ファンは最大の回転で、音と電力もその回転で数えた" : ""));
+                }
+            }
+            return notes;
         }
 
         /// <summary>プロキシ用の書き出し（AI に渡す候補の選び出しと、品番の確認に使う）。</summary>

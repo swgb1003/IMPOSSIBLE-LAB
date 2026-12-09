@@ -17,14 +17,14 @@
     {"id": "pulley-r", "type": "gear", "shape": "cylinder", "material": "aluminum", "position": [0.25, -0.0225, 0], "scale": [0.05, 0.015, 0.05], "role": "ロープの向きを下へ変え右側を吊る", "model": "gear-pulley"},
     {"id": "rope-l", "type": "rope", "shape": "cylinder", "material": "steel", "position": [-0.25, -0.48, 0], "scale": [0.006, 0.9, 0.006], "role": "自転車の前側を吊るワイヤー"},
     {"id": "rope-r", "type": "rope", "shape": "cylinder", "material": "steel", "position": [0.25, -0.48, 0], "scale": [0.006, 0.9, 0.006], "role": "自転車の後ろ側を吊るワイヤー"},
-    {"id": "hook-l", "type": "hook", "shape": "box", "material": "steel", "position": [-0.25, -0.965, 0], "scale": [0.04, 0.08, 0.03], "role": "ハンドル側に掛けて自転車を支える"},
-    {"id": "hook-r", "type": "hook", "shape": "box", "material": "steel", "position": [0.25, -0.965, 0], "scale": [0.04, 0.08, 0.03], "role": "サドル側に掛けて自転車を支える"},
+    {"id": "hook-l", "type": "hook", "shape": "box", "material": "steel", "position": [-0.25, -0.965, 0], "scale": [0.04, 0.08, 0.008], "model": "hook-carabiner", "role": "ハンドル側に掛けて自転車を支える"},
+    {"id": "hook-r", "type": "hook", "shape": "box", "material": "steel", "position": [0.25, -0.965, 0], "scale": [0.04, 0.08, 0.008], "model": "hook-carabiner", "role": "サドル側に掛けて自転車を支える"},
     {"id": "plug", "type": "power_plug", "shape": "box", "material": "plastic", "position": [0.18, -0.035, 0], "scale": [0.06, 0.04, 0.03], "role": "コンセントからホイストに電気を送る"},
     {"id": "button", "type": "switch", "shape": "box", "material": "plastic", "position": [0, -0.095, 0.085], "scale": [0.05, 0.08, 0.03], "role": "上げ下げを手で操作する"}
   ],
   "behaviors": [
     {"type": "hoist", "targetPart": "hoist", "parameters": {"maxLoadKg": 40, "speed": 0.1}},
-    {"type": "attach", "targetPart": "hook-l", "parameters": {"holdForceN": 600}}
+    {"type": "attach", "targetPart": "hook-l", "parameters": {"holdForceN": 196}}
   ],
   "functionMap": [
     {"need": "自転車を吊り上げる", "blocks": ["hoist"], "status": "simulated", "how": "ホイストがロープを巻き上げ、滑車を通して自転車を棚の高さへ上げます。"},

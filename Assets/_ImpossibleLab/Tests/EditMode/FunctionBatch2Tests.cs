@@ -40,7 +40,7 @@ namespace ImpossibleLab.Tests
             Part("mop", "wiper", 0.3f, 0.03f, 0.12f, 0.015f) + (motor ? ", " + Part("mot", "motor", 0.04f, 0.04f, 0.04f, 0.15f, 0f) : ""),
             Beh("scrub", "mop", $@"""pressN"": {press}, ""sweepSpeed"": 0.3"));
         static InventionDna Purifier(float q = 120f, string model = "flt-hepa") => Dna("ground",
-            Part("flt", "filter", 0.25f, 0.25f, 0.04f, 0.35f, 0.08f, $@", ""model"": ""{model}""") + ", " + Part("fan", "fan", 0.12f, 0.12f, 0.04f, 0.35f, 0f),
+            Part("flt", "filter", 0.25f, 0.25f, 0.04f, 0.35f, 0.08f, $@", ""model"": ""{model}""") + ", " + Part("fan", "fan", 0.12f, 0.12f, 0.04f, 0.35f, 0f, @", ""model"": ""fan-120"""),
             Beh("purify_air", "flt", $@"""airflowM3h"": {q}"));
         static InventionDna Humidifier(float ml = 300f) => Dna("ground",
             Part("mist", "atomizer", 0.08f, 0.06f, 0.08f, 0.25f, 0f) + ", " + Part("tank", "tank", 0.15f, 0.2f, 0.15f, 0.1f, 0f),
@@ -299,7 +299,7 @@ namespace ImpossibleLab.Tests
         {
             var cases = new (InventionDna dna, string req, string behavior, float sign)[]
             {
-                (Vacuum(), "もっと強く吸い込んで", "vacuum", 1f), (Mop(), "汚れがよく落ちるようにして", "scrub", 1f), (Purifier(), "空気を早くきれいにして", "purify_air", 1f),
+                (Vacuum(), "もっと強く吸い込んで", "vacuum", 1f), (Mop(), "汚れがよく落ちるようにして", "scrub", 1f), (Purifier(60f), "空気を早くきれいにして", "purify_air", 1f),
                 (Humidifier(), "もっと加湿して", "humidify", 1f), (Feeder(), "1回の量を増やして", "dispense", 1f), (Massager(), "もっと強くもんで", "massage", 1f),
                 (Massager(), "痛いので弱くして", "massage", -1f),
             };

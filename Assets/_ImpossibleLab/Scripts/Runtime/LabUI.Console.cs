@@ -252,7 +252,8 @@ namespace ImpossibleLab
             var proposed = new Dictionary<string, float>();
             if (App.PendingProposal != null && App.PendingRevision != null)
                 foreach (var op in App.PendingProposal.Operations)
-                    if (op.Op == RevisionOps.UpdateParameter) proposed[op.BehaviorType + "/" + op.Parameter] = op.Value;
+                    // 案の値ではなく、適用したあとの値（部品の能力で切られた値。SERVICE_READINESS 126）
+                    if (op.Op == RevisionOps.UpdateParameter) proposed[op.BehaviorType + "/" + op.Parameter] = App.PendingRevision.NewDna?.GetParameter(op.BehaviorType, op.Parameter, op.Value) ?? op.Value;
 
             int shown = 0;
             foreach (var (info, p, v) in rows.Skip(_paramPage * ConRowsPerPage).Take(ConRowsPerPage))

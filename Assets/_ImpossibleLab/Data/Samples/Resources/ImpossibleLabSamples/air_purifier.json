@@ -14,13 +14,13 @@
     {"id": "housing", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.32, 0.5, 0.3], "role": "フィルターとファンを収め、床に安定して立つ"},
     {"id": "hepa", "type": "filter", "shape": "box", "material": "fabric", "position": [0, -0.05, 0.16], "scale": [0.25, 0.25, 0.04], "role": "花粉や細かいほこりをこし取る", "model": "flt-hepa"},
     {"id": "prefilter", "type": "filter", "shape": "box", "material": "plastic", "position": [0, -0.05, 0.182], "scale": [0.25, 0.25, 0.005], "role": "大きなほこりや髪の毛を先に止めて目詰まりを防ぐ", "model": "flt-pre"},
-    {"id": "fan", "type": "fan", "shape": "box", "material": "plastic", "position": [0, 0.24, 0], "scale": [0.22, 0.06, 0.22], "role": "部屋の空気を吸い込みフィルターに通す"},
-    {"id": "top-mesh", "type": "mesh_cover", "shape": "box", "material": "plastic", "position": [0, 0.271, 0], "scale": [0.2, 0.002, 0.2], "role": "吹き出し口に指や物が入らないよう覆う", "model": "mesh-fine"},
+    {"id": "fan", "type": "fan", "shape": "box", "material": "plastic", "position": [0, 0.258, 0], "scale": [0.12, 0.04, 0.12], "model": "fan-120", "role": "部屋の空気を吸い込みフィルターに通す"},
+    {"id": "top-mesh", "type": "mesh_cover", "shape": "box", "material": "plastic", "position": [0, 0.279, 0], "scale": [0.2, 0.002, 0.2], "role": "吹き出し口に指や物が入らないよう覆う", "model": "mesh-fine"},
     {"id": "power-btn", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0, 0.26, 0.13], "scale": [0.03, 0.02, 0.03], "role": "運転を入れたり切ったりする", "model": "sw-big"},
     {"id": "grip", "type": "handle", "shape": "box", "material": "plastic", "position": [0, 0.18, -0.17], "scale": [0.12, 0.03, 0.04], "role": "部屋の間を持ち運ぶための取っ手"}
   ],
   "behaviors": [
-    {"type": "purify_air", "targetPart": "hepa", "parameters": {"airflowM3h": 200}}
+    {"type": "purify_air", "targetPart": "hepa", "parameters": {"airflowM3h": 110}}
   ],
   "functionMap": [
     {"need": "花粉やほこりを取る", "blocks": ["purify_air"], "status": "simulated", "how": "ファンが空気を動かし、HEPAフィルターが花粉やほこりをこし取って部屋の空気を入れ替える"},

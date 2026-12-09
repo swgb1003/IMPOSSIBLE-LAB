@@ -18,6 +18,21 @@ interface DnaLike {
   program?: unknown;
 }
 
+/** 使い方で良い向きが変わる計測（保温と保冷の最後の温度）。アプリの ExperimentPlanJson.TwoSidedMetrics と同じ。 */
+const TWO_SIDED = new Set(["endTempC"]);
+
+/**
+ * 計測の良い向きと逆の基準・どんな結果でも満たす基準なら、その理由（使えるなら null）。
+ * アプリの ExperimentPlanJson.CriterionDirectionError と同じ決まり（SERVICE_READINESS 127）。
+ */
+export function directionProblem(m: MetricInfo, k: { op: string; value: number }): string | null {
+  if (k.op !== ">=" && k.op !== "<=") return null;
+  const good = m.lowerIsBetter ? "<=" : ">=";
+  if (!TWO_SIDED.has(m.key) && k.op !== good) return `${m.lowerIsBetter ? "小さい" : "大きい"}ほど良い計測なのに逆向き`;
+  if ((k.op === ">=" && k.value <= m.min) || (k.op === "<=" && k.value >= m.max)) return "どんな結果でも満たす";
+  return null;
+}
+
 /** 動作プログラムの基準を 1 つ選ぶ順（期待どおりに動いたかが本題）。 */
 const PROGRAM_ORDER = ["expectationRate", "reactionTime", "ruleFiredCount"];
 
@@ -93,6 +108,18 @@ export function checkPlanRules(plans: AppPlan[], dnaIn: unknown, c: Catalog, opt
       if (v && (v.appliesTo === "" || (v.appliesTo === "helmet" && helmet)) && (k.op !== v.op || (v.op === "<=" ? k.value > v.value : k.value < v.value))) {
         fixes.push(`「${title}」：${label(k.metric)}の基準 ${k.op} ${k.value} を${v.sourceJa} ${v.op} ${v.value} にした`);
         k.op = v.op; k.value = v.value;
+      }
+      // 逆向きの基準と、どんな結果でも満たす基準は、既定の基準に置き換えるか外す（アプリの検証器が断る。SERVICE_READINESS 127）
+      const bad = m ? directionProblem(m, k) : null;
+      if (m && bad) {
+        const d = m.defaultCriterion;
+        if (d && !directionProblem(m, d)) {
+          fixes.push(`「${title}」：${label(k.metric)}の基準 ${k.op} ${k.value} は${bad}なので、既定の ${d.op} ${d.value} にした`);
+          k.op = d.op; k.value = d.value; k.reason = "アプリの既定の目安";
+        } else {
+          fixes.push(`「${title}」：${label(k.metric)}の基準 ${k.op} ${k.value} は${bad}なので外した（計測は残す）`);
+          continue;
+        }
       }
       // 安全と体の負担の基準は、要望に無くても外さない（厳しくする方向なので）
       if (m?.bodyOrSafety || opts.wish) { kept.push(k); continue; }

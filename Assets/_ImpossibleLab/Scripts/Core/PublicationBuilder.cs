@@ -190,8 +190,9 @@ namespace ImpossibleLab.Core
         public static List<RainExperimentResult> PublishedExperiments(SavedInvention inv)
         {
             int rev = inv.Current.Revision;
+            // 元に戻して捨てた版の実験は載せない（今の版に至る版の実験だけ。2026-12-09）
             var real = inv.Experiments
-                .Where(e => e.IsReality && (e.Revision != rev || e.ModelVersion == RainExperimentResult.CurrentModelVersion)).ToList();
+                .Where(e => e.IsReality && inv.InLineage(e.Revision) && (e.Revision != rev || e.ModelVersion == RainExperimentResult.CurrentModelVersion)).ToList();
             return real.Skip(Math.Max(0, real.Count - MaxExperiments)).ToList();
         }
 
