@@ -21,7 +21,7 @@ const pub = JSON.parse(readFileSync(path.join(here, "..", "test", "fixtures", "p
 const models: Record<string, [string, number]> = {
   "センサー": ["傾き・向きのセンサー（9 軸）", 2000], "電池": ["単3 充電池 ×4 の電池ケース", 500], "推進と制御": ["プロペラ推進ユニット（7 インチ）", 3000],
 };
-const modelBasis = JSON.parse(readFileSync(path.join(here, "..", "..", "Assets", "_ImpossibleLab", "Data", "Catalog", "Resources", "ImpossibleLabCatalog", "part_models.json"), "utf8")).basis;
+const modelBasis = JSON.parse(readFileSync(path.join(here, "..", "data", "resources", "ImpossibleLabCatalog", "part_models.json"), "utf8")).basis;
 for (const p of pub.invention.parts) if (models[p.label]) { p.model = models[p.label][0]; p.priceJpy = models[p.label][1]; p.modelBasis = modelBasis; }
 // 図面（STEP）のボタンも見られるよう、設計の部品に形と位置を付ける（アプリの PublicationBuilder と同じ欄。2026-12-07）
 const place: Record<string, [string, number[]]> = {

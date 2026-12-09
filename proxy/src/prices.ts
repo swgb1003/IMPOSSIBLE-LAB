@@ -45,8 +45,9 @@ export interface PriceResult {
 export interface PriceOptions {
   /** Yahoo!デベロッパーネットワークの Client ID（アプリケーション ID）。 */
   clientId?: string;
-  /** リポジトリの根（part_models.json と part_price_queries.json を読む）。 */
-  root: string;
+  /** サーバーの表のフォルダー（proxy/data。resources/ImpossibleLabCatalog/part_models.json と part_price_queries.json を読む。
+   *  tools/export-data.ts が Unity の Assets と ArtSource から書き出す。SERVICE_READINESS 116）。 */
+  dataDir: string;
   fetchImpl?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -78,8 +79,8 @@ export function createPriceService(opts: PriceOptions): PriceService {
   const now = opts.now ?? Date.now;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const dailyLimit = opts.dailyLimit ?? DAILY_LIMIT, perUserLimit = opts.perUserLimit ?? PER_USER_LIMIT, fetchTimeoutMs = opts.fetchTimeoutMs ?? FETCH_TIMEOUT_MS;
-  const modelsPath = path.join(opts.root, "Assets", "_ImpossibleLab", "Data", "Catalog", "Resources", "ImpossibleLabCatalog", "part_models.json");
-  const queriesPath = path.join(opts.root, "ArtSource", "data", "part_price_queries.json");
+  const modelsPath = path.join(opts.dataDir, "resources", "ImpossibleLabCatalog", "part_models.json");
+  const queriesPath = path.join(opts.dataDir, "part_price_queries.json");
   let byLabel: Map<string, { id: string; estimate: number }> | null = null;
   let queries: Record<string, string> = {};
   const load = () => {

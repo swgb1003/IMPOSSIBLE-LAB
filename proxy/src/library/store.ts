@@ -14,6 +14,8 @@ import {
   type SessionRecord, type Who,
 } from "./members.ts";
 import { cadPartsOf, type CadPart } from "../cad.ts";
+import type { Catalog } from "../catalog.ts";
+import { needChecks } from "./needcheck.ts";
 
 /**
  * 安全に関わる計測（人がはさまれる・やけど・倒れる・落ちる・衝撃・首の負担・視界・車からの見え方）。
@@ -132,11 +134,14 @@ export function publicInvention(inv: Invention) {
 }
 
 /** 詳しい内容（ログインした開発者など）：サイトに出す形の公開データ。実験には安全に関わる計測の印を足す。 */
-function detailInvention(inv: Invention) {
+function detailInvention(inv: Invention, catalog?: Catalog) {
   const v = siteInvention(inv);
+  // 要望ごとに、公開した実験（REALITY）で確かめたか。カタログが無ければ付けない（サイトは確かめられない要望だけを出す）
+  const checks = catalog ? needChecks(v.needs, v.experiments, catalog) : null;
   return {
     ...v, partCount: v.parts.length, experimentCount: v.experiments.length,
     experiments: v.experiments.map((e) => ({ ...e, safety: isSafetyExperiment(e) })),
+    needs: v.needs.map((n, i) => (checks ? { ...n, check: checks[i] } : n)),
   };
 }
 
@@ -227,8 +232,12 @@ export type Identity = Who;
 
 export interface StoreOptions {
   dir: string;
+  /** 部品と実験のカタログ。あれば、発明のページの要望ごとに実験で確かめたかを付ける（needcheck.ts）。 */
+  catalog?: Catalog;
   now?: () => string;
   newId?: (prefix: string) => string;
+  /** 本番（ILAB_ENV=production）。見本の人では入れず、運営には確認コードの設定を求める（SERVICE_READINESS 13）。 */
+  production?: boolean;
 }
 
 const hash = (s: string) => createHash("sha256").update(s, "utf8").digest("hex");
@@ -261,6 +270,7 @@ export function checkGlb(b: Buffer): string | null {
 
 export class LibraryStore {
   private dir: string;
+  private catalog?: Catalog;
   private now: () => string;
   private newId: (prefix: string) => string;
   private db: Db = { version: 1, pubs: [], accounts: [], threads: [] };
@@ -270,6 +280,7 @@ export class LibraryStore {
 
   constructor(o: StoreOptions) {
     this.dir = o.dir;
+    this.catalog = o.catalog;
     this.now = o.now ?? (() => new Date().toISOString());
     this.newId = o.newId ?? ((p) => `${p}-${randomBytes(5).toString("hex")}`);
     mkdirSync(path.join(this.dir, "pubs"), { recursive: true });
@@ -285,7 +296,7 @@ export class LibraryStore {
       // 公開データが無い記録（手で消したなど）は出さない
       this.db.pubs = this.db.pubs.filter((p) => this.pubData.has(p.id));
     }
-    this.members = new Members({ db: () => this.db, save: () => this.save(), now: this.now, newId: this.newId });
+    this.members = new Members({ db: () => this.db, save: () => this.save(), now: this.now, newId: this.newId, production: o.production });
   }
 
   // ---------------- 保存 ----------------
@@ -435,16 +446,18 @@ export class LibraryStore {
    * ほかの発案者には、だれでも見られる1件を返す（detail: false）。
    * 開発者が読んだら、その記録を残す（運営が確かめる）。開発者には、自分の採用と検討中の状態も返す。
    * どのログインにも、自分がほしいを押したか（wanted）と、自分が公開した発明か（own）を返す。
+   * locked：メールアドレスを確認していない開発者。だれでも見られる1件と needVerify を返し、読んだ記録は残さない（SERVICE_READINESS 19）。
    */
-  detail(id: string, who: Who) {
+  detail(id: string, who: Who, opts: { locked?: boolean } = {}) {
     const rec = this.pubOrThrow(id);
     const own = who.kind === "creator" && who.hash === rec.creatorHash;
     // VR で押した発案者も、押した人として扱う（数は1人）
     const wanted = !own && who.kind !== "operator" && ((rec.wantsMembers ?? []).includes(this.memberWant(who)) || (who.kind === "creator" && rec.wantsVr.includes(who.hash)));
     if (who.kind === "creator" && !own) return { ...this.get(id), mine: null, wanted, own };
+    if (opts.locked) return { ...this.get(id), mine: null, wanted, own, needVerify: true };
     const inv = this.pubData.get(rec.id)!.invention;
     // cad：図面（STEP）と閉じた形（STL）をサーバーで作れるか（部品の形と位置の記録がある版だけ。2026-12-07）
-    const page = { ...this.get(id), detail: true, invention: detailInvention(inv), cad: cadPartsOf(inv.parts).length > 0, wanted, own };
+    const page = { ...this.get(id), detail: true, invention: detailInvention(inv, this.catalog), cad: cadPartsOf(inv.parts).length > 0, wanted, own };
     if (who.kind !== "account") return { ...page, mine: null };
     this.accountOrThrow(who.id);
     const now = this.now();
@@ -785,9 +798,9 @@ export class LibraryStore {
   }
 
   // ---------------- 運営 ----------------
+  /** 所属の印（運営の画面だけの、形だけの印）。所属を確かめる仕組みができるまで、本人には知らせず、ほかの画面にも出さない（SERVICE_READINESS 19）。 */
   verifyAccount(id: string, verified: boolean) {
     const a = this.accountOrThrow(id);
-    if (verified && !a.verified) this.members.notify({ kind: "account", id }, { kind: "verified" });
     a.verified = verified;
     this.save();
     return { id, verified };
@@ -941,7 +954,8 @@ export class LibraryStore {
 
   /** テスト・見本用：公開を見本として印を付ける。 */
   markSample(id: string, sample = true) { const r = this.pubOrThrow(id, true); r.sample = sample; this.save(); }
-  markSampleAccount(id: string, sample = true) { const a = this.accountOrThrow(id); a.sample = sample; this.save(); }
+  /** 見本の開発者は、届かないアドレス（〇〇@sample.invalid）なので、確認済みとして扱う（PC の中のデモ用。本番では見本の人で入れない）。 */
+  markSampleAccount(id: string, sample = true) { const a = this.accountOrThrow(id); a.sample = sample; if (sample && a.email) a.emailVerified = true; this.save(); }
   /** 見本用：見本の人にログインを付ける（パスワードはハッシュで受け取る）。 */
   setSampleLogin(id: string, email: string, passwordHash: string) {
     const a = this.accountOrThrow(id);

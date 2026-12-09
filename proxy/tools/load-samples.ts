@@ -6,6 +6,7 @@
 //   node tools/load-samples.ts --from <dir> --to <libraryDir> --static <siteSampleDir>
 //   npm run samples -- --logins-only         （見本の人のログインだけを入れる。公開し直さない）
 // 見本の人（開発者・発案者・運営）は、メールアドレス〇〇@sample.invalid と共通のパスワード SAMPLE_PASSWORD で入れる。
+// 本番（ILAB_ENV=production）では動かない。本番のサーバーは、見本の人では入れない（SERVICE_READINESS 13）。
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -111,6 +112,10 @@ export function writeStatic(store: LibraryStore, out: string) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.env.ILAB_ENV === "production") {
+    console.error("本番（ILAB_ENV=production）では見本を入れられません。見本の人は共通のパスワードで入れるためです");
+    process.exit(1);
+  }
   // 見本は同じ発案者・同じ発明として公開し直すので、何度入れても増えない。ほかの公開はそのまま残る
   const store = new LibraryStore({ dir: TO });
   const loginsOnly = process.argv.includes("--logins-only");

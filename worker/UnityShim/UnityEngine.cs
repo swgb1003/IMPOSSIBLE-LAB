@@ -1,7 +1,7 @@
 // Unity の外（.NET のサーバー・試験）で ImpossibleLab.Core を動かすための、UnityEngine の代わり（2026-12-07。SERVICE_READINESS 46）。
 // Core が使う型と関数だけを、Unity と同じ式で書いた（UnityCsReference の Mathf・Vector3・Quaternion・Matrix4x4 の公開されている実装に合わせた）。
 // 浮動小数の計算は Unity（Mono・IL2CPP）と .NET で最後の桁が違うことがあるので、端末の値と比べるときは幅を持たせる。
-// Resources.Load は、Assets の下の Resources フォルダーから JSON を読む（Resources.Roots で場所を変えられる）。
+// Resources.Load は、Assets の下の Resources フォルダーから JSON を読む（Resources.Roots か環境変数 ILAB_RESOURCES で場所を変えられる）。
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -646,6 +646,10 @@ namespace UnityEngine
 
         static IEnumerable<string> RootDirs()
         {
+            // サーバーから動かすときは、環境変数 ILAB_RESOURCES のフォルダー（proxy/data/resources）だけを読み、Assets は探さない（SERVICE_READINESS 116）
+            string fixedRoots = Environment.GetEnvironmentVariable("ILAB_RESOURCES");
+            if (Roots.Count == 0 && !string.IsNullOrEmpty(fixedRoots))
+                Roots.AddRange(fixedRoots.Split(Path.PathSeparator).Where(x => x.Length > 0).Select(Path.GetFullPath));
             if (Roots.Count == 0)
             {
                 var assets = Path.Combine(Application.dataPath, "_ImpossibleLab");

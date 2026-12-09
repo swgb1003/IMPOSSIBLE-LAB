@@ -17,12 +17,15 @@ export function findWorkerDll(root: string, env: NodeJS.ProcessEnv = process.env
 }
 
 /**
- * dotnet でワーカーを動かす計算し直し。root はリポジトリの根（ワーカーはそこから Assets のデータを読む）。
+ * dotnet でワーカーを動かす計算し直し。resources はワーカーが読む表のフォルダー（proxy/data/resources。Unity の Resources と同じ名前で並ぶ）。
+ * ワーカーには環境変数 ILAB_RESOURCES で渡し、Unity の Assets は読ませない（SERVICE_READINESS 116）。
  * 1 回の公開の実験は 40 件までで、雨の実験場 1 件は .NET で 0.1 秒ほど。起動を含めて timeoutMs で打ち切る。
  */
-export function workerRecomputer(opts: { root: string; dll: string; dotnet?: string; timeoutMs?: number }): Recomputer {
+export function workerRecomputer(opts: { resources: string; dll: string; dotnet?: string; timeoutMs?: number }): Recomputer {
   return (source) => new Promise((resolve) => {
-    const child = spawn(opts.dotnet ?? "dotnet", [opts.dll], { cwd: opts.root, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(opts.dotnet ?? "dotnet", [opts.dll], {
+      cwd: path.dirname(opts.dll), env: { ...process.env, ILAB_RESOURCES: opts.resources }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
+    });
     const out: Buffer[] = [];
     let done = false;
     const finish = (v: { results: RecomputeResult[] } | null) => { if (!done) { done = true; clearTimeout(timer); resolve(v); } };

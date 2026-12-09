@@ -97,6 +97,8 @@ namespace ImpossibleLab.Core
                     ["need"] = Line(n.Need, 120),
                     ["status"] = n.Status,
                     ["blocks"] = new JArray(n.Blocks.Take(8).Select(b => Labeled(b, LabCatalog.Behavior(b)?.LabelJa ?? b))),
+                    // 計測項目で確かめる要望の計測（サイトで、実験の記録で確かめたかを決めるのに使う。2026-12-09）
+                    ["metrics"] = new JArray(n.Metrics.Where(m => !string.IsNullOrEmpty(m)).Take(8).Select(m => Line(m, 40))),
                     ["how"] = Text(ProductExplain.How(dna, n).Value, 300),
                     ["note"] = Text(n.Note, 300),
                 })),

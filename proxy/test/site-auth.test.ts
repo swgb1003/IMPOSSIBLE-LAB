@@ -67,6 +67,12 @@ async function creatorCookie(base: string) {
   const { code } = await (await post(base, "/library/pair", {}, { "x-ilab-creator": KEY_A })).json() as { code: string };
   return sid(await post(base, "/api/pair", { code }));
 }
+/** 登録して、届いた確認のメールのリンクを開く（メールアドレスを確認した開発者。確認するまで詳しい内容と採用は使えない。SERVICE_READINESS 19）。 */
+async function signupVerified(base: string, body: Record<string, unknown> = SIGNUP) {
+  const cookie = sid(await post(base, "/api/signup", body));
+  assert.equal((await post(base, "/api/verify-email", { token: await lastMailToken(base) })).status, 200);
+  return cookie;
+}
 /** 送ったメールの一覧から、いちばん新しいメールのリンクの札を取り出す。 */
 async function lastMailToken(base: string) {
   const { items } = await (await get(base, "/api/mail")).json() as { items: { link: string; to: string }[] };
@@ -108,7 +114,7 @@ test("login: one message for any mistake, a pause after repeated failures, logou
 
 test("privacy: developers are shown only to the creator they adopted from and to operators", async () => {
   await withServer(async (base, store) => {
-    const cookie = sid(await post(base, "/api/signup", SIGNUP));
+    const cookie = await signupVerified(base);
     // 開発者の一覧と個人のページは無い
     assert.equal((await get(base, "/api/accounts")).status, 404);
     assert.equal((await get(base, "/people")).status, 404);
@@ -163,7 +169,7 @@ test("email: the verification link marks the address as confirmed; mails never c
 test("notices: adoption and replies reach the other side; reading the thread clears them", async () => {
   await withServer(async (base) => {
     const pubId = await publishOne(base);
-    const adopter = sid(await post(base, "/api/signup", SIGNUP));
+    const adopter = await signupVerified(base);
     const creator = await creatorCookie(base);
     const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, ADOPT, { cookie: adopter })).json() as { threadId: string };
     let n = await (await get(base, "/api/notifications", creator)).json() as { unread: number; items: { kind: string; fromName: string }[] };
@@ -218,7 +224,7 @@ test("sent mail: the list and its page exist only with the dev setting (the rese
 test("delete account: needs the password; adoptions stay as a left member and the thread is closed", async () => {
   await withServer(async (base, store) => {
     const pubId = await publishOne(base);
-    const cookie = sid(await post(base, "/api/signup", SIGNUP));
+    const cookie = await signupVerified(base);
     const { threadId } = await (await post(base, `/api/library/${pubId}/adopt`, ADOPT, { cookie })).json() as { threadId: string };
     await post(base, `/api/library/${pubId}/want`, {}, { cookie });
     await post(base, `/api/threads/${threadId}/consult`, { text: "製品化の条件を相談したい" }, { cookie });
@@ -359,7 +365,7 @@ test("wants and contract questions: only signed-in people press want; the creato
     const creator = await creatorCookie(base);
     let r = await post(base, `/api/library/${pubId}/want`, {}, { cookie: creator });
     assert.deepEqual(await r.json(), { added: false, own: true, wants: 0, wantsVr: 0, wantsSite: 0 }, "自分の発明は数えない");
-    const dev = sid(await post(base, "/api/signup", SIGNUP));
+    const dev = await signupVerified(base);
     r = await post(base, `/api/library/${pubId}/want`, {}, { cookie: dev });
     assert.equal((await r.json() as { wantsSite: number }).wantsSite, 1);
     assert.equal(((await (await get(base, `/library/${pubId}`)).json()) as { wantsSite: number }).wantsSite, 1);
@@ -392,7 +398,7 @@ test("cad: STEP and closed STL are for the same people as the details; versions 
   await withServer(async (base) => {
     const old = await publishOne(base);
     assert.equal((await get(base, `/api/library/${old}/model.step`)).status, 401, "ログインしていない人は取り出せない");
-    const dev = sid(await post(base, "/api/signup", SIGNUP));
+    const dev = await signupVerified(base);
     const page = await (await get(base, `/api/library/${old}`, dev)).json() as { cad: boolean };
     assert.equal(page.cad, false, "前の公開（形と位置の記録が無い）");
     assert.equal((await (await get(base, `/api/library/${old}/model.stl`, dev)).json() as { code: string }).code, "no_cad");

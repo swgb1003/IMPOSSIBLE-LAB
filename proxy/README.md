@@ -42,13 +42,17 @@ adb reverse tcp:8787 tcp:8787   # Quest を USB 接続した状態で。Quest �
 - 改良の操作は `update_parameter` / `add_part` / `remove_part` / `add_behavior` / `remove_behavior` と、動作プログラムの `add_rule` / `remove_rule` / `update_rule` / `add_joint` / `update_joint`（最大6）。ルール・関節はアプリの DNA の検証器で検証する。
 - カタログ（部品・機能・実験カタログ）は Unity の `ProjectSetup.ExportProxyCatalog` で `catalog.json` に書き出す。手で編集しない。
 
-エラーは `{status:"error", code, message}`（400/401/413/415/422/429/502/503/504）。
+エラーは `{status:"error", code, message}`（400/401/409/413/415/422/426/429/502/503/504）。
+
+アプリは要求に通信の取り決めの版 `x-ilab-protocol`（C# の `ProxyProtocol.Version`）とアプリの版 `x-ilab-app` を付ける。サーバー（`src/version.ts` の `PROTOCOL_VERSION`）より古すぎるアプリには 426 `app_outdated`（更新を促す）、新しいアプリには 409 `server_outdated` を返す。版を付けていない前のアプリは 0 とみなし、`MIN_APP_PROTOCOL` を上げるまで受け付ける。要求・応答の形や DNA の版を変えたら、両方の版を同じ値に上げる（2026-12-09）。
 
 ## 安全のための決まり
 
 - APIキーはサーバー側の環境変数のみ。アプリ・ログ・応答に出さない
 - 既定は `127.0.0.1` だけで待ち受け（LANに出さない）。LANに公開する場合は `ILAB_HOST=0.0.0.0` と `ILAB_PROXY_TOKEN` を設定し、アプリ側 `proxy.json` の `token` に同じ値を入れる
-- 指示は200文字・本文32KBまで、10分あたり40回まで（`ILAB_RATE_PER_10MIN`）
+- 指示は200文字・本文32KBまで、送り元ごとに10分あたり40回まで（`ILAB_RATE_PER_10MIN`）。全体の上限は料金の安全弁として10分400回（`ILAB_RATE_TOTAL_PER_10MIN`）
+- サーバーの前に中継（ロードバランサーなど）を置くときは、その段数を `ILAB_TRUSTED_PROXIES` に書く。そのときだけ `X-Forwarded-For` の右から段数目を送り元として数える
+- サーバーが読む表（品番・現実モデル・検索の言葉）は `proxy/data/` だけ（`ILAB_DATA_DIR` で変更）。元は Unity の Assets と ArtSource にあり、変えたら `npm run export-data` で写す（ずれると `test/data.test.ts` が落ちる）
 - Claude の出力は構造化出力（JSONスキーマ）で形を固定し、アプリ側で発明DNA検証・改良検証を必ず通す。**AIの出力をコードとして実行しない**
 - 利用者の指示文はログに残さない（記録するのはモデル名・トークン数・所要時間・HTTPステータスのみ）
 - 拒否（refusal）時は `fallbacks: "default"`（beta `server-side-fallback-2026-07-01`）でサーバー側の推奨モデルに自動切替
@@ -86,13 +90,15 @@ Quest で公開した発明を PC の中のサイトに載せ、開発者が採�
 | GET | `/api/mail` | だれでも（`ILAB_DEV_MAIL=on` のときだけある） | このデモで送ったメール（外へは送らない）。再設定のリンクが入るので、外から使えるサーバーでは出さない |
 | GET・POST | `/api/admin/library`・`/accounts`・`/reports`・`/consults`、`…/verify`・`…/takedown`・`…/resolve`・`/consults/:id/handled` | 運営 | 通報・取り下げ・確認済みの印・契約の相談と対応した印（`{done}`） |
 
-- **ログイン**：パスワードは scrypt で元に戻せない形にして保存する。ログインの記録は cookie（`HttpOnly`・`SameSite=Strict`、14 日）で、サーバーには札のハッシュだけを残す。ログインの失敗が 15 分に 5 回続くと待たせる。
+- **ログイン**：パスワードは scrypt で元に戻せない形にして保存する。ログインの記録は cookie（`HttpOnly`・`SameSite=Strict`、14 日）で、サーバーには札のハッシュだけを残す。ログインの失敗は、メールアドレスと送り元の組で 15 分に 5 回、送り元ごとに 30 回続くと待たせる。ログインの記録は 1 人 10 件まで（超えたらその人の古い記録から消す）。
 - **見せる範囲**：発明のだれでも見られる形は、名前・何をするものか・3D と写真・実験の結果の要点（主な計測と合否）・ほしいと採用の数だけ。依頼の原文・部品としくみ・実験の条件とほかの計測・改良の履歴は、ログインした開発者（と公開した発案者・運営）だけに返し、開発者が読んだ記録（開発者ごとに最初と最後の時刻）を運営の画面に出す。開発者の一覧と個人のページは無く、名前・所属・専門・紹介は、採用した発明の発案者と運営にだけ見せる。検討中の知らせには、だれかを書かない。メールアドレスは本人と運営にだけ見せる。やりとりは当事者の2人だけ（ほかの人には、あるかどうかも見せない）。
 - **守り**：この PC の中からの要求は、宛先名（Host）が `127.0.0.1`・`localhost` のときだけ受け付ける（DNS リバインディング対策）。サイトの書き込みは、送り元のページ（Origin）が同じサイトのときだけ。画面には CSP などの見出しを付ける。
 - **メール**：外へは送らない。登録の確認と再設定のメールは、送ったメールの画面（`/mail`）に入る。この画面と `/api/mail` は `ILAB_DEV_MAIL=on` のときだけ出す（`start_lab.cmd` は付けて起動する。`npm start` だけでは出ない）。リンクの札は `#` の後ろに置き、サーバーのアドレスの記録に残さない。
 - 公開データの形は `src/library/schema.ts`（知らない欄は捨てる、文字数と数の上限、同意の版 `2026-11-26`。前の版 `2026-11-25` も受け付ける）。GLB は見出しと JSON の区切りを確かめ、1MB まで。
 - URL には ID だけを入れる（ログに URL が出るため）。依頼文・やりとりの本文・パスワードはログに書かない。
-- 書き込みは 10 分あたり 600 回まで（AI の回数制限とは別）。
+- 書き込みは 10 分あたり、1 人（ログインした人・端末の発案者・どちらでもなければ送り元）ごとに 120 回、送り元ごとに 600 回、全体で 3000 回まで（AI の回数制限とは別）。通報は 1 人 1 日 20 件まで。
+- **メールアドレスの確認**：確認していない開発者は、詳しい内容・図面・検討中・採用を使えない（403 `verify_email`。詳しい内容の応答は、だれでも見られる形と `needVerify: true`）。見本の開発者は確認済みとして扱う。所属の確認の印は運営の画面だけの形だけの印で、本人と発案者には見せない。
+- **本番の設定**（`ILAB_ENV=production`）：見本の人（見本の印か `@sample.invalid`）では入れない。`npm run samples` は止まる。`ILAB_DEV_MAIL` は効かない。運営は認証アプリの確認コード（TOTP）が必須で、`npm run create-operator -- --name "運営 山田" --email ops@example.jp` で作る（パスワードは乱数。パスワードと認証アプリに読み込ませるアドレスは、そのとき 1 回だけ表示する。サーバーを止めてから回す）。確認コードを設定した運営は、本番でなくてもログインに 6 桁のコードが要る。
 - **画面**（`http://127.0.0.1:8787/`。部品は `site/` を `/site/` で、three.js は `node_modules/three` を `/vendor/three/` で出す）：入口 `/`・一覧 `/inventions`・1件 `/inventions/<ID>`・発案者 `/creators/<ID>`・ログイン `/login`・新規登録 `/signup`・Quest の番号で入る `/pair`・パスワードの再設定 `/forgot`・自分のページ `/me`・設定 `/settings`・知らせ `/notifications`・やりとり `/messages`・運営 `/admin`・利用規約 `/terms`・個人情報の扱い `/privacy`・送ったメール `/mail`。ログインが要る画面は、ログインしていなければ `/login` へ送る。前のアドレス（`/site/〇〇.html?id=`）は新しいアドレスへ移す。
 - **見本の人のログイン**（PC の中だけのデモ用。パスワードはどれも `mihon-2026`）：開発者 `takase@sample.invalid`・`morishita@sample.invalid`・`nonomura@sample.invalid`、見本の発案者 `creator@sample.invalid`、運営 `unei@sample.invalid`。
 - **Quest から送る本文を確かめる**：通し検証が保存の画面から公開したときの本文を `Logs/verify/library-publish-body.json` に残す。`npm run check-publish` で PC 側の形と中身（GLB・写真）の確かめに通るかを見る。
@@ -130,7 +136,7 @@ node eval/run-eval.ts --only r01,r15        # 一部だけ
 
 ## 読み上げ（2026-11-27）
 
-`POST /v1/speak`（`{text}`、120 文字まで）で、PC の Windows に入っている日本語の声（System.Speech、例：Microsoft Haruka）で WAV（22.05 kHz・16 bit・モノラル）を作って返す。Quest は設計ができた・実験の結果・保存したときに短い文を読み上げる。文は外部へ送らず、記録にも残さない（同じ文は起動中だけ覚えて使い回す）。AI の回数制限とは別に 10 分 200 回まで。Windows 以外と、日本語の声がない PC では 503 を返し、アプリは文字だけで進む。
+`POST /v1/speak`（`{text}`、120 文字まで）で、PC の Windows に入っている日本語の声（System.Speech、例：Microsoft Haruka）で WAV（22.05 kHz・16 bit・モノラル）を作って返す。Quest は設計ができた・実験の結果・保存したときに短い文を読み上げる。文は外部へ送らず、記録にも残さない（同じ文は起動中だけ覚えて使い回す）。AI の回数制限とは別に、送り元ごとに 10 分 200 回まで。PowerShell は同時に 2 本・待ち 8 件まで動かし、それより多いと 503 `tts_busy` を返す（作っている途中の同じ文は、同じ結果を待つ）。Windows 以外と、日本語の声がない PC では 503 を返し、アプリは文字だけで進む。
 
 ## 音声入力（文字起こし、2026-11-18）
 

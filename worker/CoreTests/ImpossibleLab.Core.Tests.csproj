@@ -14,8 +14,8 @@
     <Compile Include="../UnityShim/*.cs" />
     <Compile Include="../Recompute.cs" />
     <Compile Include="../../Assets/_ImpossibleLab/Scripts/Core/**/*.cs" />
-    <!-- 人のモデル（Unity のアセット）を読む試験は Unity でだけ流す -->
-    <Compile Include="../../Assets/_ImpossibleLab/Tests/EditMode/*.cs" Exclude="../../Assets/_ImpossibleLab/Tests/EditMode/HumanNeckTests.cs" />
+    <!-- 人のモデル（Unity のアセット）を読む試験と、Runtime のクラス（InventionBuilder）を使う試験は Unity でだけ流す -->
+    <Compile Include="../../Assets/_ImpossibleLab/Tests/EditMode/*.cs" Exclude="../../Assets/_ImpossibleLab/Tests/EditMode/HumanNeckTests.cs;../../Assets/_ImpossibleLab/Tests/EditMode/FanGuardTests.cs" />
     <Compile Include="*.cs" />
   </ItemGroup>
   <ItemGroup>

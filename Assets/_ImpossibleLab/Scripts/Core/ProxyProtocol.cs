@@ -9,6 +9,16 @@ namespace ImpossibleLab.Core
     {
         public const int MaxResponseChars = 64 * 1024;
 
+        /// <summary>
+        /// 通信の取り決めの版（要求の x-ilab-protocol。2026-12-09、SERVICE_READINESS 17）。要求・応答の形や発明 DNA の版を、
+        /// 古いサーバーやアプリが読めない形に変えたら上げ、proxy/src/version.ts の PROTOCOL_VERSION も同じ値にする。
+        /// サーバーは古すぎるアプリに 426（app_outdated）、サーバーより新しいアプリに 409（server_outdated）を返し、その文を画面に出す。
+        /// </summary>
+        public const int Version = 1;
+        public const string VersionHeader = "x-ilab-protocol";
+        /// <summary>アプリの版（Application.version）を送る見出し。記録と問い合わせの手がかり用で、断る判断には使わない。</summary>
+        public const string AppVersionHeader = "x-ilab-app";
+
         public static string DesignRequestJson(string requestText) => new JObject { ["request"] = requestText.Trim() }.ToString(Newtonsoft.Json.Formatting.None);
 
         public static string ReviseRequestJson(InventionDna current, RainExperimentResult last, string instruction)

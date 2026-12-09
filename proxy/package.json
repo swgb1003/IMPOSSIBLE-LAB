@@ -10,7 +10,9 @@
     "typecheck": "tsc -p .",
     "eval": "node eval/run-eval.ts",
     "samples": "node tools/load-samples.ts",
-    "check-publish": "node tools/check-publish.ts"
+    "check-publish": "node tools/check-publish.ts",
+    "export-data": "node tools/export-data.ts",
+    "create-operator": "node tools/create-operator.ts"
   },
   "engines": {
     "node": ">=22.18"

@@ -3,7 +3,8 @@
 //   つながらないときは見本へ切り替えず、その場所に理由と「もう一度読む」を出す（見つからない・取り下げはサーバーが 404・410 の画面にする）。
 // ・だれでも見られるのは、名前・何をするものか・3D と写真・実験の結果の要点・ほしいと採用の数。
 //   依頼の原文・部品表・しくみ・実験の条件・改良の履歴・前提と課題は、ログインした開発者（と公開した発案者・運営）だけに出す。
-// ・詳しい内容の構成は写真の数によらず決まっている：実験の記録 → 部品表としくみ → 改良の履歴 → 前提と課題。
+// ・詳しい内容の構成は写真の数によらず決まっている：実験の記録 → まだ確かめていないこと → 部品表としくみ → 改良の履歴 → 前提と課題。
+// ・しくみには製品のしくみだけを書く。実験で確かめていない要望（未実験）と、研究所では確かめられない要望は「まだ確かめていないこと」に分ける。
 // ・実験の結果は REALITY（重さと電力を入れた計算）だけを出す。見本のファイルに残る DREAM の記録は読んだときに除く。
 // ・数値の板は1枚：数値のすぐ下に目安を満たしたかと目安、その下に何をどの版で測ったか、最後に数値の注記を1つ。
 //   安全に関わる計測は合否を出さない。結果が無ければ、数値の板は出さずに「実験の結果はまだありません」とだけ書く。
@@ -12,7 +13,6 @@ import { $, el, date, isShownRun, NO_RESULT, phraseBreaks, runName, shownImages,
 import { api, failBox, idOf, loadError, markInvalid, mountAccount, stamp } from "./session.js";
 
 // 要望の確かめ方（アプリの設計の確認の画面と同じ言い方）
-const STATE = { simulated: "実験で測る", simplified: "単純化して測る", demonstrated: "動きで見せる", unverifiable: "確かめられない" };
 const SOURCE = { ai: "AI の改良案", offline: "用意した改良案", manual: "手で直した", unknown: "記録なし" };
 const SAFETY_NOTE = "安全に関わる計測のため合否なし";
 // 製品にするときの発案者の希望（Quest の公開の画面で選ぶ。許諾ではない）
@@ -273,6 +273,12 @@ function actions(page, me, live) {
   }
   if (me.kind === "creator") { text.textContent = page.own ? "あなたが公開した発明です。採用されると、お知らせが届き、相手とやりとりできます。" : "採用できるのは、登録した開発者です。"; return; }
   if (me.kind === "operator") { text.textContent = "運営のアカウントでは採用できません。"; return; }
+  // メールアドレスを確認するまでは、検討中と採用はできない（SERVICE_READINESS 19）
+  if (!me.emailVerified) {
+    text.textContent = "メールアドレスを確認すると、検討中と採用ができます。登録したアドレスに届いたメールのリンクを開いてください。";
+    acts.append(verifyLink());
+    return;
+  }
   if (page.mine?.adopted) {
     text.textContent = `${me.name}として採用しました。発案者とのやりとりが始まっています。`;
     const a = el("a", "btn", "やりとりを開く");
@@ -691,15 +697,32 @@ function details(inv) {
   for (const basis of new Set(inv.parts.filter((p) => p.model && p.modelBasis && !p.modelBasis.startsWith("出典：")).map((p) => p.modelBasis))) $("parts").append(el("p", "note", basis));
   collapse($("parts"), rows.map((r) => (priceRows.has(r) ? [r, priceRows.get(r)] : r)), 8, "部品");
 
-  // しくみ（要望ごと）。部品の ID は出さない
+  // しくみ（要望ごと）。製品のしくみだけ。確かめ方は実験の記録と「まだ確かめていないこと」に出す。部品の ID は出さない（2026-12-09）
   const needs = $("needs");
   for (const n of inv.needs) {
     const li = el("li");
-    li.append(el("p", "need", n.need), el("p", "state", STATE[n.status] ?? ""));
-    const what = el("p", "what", noIds(n.how) || "しくみの記録なし");
-    if (n.note) what.append(el("span", null, noIds(n.note)));
-    li.append(what);
+    li.append(el("p", "need", n.need), el("p", "what", noIds(n.how) || "しくみの記録なし"));
     needs.append(li);
+  }
+
+  // まだ確かめていないこと：実験で確かめられるのに、まだ実験していない要望（未実験）と、研究所では確かめられない要望。
+  // 確かめたかはサーバーが実験の記録から決める（check）。無い時は、確かめられない要望だけを出す
+  const judged = inv.needs.some((n) => n.check);
+  const todo = inv.needs.filter((n) => (n.check ? n.check.state !== "checked" : n.status === "unverifiable"));
+  $("todo-count").textContent = `${todo.length} 件`;
+  if (todo.length === 0) $("todo").append(el("p", "note", judged ? "設計の要望は、すべて実験で確かめました。" : "記録なし"));
+  else {
+    const trows = todo.map((n) => {
+      const tr = el("tr");
+      const open = n.check?.state === "untested";
+      const plans = n.check?.plans ?? [];
+      const how = !open ? noIds(n.note) || "この研究所の実験では確かめられない"
+        : plans.length ? `「${plans.join("」か「")}」の実験で確かめられる`
+        : n.check.anyExperiment ? "どの実験でも確かめられる" : "確かめる実験がまだ決まっていない";
+      tr.append(cell(n.need, { label: "要望" }), cell(open ? "未実験" : "確かめられない", { cls: "nw", label: "状態" }), cell(how, { label: open ? "確かめるには" : "理由" }));
+      return tr;
+    });
+    $("todo").append(table([["要望", false], ["状態", false], ["確かめるには・理由", false]], trows));
   }
 
   // 改良の履歴（全件。新しい順）
@@ -725,18 +748,21 @@ function details(inv) {
 
   // 前提と課題（全件。長ければ畳む）
   const assumptions = $("assumptions");
-  const aItems = [...inv.research.assumptions, ...inv.research.simplified].map((a) => el("li", null, noIds(a)));
+  // 単純化した計算の説明は、実験で確かめた要望の分だけ（まだ実験していない要望の計算はしていない）
+  const untested = inv.needs.filter((n) => n.check?.state === "untested").map((n) => `${n.need}：`);
+  const simplified = inv.research.simplified.filter((a) => !untested.some((u) => a.startsWith(u)));
+  const aItems = [...inv.research.assumptions, ...simplified].map((a) => el("li", null, noIds(a)));
   if (aItems.length === 0) aItems.push(el("li", "note", "記録なし"));
   assumptions.append(...aItems);
   collapse(assumptions.parentElement, aItems, 8, "前提");
+  // 確かめられない要望は「まだ確かめていないこと」に出すので、ここには並べない
   const lines = [...inv.developer.challenges];
-  for (const u of inv.research.unverifiable) if (!lines.some((l) => l.includes(u.reason))) lines.push(`${u.need}：${u.reason}`);
   const cItems = lines.map((c) => el("li", null, noIds(c)));
   if (cItems.length === 0) cItems.push(el("li", "note", "記録なし"));
   $("challenges").append(...cItems);
   spec(inv);
   if (inv.users) { const u = $("users"); u.hidden = false; u.textContent = `使う人：${inv.users}`; }
-  for (const k of ["board-spec", "board-parts", "board-revs", "board-notes"]) $(k).hidden = false;
+  for (const k of ["board-spec", "board-todo", "board-parts", "board-revs", "board-notes"]) $(k).hidden = false;
 }
 
 /** 読んだ発明（3D の場所を、図面の書き出しで使う）。 */
@@ -872,6 +898,13 @@ function cadPreview() {
 }
 
 /** だれでも見られる形：依頼の原文の板を、詳しい内容はログインした開発者が読めるという板に替える。 */
+/** メールアドレスの確認へ（自分のページに、確認のメールを送り直すボタンがある）。 */
+function verifyLink() {
+  const a = el("a", "btn s sm", "確認のメールを送り直す");
+  a.href = "/me";
+  return a;
+}
+
 function locked(page, me, live) {
   const tile = el("div", "t w6 h2 lock");
   // 見出しの右にログインのボタン、その下に読める人と中身
@@ -884,8 +917,9 @@ function locked(page, me, live) {
   }
   tile.append(head, el("p", null, "依頼文、部品表としくみ、実験の条件、改良の履歴です。"));
   if (me?.kind === "creator") tile.append(el("p", "note", "発案者のアカウントでは、ほかの人の発明の詳しい内容は読めません。"));
+  if (page.needVerify) tile.append(el("p", "note", "メールアドレスを確認すると読めます。登録したアドレスに届いたメールのリンクを開いてください。"));
   $("request").closest(".t").replaceWith(tile);
-  for (const k of ["board-spec", "board-parts", "board-revs", "board-notes"]) $(k).remove();
+  for (const k of ["board-spec", "board-todo", "board-parts", "board-revs", "board-notes"]) $(k).remove();
 }
 
 // ---------------- 回せる試作品 ----------------

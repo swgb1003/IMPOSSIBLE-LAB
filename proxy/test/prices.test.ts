@@ -7,7 +7,8 @@ import { createPriceService, queryFromLabel, shownQuery, YAHOO_ENDPOINT, MIN_INT
 import { HttpError } from "../src/http-util.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
-const queryFile: Record<string, string> = JSON.parse(readFileSync(path.join(root, "ArtSource", "data", "part_price_queries.json"), "utf8")).queries;
+const dataDir = path.join(root, "proxy", "data");
+const queryFile: Record<string, string> = JSON.parse(readFileSync(path.join(dataDir, "part_price_queries.json"), "utf8")).queries;
 const hit = (name: string, price: number, url = "https://store.shopping.yahoo.co.jp/shop/x.html") => ({ name, price, url, seller: { name: "テスト店" } });
 
 function fake(responses: { status: number; body: unknown }[]) {
@@ -27,11 +28,11 @@ function clock() {
 }
 
 test("Client ID が無ければ 503、知らない品番は 404", async () => {
-  const off = createPriceService({ root });
+  const off = createPriceService({ dataDir });
   assert.equal(off.enabled, false);
   await assert.rejects(off.lookup("9V 角形電池"), (e: HttpError) => e.status === 503);
   const { fetchImpl } = fake([{ status: 200, body: { hits: [] } }]);
-  const on = createPriceService({ root, clientId: "cid", fetchImpl });
+  const on = createPriceService({ dataDir, clientId: "cid", fetchImpl });
   await assert.rejects(on.lookup("ない品番"), (e: HttpError) => e.status === 404);
 });
 
@@ -42,7 +43,7 @@ test("推定価格の 1/4〜4 倍の商品だけを 3 件まで、Yahoo!ショ�
     hit("別のサイト", 400, "https://example.com/x"), hit("にせのサイト", 400, "https://yahoo.co.jp.example.com/x"),
     hit("9V 電池 アルカリ", 420, "https://paypaymall.yahoo.co.jp/store/a/item/b/"), hit("9V 電池 充電式", 1500),
   ] } }]);
-  const s = createPriceService({ root, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep });
+  const s = createPriceService({ dataDir, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep });
   const r = await s.lookup("9V 角形電池");
   assert.equal(r.estimateJpy, 400);
   assert.deepEqual(r.items.map((x) => x.priceJpy), [380, 700, 420]);
@@ -66,7 +67,7 @@ test("推定価格の 1/4〜4 倍の商品だけを 3 件まで、Yahoo!ショ�
 test("結果はためずに押されるたびに引き、1.1 秒あける。同時に押された同じ品番は 1 回にまとめる", async () => {
   const c = clock();
   const { calls, fetchImpl } = fake([{ status: 200, body: { hits: [hit("x", 400), hit("y", 1200)] } }]);
-  const s = createPriceService({ root, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep });
+  const s = createPriceService({ dataDir, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep });
   await s.lookup("9V 角形電池");
   await s.lookup("9V 角形電池");
   assert.equal(calls.length, 2);
@@ -83,20 +84,20 @@ test("結果はためずに押されるたびに引き、1.1 秒あける。同�
 test("403 は Client ID と上限を確かめる案内（Client ID は出さない）。429・500 と待ちすぎは混み合いとして断る", async () => {
   const c = clock();
   const ng = fake([{ status: 403, body: { Error: { Message: "Your Request was Forbidden (cid)" } } }]);
-  const s = createPriceService({ root, clientId: "cid", fetchImpl: ng.fetchImpl, now: c.now, sleep: c.sleep });
+  const s = createPriceService({ dataDir, clientId: "cid", fetchImpl: ng.fetchImpl, now: c.now, sleep: c.sleep });
   await assert.rejects(s.lookup("9V 角形電池"), (e: HttpError) => e.status === 502 && /403/.test(e.message) && /Client ID/.test(e.message) && !/cid/.test(e.message));
   for (const status of [429, 500]) {
     const f = fake([{ status, body: {} }]);
-    const s2 = createPriceService({ root, clientId: "cid", fetchImpl: f.fetchImpl, now: c.now, sleep: c.sleep });
+    const s2 = createPriceService({ dataDir, clientId: "cid", fetchImpl: f.fetchImpl, now: c.now, sleep: c.sleep });
     await assert.rejects(s2.lookup("9V 角形電池"), (e: HttpError) => e.status === 503 && e.code === "shop_busy");
   }
   // 待ちが MAX_WAITING を超えたら断る（止めたままの応答で順番を詰まらせる）
   let release!: () => void;
   const gate = new Promise<void>((r) => { release = r; });
   const slow = (async () => { await gate; return new Response(JSON.stringify({ hits: [] }), { status: 200 }); }) as unknown as typeof fetch;
-  const s3 = createPriceService({ root, clientId: "cid", fetchImpl: slow, now: c.now, sleep: c.sleep });
+  const s3 = createPriceService({ dataDir, clientId: "cid", fetchImpl: slow, now: c.now, sleep: c.sleep });
   const labels = ["9V 角形電池", "回転式スプリンクラー（3 本腕）"];
-  const models: string[] = JSON.parse((await import("node:fs")).readFileSync(path.join(root, "Assets", "_ImpossibleLab", "Data", "Catalog", "Resources", "ImpossibleLabCatalog", "part_models.json"), "utf8")).models.map((m: { labelJa: string }) => m.labelJa);
+  const models: string[] = JSON.parse((await import("node:fs")).readFileSync(path.join(dataDir, "resources", "ImpossibleLabCatalog", "part_models.json"), "utf8")).models.map((m: { labelJa: string }) => m.labelJa);
   for (const l of models) { if (labels.length > MAX_WAITING) break; if (!labels.includes(l)) labels.push(l); }
   const runs = labels.slice(0, MAX_WAITING).map((l) => s3.lookup(l));
   await assert.rejects(s3.lookup(labels[MAX_WAITING]), (e: HttpError) => e.status === 503);
@@ -107,7 +108,7 @@ test("403 は Client ID と上限を確かめる案内（Client ID は出さな�
 test("1 人が 10 分に調べられる回数を区切る（ほかの人は使える）。時間がたてばまた使える", async () => {
   const c = clock();
   const { calls, fetchImpl } = fake([{ status: 200, body: { hits: [hit("x", 400)] } }]);
-  const s = createPriceService({ root, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep, perUserLimit: 3 });
+  const s = createPriceService({ dataDir, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep, perUserLimit: 3 });
   for (let i = 0; i < 3; i++) await s.lookup("9V 角形電池", "account:a");
   await assert.rejects(s.lookup("9V 角形電池", "account:a"), (e: HttpError) => e.status === 429 && e.code === "rate_limited");
   assert.equal(calls.length, 3, "断った分は Yahoo に問い合わせない");
@@ -121,7 +122,7 @@ test("1 日（日本時間）に Yahoo へ問い合わせる回数の上限の�
   assert.ok(DAILY_LIMIT < 50000, "Yahoo の上限 5 万回より少ない");
   const c = clock();
   const { calls, fetchImpl } = fake([{ status: 200, body: { hits: [hit("x", 400)] } }]);
-  const s = createPriceService({ root, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep, dailyLimit: 2 });
+  const s = createPriceService({ dataDir, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep, dailyLimit: 2 });
   await s.lookup("9V 角形電池", "account:a");
   await s.lookup("9V 角形電池", "account:b");
   await assert.rejects(s.lookup("9V 角形電池", "account:c"), (e: HttpError) => e.status === 503 && e.code === "shop_daily_limit");
@@ -140,7 +141,7 @@ test("Yahoo が答えないときは時間を区切ってやめ、次の人の�
     return Promise.resolve(new Response(JSON.stringify({ hits: [hit("x", 400)] }), { status: 200 }));
   }) as unknown as typeof fetch;
   const c = clock();
-  const s = createPriceService({ root, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep, fetchTimeoutMs: 30 });
+  const s = createPriceService({ dataDir, clientId: "cid", fetchImpl, now: c.now, sleep: c.sleep, fetchTimeoutMs: 30 });
   const first = s.lookup("9V 角形電池");
   const second = s.lookup("回転式スプリンクラー（3 本腕）");
   await assert.rejects(first, (e: HttpError) => e.status === 504 && e.code === "shop_timeout");

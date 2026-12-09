@@ -101,7 +101,8 @@ function drawThread(pane, t) {
     row("所属", t.adopter.affiliation);
     row("専門の分野", t.adopter.field);
     row("紹介", t.adopter.intro);
-    row("所属の確認", t.adopter.verified ? "運営が確かめました" : "運営はまだ確かめていません");
+    // 所属を確かめる仕組みはまだ無い（運営の画面の印は形だけ）。発案者には、本人の申告であることだけを伝える（SERVICE_READINESS 19）
+    row("所属の確認", "本人が書いた内容です。運営は確かめていません");
     pane.append(kv);
   }
   // 採用の理由（と目的）が、このやりとりの最初の言葉になる。採用した人には、発案者が開いたかを出す

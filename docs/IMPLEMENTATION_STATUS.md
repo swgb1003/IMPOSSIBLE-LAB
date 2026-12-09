@@ -931,6 +931,27 @@ Editor からはメニュー「IMPOSSIBLE LAB」→ 1〜5 で同じ操作がで�
   - 確認：検査をやり直し、直した 21 件のエラーが消えて新しいエラーは出ていない。直す前と後を Blender で撮り比べた。通し検証 **2203 PASS / 失敗0**。
   - Quest 3S 実機（APK 12/08 21:07）：利用者が雨具を組み立て、実験を 4 回（Rev.4 で 20 回中 20 回合格）して保存した（21:17〜21:20）。10 秒ごとの平均 **70.9〜72.0 fps**、遅れたフレームは最大 1.6 %、いちばん長いフレームは組み立て直後の 86.7 ms。待機中は 72.0 fps。見た目について利用者からの指摘は、雨の実験場の人の名札の文（下）だけ。記録は `Logs/quest_kitqa_logcat.txt`。
   - 雨の実験場の名札：人のモデルが出ているのに「判定用の円筒モデル／半径0.22m・高さ1.75m」のままだった（簡易の人型のときの文）。人が出ているときは「人物モデル／濡れ方は半径0.22mの円筒で計算」に書き換える（`RainLabController.SetupHuman`）。
+- **8週目 72（2026-12-09）発明のページ：しくみとまだ確かめていないことを分ける（D-90、利用者の提案）**
+  - サイト（`invention.html`・`invention.js`・`site.css`）：しくみの欄は要望としくみの文だけにした（「実験で測る」などの印と注意書きを外した）。実験の記録の次に「まだ確かめていないこと」の表（要望・状態・確かめるには／理由）。状態は「未実験」と「確かめられない」。全部確かめた発明は「設計の要望は、すべて実験で確かめました。」。確かめられない要望は「現実にするための課題」に重ねて出さない。まだ実験していない要望の単純化の説明は「計算の前提」から外した。
+  - プロキシ：`src/library/needcheck.ts`（要望ごとの確かめた／未実験／確かめられない）。詳しい内容の応答で要望ごとに `check` を付ける（サーバーはカタログを持つときだけ）。公開の形に要望の計測のキー `metrics` を足した（前の公開には無い）。
+  - アプリ：`PublicationBuilder` が要望の計測のキーを公開する。AI のしくみが無いときの文から「確かめる」を外した（`ProductExplain.How`）。
+  - AI の指示（`proxy/src/prompts.ts`）：しくみの文は動き方だけにする。倒れない要望に `standTipDeg` を結び付ける例を足した。
+  - 評価：日常の依頼 23 件を設計だけで前後比較（前 `design-20261208-0035.jsonl`、後 `design-20261209-0049.jsonl`）。しくみの文に確かめ方が混ざった件数は **94 件中 28 件 → 96 件中 0 件**。倒れない要望に倒れる傾きの計測が結び付いたのは 8 件中 7 件 → 11 件中 10 件。費用は **約 $2.77**。
+  - 確認：プロキシのテスト（`needcheck`・`library`・`convert`・`planrules`）**72/72**、型チェック成功。EditMode **481/481**。作業用のライブラリーの写しに確認用アカウントで入り、表示を実ブラウザで確認（広い画面・スマホ）。lint **失敗 0**、inspect は画面用の判定（`--app`）で **FAIL 0**。
+  - `npm test` 全体では価格のテスト（`prices.test.ts`）が 7 件失敗し、型チェックでも同じテストが通らない。原因は今回の作業中に別に変わった `src/prices.ts`（今回は触っていない）。
+  - すでに公開した発明のしくみの文は、AI が書いたまま（「〜を確かめる」が残る）。**Quest 実機は未確認**。全体の通し検証は未実施。
+- **8週目 73（2026-12-09）公開前の土台のうち、外のサービスなしで作れるもの（SERVICE_READINESS 13・15・17・19・116・117、D-91）**
+  - 116：サーバーが読む表を `proxy/data/` に写す `npm run export-data`（`tools/export-data.ts`。`--check` で元と同じか確かめる）。価格（`prices.ts`）は `dataDir` から読む。ワーカーは環境変数 `ILAB_RESOURCES` のフォルダーだけを読む（`worker/UnityShim/UnityEngine.cs`）。`ArtSource/data/part_models.py` の説明に書き出しの手順を足した。
+  - 117：読み上げ（`tts.ts`）を `createSynthesizer` にし、同時 2 本・待ち 8 件まで（超えたら `tts_busy`）、作っている途中の同じ文は結果を共有する。
+  - 17：`ProxyProtocol.Version`（= 1）・`VersionHeader`・`AppVersionHeader`（Core）。Runtime の `ProxyConfig.Sign` がトークン・取り決めの版・アプリの版を付け、`ProxyDesignService`（3 か所）・`LibraryClient`・`VoiceFeedback` がそれを使う。サーバーは `src/version.ts`（426 `app_outdated`・409 `server_outdated`・400 `bad_protocol`）、応答の見出しと `/health` に版。
+  - 15：`KeyedLimiter` と `clientIp`（`http-util.ts`）。ライブラリーの書き込み・AI・読み上げ・ログインの失敗・番号の入力の失敗・ログインの記録（1 人 10 件）・通報（1 人 1 日 20 件）を、人・端末・送り元ごとに数える。
+  - 13：`ILAB_ENV=production`。見本の人のログインを断り、`npm run samples` を止め、`ILAB_DEV_MAIL` を無効にする。運営の確認コード（`src/library/totp.ts`、RFC 6238）とログインの欄（`login.html`・`auth.js`。パスワードが合ったときだけ確認コードの欄を出す）。`npm run create-operator`（`tools/create-operator.ts`）。
+  - 19：メール未確認の開発者は、詳しい内容（だれでも見られる形と `needVerify`）・図面・検討中・採用が使えない（403 `verify_email`）。発明のページに確認の案内とボタン（`invention.js`）。所属の確認済みの印をやりとり（`threads.js`）と自分のページ（`me.js`）から外し、印を付けても知らせない（`store.verifyAccount`）。前に届いた知らせの文を直した（`notifications.js`）。見本の開発者は確認済みとして扱う。
+  - .NET の試験の対象から `FanGuardTests.cs` を外した（Runtime の `InventionBuilder` を使うため。12/07 22:29 に足されてから .NET 側のビルドが通らなかった）。
+  - 確認：プロキシのテスト **126/126**（増やしたもの：`data`・`version`・`limits`・`operator`・`tts` の 2 件の 19 件。`library` の通しの試験にメール確認を足した）、型チェック成功。.NET **474/475**（失敗は前から知っている `Samples_StayValid_AndFixIsStable` だけ）。確認用のサーバー（8797 番）で、版の確認（409）、運営を作る道具から本番設定のログイン（確認コードなし 401 → 違うコード 401 → 正しいコード 200）、本番で見本の読み込みが止まること、送ったメールの画面が出ないことを確かめた。ワーカーに空のフォルダーを渡すと品番が読めなくなり、指定した場所だけを読むことを確かめた。
+  - 画面の検査：ログイン（確認コードの欄を出した状態を含む）は画面用の判定（`--app`）で **FAIL 0**、lint **FAIL 0**。メール未確認の開発者で見た発明のページは `--app` で **FAIL 0**（警告 4 件は前からある見た目）。スマホの幅で確認のボタンが続けて 2 つ出たので、詳しい内容の枠からはボタンを外した。
+  - 8週目 72 に書いた「価格のテストが 7 件失敗」は、この作業（116）の途中で `prices.ts` を変えてテストを直す前の状態を拾ったもの。今は通る。
+  - 未確認：Runtime の変更（`ProxyDesignService.cs`・`LibraryClient.cs`・`VoiceFeedback.cs`）は Unity でのコンパイルと EditMode・通し検証を未実施（Editor が開いていたため）。**Quest 実機は未確認**。
 
 ## 6. 次のタスク（2026-11-23 更新）
 

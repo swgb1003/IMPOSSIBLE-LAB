@@ -33,7 +33,7 @@ namespace ImpossibleLab
                 }
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("x-ilab-creator", _creatorKey());
-                if (!string.IsNullOrEmpty(_cfg.Token)) req.SetRequestHeader("x-ilab-token", _cfg.Token);
+                _cfg.Sign(req);
                 req.timeout = timeoutSec;
                 var tcs = new TaskCompletionSource<bool>();
                 req.SendWebRequest().completed += _ => tcs.TrySetResult(true);

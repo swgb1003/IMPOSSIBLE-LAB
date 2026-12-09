@@ -4,12 +4,14 @@
 import { HttpError } from "../http-util.ts";
 import { checkPassword, FailureGate, hashPassword, newPairCode, newToken, SESSION_DAYS, tokenHash } from "./auth.ts";
 import type { AccountRecord, Db } from "./store.ts";
+import { newTotpSecret, otpauthUri, verifyTotp } from "./totp.ts";
 
 /** ログインしている人。 */
 export type Who = { kind: "account"; id: string } | { kind: "creator"; hash: string } | { kind: "operator"; id: string };
 export const whoKey = (w: Who) => (w.kind === "creator" ? `creator:${w.hash}` : `${w.kind}:${w.id}`);
 
-export interface OperatorRecord { id: string; name: string; email: string; passwordHash: string; createdAt: string; sample: boolean }
+/** totpSecret：認証アプリの確認コードの秘密の値（あれば、ログインに確認コードが要る）。totpLastStep：最後に使った確認コードの時間の区切り。 */
+export interface OperatorRecord { id: string; name: string; email: string; passwordHash: string; createdAt: string; sample: boolean; totpSecret?: string; totpLastStep?: number }
 export interface CreatorLoginRecord { creatorHash: string; email: string; passwordHash: string; createdAt: string }
 export interface SessionRecord { tokenHash: string; who: Who; createdAt: string; expiresAt: string }
 export interface MailTokenRecord { tokenHash: string; kind: "verify" | "reset"; who: Who; email: string; expiresAt: string; used: boolean }
@@ -34,12 +36,19 @@ export const REPORT_REASONS = {
 const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
 export const normEmail = (s: string) => s.trim().toLowerCase();
 const LIMIT = { outbox: 200, notices: 2000, reports: 500, sessions: 2000 };
+/** 1 人が同時に持てるログインの記録の数（超えたら、その人の古い記録から消す。ほかの人の記録は消さない。SERVICE_READINESS 15）。 */
+export const SESSIONS_PER_PERSON = 10;
 
-export interface MemberCtx { db: () => Db; save: () => void; now: () => string; newId: (p: string) => string }
+/** production：本番（ILAB_ENV=production）。見本の人では入れず、運営には確認コードの設定を求める（SERVICE_READINESS 13）。 */
+export interface MemberCtx { db: () => Db; save: () => void; now: () => string; newId: (p: string) => string; production?: boolean }
 
 export class Members {
+  // 失敗は「メールアドレスと送り元」の組と送り元ごとに数える（メールだけで数えると、他人が失敗を重ねて本人を締め出せる）。
+  // 番号の入力の失敗は送り元ごとに数え、全体の上限は 6 桁の番号を総当たりされないための安全弁（SERVICE_READINESS 15）
   private loginGate = new FailureGate(5, 15 * 60_000);
+  private loginIpGate = new FailureGate(30, 15 * 60_000);
   private pairGate = new FailureGate(10, 10 * 60_000);
+  private pairAllGate = new FailureGate(200, 10 * 60_000);
   private pairs = new Map<string, { creatorHash: string; expiresAt: number }>();
 
   private c: MemberCtx;
@@ -64,26 +73,46 @@ export class Members {
       || (this.db.creatorLogins ?? []).some((l) => l.email === e && `creator:${l.creatorHash}` !== ex);
   }
 
-  /** メールアドレスとパスワードで入る（開発者・運営・見本の発案者）。どれが違うかは言わない。 */
-  login(rawEmail: string, password: string): Who {
+  /**
+   * メールアドレスとパスワードで入る（開発者・運営・見本の発案者）。どれが違うかは言わない。
+   * 運営は、確認コード（otp）も要る（設定していれば。本番では設定が必須）。本番では、見本の人（共通のパスワード）では入れない。
+   */
+  login(rawEmail: string, password: string, from = "", otp?: string): Who {
     const email = normEmail(rawEmail);
-    if (this.loginGate.blocked(email)) throw new HttpError(429, "login_locked", "ログインの失敗が続いたため、15 分ほど待ってからもう一度試してください");
+    const gateKey = `${email} ${from}`; // メールアドレスに空白は入らない
+    if (this.loginGate.blocked(gateKey) || this.loginIpGate.blocked(from)) throw new HttpError(429, "login_locked", "ログインの失敗が続いたため、15 分ほど待ってからもう一度試してください");
     const a = this.db.accounts.find((x) => x.email === email);
     const o = (this.db.operators ?? []).find((x) => x.email === email);
     const l = (this.db.creatorLogins ?? []).find((x) => x.email === email);
     const stored = a?.passwordHash ?? o?.passwordHash ?? l?.passwordHash;
-    if (!checkPassword(password, stored)) {
-      this.loginGate.fail(email);
+    const sample = Boolean(a?.sample || o?.sample) || email.endsWith("@sample.invalid");
+    const failed = () => { this.loginGate.fail(gateKey); this.loginIpGate.fail(from); };
+    if ((this.c.production && sample) || !checkPassword(password, stored)) {
+      failed();
       throw new HttpError(401, "bad_login", "メールアドレスかパスワードが違います");
     }
-    this.loginGate.clear(email);
+    if (o && !a) {
+      if (o.totpSecret) {
+        if (!otp) throw new HttpError(401, "otp_required", "認証アプリに出る 6 桁の確認コードを入れてください");
+        const step = verifyTotp(o.totpSecret, otp, Date.parse(this.c.now()), o.totpLastStep ?? -1);
+        if (step == null) { failed(); throw new HttpError(401, "bad_otp", "確認コードが違うか、時間が過ぎています。認証アプリの新しいコードを入れてください"); }
+        o.totpLastStep = step;
+        this.c.save();
+      } else if (this.c.production) {
+        throw new HttpError(403, "otp_setup_required", "運営のアカウントは 2 段階認証の設定が要ります。サーバーで npm run create-operator を使って作り直してください");
+      }
+    }
+    this.loginGate.clear(gateKey);
     return a ? { kind: "account", id: a.id } : o ? { kind: "operator", id: o.id } : { kind: "creator", hash: l!.creatorHash };
   }
 
   startSession(who: Who): string {
     const now = this.c.now();
     const token = newToken();
-    const live = (this.db.sessions ?? []).filter((s) => s.expiresAt > now);
+    const k = whoKey(who);
+    let live = (this.db.sessions ?? []).filter((s) => s.expiresAt > now);
+    const mine = live.filter((s) => whoKey(s.who) === k);
+    if (mine.length >= SESSIONS_PER_PERSON) { const drop = new Set(mine.slice(0, mine.length - SESSIONS_PER_PERSON + 1)); live = live.filter((s) => !drop.has(s)); }
     this.db.sessions = [...live.slice(-(LIMIT.sessions - 1)), {
       tokenHash: tokenHash(token), who, createdAt: now,
       expiresAt: new Date(Date.parse(now) + SESSION_DAYS * 86400_000).toISOString(),
@@ -247,14 +276,16 @@ export class Members {
   }
 
   // ---------------- 運営と見本の発案者 ----------------
-  createOperator(input: { name: string; email: string; password: string; sample?: boolean }) {
+  /** 運営を作る。totp なら確認コードの秘密の値を作り、認証アプリに読み込ませるアドレスと一緒に 1 回だけ返す（保存した値は画面に出さない）。 */
+  createOperator(input: { name: string; email: string; password: string; sample?: boolean; totp?: boolean }) {
     const email = this.checkEmail(input.email);
     this.checkNewPassword(input.password);
     if (this.emailTaken(email)) throw new HttpError(409, "email_taken", "このメールアドレスはすでに登録されています");
     const o: OperatorRecord = { id: this.c.newId("o"), name: input.name.trim(), email, passwordHash: hashPassword(input.password), createdAt: this.c.now(), sample: input.sample ?? false };
+    if (input.totp) o.totpSecret = newTotpSecret();
     this.db.operators = [...(this.db.operators ?? []), o];
     this.c.save();
-    return { id: o.id, name: o.name, email };
+    return { id: o.id, name: o.name, email, ...(o.totpSecret ? { totpSecret: o.totpSecret, otpauth: otpauthUri(o.totpSecret, email) } : {}) };
   }
 
   /** 発案者にメールとパスワードのログインを付ける（見本の発案者用。本物の発案者は Quest の番号で入る）。 */
@@ -279,12 +310,13 @@ export class Members {
     return { code, expiresAt: new Date(expiresAt).toISOString() };
   }
 
-  pairRedeem(code: string): Who {
-    if (this.pairGate.blocked("pair")) throw new HttpError(429, "pair_locked", "番号の入力の失敗が続いたため、しばらく待ってからもう一度試してください");
+  pairRedeem(code: string, from = ""): Who {
+    if (this.pairGate.blocked(from) || this.pairAllGate.blocked("all")) throw new HttpError(429, "pair_locked", "番号の入力の失敗が続いたため、しばらく待ってからもう一度試してください");
     const k = tokenHash(String(code).replace(/\s/g, ""));
     const p = this.pairs.get(k);
     if (!p || p.expiresAt <= Date.now()) {
-      this.pairGate.fail("pair");
+      this.pairGate.fail(from);
+      this.pairAllGate.fail("all");
       throw new HttpError(401, "bad_code", "番号が違うか、期限が切れています。Quest で新しい番号を出してください");
     }
     this.pairs.delete(k);

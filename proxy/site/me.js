@@ -29,7 +29,8 @@ function drawAccount(me) {
   $("name").textContent = me.name;
   $("lead").textContent = welcome
     ? "登録しました。発明のページから、理由を書いて採用できます。"
-    : [me.affiliation, me.verified ? "所属は確認済み" : "", `${date(me.createdAt)}に登録`].filter(Boolean).join("・");
+    // 所属の確認済みの印は、所属を確かめる仕組みができるまで出さない（SERVICE_READINESS 19）
+    : [me.affiliation, `${date(me.createdAt)}に登録`].filter(Boolean).join("・");
   if (!me.emailVerified) drawVerify(me);
   drawProfile($("main"), me);
   drawActivity($("side"), me);

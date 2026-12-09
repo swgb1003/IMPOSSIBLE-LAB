@@ -5,7 +5,7 @@
 // URL には ID だけを入れ、鍵・パスワード・本文は入れない（サーバーのログに URL が出るため）。
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
-import { HttpError, RateLimiter, readJsonBody } from "../http-util.ts";
+import { clientIp, HttpError, KeyedLimiter, RateLimiter, readJsonBody } from "../http-util.ts";
 import { etagOf, sendBody } from "../http-cache.ts";
 import {
   ConfirmBody, ConsultBody, HandledBody, describeIssues, EmailBody, LoginBody, MessageBody, PairBody, PasswordBody, ProfileBody, PublishBody,
@@ -21,8 +21,15 @@ import { recheckPublication, type Recomputer } from "./recompute.ts";
 export interface LibraryRouteOptions {
   /** 設定時、Quest の入口に x-ilab-token を要求する。 */
   token?: string;
-  /** 書き込みの回数の上限（10分あたり）。 */
+  /**
+   * 書き込みの回数の上限（10 分あたり。SERVICE_READINESS 15）。1 人（ログインした人・端末の発案者・ログインしていない送り元）ごとと、
+   * 送り元のアドレスごとに数え、全体の上限は混み合ったときの安全弁にする。
+   */
+  writesPerClientPer10Min?: number;
   writesPer10Min?: number;
+  writesTotalPer10Min?: number;
+  /** 通報の回数の上限（1 人あたり 1 日）。 */
+  reportsPerDay?: number;
   /** 品番の Yahoo!ショッピングの今の価格（部品表で押したときだけ引く。prices.ts）。 */
   prices?: PriceService;
   /**
@@ -58,7 +65,18 @@ interface Route { method: string; pattern: RegExp; access: "api" | "quest" | "re
 
 export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptions = {}) {
   const token = opts.token ?? "";
-  const limiter = new RateLimiter(opts.writesPer10Min ?? 600, 10 * 60 * 1000);
+  const TEN_MIN = 10 * 60 * 1000;
+  const perClient = new KeyedLimiter(opts.writesPerClientPer10Min ?? 120, TEN_MIN);
+  const perIp = new KeyedLimiter(opts.writesPer10Min ?? 600, TEN_MIN);
+  const total = new RateLimiter(opts.writesTotalPer10Min ?? 3000, TEN_MIN);
+  const reportLimit = new KeyedLimiter(opts.reportsPerDay ?? 20, 24 * 3600 * 1000);
+  /** 回数を数える相手：ログインした人、端末の発案者（鍵のハッシュ）、どちらでもなければ送り元のアドレス。 */
+  const clientKey = (req: IncomingMessage, who: Who | null) => {
+    if (who) return whoKey(who);
+    const k = String(req.headers["x-ilab-creator"] ?? "");
+    return CREATOR_KEY.test(k) ? `creator:${creatorHashOf(k)}` : `ip:${clientIp(req)}`;
+  };
+  const limited = () => new HttpError(429, "rate_limited", "操作が多すぎます。少し待ってから試してください");
   const m = store.members;
 
   const creatorKey = (req: IncomingMessage) => {
@@ -151,7 +169,7 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   add("GET", "/api/session", "api", ({ who }) => session(who));
   add("POST", "/api/login", "api", async (ctx) => {
     const b = parse(LoginBody, await json(ctx));
-    return signIn(ctx, m.login(b.email, b.password));
+    return signIn(ctx, m.login(b.email, b.password, clientIp(ctx.req), b.otp));
   });
   add("POST", "/api/logout", "api", (ctx) => { m.endSession(ctx.token); setSessionCookie(ctx.res, null); return { user: null }; });
   add("POST", "/api/logout-all", "api", (ctx) => { m.endAllSessions(me(ctx)); setSessionCookie(ctx.res, null); return { user: null }; }, "any");
@@ -162,7 +180,7 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     ctx.res.statusCode = 201;
     return signIn(ctx, store.signup(b));
   });
-  add("POST", "/api/pair", "api", async (ctx) => signIn(ctx, m.pairRedeem(parse(PairBody, await json(ctx)).code)));
+  add("POST", "/api/pair", "api", async (ctx) => signIn(ctx, m.pairRedeem(parse(PairBody, await json(ctx)).code, clientIp(ctx.req))));
   add("POST", "/api/verify-email", "api", async (ctx) => m.verifyEmail(parse(TokenBody, await json(ctx)).token));
   add("POST", "/api/verify-email/resend", "api", (ctx) => {
     const a = m.account(accountId(ctx));
@@ -196,14 +214,21 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   // ---- サイト：発案者のページ（開発者の一覧と個人のページは出さない。開発者は採用した発明の発案者と運営にだけ見せる） ----
   add("GET", `/api/creators/(${ID})`, "api", ({ params }) => store.creator(params[0]));
 
+  // メールアドレスを確認していない開発者は、確認するまで詳しい内容・図面・検討中・採用を使えない（SERVICE_READINESS 19）
+  const unverified = (who: Who | null) => who?.kind === "account" && !m.account(who.id).emailVerified;
+  const mustVerify = (ctx: Ctx) => {
+    if (unverified(ctx.who)) throw new HttpError(403, "verify_email", "メールアドレスを確認するとできます。登録したアドレスに届いたメールのリンクを開いてください");
+  };
+
   // ---- サイト：詳しい内容つきの1件（ログインした開発者・公開した発案者・運営。開発者が読んだ記録を残す） ----
-  add("GET", `/api/library/(${ID})`, "api", (ctx) => store.detail(ctx.params[0], me(ctx)), "any");
+  add("GET", `/api/library/(${ID})`, "api", (ctx) => store.detail(ctx.params[0], me(ctx), { locked: unverified(ctx.who) }), "any");
 
   // ---- サイト：図面（STEP）と閉じた形（STL）。詳しい内容と同じ人だけ（2026-12-07。SERVICE_READINESS 115） ----
   // STEP は OpenCascade（最初の 1 回は読み込みに 10 秒ほど）で作り、公開し直すまで使い回す。STL は部品ごとの閉じたメッシュ（すぐ作れる）
   const stepCache = new Map<string, Buffer>();
   const attach = (name: string) => `attachment; filename="${name}"`;
   add("GET", `/api/library/(${ID})/model\\.step`, "api", async (ctx) => {
+    mustVerify(ctx);
     const c = store.cadSource(ctx.params[0], me(ctx));
     let step = stepCache.get(c.key);
     if (!step) {
@@ -215,6 +240,7 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     return undefined;
   }, "any");
   add("GET", `/api/library/(${ID})/model\\.stl`, "api", (ctx) => {
+    mustVerify(ctx);
     const c = store.cadSource(ctx.params[0], me(ctx));
     sendBody(ctx.req, ctx.res, stlOf(c.parts), { type: "model/stl", cacheControl: "private, no-cache", compress: true, binary: true, headers: { "content-disposition": attach(`${c.base}.stl`) } });
     return undefined;
@@ -224,14 +250,17 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
   add("POST", `/api/library/(${ID})/want`, "api", (ctx) => store.wantSite(ctx.params[0], me(ctx)), "member");
 
   // ---- サイト：検討中（取り消せる）・採用（目的と 30 字以上の理由）・通報 ----
-  add("POST", `/api/library/(${ID})/consider`, "api", (ctx) => store.consider(ctx.params[0], accountId(ctx)), "account");
+  add("POST", `/api/library/(${ID})/consider`, "api", (ctx) => { mustVerify(ctx); return store.consider(ctx.params[0], accountId(ctx)); }, "account");
   add("POST", `/api/library/(${ID})/consider/cancel`, "api", (ctx) => store.unconsider(ctx.params[0], accountId(ctx)), "account");
   add("POST", `/api/library/(${ID})/adopt`, "api", async (ctx) => {
+    mustVerify(ctx);
     const b = parse(ReasonBody, await json(ctx));
     return store.adopt(ctx.params[0], accountId(ctx), b.reason, b.purpose);
   }, "account");
   add("POST", `/api/library/(${ID})/report`, "api", async (ctx) => {
     const b = parse(ReportBody, await json(ctx));
+    // 通報は 1 人 1 日の回数を区切る（1 人で通報の枠を埋めて、ほかの人が通報できなくなるのを防ぐ。SERVICE_READINESS 15）
+    if (!reportLimit.take(clientKey(ctx.req, ctx.who))) throw new HttpError(429, "rate_limited", "今日の通報の回数の上限です。明日また送ってください");
     ctx.res.statusCode = 201;
     return store.report(ctx.params[0], b.reason, b.detail);
   });
@@ -302,7 +331,10 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
       if (token && req.headers["x-ilab-token"] !== token) throw new HttpError(401, "unauthorized", "認証に失敗しました");
       if (!token && !isLoopback(req)) throw new HttpError(403, "site_only", "LAN から使うときは ILAB_PROXY_TOKEN を設定してください");
     }
-    if (route.write && !limiter.take()) throw new HttpError(429, "rate_limited", "操作が多すぎます。少し待ってから試してください");
+    if (route.write) {
+      if (!perClient.take(clientKey(req, who)) || !perIp.take(clientIp(req))) throw limited();
+      if (!total.take()) throw new HttpError(429, "rate_limited", "混み合っています。少し待ってから試してください");
+    }
     const out = await route.handler({ req, res, url, params, who, token: sid });
     if (out !== undefined) sendJson(res, res.statusCode && res.statusCode !== 200 ? res.statusCode : 200, out);
     return true;

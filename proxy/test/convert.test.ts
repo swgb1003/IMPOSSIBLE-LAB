@@ -206,6 +206,14 @@ test("design prompt gives the typical product forms (2026-12-07)", () => {
   assert.ok(!reviseSystemPrompt(catalog).includes("read as that product at a glance"));
 });
 
+test("design prompt keeps each need's how to the mechanism only (2026-12-09)", () => {
+  const d = designSystemPrompt(catalog);
+  // しくみの文には確かめ方を書かない（発明のページは実験の記録と「まだ確かめていないこと」を別に出す）
+  assert.match(d, /how is only the mechanism of the product/);
+  assert.match(d, /never say how the lab checks, tests, measures or calculates it/);
+  assert.ok(!d.includes("say in how what would be needed and that this lab does not test it"));
+});
+
 test("schema rejects values outside the catalog", () => {
   const bad = (patch: Record<string, unknown>) => () => schemas.design.parse({ status: "ok", message: "", suggestions: [], design: { ...nightLight, ...patch } });
   assert.throws(bad({ parts: [{ id: "a", type: "laser_cannon", shape: "box", material: "steel", position: [0, 0, 0], scale: [1, 1, 1], model: "" }] }));

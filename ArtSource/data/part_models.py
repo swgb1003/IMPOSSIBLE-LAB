@@ -1,6 +1,7 @@
 # IMPOSSIBLE LAB — 部品の品番（同じ種類の中の仕様違い）のデータを作る。
 # 出力：Assets/_ImpossibleLab/Data/Catalog/Resources/ImpossibleLabCatalog/part_models.json（アプリとプロキシの唯一の出典）
 # 実行：python ArtSource/data/part_models.py
+#   そのあと proxy で npm run export-data を回し、サーバーが読む写し（proxy/data）も書き出す（SERVICE_READINESS 116）。
 #
 # 値は市販の汎用部品のよくある値に近い「目安」。メーカー名・型番は使わない。
 # size は DNA の scale と同じ決まり（m）：箱 [幅, 高さ, 奥行き]、円柱・カプセル [直径, 高さ, 直径]、球 [直径×3]、

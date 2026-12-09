@@ -14,7 +14,7 @@ import { planWithRules } from "./planrules.ts";
 import { modelsTextFor } from "./models.ts";
 import type { DesignOutput, PlanOutput, ReviseOutput } from "./schemas.ts";
 import { designSystemPrompt, planSystemPrompt, reviseSystemPrompt } from "./prompts.ts";
-import { checkRequestText, pickExperiment, RateLimiter, readJsonBody, readWavBody, HttpError } from "./http-util.ts";
+import { checkRequestText, clientIp, KeyedLimiter, pickExperiment, RateLimiter, readJsonBody, readWavBody, HttpError } from "./http-util.ts";
 import { estimateCostUsd, type Usage } from "./cost.ts";
 import { LibraryStore } from "./library/store.ts";
 import { createLibraryRoutes, sessionReader } from "./library/routes.ts";
@@ -23,6 +23,7 @@ import { createPriceService } from "./prices.ts";
 import { hostAllowed } from "./library/auth.ts";
 import { createSite } from "./site.ts";
 import { cleanSpeech, synthesize, TtsError } from "./tts.ts";
+import { checkAppProtocol, MIN_APP_PROTOCOL, PROTOCOL_HEADER, PROTOCOL_VERSION } from "./version.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const HOST = process.env.ILAB_HOST ?? "127.0.0.1";
@@ -83,9 +84,12 @@ async function handleTranscribe(req: IncomingMessage) {
   return { status: "ok", text: [...text].slice(0, catalog.limits.maxRequestLength).join(""), ms: o.ms ?? 0 };
 }
 
-const limiter = new RateLimiter(Number(process.env.ILAB_RATE_PER_10MIN ?? 40), 10 * 60 * 1000);
-// 読み上げは AI を呼ばないので、AI の回数制限とは別に数える
-const speechLimiter = new RateLimiter(200, 10 * 60 * 1000);
+// AI の回数は送り元ごとに数え（1 人の乱用で全員が止まらないように）、全体の上限は料金の安全弁にする（SERVICE_READINESS 15）。
+// 利用者ごとに数えるのは、Quest の利用者を確かめる仕組み（11 番）ができてから
+const limiter = new KeyedLimiter(Number(process.env.ILAB_RATE_PER_10MIN ?? 40), 10 * 60 * 1000);
+const totalLimiter = new RateLimiter(Number(process.env.ILAB_RATE_TOTAL_PER_10MIN ?? 400), 10 * 60 * 1000);
+// 読み上げは AI を呼ばないので、AI の回数制限とは別に数える（同時に動かす数は tts.ts で区切る）
+const speechLimiter = new KeyedLimiter(200, 10 * 60 * 1000);
 
 /** 読み上げ（/v1/speak、{ "text": "…" } → audio/wav）。文は記録に残さない。 */
 async function handleSpeak(req: IncomingMessage, res: ServerResponse) {
@@ -101,16 +105,21 @@ async function handleSpeak(req: IncomingMessage, res: ServerResponse) {
 
 // 発明ライブラリ（IMPOSSIBLE LIBRARY）：公開データは proxy/library/ に保存する（git に入れない。PC の外へは出さない）
 const LIBRARY_DIR = process.env.ILAB_LIBRARY_DIR ?? path.join(here, "..", "library");
-const libraryStore = new LibraryStore({ dir: LIBRARY_DIR });
+// 本番（ILAB_ENV=production）：見本の人（共通のパスワード）では入れず、運営には確認コードを求め、送ったメールの画面は出さない（SERVICE_READINESS 13）
+const PRODUCTION = process.env.ILAB_ENV === "production";
+const libraryStore = new LibraryStore({ dir: LIBRARY_DIR, catalog, production: PRODUCTION });
 // 部品表の品番の、Yahoo!ショッピングの今の価格（proxy/.env の YAHOO_CLIENT_ID）
-const prices = createPriceService({ clientId: process.env.YAHOO_CLIENT_ID, root: path.join(here, "..", "..") });
+// サーバーが読む表（品番・検索の言葉・現実モデル）は proxy/data だけ。Unity の Assets から npm run export-data で書き出す（SERVICE_READINESS 116）
+const DATA_DIR = process.env.ILAB_DATA_DIR ?? path.join(here, "..", "data");
+const prices = createPriceService({ clientId: process.env.YAHOO_CLIENT_ID, dataDir: DATA_DIR });
 // 送ったメールの一覧と画面は、メールを外へ送らない開発とデモのときだけ（ILAB_DEV_MAIL=on。start_lab.cmd が付ける）
-const DEV_MAIL = process.env.ILAB_DEV_MAIL === "on";
+if (PRODUCTION && process.env.ILAB_DEV_MAIL === "on") console.warn("[library] 本番では ILAB_DEV_MAIL を使えないので、送ったメールの画面は出さない");
+const DEV_MAIL = process.env.ILAB_DEV_MAIL === "on" && !PRODUCTION;
 // 公開を受け取るときに、実験を .NET のワーカー（worker/ilab-core-worker.dll。dotnet build で作る）で計算し直して照合する。
 // ワーカーが無ければ照合しない。止めるときは ILAB_RECOMPUTE=off（SERVICE_READINESS 46）
 const REPO_ROOT = path.join(here, "..", "..");
 const workerDll = process.env.ILAB_RECOMPUTE === "off" ? null : findWorkerDll(REPO_ROOT);
-const library = createLibraryRoutes(libraryStore, { token: TOKEN, prices, devMail: DEV_MAIL, recompute: workerDll ? workerRecomputer({ root: REPO_ROOT, dll: workerDll }) : null });
+const library = createLibraryRoutes(libraryStore, { token: TOKEN, prices, devMail: DEV_MAIL, recompute: workerDll ? workerRecomputer({ resources: path.join(DATA_DIR, "resources"), dll: workerDll }) : null });
 console.log(workerDll ? `[library] 公開の実験をサーバーで計算し直す：${path.relative(REPO_ROOT, workerDll)}` : "[library] ワーカーが無いので、公開の実験は計算し直さない");
 // サイトの画面（http://127.0.0.1:8787/ を PC のブラウザで開く）。ログインが要る画面は、ログインの記録を確かめてから出す。
 // 発明のページは、見つからなければ 404、取り下げなら 410。共有の札（OGP）のアドレスの元は ILAB_PUBLIC_URL（無ければ開いたアドレス）
@@ -300,8 +309,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   // この PC の中からの要求は、宛先名がこの PC の名前のときだけ（ほかの名前を向けて外のサイトから読む手口を防ぐ）
   if (!hostAllowed(req)) throw new HttpError(421, "bad_host", "この宛先名では受け付けません");
   if (req.method === "GET" && url.pathname === "/health") {
-    return send(res, 200, { ok: true, model: MODEL, effort: EFFORT, apiKey: hasKey, schemaVersion: catalog.schemaVersion ?? 1, behaviors: catalog.behaviors.length });
+    return send(res, 200, { ok: true, model: MODEL, effort: EFFORT, apiKey: hasKey, schemaVersion: catalog.schemaVersion ?? 1, behaviors: catalog.behaviors.length, protocol: PROTOCOL_VERSION, minAppProtocol: MIN_APP_PROTOCOL });
   }
+  // アプリから来た要求は、通信の取り決めの版を確かめる（古いアプリには更新を促す。SERVICE_READINESS 17）
+  res.setHeader(PROTOCOL_HEADER, String(PROTOCOL_VERSION));
+  checkAppProtocol(req, url.pathname);
   // 発明ライブラリの入口（AI を呼ばないので、AI の回数制限とは別に数える）
   if (await library(req, res, url)) return;
   if (site(req, res, url)) return;
@@ -310,10 +322,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== "POST" || (!handler && !isStt && !isSpeak && !isStream)) throw new HttpError(404, "not_found", "not found");
   if (TOKEN && req.headers["x-ilab-token"] !== TOKEN) throw new HttpError(401, "unauthorized", "認証に失敗しました");
   if (isSpeak) {
-    if (!speechLimiter.take()) throw new HttpError(429, "rate_limited", "読み上げが多すぎます。少し待ってから試してください");
+    if (!speechLimiter.take(clientIp(req))) throw new HttpError(429, "rate_limited", "読み上げが多すぎます。少し待ってから試してください");
     return handleSpeak(req, res);
   }
-  if (!limiter.take()) throw new HttpError(429, "rate_limited", "リクエストが多すぎます。少し待ってから試してください");
+  if (!limiter.take(clientIp(req))) throw new HttpError(429, "rate_limited", "リクエストが多すぎます。少し待ってから試してください");
+  if (!totalLimiter.take()) throw new HttpError(429, "rate_limited", "AI が混み合っています。少し待ってから試してください");
   if (isStt) return send(res, 200, await handleTranscribe(req));
   if (isStream) return handleDesignStream(req, res);
   const body = await readJsonBody(req, 32 * 1024);

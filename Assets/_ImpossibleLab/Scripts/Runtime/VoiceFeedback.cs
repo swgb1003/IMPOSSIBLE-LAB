@@ -52,7 +52,7 @@ namespace ImpossibleLab
                 req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body)) { contentType = "application/json" };
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "application/json");
-                if (!string.IsNullOrEmpty(_cfg.Token)) req.SetRequestHeader("x-ilab-token", _cfg.Token);
+                _cfg.Sign(req);
                 req.timeout = 25;
                 var tcs = new TaskCompletionSource<bool>();
                 req.SendWebRequest().completed += _ => tcs.TrySetResult(true);

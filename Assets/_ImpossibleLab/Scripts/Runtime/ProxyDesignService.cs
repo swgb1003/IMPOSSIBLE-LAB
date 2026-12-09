@@ -39,6 +39,14 @@ namespace ImpossibleLab
             catch (Exception e) { Debug.LogWarning("[ImpossibleLab] proxy.json を読めません: " + e.Message); }
             return c;
         }
+
+        /// <summary>サーバーへの要求に、トークンと通信の取り決めの版・アプリの版を付ける（SERVICE_READINESS 17）。</summary>
+        public void Sign(UnityWebRequest req)
+        {
+            if (!string.IsNullOrEmpty(Token)) req.SetRequestHeader("x-ilab-token", Token);
+            req.SetRequestHeader(ProxyProtocol.VersionHeader, ProxyProtocol.Version.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            req.SetRequestHeader(ProxyProtocol.AppVersionHeader, Application.version);
+        }
     }
 
     /// <summary>Claude（プロキシ経由）で設計・改良する。AIの出力は必ず DnaJson / RevisionEngine で検証してから使う。</summary>
@@ -93,7 +101,7 @@ namespace ImpossibleLab
                 req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(ProxyProtocol.DesignRequestJson(requestText))) { contentType = "application/json" };
                 req.downloadHandler = handler;
                 req.SetRequestHeader("Content-Type", "application/json");
-                if (!string.IsNullOrEmpty(_cfg.Token)) req.SetRequestHeader("x-ilab-token", _cfg.Token);
+                _cfg.Sign(req);
                 req.timeout = Mathf.CeilToInt(_cfg.TimeoutSec);
                 var tcs = new TaskCompletionSource<bool>();
                 var op = req.SendWebRequest();
@@ -193,7 +201,7 @@ namespace ImpossibleLab
                 req.uploadHandler = new UploadHandlerRaw(wav) { contentType = "audio/wav" };
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "audio/wav");
-                if (!string.IsNullOrEmpty(_cfg.Token)) req.SetRequestHeader("x-ilab-token", _cfg.Token);
+                _cfg.Sign(req);
                 req.timeout = 60;
                 var tcs = new TaskCompletionSource<bool>();
                 req.SendWebRequest().completed += _ => tcs.TrySetResult(true);
@@ -240,7 +248,7 @@ namespace ImpossibleLab
                 req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json)) { contentType = "application/json" };
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.SetRequestHeader("Content-Type", "application/json");
-                if (!string.IsNullOrEmpty(_cfg.Token)) req.SetRequestHeader("x-ilab-token", _cfg.Token);
+                _cfg.Sign(req);
                 req.timeout = Mathf.CeilToInt(_cfg.TimeoutSec);
                 var tcs = new TaskCompletionSource<bool>();
                 var op = req.SendWebRequest();

@@ -181,7 +181,7 @@ button { font: inherit; color: inherit; }
 
 
 /* 詳しい内容の板：見出しと件数、その下に表 */
-.parts h2, .revs h2, .how h2, .notes h2, .log h2, .spec h2, .cad h2 { font: 500 var(--s3)/1.2 var(--jp); }
+.parts h2, .revs h2, .how h2, .notes h2, .log h2, .spec h2, .cad h2, .todo h2 { font: 500 var(--s3)/1.2 var(--jp); }
 .how h2, .notes h2 { margin-bottom: 14px; }
 .tbl-wrap { display: grid; gap: 12px; justify-items: start; }
 .tbl-wrap > .tbl { justify-self: stretch; }
@@ -261,9 +261,7 @@ li[hidden] { display: none; }
 .how ol { display: grid; gap: 18px; }
 .how li { display: grid; grid-template-columns: 11em 1fr; gap: 4px 24px; }
 .how .need { font-weight: 700; }
-.how .state { font-size: var(--s1); color: var(--mut); grid-column: 1; }
-.how .what { grid-column: 2; grid-row: 1 / span 2; }
-.how .what span { display: block; font-size: var(--s1); color: var(--mut); margin-top: 4px; }
+.how .what { grid-column: 2; }
 
 
 /* 計算の前提 */
@@ -499,6 +497,7 @@ li[hidden] { display: none; }
 /* 入力 */
 .form { display: grid; gap: 16px; margin-top: 20px; }
 .field { display: grid; gap: 8px; }
+.field[hidden] { display: none; }
 .field > span, .field > legend { font-size: 14px; font-weight: 500; padding: 0; }
 .field small { color: var(--mut); font-weight: 400; margin-left: 8px; font-size: 14px; }
 .field small.req { color: var(--ink); font-weight: 500; }

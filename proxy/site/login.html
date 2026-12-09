@@ -34,6 +34,7 @@
       <form class="form" data-slot="form" novalidate>
         <label class="field"><span>メールアドレス</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
         <label class="field"><span>パスワード</span><input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <label class="field" data-slot="otp" hidden><span>確認コード<small>認証アプリに出る 6 桁</small></span><input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6"></label>
         <p class="err" role="alert" data-slot="err"></p>
         <div class="acts"><button class="btn p sm" type="submit">ログインする</button><a class="txt" href="/forgot">パスワードを忘れたとき</a></div>
       </form>

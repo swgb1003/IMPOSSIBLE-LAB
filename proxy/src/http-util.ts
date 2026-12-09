@@ -95,7 +95,7 @@ export function isWav(b: Buffer): boolean {
   return b.length > 44 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WAVE";
 }
 
-/** 固定時間窓の簡易レート制限（プロキシ全体）。 */
+/** 固定時間窓の簡易レート制限（プロキシ全体）。1 人の乱用で全員が止まらないよう、全体の安全弁として KeyedLimiter と合わせて使う。 */
 export class RateLimiter {
   private stamps: number[] = [];
   private limit: number;
@@ -107,4 +107,44 @@ export class RateLimiter {
     this.stamps.push(now);
     return true;
   }
+}
+
+/**
+ * 鍵（ログインした人・端末・送り元のアドレス）ごとに数える回数の上限（2026-12-09、SERVICE_READINESS 15）。
+ * 古い記録は数えるときに捨てる。覚えておく鍵が maxKeys を超えたら、しばらく使われていない鍵から忘れる（メモリーを守る）。
+ */
+export class KeyedLimiter {
+  private hits = new Map<string, number[]>();
+  private limit: number;
+  private windowMs: number;
+  private maxKeys: number;
+  constructor(limit: number, windowMs: number, maxKeys = 10_000) { this.limit = limit; this.windowMs = windowMs; this.maxKeys = maxKeys; }
+  take(key: string, now = Date.now()): boolean {
+    const list = (this.hits.get(key) ?? []).filter((t) => now - t < this.windowMs);
+    this.hits.delete(key); // 使った鍵を最後へ（忘れるときは先頭＝しばらく使われていない鍵から）
+    if (list.length >= this.limit) { this.hits.set(key, list); return false; }
+    list.push(now);
+    this.hits.set(key, list);
+    if (this.hits.size > this.maxKeys) {
+      for (const [k, v] of this.hits) if (!v.some((t) => now - t < this.windowMs)) this.hits.delete(k);
+      for (const k of this.hits.keys()) { if (this.hits.size <= this.maxKeys) break; this.hits.delete(k); }
+    }
+    return true;
+  }
+  /** 覚えている鍵の数（テスト用）。 */
+  get size() { return this.hits.size; }
+}
+
+/**
+ * 要求の送り元のアドレス。サーバーの前に中継（ロードバランサーなど）を置いたときは、ILAB_TRUSTED_PROXIES にその段数を書く。
+ * そのときだけ X-Forwarded-For の右から段数目（信頼できる中継が書いた値）を使う。左側は送り手が書き換えられるので使わない。
+ */
+export function clientIp(req: IncomingMessage, trustedHops = Number(process.env.ILAB_TRUSTED_PROXIES ?? 0)): string {
+  const xff = req.headers["x-forwarded-for"];
+  if (Number.isInteger(trustedHops) && trustedHops > 0 && typeof xff === "string") {
+    const list = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    const ip = list[list.length - trustedHops];
+    if (ip) return ip;
+  }
+  return req.socket?.remoteAddress ?? "unknown";
 }

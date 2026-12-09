@@ -70,7 +70,8 @@ namespace ImpossibleLab.Core
         {
             if (!string.IsNullOrEmpty(need.How)) return new Text(need.How, false);
             if (need.Status != "unverifiable" && need.Blocks.Count == 0 && need.Metrics.Count > 0)
-                return new Text($"部品の品番の値から{string.Join("・", need.Metrics.Select(m => ExperimentCatalog.Metric(m)?.LabelJa ?? m))}を計算して確かめる", true);
+                // しくみだけを書く（確かめ方は発明のページの「まだ確かめていないこと」と実験の記録に出す。2026-12-09）
+                return new Text($"{string.Join("・", need.Metrics.Select(m => ExperimentCatalog.Metric(m)?.LabelJa ?? m))}は、部品の品番の値で決まる", true);
             if (need.Status == "unverifiable" || need.Blocks.Count == 0)
                 return new Text(dna.Program != null && need.Status == "demonstrated" ? "動作プログラムの手順で動きを見せる" : "対応する機能がない", true);
             var lines = new List<string>();

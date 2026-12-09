@@ -40,12 +40,21 @@ const fail = (message, field) => Object.assign(new Error(message), { field });
 
 if (page === "login") {
   if (q.has("next")) $("why").hidden = false;
+  // 運営は、パスワードが合うと確認コード（認証アプリの 6 桁）を求められる。そのときだけ欄を出す
+  const otpBox = $("otp");
   onSubmit(async (d) => {
     const email = String(d.get("email")).trim(), password = String(d.get("password"));
     if (!email) throw fail("メールアドレスを入れてください。", "email");
     if (!password) throw fail("パスワードを入れてください。", "password");
-    const r = await api("/api/login", { method: "POST", body: { email, password } });
-    go(r.user);
+    const otp = otpBox.hidden ? undefined : String(d.get("otp")).replace(/\s/g, "");
+    if (otp !== undefined && !/^\d{6}$/.test(otp)) throw fail("確認コードは 6 桁の数字で入れてください。", "otp");
+    try {
+      const r = await api("/api/login", { method: "POST", body: { email, password, otp } });
+      go(r.user);
+    } catch (x) {
+      if (x.code === "otp_required" || x.code === "bad_otp") { otpBox.hidden = false; form.elements.otp.value = ""; x.field = "otp"; }
+      throw x;
+    }
   }, (x) => form.elements[x.field ?? "password"]);
   form.elements.email.focus();
 }

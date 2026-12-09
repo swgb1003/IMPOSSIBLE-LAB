@@ -11,6 +11,8 @@ import { LibraryStore, checkGlb, creatorHashOf, publicCreatorId, resultSummary }
 import { createLibraryRoutes, sendJson } from "../src/library/routes.ts";
 import { Publication, CONSENT_VERSION } from "../src/library/schema.ts";
 import { HttpError } from "../src/http-util.ts";
+import { loadCatalog } from "../src/catalog.ts";
+import { fileURLToPath } from "node:url";
 import { findWorkerDll, recheckPublication, sameValue, workerRecomputer } from "../src/library/recompute.ts";
 
 const KEY_A = "questA-0123456789abcdef";
@@ -76,6 +78,25 @@ function code(fn: () => unknown): string {
   try { fn(); } catch (e) { if (e instanceof HttpError) return `${e.status} ${e.code}`; throw e; }
   return "ok";
 }
+
+// ---------------- 要望ごとに確かめたか（2026-12-09） ----------------
+test("detail marks each need checked or untested from the published experiments when the store has the catalog", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "ilab-lib-"));
+  const catalog = loadCatalog(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "catalog.json"));
+  const store = new LibraryStore({ dir, catalog });
+  const p = pub();
+  p.invention.needs.push({ need: "倒れない", status: "simplified", blocks: [], metrics: ["standTipDeg"], how: "脚を広げて付ける", note: "" });
+  const { id } = store.publish(KEY_A, p, tinyGlb());
+  // 発案者本人は詳しい内容を読める
+  type Detailed = { needs: { check?: { state: string } }[] };
+  const inv = store.detail(id, { kind: "creator", hash: creatorHashOf(KEY_A) }).invention as unknown as Detailed;
+  const checks = inv.needs.map((n) => n.check?.state);
+  assert.equal(checks.at(-1), "untested", "安全を確かめる実験はしていない");
+  // カタログが無いときは付けない
+  const plain = freshStore().store;
+  const { id: id2 } = plain.publish(KEY_A, pub(), tinyGlb());
+  assert.equal((plain.detail(id2, { kind: "creator", hash: creatorHashOf(KEY_A) }).invention as unknown as Detailed).needs[0].check, undefined);
+});
 
 // ---------------- 形の検証 ----------------
 test("publication: the sample passes and unknown fields are dropped", () => {
@@ -406,7 +427,8 @@ test("verify mark and persistence across restarts", () => {
 // ---------------- HTTP ----------------
 async function withServer(fn: (base: string) => Promise<void>, token = "") {
   const { store } = freshStore();
-  const handle = createLibraryRoutes(store, { token });
+  // devMail：登録の確認のメール（送ったメールの一覧）からリンクを開けるように
+  const handle = createLibraryRoutes(store, { token, devMail: true });
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     handle(req, res, url)
@@ -462,6 +484,19 @@ test("http: publish → list → page → model → want → register → adopt 
     r = await post(base, "/api/signup", { name: "山田", affiliation: "大学", field: "流体", intro: "雨の研究", email: "Yamada@Example.jp", password: "rain-research", agreed: true });
     assert.equal(r.status, 201);
     const cookie = sid(r);
+    // メールアドレスを確認するまでは、詳しい内容・図面・検討中・採用を使えない（SERVICE_READINESS 19）
+    const locked = await (await fetch(`${base}/api/library/${id}`, { headers: { cookie } })).json() as { detail?: boolean; needVerify?: boolean; invention: { request?: string } };
+    assert.equal(locked.detail, false);
+    assert.equal(locked.needVerify, true);
+    assert.equal(locked.invention.request, undefined, "依頼の原文は見せない");
+    r = await post(base, `/api/library/${id}/adopt`, { purpose: "research", reason: ADOPT_REASON }, { cookie });
+    assert.equal(r.status, 403);
+    assert.equal(((await r.json()) as { code: string }).code, "verify_email");
+    assert.equal((await post(base, `/api/library/${id}/consider`, {}, { cookie })).status, 403);
+    assert.equal((await fetch(`${base}/api/library/${id}/model.stl`, { headers: { cookie } })).status, 403);
+    const mails = await (await fetch(`${base}/api/mail`)).json() as { items: { link: string }[] };
+    const token = /#token=([A-Za-z0-9_-]+)/.exec(mails.items[0].link)![1];
+    assert.equal((await post(base, "/api/verify-email", { token })).status, 200);
     r = await post(base, `/api/library/${id}/want`, {}, { cookie });
     assert.deepEqual(await r.json(), { added: true, own: false, wants: 2, wantsVr: 1, wantsSite: 1 });
     const full = await (await fetch(`${base}/api/library/${id}`, { headers: { cookie } })).json() as { detail: boolean; wanted: boolean; invention: { request: string } };
@@ -760,7 +795,8 @@ test("server check: the .NET worker recomputes a rain experiment (skipped withou
   const dll = findWorkerDll(root);
   if (!dll) { t.skip("worker/bin にワーカーが無い（dotnet build worker/ImpossibleLab.Core.Worker.csproj で作る）"); return; }
   const dna = JSON.parse(readFileSync(path.join(root, "Assets", "_ImpossibleLab", "Data", "Samples", "Resources", "ImpossibleLabSamples", "handsfree_rain.json"), "utf8"));
-  const run = workerRecomputer({ root, dll, timeoutMs: 60_000 });
+  // 表はサーバー側の proxy/data/resources だけから読む（SERVICE_READINESS 116）
+  const run = workerRecomputer({ resources: path.join(root, "proxy", "data", "resources"), dll, timeoutMs: 60_000 });
   const rain = { mode: "reality", rainIntensity: 30, windSpeed: 3, windDirectionDeg: 90, seed: 2026, durationSec: 10 };
   const out = await run({ dna, experiments: [{ at: 0, rain }, { at: 1, plan: { scenario: "no_such" } }] });
   assert.ok(out, "ワーカーが答える");

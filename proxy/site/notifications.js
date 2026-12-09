@@ -8,7 +8,8 @@ function say(n) {
     case "adopted": return [`${n.fromName}が${n.pubName}を採用しました。採用の理由への返事を書けます。`, `/messages/${n.threadId}`];
     case "considering": return [`開発者が1人、${n.pubName}を検討中にしました。`, `/inventions/${n.pubId}`];
     case "message": return [`${n.fromName}から、${n.pubName}のやりとりに返事が届きました。`, `/messages/${n.threadId}`];
-    case "verified": return ["運営があなたの所属を確かめました。名前の横に確認済みの印が付きます。", "/me"];
+    // 前に届いた知らせだけ（2026-12-09 から送らない。運営の印は形だけで、所属を確かめてはいない）
+    case "verified": return ["運営が、あなたの登録に所属の印を付けました（形だけの印で、所属を確かめたものではありません）。", "/me"];
     case "takedown": return [`運営が${n.pubName}の公開を取り下げました。${n.note ? `理由：${n.note}` : ""}`, "/me"];
     default: return ["お知らせが届きました。", "/me"];
   }

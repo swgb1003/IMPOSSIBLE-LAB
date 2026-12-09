@@ -22,6 +22,8 @@ const need = z.object({
   need: line(120),
   status: FunctionStatus,
   blocks: z.array(labeled).max(8),
+  /** 機能ではなく計測項目で確かめる要望の計測のキー（電池の持ち・部品代など）。前の公開には無い（2026-12-09）。 */
+  metrics: z.array(line(40)).max(8).optional(),
   how: text(300),
   note: text(300),
 });
@@ -203,7 +205,8 @@ export const SignupBody = AccountInput.extend({
   agreed: z.boolean(),
 });
 
-export const LoginBody = z.object({ email: z.string().max(254), password: z.string().max(128) });
+/** otp：運営の確認コード（認証アプリの 6 桁）。 */
+export const LoginBody = z.object({ email: z.string().max(254), password: z.string().max(128), otp: z.string().max(12).optional() });
 export const ProfileBody = AccountInput;
 export const PasswordBody = z.object({ current: z.string().max(128), next: z.string().max(128) });
 export const ConfirmBody = z.object({ password: z.string().max(128) });
