@@ -503,6 +503,8 @@ namespace ImpossibleLab
 
             // 一覧（新しい順に 6 件ずつ）
             if (_galleryShownFor != App.GalleryOpenCount) { _galleryShownFor = App.GalleryOpenCount; _galleryPage = 0; _galleryTag = null; _galleryDnaFor = null; }
+            if (App.GalleryTrash) { BuildTrash(); return; }
+            _trashPage = 0; _trashPick = null;
             if (_galleryTag != null && !App.GalleryEntries.Any(x => x.Tags.Contains(_galleryTag))) _galleryTag = null;
             var entries = GalleryFilter.Apply(App.GalleryEntries, _galleryTag);
             int gPages = GalleryPages(entries.Count);
@@ -542,12 +544,23 @@ namespace ImpossibleLab
 
             if (App.PendingDeleteId != null)
             {
-                // 削除の確認（元に戻せない操作なので、同じ板の中で確かめる）
+                // 削除の確認（同じ板の中で確かめる）。削除した発明はごみ箱に 30 日残る。公開中なら、先に公開をやめる（2026-12-14、131）
                 var del = App.GalleryEntries.FirstOrDefault(x => x.Id == App.PendingDeleteId);
+                string pub = App.PublicationToWithdraw(App.PendingDeleteId, out bool unsure);
+                bool online = App.ProxyOnline == true;
+                string head = unsure ? "公開したことがある発明です。" : "公開中です。";
+                string note = pub == null ? $"ごみ箱に移します。{InventionRepository.TrashDays} 日のうちは戻せます"
+                    : !online ? head + "公開をやめるには PC とのつながりが要ります"
+                    : head + (unsure ? "公開中なら、公開をやめてからごみ箱に移します" : "公開をやめてから、ごみ箱に移します");
                 c.Plate(RX, 558f, PW, 190f, "削除しますか");
-                ConParas(RX + 20f, 606f, 414f, 690f, new[] { (del?.Name ?? App.PendingDeleteId, LabTheme.ConInk), ("改良の履歴と実験の記録も消え、元に戻せません", LabTheme.ConRed) });
-                c.Button(RX + 20f, 696f, 200f, 46f, "やめる", App.CancelDelete, ConKind.Normal, 18f);
-                c.Button(RX + 228f, 696f, 206f, 46f, "削除する", App.ConfirmDelete, ConKind.Danger, 18f);
+                ConParasJa(RX + 20f, 606f, 414f, 690f, new[]
+                {
+                    (ConsoleLayer.Fit(del?.Name ?? App.PendingDeleteId, 22), LabTheme.ConInk),
+                    (note, pub == null ? LabTheme.ConMut : online ? LabTheme.ConOr : LabTheme.ConRed),
+                });
+                c.Button(RX + 20f, 696f, 200f, 46f, "やめる", App.CancelDelete, ConKind.Normal, 18f, !App.DeleteBusy);
+                c.Button(RX + 228f, 696f, 206f, 46f, App.DeleteBusy ? "公開をやめています" : pub != null ? "公開をやめて削除" : "削除する", App.ConfirmDelete, ConKind.Danger, 18f,
+                    !App.DeleteBusy && (pub == null || online));
             }
             else
             {
@@ -564,7 +577,73 @@ namespace ImpossibleLab
             }
             string openId = pick?.Id;
             ConFrame(new List<ConBtn> { new ConBtn("戻る", App.CloseGallery, ConKind.Quiet, 140f), new ConBtn("新しい発明", App.NewInvention, ConKind.Normal, 170f) },
-                new ConBtn("開く", () => { if (openId != null) App.LoadFromGallery(openId); }, ConKind.Primary, 240f, openId != null));
+                new ConBtn("開く", () => { if (openId != null) App.LoadFromGallery(openId); }, ConKind.Primary, 240f, openId != null),
+                right: new List<ConBtn> { new ConBtn("ごみ箱", App.OpenTrash, ConKind.Quiet, 150f, !App.DeleteBusy) });
+        }
+
+        int _trashPage;
+        string _trashPick;
+
+        /// <summary>
+        /// 保存した発明の一覧の「ごみ箱」：削除した発明を 30 日のうちは戻せる（2026-12-14、SERVICE_READINESS 131。
+        /// 前は削除の確認に「元に戻せません」と出ていたが、実際はごみ箱に残り、戻す画面が無かった）。
+        /// </summary>
+        void BuildTrash()
+        {
+            var c = _con;
+            const float LX = ConsoleLayer.LX, PW = ConsoleLayer.PW, RX = ConsoleLayer.RX;
+            int days = InventionRepository.TrashDays;
+            var entries = App.TrashEntries;
+            int pages = GalleryPages(entries.Count);
+            _trashPage = Mathf.Clamp(_trashPage, 0, pages - 1);
+            var page = entries.Skip(_trashPage * GalleryPerPage).Take(GalleryPerPage).ToList();
+            var pick = page.FirstOrDefault(e => e.Id == _trashPick) ?? page.FirstOrDefault();
+            var now = System.DateTime.UtcNow;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+
+            // 真ん中：選んだ発明の立体と、残りの日数
+            if (pick?.Dna != null) ConProduct(pick.Dna, -1);
+            else { c.Dial(rings: false, dirs: false); c.Gauge(null, 100f); }
+            if (pick != null)
+            {
+                c.T(ConsoleLayer.C.x, 650f, ConsoleLayer.Fit(pick.Name, 22), 24f, LabTheme.ConInk, bold: true, anchor: 0, halo: true);
+                c.BigWord($"あと {pick.DaysLeft(now)} 日", "戻すと、保存した発明の一覧に入ります", LabTheme.ConMut);
+            }
+            else c.BigWord("空です", $"削除した発明は、ここに {days} 日残ります");
+
+            c.Plate(LX, 78f, PW, 670f, "ごみ箱");
+            ConParasJa(48f, 130f, 414f, 740f, new[]
+            {
+                ($"削除した発明は、ここに {days} 日残ります", LabTheme.ConInk),
+                ("戻すと、改良の履歴と実験の記録も一緒に戻ります", LabTheme.ConInk),
+                ($"{days} 日を過ぎると、次にアプリを開いたときに消えます", LabTheme.ConMut),
+                ("公開をやめた発明も、戻せば保存の画面から公開し直せます", LabTheme.ConMut),
+            }, 17f);
+
+            c.Plate(RX, 78f, PW, 468f, "ごみ箱の発明");
+            ConPager(RX, _trashPage, pages, () => { _trashPage--; Refresh(); }, () => { _trashPage++; Refresh(); });
+            for (int i = 0; i < page.Count; i++)
+            {
+                var e = page[i]; string id = e.Id; bool on = e == pick;
+                c.Row(RX, 124f + i * 68f, PW, 64f, ConsoleLayer.Fit(e.Name, 20), $"{ConsoleLayer.Fit(e.TagsJa, 10)}・あと {e.DaysLeft(now)} 日{GalleryPublishState(e.Id)}", $"Rev.{e.Revision}",
+                    sel: on, onClick: on ? (UnityAction)null : () => { _trashPick = id; Refresh(); }, name: "Trash_" + e.Id);
+            }
+            if (entries.Count == 0) ConParas(RX + 20f, 130f, 414f, 540f, new[] { ("ごみ箱は空です", LabTheme.ConMut) }, 17f);
+
+            c.Plate(RX, 558f, PW, 190f, "選んだ発明");
+            if (pick != null)
+            {
+                var info = new[]
+                {
+                    ("削除", pick.DeletedAtUtc.ToLocalTime().ToString("MM-dd HH:mm", inv)),
+                    ("期限", pick.KeepUntilUtc.ToLocalTime().ToString("MM-dd HH:mm", inv) + " まで"),
+                    ("版", $"Rev.{pick.Revision}"),
+                };
+                for (int i = 0; i < info.Length; i++) { c.T(RX + 20f, 622f + i * 26f, info[i].Item1, 16f, LabTheme.ConMut); c.TLine(RX + 100f, 622f + i * 26f, 334f, info[i].Item2, 17f); }
+            }
+            string restoreId = pick?.Id;
+            ConFrame(new List<ConBtn> { new ConBtn("保存した発明に戻る", App.CloseTrash, ConKind.Quiet, 240f) },
+                new ConBtn("戻す", () => { if (restoreId != null) App.RestoreFromTrash(restoreId); }, ConKind.Primary, 240f, restoreId != null));
         }
     }
 }

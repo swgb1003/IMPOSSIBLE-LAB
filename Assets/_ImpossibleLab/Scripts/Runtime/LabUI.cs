@@ -85,7 +85,8 @@ namespace ImpossibleLab
               .Append('|').Append(_explain).Append(_explainPart).Append(_explainNeedPage).Append(_zoom)
               .Append('|').Append(App.LibrarySignature).Append('|').Append(App.SweepSignature).Append('|').Append(App.StreamingDna?.Parts.Count).Append('|').Append(App.LeavePrompt).Append(App.ConfirmTitle).Append(App.GuideStep).Append(_settings).Append(App.PanelScale).Append(App.SoundOn).Append(App.ReduceMotion).Append(App.CanOpenGallery)
               .Append('|').Append(App.HasPendingDesign).Append(App.AiPlansComing).Append(App.CanAskAiPlans)
-              .Append('|').Append(App.Current?.Current.Name).Append(App.RenameOpen).Append(App.RenameWarning).Append(App.CanRename);
+              .Append('|').Append(App.Current?.Current.Name).Append(App.RenameOpen).Append(App.RenameWarning).Append(App.CanRename)
+              .Append('|').Append(App.GalleryTrash).Append(App.TrashEntries.Count).Append(App.DeleteBusy).Append(_trashPage).Append(_trashPick);
             return sb.ToString();
         }
 

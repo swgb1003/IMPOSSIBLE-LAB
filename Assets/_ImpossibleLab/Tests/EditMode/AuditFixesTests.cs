@@ -465,5 +465,66 @@ namespace ImpossibleLab.Tests
             }
             finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         }
+
+        /// <summary>
+        /// ごみ箱（2026-12-14、SERVICE_READINESS 131）：削除した発明が並び、戻すと改良の履歴と実験の記録も戻る。
+        /// 同じ ID の保存がある間は出さない。2 回削除したら新しいほうを出す。期限（30 日）を過ぎたものは出さず、戻せない。
+        /// </summary>
+        [Test]
+        public void Trash_ListsDeletedInventions_AndRestoresThemWithTheirRecords()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ilab-trash-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var repo = new InventionRepository(dir);
+                string trashDir = Path.Combine(dir, "inventions", "trash");
+                var rev1 = Rev(Sample("desk_fan"), 1, null);
+                var inv = new SavedInvention { Current = Rev(rev1, 2, 1) };
+                inv.History.Add(rev1);
+                inv.Experiments.Add(Run(1));
+                string id = inv.Current.Id;
+                repo.Save(inv);
+                Assert.AreEqual(0, repo.ListTrash().Count);
+                Assert.IsTrue(repo.Delete(id));
+                var trash = repo.ListTrash();
+                Assert.AreEqual(1, trash.Count);
+                Assert.AreEqual(id, trash[0].Id);
+                Assert.AreEqual(inv.Current.Name, trash[0].Name);
+                Assert.AreEqual(2, trash[0].Revision);
+                Assert.IsNotNull(trash[0].Dna);
+                Assert.AreEqual(InventionRepository.TrashDays, trash[0].DaysLeft(System.DateTime.UtcNow), "削除したときは 30 日");
+
+                Assert.IsTrue(repo.Restore(id, out var err), err);
+                Assert.IsTrue(repo.Exists(id));
+                Assert.AreEqual(0, repo.ListTrash().Count);
+                var back = repo.Load(id, out err);
+                Assert.IsNull(err);
+                Assert.AreEqual(1, back.History.Count, "改良の履歴も戻る");
+                Assert.AreEqual(1, back.Experiments.Count, "実験の記録も戻る");
+                Assert.IsFalse(repo.Restore(id, out err), "ごみ箱に無いものは戻せない");
+
+                // 同じ ID を 2 回削除したときは、新しく削除したほうを出す。同じ ID の保存がある間は出さない
+                repo.Delete(id);
+                var newest = Directory.GetFiles(trashDir).Single();
+                var olderAt = System.DateTime.UtcNow.AddDays(-2);
+                File.Copy(newest, Path.Combine(trashDir, $"{id}.{olderAt.Ticks}.json"));
+                trash = repo.ListTrash();
+                Assert.AreEqual(1, trash.Count, "同じ ID は 1 件だけ");
+                Assert.Greater(trash[0].DeletedAtUtc, olderAt.AddDays(1), "新しく削除したほう");
+                repo.Save(back);
+                Assert.AreEqual(0, repo.ListTrash().Count, "同じ ID の保存がある間は出さない");
+                Assert.IsFalse(repo.Restore(id, out err), "同じ ID の保存があるときは戻さない");
+
+                // 期限を過ぎたものは出さず、戻せない（次にアプリを開いたときに消える）
+                foreach (var f in Directory.GetFiles(trashDir)) File.Delete(f);
+                repo.Delete(id);
+                var only = Directory.GetFiles(trashDir).Single();
+                long expired = System.DateTime.UtcNow.AddDays(-(InventionRepository.TrashDays + 1)).Ticks;
+                File.Move(only, Path.Combine(trashDir, $"{id}.{expired}.json"));
+                Assert.AreEqual(0, repo.ListTrash().Count, "期限を過ぎたものは出さない");
+                Assert.IsFalse(repo.Restore(id, out err));
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
     }
 }

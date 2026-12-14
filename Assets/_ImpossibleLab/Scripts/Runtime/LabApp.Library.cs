@@ -76,6 +76,8 @@ namespace ImpossibleLab
         [NonSerialized] internal bool VerifyHoldsPc;
         /// <summary>Editor 検証（DemoAutopilot）専用：PC の代わりに送った中身を受け取る。</summary>
         internal void SetLibraryTransportForVerify(ILibraryTransport t) { if (t != null) _library = t; }
+        /// <summary>Editor 検証専用：自分の公開をまだ読めていない状態にする（削除の確認の「公開したことがある」を確かめる）。</summary>
+        internal void ForgetMineForVerify() { Mine.Clear(); MineLoaded = false; Notify(); }
 
         /// <summary>この発明の公開（取り下げたものは除く）。</summary>
         public MinePublication MineFor(string inventionId) =>

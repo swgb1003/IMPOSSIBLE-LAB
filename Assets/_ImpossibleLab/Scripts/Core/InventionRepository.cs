@@ -157,6 +157,22 @@ namespace ImpossibleLab.Core
         public bool Tested;
     }
 
+    /// <summary>ごみ箱の発明 1 件（保存した発明の一覧の「ごみ箱」に出す。2026-12-14、SERVICE_READINESS 131）。</summary>
+    public sealed class TrashEntry
+    {
+        public string Id, Name, TagsJa = "";
+        public int Revision;
+        public DateTime DeletedAtUtc;
+        /// <summary>ごみ箱に残る期限（削除から TrashDays 日。実際に消すのは、そのあとにアプリを開いたとき）。</summary>
+        public DateTime KeepUntilUtc => DeletedAtUtc.AddDays(InventionRepository.TrashDays);
+        /// <summary>残りの日数（切り上げ。削除したときは TrashDays）。</summary>
+        public int DaysLeft(DateTime nowUtc) => Math.Max(0, (int)Math.Ceiling((KeepUntilUtc - nowUtc).TotalDays));
+        /// <summary>真ん中に立体を出すための設計。</summary>
+        public InventionDna Dna;
+        /// <summary>ごみ箱のファイル（Restore が戻すもの）。</summary>
+        public string TrashFile;
+    }
+
     /// <summary>S06 ギャラリーのタグ絞り込み。</summary>
     public static class GalleryFilter
     {
@@ -306,6 +322,13 @@ namespace ImpossibleLab.Core
             string path;
             try { path = PathFor(id); } catch (ArgumentException e) { error = e.Message; return null; }
             if (!File.Exists(path)) { error = "保存データが見つかりません"; return null; }
+            return LoadFile(path, out error);
+        }
+
+        /// <summary>保存のファイル 1 つを読む（ごみ箱のファイルも同じ形。2026-12-14）。</summary>
+        SavedInvention LoadFile(string path, out string error)
+        {
+            error = null;
             JObject root;
             // 日時の文字列（実験の開始・改良の時刻）を日付に変えず、書いたままの文字列で読む
             try
@@ -425,6 +448,52 @@ namespace ImpossibleLab.Core
                 && ticks > 0 && ticks <= DateTime.MaxValue.Ticks)
                 return new DateTime(ticks, DateTimeKind.Utc);
             return File.GetLastWriteTimeUtc(trashFile);
+        }
+
+        /// <summary>
+        /// ごみ箱の発明（新しく削除した順。2026-12-14、SERVICE_READINESS 131：前は戻す手段が無かった）。
+        /// 同じ ID が何度も入っていれば、いちばん新しく削除したものだけを出す。読めないファイル、TrashDays 日を過ぎたもの（次の起動で消える）、
+        /// 同じ ID の保存が今あるもの（戻したあとに残った、前に削除した分）は出さない。
+        /// </summary>
+        public List<TrashEntry> ListTrash()
+        {
+            var list = new List<TrashEntry>();
+            string trash = Path.Combine(_dir, "trash");
+            if (!Directory.Exists(trash)) return list;
+            var now = DateTime.UtcNow;
+            foreach (var f in Directory.GetFiles(trash, "*.json"))
+            {
+                string id = TrashId(f);
+                if (!DnaJson.IsSafeId(id) || Exists(id)) continue;
+                var at = DeletedAtUtc(f);
+                if (now - at > TimeSpan.FromDays(TrashDays)) continue;
+                var inv = LoadFile(f, out _);
+                if (inv == null || inv.Current.Id != id) continue;
+                list.Add(new TrashEntry
+                {
+                    Id = id, Name = inv.Current.Name, TagsJa = LabCatalog.TagsJa(inv.Current.Tags), Revision = inv.Current.Revision,
+                    DeletedAtUtc = at, Dna = inv.Current, TrashFile = f,
+                });
+            }
+            return list.GroupBy(e => e.Id).Select(g => g.OrderByDescending(e => e.DeletedAtUtc).First())
+                .OrderByDescending(e => e.DeletedAtUtc).ToList();
+        }
+
+        /// <summary>
+        /// ごみ箱の発明を、保存した発明に戻す（ListTrash に出るもの。改良の履歴と実験の記録も戻る）。
+        /// 同じ ID の保存があるときは戻さない（新しい発明にはごみ箱の ID を使わないので、ふつうは起きない）。
+        /// </summary>
+        public bool Restore(string id, out string error)
+        {
+            error = null;
+            if (!DnaJson.IsSafeId(id)) { error = "不正な発明IDです"; return false; }
+            if (Exists(id)) { error = "同じ ID の発明が保存されています"; return false; }
+            var e = ListTrash().FirstOrDefault(x => x.Id == id);
+            if (e == null) { error = "ごみ箱に見つかりません"; return false; }
+            try { File.Move(e.TrashFile, PathFor(id)); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { error = ex.Message; return false; }
+            _listCache.Remove(id);
+            return true;
         }
 
         /// <summary>複製用の新しい安全なIDを作る（保存・ごみ箱・reserved と重ならない）。</summary>

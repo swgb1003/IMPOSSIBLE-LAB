@@ -71,6 +71,11 @@ namespace ImpossibleLab
         [NonSerialized] public string Toast;
         [NonSerialized] public List<GalleryEntry> GalleryEntries = new List<GalleryEntry>();
         [NonSerialized] public string PendingDeleteId;
+        /// <summary>保存した発明の一覧で、ごみ箱を出しているか（2026-12-14、SERVICE_READINESS 131）。</summary>
+        [NonSerialized] public bool GalleryTrash;
+        [NonSerialized] public List<TrashEntry> TrashEntries = new List<TrashEntry>();
+        /// <summary>削除の前に公開をやめている間（ボタンを押せなくする）。</summary>
+        public bool DeleteBusy { get; private set; }
         /// <summary>ギャラリーを開いた回数（開き直したら1ページ目に戻すため）。</summary>
         [NonSerialized] public int GalleryOpenCount;
         public bool InRainLab { get; private set; }
@@ -146,7 +151,7 @@ namespace ImpossibleLab
             InitSpeech();
             // 保存した発明の一覧を起動中（読み込みの間）に一度読んでおく。初めて一覧を開いたときに 0.17 秒止まらないように
             try { Repo.List(); } catch (Exception e) { Debug.LogWarning("[ILAB] gallery warmup failed: " + e.Message); }
-            Sm.Changed += (a, b) => { if (b != LabState.Editing) { RenameOpen = false; RenameWarning = null; } GuideOnState(b); Notify(); };
+            Sm.Changed += (a, b) => { if (b != LabState.Editing) { RenameOpen = false; RenameWarning = null; } if (b != LabState.Gallery) GalleryTrash = false; GuideOnState(b); Notify(); };
             InitGuide(verify);
             ResetStages();
             if (RainLab != null)
@@ -1934,6 +1939,7 @@ namespace ImpossibleLab
             if (Sm.State == LabState.Editing || Sm.State == LabState.Saved || Sm.State == LabState.Drafting || Sm.State == LabState.Idle || Sm.State == LabState.Error)
             {
                 GalleryOpenCount++; // 画面はこの値が変わったら1ページ目を出す
+                GalleryTrash = false;
                 RefreshGallery();
                 Sm.Transition(LabState.Gallery);
             }
@@ -2067,14 +2073,100 @@ namespace ImpossibleLab
 
         public void AskDelete(string id) { PendingDeleteId = id; Notify(); }
         public void CancelDelete() { PendingDeleteId = null; Notify(); }
+        /// <summary>
+        /// 削除する。削除した発明はごみ箱に TrashDays 日残る。公開中なら、先に公開をやめる（2026-12-14、SERVICE_READINESS 131：
+        /// 公開をやめるのは保存の画面だけなので、前は公開中のまま削除すると、公開をやめる手段が無くなった）。
+        /// </summary>
         public void ConfirmDelete()
         {
-            if (PendingDeleteId == null) return;
-            bool ok = Repo.Delete(PendingDeleteId);
-            if (Current != null && Current.Current.Id == PendingDeleteId) { Current = null; ClearView(); }
-            PendingDeleteId = null;
+            if (PendingDeleteId == null || DeleteBusy) return;
+            string id = PendingDeleteId;
+            string pub = PublicationToWithdraw(id, out _);
+            if (pub == null) { DeleteNow(id, $"ごみ箱に移しました。{InventionRepository.TrashDays} 日のうちは戻せます"); return; }
+            if (ProxyOnline != true || _library == null) { ShowToast("公開をやめるには PC とのつながりが要ります。つながってから削除してください"); return; }
+            WithdrawThenDelete(id, pub);
+        }
+
+        /// <summary>
+        /// 削除の前に公開をやめる必要がある公開の ID。サーバーから読んだ自分の公開で公開中ならその ID。
+        /// まだ読めていなければ、この端末で公開した記録（library.json）の ID を返して unsure を立てる
+        /// （もう公開をやめているかもしれない。サーバーは、やめた公開をもう一度やめても同じ答えを返す）。
+        /// </summary>
+        public string PublicationToWithdraw(string inventionId, out bool unsure)
+        {
+            unsure = false;
+            if (inventionId == null) return null;
+            var m = MineFor(inventionId);
+            if (m != null) return m.Id;
+            if (MineLoaded) return null;
+            if (Library != null && Library.Published.TryGetValue(inventionId, out var pid) && !string.IsNullOrEmpty(pid)) { unsure = true; return pid; }
+            return null;
+        }
+
+        void DeleteNow(string id, string done)
+        {
+            bool ok = Repo.Delete(id);
+            if (Current != null && Current.Current.Id == id) { Current = null; ClearView(); }
+            if (PendingDeleteId == id) PendingDeleteId = null;
             RefreshGallery();
-            ShowToast(ok ? "削除しました" : "削除できませんでした");
+            ShowToast(ok ? done : "削除できませんでした");
+        }
+
+        /// <summary>公開をやめてから削除する。やめられなければ削除しない（削除したあとは、公開をやめる手段が無いため）。</summary>
+        async void WithdrawThenDelete(string id, string pubId)
+        {
+            DeleteBusy = true;
+            Notify();
+            long code = 0; string err = null;
+            try { (code, _, err) = await _library.SendAsync("POST", $"/library/{pubId}/withdraw", "{}", 20); }
+            catch (Exception e) { err = e.Message; }
+            finally { DeleteBusy = false; }
+            // 404：サーバーにこの公開が無い（ページが無いので、公開をやめなくてよい）
+            if (err != null || (code != 200 && code != 404))
+            {
+                ShowToast("公開をやめられなかったので、削除していません：" + (err ?? LibraryProtocol.ErrorMessage(code, null)));
+                Notify();
+                return;
+            }
+            var m = Mine.FirstOrDefault(x => x.Id == pubId);
+            if (m != null) m.Status = "withdrawn";
+            RefreshMine();
+            // 待つ間に一覧を離れたときは、削除まではしない
+            if (Sm.State != LabState.Gallery || PendingDeleteId != id) { ShowToast("公開をやめました。削除はしていません"); Notify(); return; }
+            DeleteNow(id, $"公開をやめて、ごみ箱に移しました。{InventionRepository.TrashDays} 日のうちは戻せます");
+        }
+
+        // ---------------- ごみ箱（2026-12-14、SERVICE_READINESS 131） ----------------
+        public void OpenTrash()
+        {
+            if (Sm.State != LabState.Gallery || DeleteBusy) return;
+            PendingDeleteId = null;
+            RefreshTrash();
+            GalleryTrash = true;
+            Notify();
+        }
+
+        public void CloseTrash()
+        {
+            if (!GalleryTrash) return;
+            GalleryTrash = false;
+            RefreshGallery();
+        }
+
+        void RefreshTrash()
+        {
+            try { TrashEntries = Repo.ListTrash(); }
+            catch (Exception e) { TrashEntries = new List<TrashEntry>(); ShowToast("ごみ箱を読み込めません：" + e.Message); }
+        }
+
+        /// <summary>ごみ箱の発明を、保存した発明の一覧に戻す（改良の履歴と実験の記録も戻る）。</summary>
+        public void RestoreFromTrash(string id)
+        {
+            if (!GalleryTrash || id == null) return;
+            bool ok = Repo.Restore(id, out var err);
+            RefreshTrash();
+            RefreshGallery();
+            ShowToast(ok ? "戻しました。保存した発明の一覧にあります" : "戻せませんでした：" + err);
         }
 
         public void CloseGallery()

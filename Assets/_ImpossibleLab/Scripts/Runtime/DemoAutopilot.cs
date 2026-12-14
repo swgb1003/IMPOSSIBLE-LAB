@@ -188,6 +188,80 @@ namespace ImpossibleLab
         /// 名前を変える（D-97）：保存の画面から編集に戻って変える。版は上がらず、前の版にも同じ名前が入り、保存するまで残らない。
         /// 公開中のページは、公開を更新するまで前の名前のまま（保存の画面に出す）。最後に元の名前に戻す（あとの確認は元の名前で進む）。
         /// </summary>
+        /// <summary>今出ているボタンのうち、この文字のもの：押せるなら true、押せなければ false、無ければ null。</summary>
+        static bool? ButtonOn(string label)
+        {
+            var b = FindObjectsByType<UnityEngine.UI.Button>(FindObjectsSortMode.None)
+                .FirstOrDefault(x => x.gameObject.activeInHierarchy && x.GetComponentInChildren<TMPro.TMP_Text>()?.text == label);
+            return b == null ? (bool?)null : b.interactable;
+        }
+
+        /// <summary>今出ている文に、これがあるか（折り返しの改行と空白は除いて比べる。折り返すと、行の終わりの空白が消えるため）。</summary>
+        static bool HasText(string text) => FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
+            .Any(t => t.gameObject.activeInHierarchy && NoSpace(t.text) == NoSpace(text));
+
+        static string NoSpace(string s) => (s ?? "").Replace("\n", "").Replace(" ", "");
+
+        /// <summary>
+        /// 削除とごみ箱（2026-12-14、SERVICE_READINESS 131）：公開中の発明は「公開をやめて削除」になり、PC とつながっていないと押せない。
+        /// 削除すると公開をやめてからごみ箱へ移り、ごみ箱から戻すと改良の履歴と実験の記録も戻る。公開していない発明は、ごみ箱に移すとだけ書く。
+        /// </summary>
+        IEnumerator TrashFlow(FakeLibrary library, string id)
+        {
+            var before = _app.Repo.Load(id, out _);
+            int exps = before?.Experiments.Count ?? -1, hist = before?.History.Count ?? -1;
+            _app.OpenGallery();
+            yield return WaitState(LabState.Gallery);
+            _app.AskDelete(id);
+            yield return null; yield return null;
+            Check(_app.PublicationToWithdraw(id, out bool unsure) == library.Id && !unsure && ButtonOn("公開をやめて削除") == true && HasText("公開中です。公開をやめてから、ごみ箱に移します"),
+                "trash: deleting a published invention withdraws it first");
+            // 自分の公開をまだ読めていないときは、端末の記録から「公開したことがある」と出す
+            _app.ForgetMineForVerify();
+            yield return null; yield return null;
+            Check(_app.PublicationToWithdraw(id, out unsure) == library.Id && unsure && HasText("公開したことがある発明です。公開中なら、公開をやめてからごみ箱に移します"),
+                "trash: before the publications are read, the device record still asks to withdraw");
+            _app.RefreshMine();
+            yield return null; yield return null;
+            // PC とつながっていないときは押せず、押しても削除しない
+            _app.ProxyOnline = false;
+            _app.Notify();
+            yield return null; yield return null;
+            Check(ButtonOn("公開をやめて削除") == false && HasText("公開中です。公開をやめるには PC とのつながりが要ります"), "trash: without the PC, a published invention cannot be deleted");
+            yield return Shot("S06_delete_offline_face", facePanel: "MainConsole");
+            _app.ConfirmDelete();
+            yield return null;
+            Check(_app.Repo.Exists(id) && !library.Withdrawn, "trash: nothing deleted or withdrawn without the PC");
+            _app.ProxyOnline = true;
+            _app.Notify();
+            yield return null;
+            _app.ConfirmDelete();
+            yield return null; yield return null;
+            Check(library.Withdrawn && !_app.Repo.Exists(id) && _app.Repo.InTrash(id) && _app.MineFor(id) == null && _app.PendingDeleteId == null && (_app.Toast?.Contains("公開をやめて、ごみ箱に移しました") ?? false),
+                "trash: withdrawn, then moved to the trash");
+            _app.OpenTrash();
+            yield return null; yield return null;
+            var entry = _app.TrashEntries.FirstOrDefault(e => e.Id == id);
+            Check(_app.GalleryTrash && entry != null && entry.DaysLeft(DateTime.UtcNow) == InventionRepository.TrashDays && HasText("ごみ箱の発明") && ButtonOn("戻す") == true,
+                "trash: the trash lists it with 30 days left");
+            yield return Shot("S06_trash_face", facePanel: "MainConsole");
+            _app.RestoreFromTrash(id);
+            yield return null; yield return null;
+            var back = _app.Repo.Load(id, out var err);
+            Check(back != null && back.Experiments.Count == exps && back.History.Count == hist && !_app.TrashEntries.Any(e => e.Id == id) && _app.GalleryEntries.Any(e => e.Id == id),
+                $"trash: restored with its {hist} older versions and {exps} experiments " + err);
+            _app.CloseTrash();
+            yield return null; yield return null;
+            // 公開をやめた発明は、ごみ箱に移すとだけ書く
+            _app.AskDelete(id);
+            yield return null; yield return null;
+            Check(!_app.GalleryTrash && ButtonOn("削除する") == true && HasText($"ごみ箱に移します。{InventionRepository.TrashDays} 日のうちは戻せます"), "trash: an unpublished invention just goes to the trash");
+            yield return Shot("S06_delete_plain_face", facePanel: "MainConsole");
+            _app.CancelDelete();
+            _app.CloseGallery();
+            yield return null;
+        }
+
         IEnumerator RenameFlow()
         {
             var inv = _app.Current;
@@ -932,6 +1006,7 @@ namespace ImpossibleLab
             _app.DismissAdoptionNotices();
             yield return null;
             Check(_app.AdoptionNotices.Count == 0 && _app.Library.SeenAdoptions.Contains(library.AdoptionId), "library: notice dismissed and remembered");
+            yield return TrashFlow(library, rainId);
             // 端末の記録から検証の分を消して、次の検証でも同じように出るようにする
             _app.Library.SeenAdoptions.Remove(library.AdoptionId);
             _app.Library.Published.Remove(library.InventionId);
