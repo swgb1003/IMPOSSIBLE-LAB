@@ -127,8 +127,11 @@ namespace ImpossibleLab
             // 自動検証（-ilabVerify）と発表用の録画（-ilabRecord）は決定的なオフライン設計で通す
             bool verify = IsAutoRun;
             // 設計中に届いた部品は、設計中の画面に形として出す（2026-12-07。SERVICE_READINESS 105）
+            // 自動の確認で本物の AI を使うとき（-ilabLiveAi）は、指定したプロキシだけを使い、見本の設計図に切り替えない（失敗が見えるように）
+            string live = verify ? LiveAiUrl : null;
+            if (live != null) Proxy = new ProxyConfig { Url = live, Enabled = true };
             var proxyDesign = new ProxyDesignService(Proxy) { OnPartial = ShowStreamingParts };
-            Design = Proxy.Enabled && !verify ? new FallbackDesignService(proxyDesign, OfflineDesign) : OfflineDesign;
+            Design = live != null ? proxyDesign : Proxy.Enabled && !verify ? new FallbackDesignService(proxyDesign, OfflineDesign) : OfflineDesign;
             Debug.Log($"[ILAB] design service = {Design.DisplayName} url={Proxy.Url}");
             DataRoot = Application.persistentDataPath;
             if (verify)
@@ -138,11 +141,12 @@ namespace ImpossibleLab
                 catch (Exception e) { Debug.LogWarning("[ILAB] verify data reset failed: " + e.Message); }
             }
             Repo = new InventionRepository(DataRoot);
+            RestorePendingDesign();
             InitLibrary();
             InitSpeech();
             // 保存した発明の一覧を起動中（読み込みの間）に一度読んでおく。初めて一覧を開いたときに 0.17 秒止まらないように
             try { Repo.List(); } catch (Exception e) { Debug.LogWarning("[ILAB] gallery warmup failed: " + e.Message); }
-            Sm.Changed += (a, b) => { GuideOnState(b); Notify(); };
+            Sm.Changed += (a, b) => { if (b != LabState.Editing) { RenameOpen = false; RenameWarning = null; } GuideOnState(b); Notify(); };
             InitGuide(verify);
             ResetStages();
             if (RainLab != null)
@@ -169,6 +173,10 @@ namespace ImpossibleLab
         void Start()
         {
             if (RainLab != null) RainLab.SetupHuman(Assets); // 判定用マネキンの見た目を、実験に出る人に（2026-12-01）
+            if (Origin != null && Origin.CameraFloorOffsetObject != null) _offsetBaseFallback = Origin.CameraFloorOffsetObject.transform.localPosition.y;
+            // 座って使う設定は次の起動でも使う（134）。自動の確認では使わない
+            if (!IsAutoRun) { try { Seated = PlayerPrefs.GetInt(SeatedPrefKey, 0) == 1; } catch (Exception) { Seated = false; } }
+            if (Seated) ApplySeatedLift();
             RecenterConsole(WorkshopPlayerSpot);
             StartCoroutine(AlignViewOnStartup());
             var subsystems = new List<UnityEngine.XR.XRInputSubsystem>();
@@ -227,6 +235,21 @@ namespace ImpossibleLab
         public static bool IsAutoRun
         {
             get { var a = Environment.GetCommandLineArgs(); return Array.IndexOf(a, "-ilabVerify") >= 0 || Array.IndexOf(a, "-ilabRecord") >= 0; }
+        }
+
+        /// <summary>
+        /// 自動の確認で本物の AI を使うときのプロキシ（-ilabVerify と一緒に -ilabLiveAi http://127.0.0.1:8797。2026-12-09）。
+        /// AI に頼まないと確かめられない流れ（-ilabVerifyOnly ai）のため。AI の利用料がかかる。指定が無ければ null。
+        /// </summary>
+        public static string LiveAiUrl
+        {
+            get
+            {
+                var a = Environment.GetCommandLineArgs();
+                int i = Array.IndexOf(a, "-ilabLiveAi");
+                if (i < 0 || i + 1 >= a.Length || !Uri.TryCreate(a[i + 1], UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https")) return null;
+                return u.ToString().TrimEnd('/');
+            }
         }
 
         void ResetStages() { foreach (var s in DesignStageText.All) Stages[s] = StageStatus.Waiting; }
@@ -317,7 +340,9 @@ namespace ImpossibleLab
             Debug.Log($"[ILAB] voice done bytes={wav.Length} chars={(text ?? "").Length} sec={Time.realtimeSinceStartup - t0:0.0} err={(error != null)}");
             if (error != null) { ShowToast(error); return; }
             if (string.IsNullOrWhiteSpace(text)) { ShowToast("声を聞き取れませんでした。もう一度話してください"); return; }
-            if (VoiceTarget == "revision") RevisionText = text; else SetRequestText(text);
+            if (VoiceTarget == "revision") RevisionText = text;
+            else if (VoiceTarget == "name") { RenameDraft = NameRules.FromSpeech(text); RenameWarning = null; }
+            else SetRequestText(text);
             Notify();
         }
 
@@ -382,6 +407,7 @@ namespace ImpossibleLab
             _cts = new CancellationTokenSource();
             ResetStages();
             LastOutcome = null; Preview = null; AiPlansPending = false;
+            PendingDesignStore.Clear(DataRoot); // 新しく頼んだので、承認を待っていた設計は使わない
             var progress = new Progress<DesignStage>(stage =>
             {
                 // 進み具合の通知は非同期に届くため、設計が終わった後に届いた分は無視する（承認待ちでホログラムが再表示されていた）
@@ -445,6 +471,7 @@ namespace ImpossibleLab
             // AI の設計は、実験計画を別に頼む（設計の待ち時間を短くするため。承認を待つ間に作る。2026-12-03）。
             // 画面の切り替え（読み上げなど）より先に頼む（切り替えの途中で何か失敗しても、頼み忘れないように）
             if (outcome.PlansLater && outcome.Plans.Count == 0 && Proxy != null && Proxy.Enabled) _ = FetchPlansAsync(outcome);
+            SavePending(outcome);
             Sm.Transition(LabState.AwaitingApproval);
         }
 
@@ -454,35 +481,137 @@ namespace ImpossibleLab
         async Task FetchPlansAsync(DesignOutcome outcome)
         {
             AiPlansPending = true;
+            var (plans, errors) = await RequestPlansAsync(outcome.Dna);
+            if (this == null) return;
+            // 待つ間に別の設計に移っていたら使わない
+            if (!ReferenceEquals(LastOutcome, outcome)) { Debug.Log("[ILAB] plans later: dropped (another design)"); return; }
+            AiPlansPending = false;
+            outcome.Plans.AddRange(plans);
+            outcome.PlanErrors.AddRange(errors);
+            outcome.PlansLater = false; // 待ち終わった（承認待ちの設計を開き直しても、もう頼まない）
+            // 承認を待っている設計なら、届いた案ごと残す。承認したあとなら、発明の案（同じ一覧）を保存する（135）
+            if (ReferenceEquals(Preview, outcome.Dna)) SavePending(outcome);
+            if (Current != null && ReferenceEquals(Current.AiPlans, outcome.Plans)) SavePlansQuietly();
+            if (Sm.State == LabState.ConfiguringTest) EnsurePlanOptions();
+            ShowToast(plans.Count > 0 ? $"AI の実験の案が {plans.Count} 件届きました" : "AI の実験の案を作れませんでした。標準の実験から選べます");
+            Notify();
+        }
+
+        /// <summary>AI に実験の案を頼む（POST /v1/plan）。つながらない・サーバーの一時的な失敗のときは、少し待って 3 回まで頼み直す。</summary>
+        async Task<(List<ProposedPlan> plans, List<string> errors)> RequestPlansAsync(InventionDna dna)
+        {
             float started = Time.realtimeSinceStartup;
-            Debug.Log("[ILAB] plans later: requesting");
+            Debug.Log("[ILAB] plans: requesting");
             var plans = new List<ProposedPlan>(); var errors = new List<string>();
-            // つながらない・サーバーの一時的な失敗のときは、少し待って 3 回まで頼み直す
             for (int attempt = 1; attempt <= 3; attempt++)
             {
                 plans.Clear(); errors.Clear();
                 long code = 0;
                 try
                 {
-                    var r = await new ProxyDesignService(Proxy).PlanAsync(outcome.Dna, CancellationToken.None);
+                    var r = await new ProxyDesignService(Proxy).PlanAsync(dna, CancellationToken.None);
                     plans.AddRange(r.plans); errors.AddRange(r.errors); code = r.code;
                 }
                 catch (Exception e) { errors.Add("実験の案を頼めませんでした"); Debug.LogWarning("[ILAB] plan request failed: " + e); }
-                if (this == null) return;
-                Debug.Log($"[ILAB] plans later: attempt {attempt} code={code} ok={plans.Count} rejected={errors.Count} {(Time.realtimeSinceStartup - started):0.0}s");
+                if (this == null) return (plans, errors);
+                Debug.Log($"[ILAB] plans: attempt {attempt} code={code} ok={plans.Count} rejected={errors.Count} {(Time.realtimeSinceStartup - started):0.0}s");
                 if (plans.Count > 0 || (code != 0 && code < 500) || attempt == 3) break;
                 try { await ProxyDesignService.WaitSeconds(2f * attempt, CancellationToken.None); } catch (OperationCanceledException) { }
-                if (this == null) return;
+                if (this == null) return (plans, errors);
             }
-            // 待つ間に別の設計に移っていたら使わない
-            if (!ReferenceEquals(LastOutcome, outcome)) { Debug.Log("[ILAB] plans later: dropped (another design)"); return; }
-            AiPlansPending = false;
-            outcome.Plans.AddRange(plans);
-            outcome.PlanErrors.AddRange(errors);
-            Debug.Log($"[ILAB] plans later: {plans.Count} ok, {errors.Count} rejected, {(Time.realtimeSinceStartup - started):0.0}s");
-            if (Sm.State == LabState.ConfiguringTest) EnsurePlanOptions();
-            ShowToast(plans.Count > 0 ? $"AI の実験の案が {plans.Count} 件届きました" : "AI の実験の案を作れませんでした。標準の実験から選べます");
+            return (plans, errors);
+        }
+
+        /// <summary>この設計の AI の実験の案：今の発明なら発明に保存した案、承認待ちの設計なら設計と一緒に届いた案（135）。</summary>
+        List<ProposedPlan> AiPlansFor(InventionDna dna)
+        {
+            if (dna == null) return new List<ProposedPlan>();
+            if (LastOutcome?.Dna != null && ReferenceEquals(LastOutcome.Dna, dna)) return LastOutcome.Plans;
+            return Current?.Current != null && Current.Current.Id == dna.Id ? Current.AiPlans : new List<ProposedPlan>();
+        }
+
+        /// <summary>頼み直した AI の実験の案を待っている発明（135）。</summary>
+        SavedInvention _askPlansFor;
+
+        /// <summary>今の発明の AI の実験の案を待っているか（設計と一緒に頼んだ案か、頼み直した案）。</summary>
+        public bool AiPlansComing => Current != null && (_askPlansFor == Current || (AiPlansPending && LastOutcome != null && ReferenceEquals(Current.AiPlans, LastOutcome.Plans)));
+
+        /// <summary>
+        /// 今の発明に AI の実験の案を頼み直せるか（2026-12-09、135）：案が 1 件も無く、AI の設計を使う設定で、つながらないと分かっていないとき。
+        /// 届かなかった・使えなかった・保存する前の版で作った発明でも、実験の設定の画面から頼める。
+        /// </summary>
+        public bool CanAskAiPlans => Current != null && Current.AiPlans.Count == 0 && !AiPlansComing && Design != OfflineDesign
+            && Proxy != null && Proxy.Enabled && ProxyOnline != false;
+
+        /// <summary>実験の設定の画面の「AI に実験の案を頼む」。</summary>
+        public void AskAiPlans()
+        {
+            if (!CanAskAiPlans || Sm.State != LabState.ConfiguringTest) return;
+            _ = AskAiPlansAsync(Current, Current.Current);
+        }
+
+        async Task AskAiPlansAsync(SavedInvention inv, InventionDna dna)
+        {
+            _askPlansFor = inv;
             Notify();
+            var (plans, errors) = await RequestPlansAsync(dna);
+            if (this == null) return;
+            if (_askPlansFor == inv) _askPlansFor = null;
+            // 待つ間に別の発明に移っていたら、その発明には当てない（前の発明は開き直したときに頼み直せる）
+            if (Current != inv) { Notify(); return; }
+            if (inv.AiPlans.Count == 0) inv.AiPlans.AddRange(plans);
+            SavePlansQuietly();
+            if (Sm.State == LabState.ConfiguringTest) EnsurePlanOptions();
+            ShowToast(plans.Count > 0 ? $"AI の実験の案が {plans.Count} 件届きました" : "AI の実験の案を作れませんでした：" + (errors.FirstOrDefault() ?? "理由は分かりません"));
+            Notify();
+        }
+
+        /// <summary>
+        /// 届いた AI の実験の案を、保存してある発明に書き足す（135）。保存していない変更があるときは書かない
+        /// （案のために、手で変えた値まで黙って保存しない。案は次に保存するときに一緒に残る）。
+        /// </summary>
+        void SavePlansQuietly()
+        {
+            if (Current == null || !Repo.Exists(Current.Current.Id) || HasUnsavedChanges) return;
+            try { SaveCurrent(); }
+            catch (Exception e) { Debug.LogWarning("[ImpossibleLab] saving the plans failed: " + e.Message); }
+        }
+
+        /// <summary>承認を待っている設計をファイルに残す（アプリが止まっても、指示の画面から戻れるように。132）。</summary>
+        void SavePending(DesignOutcome outcome)
+        {
+            try { PendingDesignStore.Save(DataRoot, outcome, _previewRequest); }
+            catch (Exception e) { Debug.LogWarning("[ILAB] saving the pending design failed: " + e.Message); }
+        }
+
+        /// <summary>起動したとき、前に承認を待っていた設計を読む（指示の画面に「設計の確認に戻る」を出す）。</summary>
+        internal void RestorePendingDesign()
+        {
+            DesignOutcome o;
+            try { o = PendingDesignStore.Load(DataRoot, out var request); _previewRequest = request; }
+            catch (Exception e) { Debug.LogWarning("[ILAB] reading the pending design failed: " + e.Message); return; }
+            if (o == null) { _previewRequest = null; return; }
+            LastOutcome = o; Preview = o.Dna; _previewSource = o.Source;
+            Debug.Log($"[ILAB] pending design restored {o.Dna.Id} plans={o.Plans.Count} plansLater={o.PlansLater}");
+        }
+
+        /// <summary>承認を待っている設計があるか（設計の確認の画面で「指示に戻る」を押した・アプリを起動し直した）。</summary>
+        public bool HasPendingDesign => Preview != null && LastOutcome != null && ReferenceEquals(LastOutcome.Dna, Preview);
+
+        /// <summary>指示の画面の「設計の確認に戻る」：承認を待っている設計の画面へ戻る（132）。</summary>
+        public void ResumePendingDesign()
+        {
+            if (Sm.Busy || _transitioning || !HasPendingDesign) return;
+            if (Sm.State != LabState.Drafting && Sm.State != LabState.Idle) return;
+            // 作り直すときは、この設計を作った依頼の文で頼む
+            if (!string.IsNullOrEmpty(_previewRequest)) RequestText = _previewRequest;
+            InputWarning = null;
+            if (!Sm.Transition(LabState.AwaitingApproval)) return;
+            if (Stages[DesignStage.Assembly] == StageStatus.Failed) Stages[DesignStage.Assembly] = StageStatus.Waiting; // 組み立てに失敗したあと（133）
+            SetHologram(false, null);
+            // 実験の案を頼んでいる途中で止まった設計は、もう一度頼む
+            if (LastOutcome.PlansLater && LastOutcome.Plans.Count == 0 && !AiPlansPending && Proxy != null && Proxy.Enabled && Design != OfflineDesign)
+                _ = FetchPlansAsync(LastOutcome);
         }
 
         /// <summary>承認待ちの設計を作った依頼の文と、作ったところ（ai / offline）。</summary>
@@ -508,10 +637,13 @@ namespace ImpossibleLab
             SubmitRequest();
         }
 
+        /// <summary>
+        /// 設計の確認の画面の「指示に戻る」。設計は捨てずに残し、指示の画面の「設計の確認に戻る」で戻れる（2026-12-09、132：
+        /// 前は確認なしで AI の設計を捨てていた）。消えるのは、新しく設計を頼んだときだけ（画面で確認を出す）。
+        /// </summary>
         public void BackToDraft()
         {
             if (Sm.Busy) return;
-            Preview = null;
             if (Sm.Transition(LabState.Drafting)) SetHologram(true, null);
         }
 
@@ -526,8 +658,59 @@ namespace ImpossibleLab
         {
             if (Sm.State != LabState.AwaitingApproval || Preview == null) return;
             if (!Sm.Transition(LabState.Building)) return;
-            StartCoroutine(BuildRoutine(Preview, animate: true));
+            var dna = Preview; var before = Current;
+            // 組み立ての途中で例外が出ても「組み立て中」のまま止まらないように、エラーの画面へ移す（133）
+            StartCoroutine(Guarded(BuildRoutine(dna, animate: true), e => OnBuildFailed(dna, before, e)));
         }
+
+        /// <summary>コルーチンを1歩ずつ進め、例外が出たら onError を呼んで止める（Unity は例外を記録するだけで、状態を戻さないため）。</summary>
+        static IEnumerator Guarded(IEnumerator inner, Action<Exception> onError)
+        {
+            while (true)
+            {
+                object cur;
+                try
+                {
+                    if (!inner.MoveNext()) yield break;
+                    cur = inner.Current;
+                }
+                catch (Exception e) { onError(e); yield break; }
+                yield return cur;
+            }
+        }
+
+        /// <summary>組み立てに失敗した：承認を待っている設計を残したまま、エラーの画面へ移す（133）。</summary>
+        void OnBuildFailed(InventionDna dna, SavedInvention before, Exception e)
+        {
+            Debug.LogException(e);
+            if (Sm.State != LabState.Building) return; // 組み立ては終わっていた
+            FailBuild(dna, before, "組み立ての途中でエラーが起きました");
+        }
+
+        void FailBuild(InventionDna dna, SavedInvention before, string message)
+        {
+            Stages[DesignStage.Assembly] = StageStatus.Failed;
+            ClearView();
+            // 組み立ての途中で入れ替えたものを元に戻し、承認を待っている設計として残す
+            Current = before;
+            if (dna != null && LastOutcome != null && ReferenceEquals(LastOutcome.Dna, dna))
+            {
+                Preview = dna;
+                SavePending(LastOutcome);
+            }
+            if (Current != null)
+            {
+                try { RebuildView(Current.Current); }
+                catch (Exception e2) { Debug.LogException(e2); ClearView(); }
+            }
+            var tips = new List<string>();
+            if (HasPendingDesign && Current == null) tips.Add("設計は消えていません。「指示に戻る」を押し、指示の画面の「設計の確認に戻る」から、もう一度組み立てられます。");
+            tips.Add("右の見本から選ぶこともできます。");
+            ShowError(message, tips, inBuild: true);
+        }
+
+        /// <summary>テスト用：次の組み立てを途中で失敗させる（133 の確認）。</summary>
+        [NonSerialized] internal bool FailNextBuildForVerify;
 
         IEnumerator BuildRoutine(InventionDna dna, bool animate)
         {
@@ -538,7 +721,8 @@ namespace ImpossibleLab
             var result = _builder.Build(dna, DisplayPoint);
             if (result.View == null)
             {
-                ShowError("組み立てに失敗しました：" + string.Join(" / ", result.Warnings.Take(2)), new List<string> { "右の見本から選んでください" });
+                Stages[DesignStage.Assembly] = StageStatus.Failed;
+                ShowError("組み立てに失敗しました：" + string.Join(" / ", result.Warnings.Take(2)), new List<string> { "右の見本から選んでください" }, inBuild: true);
                 yield break;
             }
             View = result.View;
@@ -552,6 +736,7 @@ namespace ImpossibleLab
                 for (int i = 1; i <= parts.Count; i++)
                 {
                     yield return new WaitForSeconds(0.45f);
+                    if (FailNextBuildForVerify && i == 2) { FailNextBuildForVerify = false; throw new InvalidOperationException("verify: build failure"); }
                     View.SetVisiblePartCount(i);
                     Fx.PartPlaced(parts[i - 1]);
                     PulseArms(i);
@@ -564,6 +749,9 @@ namespace ImpossibleLab
             dna.Id = Repo.UniqueIdFor(dna.Id, UsedForPublication);
             DropRevision(); // 前の発明の改良案を、新しい発明に持ち込まない
             Current = new SavedInvention { Current = dna, RequestText = _previewRequest ?? "", DesignSource = _previewSource == "ai" || _previewSource == "offline" ? _previewSource : "" };
+            // AI の実験の案は発明に持たせて保存する（135）。同じ一覧を使うので、承認のあとに届いた案もここに入る
+            if (LastOutcome?.Dna != null && ReferenceEquals(LastOutcome.Dna, dna)) Current.AiPlans = LastOutcome.Plans;
+            PendingDesignStore.Clear(DataRoot); // 承認して組み立てたので、承認待ちではない
             _savedSig = null; // まだ保存していない
             _planKey = null; // 新しい発明では実験計画の候補を作り直す
             Preview = null;
@@ -928,7 +1116,8 @@ namespace ImpossibleLab
             var cts = _reviseCts = new CancellationTokenSource();
             Notify();
             RevisionOutcome outcome;
-            try { outcome = await Design.ReviseAsync(baseDna, LastResult, text, cts.Token); }
+            // 直す版そのもので測った結果だけを渡す（別の版の古い結果を、今の設計の結果として送らない。136）
+            try { outcome = await Design.ReviseAsync(baseDna, inv.ResultForRevision(baseDna, LastResult), text, cts.Token); }
             catch (Exception) { outcome = new RevisionOutcome { Status = DesignStatus.Failed, Message = "改良案の作成に失敗しました" }; }
             if (this == null) return;
             if (_reviseCts != cts) return; // 取り消したか、次の頼みに置き換わった（その頼みの表示は変えない）
@@ -1126,6 +1315,62 @@ namespace ImpossibleLab
             ShowToast("Rev." + prev.Revision + " に戻しました");
         }
 
+        // ================= 名前を変える（2026-12-09、D-97） =================
+        /// <summary>名前を変える入力を開いているか（編集の画面に重ねる）。</summary>
+        [NonSerialized] public bool RenameOpen;
+        /// <summary>入力中の名前（声で入れたときもここに入る）。</summary>
+        [NonSerialized] public string RenameDraft = "";
+        /// <summary>名前に問題があるときの知らせ。</summary>
+        [NonSerialized] public string RenameWarning;
+
+        /// <summary>
+        /// 編集の画面で、改良案を待っていないとき。改良案は名前を変える前の設計から作るので、承認すると古い名前に戻ってしまう。
+        /// </summary>
+        public bool CanRename => Current != null && Sm.State == LabState.Editing && !_transitioning && PendingRevision == null && !RevisionBusy;
+
+        public void OpenRename()
+        {
+            if (!CanRename) return;
+            RenameDraft = Current.Current.Name ?? "";
+            RenameWarning = null;
+            RenameOpen = true;
+            Notify();
+        }
+
+        public void SetRenameDraft(string text)
+        {
+            RenameDraft = text ?? "";
+            if (RenameWarning != null) { RenameWarning = null; Notify(); }
+        }
+
+        public void CancelRename()
+        {
+            if (!RenameOpen) return;
+            if (VoiceTarget == "name") CancelVoice();
+            RenameOpen = false; RenameWarning = null;
+            Notify();
+        }
+
+        /// <summary>
+        /// 「変える」：版の番号は上げず、前の版にも同じ名前を入れる（<see cref="SavedInvention.Rename"/>）。
+        /// 保存は手で値を変えたときと同じ（保存するまで残らず、保存せずに離れようとすると確認が出る）。公開中のページは、公開を更新するまで変わらない。
+        /// </summary>
+        public void ApplyRename()
+        {
+            if (!RenameOpen || Current == null) return;
+            var err = NameRules.Check(RenameDraft, out var name);
+            if (err != null) { RenameWarning = err; Notify(); return; }
+            if (VoiceTarget == "name") CancelVoice();
+            RenameOpen = false; RenameWarning = null;
+            if (name == Current.Current.Name) { Notify(); return; }
+            Current.Rename(name);
+            Debug.Log($"[ILAB] renamed {Current.Current.Id} chars={name.Length}");
+            ShowToast(MineFor(Current.Current.Id) != null
+                ? "名前を変えました。保存して、保存の画面の「公開を更新する」で公開中のページも変わります"
+                : "名前を変えました。保存すると残ります");
+            Notify();
+        }
+
         // ================= S04 実験設定 =================
         /// <summary>移動の実験の風速の初期値。改良前（安定度 46 点）が不合格、改良後が合格になる強さ。</summary>
         public const float FlightDefaultWind = 4f;
@@ -1165,8 +1410,7 @@ namespace ImpossibleLab
         /// </summary>
         public List<FunctionRow> FunctionRows(InventionDna dna, out bool derived)
         {
-            var ai = LastOutcome != null && LastOutcome.Dna != null && dna != null && LastOutcome.Dna.Id == dna.Id ? LastOutcome.Plans : new List<ProposedPlan>();
-            return FunctionMapView.Build(dna, PlanCandidates.Build(dna, ai), out derived);
+            return FunctionMapView.Build(dna, PlanCandidates.Build(dna, AiPlansFor(dna)), out derived);
         }
 
         /// <summary>
@@ -1174,8 +1418,7 @@ namespace ImpossibleLab
         /// </summary>
         public List<FunctionRow> RequestRows(InventionDna dna, ExperimentPlan plan, out bool derived)
         {
-            var ai = LastOutcome != null && LastOutcome.Dna != null && dna != null && LastOutcome.Dna.Id == dna.Id ? LastOutcome.Plans : new List<ProposedPlan>();
-            return FunctionMapView.ForResult(dna, PlanCandidates.Build(dna, ai), plan, out derived);
+            return FunctionMapView.ForResult(dna, PlanCandidates.Build(dna, AiPlansFor(dna)), plan, out derived);
         }
 
         /// <summary>画面の作り直しの判定用。</summary>
@@ -1198,7 +1441,7 @@ namespace ImpossibleLab
         void EnsurePlanOptions()
         {
             var dna = Current.Current;
-            var ai = LastOutcome != null && LastOutcome.Dna != null && LastOutcome.Dna.Id == dna.Id ? LastOutcome.Plans : new List<ProposedPlan>();
+            var ai = AiPlansFor(dna);
             string key = $"{dna.Id}#{dna.Revision}#{ai.Count}";
             if (key == _planKey && PlanOptions.Count > 0) return;
             bool sameInvention = _planKey != null && _planKey.StartsWith(dna.Id + "#", StringComparison.Ordinal);
@@ -1327,9 +1570,11 @@ namespace ImpossibleLab
 
         public void BackToEditing()
         {
+            // 実験場へ移る暗転の途中に戻ると、実験場で編集の画面になり、実験も始まらない（138）
+            if (_transitioning) return;
             if (Sm.State == LabState.ConfiguringTest || Sm.State == LabState.ReviewingResult)
             {
-                if (InRainLab) StartCoroutine(MoveArea(toRainLab: false, then: () => Sm.Transition(LabState.Editing)));
+                if (InRainLab) { ResetDeviceInRainLab(); StartCoroutine(MoveArea(toRainLab: false, then: () => Sm.Transition(LabState.Editing))); }
                 else Sm.Transition(LabState.Editing);
             }
         }
@@ -1460,11 +1705,17 @@ namespace ImpossibleLab
             Current.Experiments.LastOrDefault(e => cfg.SameConditions(e.Config) && (sameRevision ? e.Revision == revision : e.Revision != revision && Current.InLineage(e.Revision)));
 
 
-        public void RerunSameConditions() { if (Sm.State == LabState.ReviewingResult) StartExperiment(); }
+        /// <summary>
+        /// 結果の画面のボタンを受け付けるか（2026-12-09、SERVICE_READINESS 138）。研究室へ戻る暗転の途中は、画面はまだ結果のままでも受け付けない
+        /// （「この案で再実験」を押すと、改良だけして実験が始まらなかった。「編集して改良する」を 2 回押すと、移動が 2 回走った）。
+        /// </summary>
+        public bool ResultButtonsOpen => Sm.State == LabState.ReviewingResult && !_transitioning;
+
+        public void RerunSameConditions() { if (ResultButtonsOpen) StartExperiment(); }
 
         public void ImproveAndRetest()
         {
-            if (Sm.State != LabState.ReviewingResult) return;
+            if (!ResultButtonsOpen) return;
             ResetDeviceInRainLab();
             StartCoroutine(MoveArea(toRainLab: false, then: () => Sm.Transition(LabState.Editing)));
         }
@@ -1472,7 +1723,7 @@ namespace ImpossibleLab
         /// <summary>結果の画面の改善案を押したとき：編集の画面に戻り、その依頼文を AI への改良の欄に入れる。</summary>
         public void ImproveWithRequest(string request)
         {
-            if (Sm.State != LabState.ReviewingResult) return;
+            if (!ResultButtonsOpen) return;
             ResetDeviceInRainLab();
             StartCoroutine(MoveArea(toRainLab: false, then: () => { Sm.Transition(LabState.Editing); PickRevision(request ?? ""); }));
         }
@@ -1480,7 +1731,7 @@ namespace ImpossibleLab
         /// <summary>結果の画面から、実験の条件を変える画面へ（いったん研究室に戻ってから）。</summary>
         public void ChangeConditions()
         {
-            if (Sm.State != LabState.ReviewingResult) return;
+            if (!ResultButtonsOpen) return;
             ResetDeviceInRainLab();
             StartCoroutine(MoveArea(toRainLab: false, then: () => { Sm.Transition(LabState.Editing); GoToTestSetup(); }));
         }
@@ -1617,7 +1868,7 @@ namespace ImpossibleLab
         /// <summary>改良の案を新しい版にして、同じ条件でもう一度実験する。</summary>
         public void ApplyFixAndRetest(int index)
         {
-            if (Sm.State != LabState.ReviewingResult) return;
+            if (!ResultButtonsOpen) return;
             var list = FixesFor(LastResult);
             if (index < 0 || index >= list.Count) return;
             var fix = list[index];
@@ -1653,7 +1904,7 @@ namespace ImpossibleLab
         // ================= S06 保存・ギャラリー =================
         public void Save()
         {
-            if (Current == null) return;
+            if (Current == null || _transitioning) return;
             if (Sm.State != LabState.Editing && Sm.State != LabState.ReviewingResult) return;
             // 承認待ちの改良案があるまま保存すると、改良が反映されていないことに気づきにくい（実機で発生）
             if (PendingRevision != null)
@@ -1665,7 +1916,8 @@ namespace ImpossibleLab
             try
             {
                 SaveCurrent();
-                if (InRainLab) StartCoroutine(MoveArea(false, () => Sm.Transition(LabState.Saved)));
+                // 実験場の流れや頭の上へのずれを残したまま研究室へ戻らない（139）
+                if (InRainLab) { ResetDeviceInRainLab(); StartCoroutine(MoveArea(false, () => Sm.Transition(LabState.Saved))); }
                 else Sm.Transition(LabState.Saved);
             }
             catch (Exception e)
@@ -1735,7 +1987,7 @@ namespace ImpossibleLab
             var copy = inv.Current.Clone();
             copy.Id = Repo.NewCopyId(inv.Current.Id, UsedForPublication);
             copy.Name = (inv.Current.Name.Length > 34 ? inv.Current.Name.Substring(0, 34) : inv.Current.Name) + "（複製）";
-            Repo.Save(new SavedInvention { Current = copy, RequestText = inv.RequestText, DesignSource = inv.DesignSource });
+            Repo.Save(new SavedInvention { Current = copy, RequestText = inv.RequestText, DesignSource = inv.DesignSource, AiPlans = inv.AiPlans });
             RefreshGallery();
             ShowToast("複製しました");
         }
@@ -1868,8 +2120,12 @@ namespace ImpossibleLab
         /// <summary>エラーの種類（今の部品では作れない・AI の出力が使えない・つながらない）。画面の見出しを分ける。</summary>
         [NonSerialized] public DesignStatus ErrorKind = DesignStatus.Failed;
 
-        void ShowError(string message, List<string> suggestions, DesignStatus kind = DesignStatus.Failed)
+        /// <summary>組み立てで失敗したか（見出しを「組み立てられませんでした」にし、「もう一度」は出さない。もう一度頼むと AI の料金がかかるため）。</summary>
+        [NonSerialized] public bool ErrorInBuild;
+
+        void ShowError(string message, List<string> suggestions, DesignStatus kind = DesignStatus.Failed, bool inBuild = false)
         {
+            ErrorInBuild = inBuild; // 画面は状態が変わった時に作り直すので、移る前に決めておく
             ErrorKind = kind;
             ErrorMessage = message;
             ErrorSuggestions = suggestions ?? new List<string>();
@@ -1879,7 +2135,9 @@ namespace ImpossibleLab
         public void DismissError()
         {
             if (Sm.State != LabState.Error) return;
-            Sm.Transition(Current != null ? LabState.Editing : LabState.Drafting);
+            bool toDraft = Current == null;
+            Sm.Transition(toDraft ? LabState.Drafting : LabState.Editing);
+            if (toDraft && ErrorInBuild) SetHologram(true, null); // 組み立ての失敗で消した台の上の表示を戻す
         }
 
         /// <summary>下の帯の上に出す知らせ。長い文ほど長く出す。失敗の知らせは赤にする。</summary>
@@ -1903,12 +2161,8 @@ namespace ImpossibleLab
             if (Fader != null) yield return Fader.FadeTo(1f);
             var spot = toRainLab ? RainLab.PlayerSpot : WorkshopPlayerSpot;
             TeleportRig(spot);
-            if (!toRainLab && Course != null) Course.Cleanup();
-            if (!toRainLab && View != null)
-            {
-                View.SetActive(false);
-                View.transform.SetPositionAndRotation(DisplayPoint.position, DisplayRotation);
-            }
+            if (!toRainLab) ResetDeviceInRainLab(); // 実験で動かした試作品を止め、流れによるずれ・頭について行く先を外す（139）
+            if (!toRainLab && View != null) View.transform.SetPositionAndRotation(DisplayPoint.position, DisplayRotation);
             InRainLab = toRainLab;
             RecenterConsole(toRainLab ? RainLab.PlayerSpot : WorkshopPlayerSpot);
             then?.Invoke();
@@ -2121,13 +2375,40 @@ namespace ImpossibleLab
         public void ToggleSeated()
         {
             Seated = !Seated;
-            if (Origin != null && Origin.CameraFloorOffsetObject != null)
-            {
-                var t = Origin.CameraFloorOffsetObject.transform;
-                t.localPosition += Vector3.up * (Seated ? 0.4f : -0.4f);
-            }
+            if (!IsAutoRun) { try { PlayerPrefs.SetInt(SeatedPrefKey, Seated ? 1 : 0); PlayerPrefs.Save(); } catch (Exception) { } }
+            ApplySeatedLift();
             RecenterConsole(CurrentPlayerSpot);
             ShowToast(Seated ? "座って使う：視点を 40 cm 上げました" : "立って使う：視点を元の高さに戻しました");
+        }
+
+        /// <summary>座って使うときに視点を上げる高さ（m）。</summary>
+        public const float SeatedLift = 0.4f;
+        const string SeatedPrefKey = "ilab_seated";
+        /// <summary>追跡の基準が分からないとき（XR が動いていない Editor など）の、視点の土台の高さ。起動時の値。</summary>
+        float _offsetBaseFallback;
+
+        /// <summary>
+        /// 視点の土台（CameraFloorOffsetObject）の高さを「XR Origin が決める高さ ＋ 座っているなら 40 cm」に合わせる（134）。
+        /// 前は今の高さに 40 cm を足していたので、Quest の正面の合わせ直しで XR Origin が高さを戻すと、座ったままなのに 40 cm が消えていた。
+        /// XR Origin は追跡の基準が床なら 0、頭なら CameraYOffset にする（com.unity.xr.core-utils の XROrigin.MoveOffsetHeight）。
+        /// </summary>
+        void ApplySeatedLift()
+        {
+            if (Origin == null || Origin.CameraFloorOffsetObject == null) return;
+            float baseY;
+            switch (Origin.CurrentTrackingOriginMode)
+            {
+                case UnityEngine.XR.TrackingOriginModeFlags.Floor: baseY = 0f; break;
+                case UnityEngine.XR.TrackingOriginModeFlags.Device:
+                case UnityEngine.XR.TrackingOriginModeFlags.Unbounded: baseY = Origin.CameraYOffset; break;
+                default: baseY = _offsetBaseFallback; break;
+            }
+            var t = Origin.CameraFloorOffsetObject.transform;
+            var p = t.localPosition;
+            float want = baseY + (Seated ? SeatedLift : 0f);
+            if (Mathf.Abs(p.y - want) < 0.001f) return;
+            p.y = want;
+            t.localPosition = p;
         }
 
         void SetHologram(bool on, string text)
@@ -2154,6 +2435,7 @@ namespace ImpossibleLab
             // 試用中は距離の表示を 0.5 秒ごとに更新する（画面の作り直しはしない）
             if (TrialHasProgram && Time.time > _trialStatusAt) { _trialStatusAt = Time.time + 0.5f; Changed?.Invoke(); }
             if (Time.time > _pingAt) { _pingAt = Time.time + (ProxyOnline == true ? 15f : 5f); PingProxy(); }
+            if (Seated) ApplySeatedLift(); // 正面の合わせ直しで XR Origin が高さを戻しても、座った高さを保つ（134）
             KeepConsoleAtEyeLevel();
             // 円環照明はイベント時（生成・組み立て・実験）だけ明るくする
             bool evt = Sm.State == LabState.GeneratingDesign || Sm.State == LabState.Building;

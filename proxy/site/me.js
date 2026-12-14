@@ -112,6 +112,15 @@ function linkList(items, sub, href) {
   return links;
 }
 
+/** 採用した発明の 2 行目：採用した日と版、取り下げか、今の公開の版（変わったときだけ）。 */
+function adoptedLine(p) {
+  const parts = [`${date(p.at)}に${p.revision != null ? ` Rev.${p.revision} を` : ""}採用`];
+  if (p.withdrawnBy) parts.push(p.withdrawnBy === "admin" ? "運営が取り下げ" : "発案者が取り下げ");
+  else if (p.revision != null && p.currentRevision !== p.revision) parts.push(`いまは Rev.${p.currentRevision}`);
+  parts.push("やりとりを開く");
+  return parts.join("・");
+}
+
 function drawActivity(pane, me) {
   pane.append(el("h2", null, `採用した発明　${me.adopted.length} 件`));
   if (me.adopted.length === 0) {
@@ -120,7 +129,7 @@ function drawActivity(pane, me) {
     a.href = "/inventions";
     p.append("まだ採用した発明はありません。", a, "から探せます。");
     pane.append(p);
-  } else pane.append(linkList(me.adopted, (p) => `${date(p.at)}に採用・やりとりを開く`, (p) => `/messages/${p.threadId}`));
+  } else pane.append(linkList(me.adopted, adoptedLine, (p) => `/messages/${p.threadId}`));
   pane.append(el("h3", null, `検討中の発明　${me.considering.length} 件`));
   if (me.considering.length === 0) pane.append(el("p", "note", "検討中にした発明はありません。"));
   else pane.append(linkList(me.considering, (p) => `${date(p.at)}に検討中にした`, (p) => `/inventions/${p.id}`));

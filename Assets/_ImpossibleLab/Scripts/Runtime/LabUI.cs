@@ -83,7 +83,9 @@ namespace ImpossibleLab
               .Append('|').Append(App.DeviceRunning).Append(App.InRainLab).Append(App.Seated).Append('|').Append(App.LastResult?.ExperimentId)
               .Append('|').Append(string.Join(",", App.Stages.Values)).Append('|').Append(App.Current?.History.Count).Append('|').Append(App.CoefficientPage).Append('|').Append(_paramPage).Append('|').Append(App.PlanSignature).Append(_modulePage).Append('|').Append(_needPage).Append('|').Append(_galleryPage).Append('|').Append(App.SelectedPartIndex).Append(_galleryTag).Append(_s03Program).Append(_programPage).Append('|').Append(App.Voice).Append(App.SpeechOn).Append(App.VoiceTarget).Append(App.ProxyOnline).Append(App.TrialPersonDistance).Append('|').Append(_selParam).Append(_tabL).Append(_tabR).Append(_planPage).Append(_galleryPick)
               .Append('|').Append(_explain).Append(_explainPart).Append(_explainNeedPage).Append(_zoom)
-              .Append('|').Append(App.LibrarySignature).Append('|').Append(App.SweepSignature).Append('|').Append(App.StreamingDna?.Parts.Count).Append('|').Append(App.LeavePrompt).Append(App.ConfirmTitle).Append(App.GuideStep).Append(_settings).Append(App.PanelScale).Append(App.SoundOn).Append(App.ReduceMotion).Append(App.CanOpenGallery);
+              .Append('|').Append(App.LibrarySignature).Append('|').Append(App.SweepSignature).Append('|').Append(App.StreamingDna?.Parts.Count).Append('|').Append(App.LeavePrompt).Append(App.ConfirmTitle).Append(App.GuideStep).Append(_settings).Append(App.PanelScale).Append(App.SoundOn).Append(App.ReduceMotion).Append(App.CanOpenGallery)
+              .Append('|').Append(App.HasPendingDesign).Append(App.AiPlansComing).Append(App.CanAskAiPlans)
+              .Append('|').Append(App.Current?.Current.Name).Append(App.RenameOpen).Append(App.RenameWarning).Append(App.CanRename);
             return sb.ToString();
         }
 
@@ -105,6 +107,7 @@ namespace ImpossibleLab
             if (_requestInput != null && !_requestInput.isFocused && _requestInput.text != App.RequestText) _requestInput.SetTextWithoutNotify(App.RequestText);
             if (_revisionInput != null && !_revisionInput.isFocused && _revisionInput.text != App.RevisionText) _revisionInput.SetTextWithoutNotify(App.RevisionText);
             if (_publishInput != null && !_publishInput.isFocused && _publishInput.text != App.PublishName) _publishInput.SetTextWithoutNotify(App.PublishName);
+            if (_renameInput != null && !_renameInput.isFocused && _renameInput.text != App.RenameDraft) { _renameInput.SetTextWithoutNotify(App.RenameDraft); UpdateRenameCount(); }
             UpdateEcho();
         }
 
@@ -160,7 +163,7 @@ namespace ImpossibleLab
 
         void RebuildScreens()
         {
-            _requestInput = null; _revisionInput = null; _publishInput = null; _liveText = null; _waitText = null; _echoText = null; _countText = null; _echoState = null; _liveArc = null;
+            _requestInput = null; _revisionInput = null; _publishInput = null; _renameInput = null; _renameCount = null; _liveText = null; _waitText = null; _echoText = null; _countText = null; _echoState = null; _liveArc = null;
             string tabKey = StepIndex().ToString();
             if (tabKey != _tabFor) { _tabFor = tabKey; _tabL = 0; _tabR = 0; }
             _con.Clear();
@@ -170,6 +173,7 @@ namespace ImpossibleLab
                 if (App.LeavePrompt != null) { BuildCLeave(); return; }
                 if (App.ConfirmTitle != null) { BuildCConfirm(); return; }
                 if (_settings) { BuildCSettings(); return; }
+                if (App.RenameOpen && App.Sm.State == LabState.Editing) { BuildCRename(); return; }
                 if (ExplainOverlay) { BuildC02Explain(App.Current.Current); return; }
                 switch (App.Sm.State)
                 {

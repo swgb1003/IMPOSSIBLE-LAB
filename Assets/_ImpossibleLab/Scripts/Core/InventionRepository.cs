@@ -20,7 +20,36 @@ namespace ImpossibleLab.Core
         public string DesignSource = "";
         /// <summary>版ごとの改良の記録（Rev.2 以降。何を頼み、何を変えたか）。</summary>
         public List<RevisionNote> RevisionNotes = new List<RevisionNote>();
+        /// <summary>
+        /// AI が提案した実験の案（2026-12-09、SERVICE_READINESS 135）。設計と一緒に届いた案と、あとから頼んだ案。
+        /// アプリを起動し直しても選べるように、発明と一緒に保存する。案を作った版と今の版が違うことがあるので、
+        /// 候補にするときに今の設計で検証し直す（PlanCandidates.Build）。
+        /// </summary>
+        public List<ProposedPlan> AiPlans = new List<ProposedPlan>();
         public bool Tested => Experiments.Count > 0;
+
+        /// <summary>
+        /// 名前を変える（2026-12-09）。部品も値も変わらないので、版の番号は上げず、実験の記録もそのまま使う。
+        /// 名前は発明全体のものとして、前の版にも同じ名前を入れる（「元に戻す」で古い名前に戻らないように）。ID は変えない。
+        /// </summary>
+        public void Rename(string name)
+        {
+            if (Current == null || string.IsNullOrEmpty(name)) return;
+            Current.Name = name;
+            foreach (var h in History) if (h != null) h.Name = name;
+        }
+
+        /// <summary>
+        /// 改良を頼むときに AI へ渡す「直近の結果」（2026-12-09、SERVICE_READINESS 136）：直す版 dna そのもので測った、重さと電力を入れた計算の結果だけ。
+        /// 版を戻した・手で値を変えた・開き直したあとに、別の版の古い結果を今の設計の結果として送らない。
+        /// 版の番号は、捨てた版に実験が無いときだけ使い直す（Renumber）ので、番号が同じなら同じ設計の結果。無ければ null（結果なしで頼む）。
+        /// </summary>
+        public RainExperimentResult ResultForRevision(InventionDna dna, RainExperimentResult last)
+        {
+            if (dna == null) return null;
+            if (last != null && last.IsReality && last.Revision == dna.Revision) return last;
+            return Experiments.LastOrDefault(e => e != null && e.IsReality && e.Revision == dna.Revision);
+        }
 
         /// <summary>
         /// 記録に残っている版の番号の最大（今の版・履歴・実験・改良の記録）。元に戻して捨てた版の実験も数える。
@@ -224,6 +253,7 @@ namespace ImpossibleLab.Core
                 ["requestText"] = RevisionNote.Trunc(inv.RequestText, RevisionNote.MaxRequestLength),
                 ["designSource"] = inv.DesignSource ?? "",
                 ["revisionNotes"] = new JArray(inv.RevisionNotes.Skip(Math.Max(0, inv.RevisionNotes.Count - MaxRevisionNotes)).Select(NoteToJson)),
+                ["aiPlans"] = ProposedPlanJson.ToJson(inv.AiPlans),
             };
             // 途中で止まっても、元のファイルか新しいファイルのどちらかが必ず残る順で置き換える（起動時に Recover が戻す）
             SafeFile.Write(PathFor(inv.Current.Id), root.ToString(Formatting.Indented));
@@ -298,6 +328,8 @@ namespace ImpossibleLab.Core
                     var note = NoteFromJson(n);
                     if (note != null && note.Revision <= inv.Current.Revision && inv.NoteFor(note.Revision) == null) inv.RevisionNotes.Add(note);
                 }
+            // AI の実験の案も後から足した欄（無い・読めない案は外す。発明そのものは読める）
+            inv.AiPlans.AddRange(ProposedPlanJson.FromJson(root["aiPlans"]));
             if (root["history"] is JArray hist)
                 foreach (var h in hist)
                 {
@@ -562,5 +594,131 @@ namespace ImpossibleLab.Core
             }
             catch (Exception) { return null; }
         }
+    }
+
+    /// <summary>AI の実験の案（題・狙い・計画）の保存の形。発明の保存と、承認待ちの設計の保存で使う。</summary>
+    public static class ProposedPlanJson
+    {
+        /// <summary>保存する案の上限（設計と一緒に届く 3 件と、頼み直した 3 件）。</summary>
+        public const int MaxSaved = ProxyProtocol.MaxPlans * 2;
+
+        public static JArray ToJson(IEnumerable<ProposedPlan> plans) =>
+            new JArray((plans ?? Enumerable.Empty<ProposedPlan>()).Where(p => p?.Plan != null).Take(MaxSaved)
+                .Select(p => new JObject { ["title"] = p.Title ?? "", ["aim"] = p.Aim ?? "", ["plan"] = ExperimentPlanJson.ToJObject(p.Plan) }));
+
+        /// <summary>
+        /// 保存した案を読む。計画の形の検証（ExperimentPlanJson.Parse）を通らない案は外す。
+        /// 設計に合うかは、候補にするときに今の設計で確かめる（PlanCandidates.Build）。文は書式のタグとして読まれないようにする。
+        /// </summary>
+        public static List<ProposedPlan> FromJson(JToken t)
+        {
+            var list = new List<ProposedPlan>();
+            if (!(t is JArray arr)) return list;
+            foreach (var item in arr.OfType<JObject>().Take(MaxSaved))
+            {
+                if (!(item["plan"] is JObject plan)) continue;
+                var r = ExperimentPlanJson.Parse(plan.ToString(Formatting.None));
+                if (!r.IsValid) continue;
+                list.Add(new ProposedPlan { Title = Clip(item["title"], 40), Aim = Clip(item["aim"], 120), Plan = r.Plan });
+            }
+            return list;
+        }
+
+        static string Clip(JToken t, int n)
+        {
+            string s = t != null && t.Type == JTokenType.String ? (string)t : "";
+            return PlainText.Of(s.Length > n ? s.Substring(0, n) : s);
+        }
+    }
+
+    /// <summary>
+    /// 承認を待っている設計（設計の確認の画面）を、アプリが止まっても残す（2026-12-09、SERVICE_READINESS 132）。
+    /// AI の設計は時間と利用料がかかるので、承認するか新しく設計を頼むまで 1 件だけ置く。
+    /// 発明の一覧に出ないよう、保存した発明のフォルダ（inventions）の外に置く。
+    /// </summary>
+    public static class PendingDesignStore
+    {
+        public const string FileName = "pending_design.json";
+        public const int FormatVersion = 1;
+
+        public static string PathIn(string root) => Path.Combine(root, FileName);
+
+        /// <summary>承認待ちの設計を書く（途中で止まっても、前の内容か新しい内容のどちらかが残る）。</summary>
+        public static void Save(string root, DesignOutcome outcome, string request)
+        {
+            if (string.IsNullOrEmpty(root) || outcome?.Dna == null) return;
+            var o = new JObject
+            {
+                ["format"] = FormatVersion,
+                ["savedAt"] = LabClock.NowIso(),
+                ["request"] = Trunc(request, RequestRules.MaxRequestLength),
+                ["source"] = outcome.Source == "ai" ? "ai" : "offline",
+                ["message"] = Trunc(outcome.Message, 200),
+                ["designPoints"] = new JArray((outcome.DesignPoints ?? new List<string>()).Take(4)),
+                // 実験の案を頼んでいる途中で止まったら、戻ったときに頼み直す
+                ["plansLater"] = outcome.PlansLater && outcome.Plans.Count == 0,
+                ["plans"] = ProposedPlanJson.ToJson(outcome.Plans),
+                ["planErrors"] = new JArray((outcome.PlanErrors ?? new List<string>()).Take(6)),
+                ["dna"] = DnaJson.ToJObject(outcome.Dna),
+            };
+            SafeFile.Write(PathIn(root), o.ToString(Formatting.Indented));
+        }
+
+        /// <summary>
+        /// 承認待ちの設計を読む。無い・読めない・設計の検証を通らないときは null（その設計は使わない）。
+        /// 文は書式のタグとして読まれないようにする。
+        /// </summary>
+        public static DesignOutcome Load(string root, out string request)
+        {
+            request = "";
+            if (string.IsNullOrEmpty(root)) return null;
+            string path = PathIn(root);
+            try { SafeFile.Recover(path, Readable); } catch (IOException) { }
+            if (!File.Exists(path)) return null;
+            JObject o;
+            try { o = Read(path); }
+            catch (Exception e) when (e is JsonException || e is IOException) { return null; }
+            if (o.Value<int?>("format") != FormatVersion) return null;
+            var rep = DnaJson.Parse(o["dna"]?.ToString() ?? "");
+            if (!rep.IsValid) return null;
+            request = Text(o["request"], RequestRules.MaxRequestLength);
+            var outcome = new DesignOutcome
+            {
+                Status = DesignStatus.Success, Dna = rep.Dna, Report = rep,
+                Source = Text(o["source"], 10) == "ai" ? "ai" : "offline",
+                Message = Text(o["message"], 200),
+                PlansLater = o.Value<bool?>("plansLater") ?? false,
+            };
+            if (o["designPoints"] is JArray pts) outcome.DesignPoints.AddRange(pts.Select(x => Text(x, 120)).Where(x => x.Length > 0).Take(4));
+            if (o["planErrors"] is JArray errs) outcome.PlanErrors.AddRange(errs.Select(x => Text(x, 200)).Where(x => x.Length > 0).Take(6));
+            outcome.Plans.AddRange(ProposedPlanJson.FromJson(o["plans"]));
+            return outcome;
+        }
+
+        /// <summary>承認待ちの設計を消す（承認して組み立てた・新しく設計を頼んだ）。</summary>
+        public static void Clear(string root)
+        {
+            if (string.IsNullOrEmpty(root)) return;
+            string path = PathIn(root);
+            foreach (var f in new[] { path, path + ".tmp", path + ".bak" })
+                try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+
+        // 日時の文字列を日付に変えず、書いたままの文字列で読む（発明の保存と同じ）
+        static JObject Read(string path)
+        {
+            using (var reader = new JsonTextReader(new StringReader(File.ReadAllText(path))) { DateParseHandling = DateParseHandling.None })
+                return JObject.Load(reader);
+        }
+
+        static bool Readable(string path)
+        {
+            try { return Read(path).Value<int?>("format") == FormatVersion; }
+            catch (Exception) { return false; }
+        }
+
+        static string Trunc(string s, int n) => string.IsNullOrEmpty(s) ? "" : s.Length > n ? s.Substring(0, n) : s;
+
+        static string Text(JToken t, int n) => PlainText.Of(Trunc(t != null && t.Type == JTokenType.String ? (string)t : "", n));
     }
 }

@@ -1,4 +1,4 @@
-// お知らせ：採用・検討中・やりとりの返事・所属の確認・取り下げ。開くと、すべて読んだことにする（この画面では、まだ読んでいなかったものを太字にする）。
+// お知らせ：採用・検討中・やりとりの返事・所属の確認・取り下げ・採用した発明と検討中の発明の取り下げと公開し直し。開くと、すべて読んだことにする（この画面では、まだ読んでいなかったものを太字にする）。
 import { $, el, phraseBreaks } from "./text.js";
 import { api, failBox, loadError, mountAccount, OFFLINE, stamp } from "./session.js";
 
@@ -11,6 +11,12 @@ function say(n) {
     // 前に届いた知らせだけ（2026-12-09 から送らない。運営の印は形だけで、所属を確かめてはいない）
     case "verified": return ["運営が、あなたの登録に所属の印を付けました（形だけの印で、所属を確かめたものではありません）。", "/me"];
     case "takedown": return [`運営が${n.pubName}の公開を取り下げました。${n.note ? `理由：${n.note}` : ""}`, "/me"];
+    // 採用した人（やりとりつき）と検討中の人への知らせ（2026-12-09）
+    case "withdrawn":
+      if (n.by === "admin") return [n.threadId ? `運営が${n.pubName}の公開を取り下げました。この発明のやりとりは終わりました。` : `検討中にしていた${n.pubName}の公開を、運営が取り下げました。`, n.threadId ? `/messages/${n.threadId}` : "/me"];
+      return [n.threadId ? `発案者が${n.pubName}の公開を取り下げました。やりとりは続けられます。` : `検討中にしていた${n.pubName}の公開を、発案者が取り下げました。`, n.threadId ? `/messages/${n.threadId}` : "/me"];
+    case "republished": return [`${n.pubName}が、もう一度公開されました。${n.note ? `（${n.note}）` : ""}`, `/inventions/${n.pubId}`];
+    case "updated": return [`${n.pubName}の公開が変わりました。${n.note ? `（${n.note}）` : ""}`, `/inventions/${n.pubId}`];
     default: return ["お知らせが届きました。", "/me"];
   }
 }

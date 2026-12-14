@@ -94,10 +94,68 @@ namespace ImpossibleLab
             ConFrame(new List<ConBtn>(), null);
         }
 
+        // ---------------- 名前を変える ----------------
+        TMPro.TMP_InputField _renameInput;
+        TMPro.TextMeshProUGUI _renameCount;
+
+        /// <summary>編集の画面の「名前を変える」：今の名前が入った入力欄を真ん中に重ねる（Quest のキーボードか「話す」で入れる）。</summary>
+        void BuildCRename()
+        {
+            var c = _con;
+            var inv = App.Current;
+            const float x = 470f, y = 180f, w = 660f, h = 460f; // 知らせと注意 2 つが並んでも収まる高さ
+            c.Plate(x, y, w, h, "名前を変える");
+            _renameInput = c.Input(x + 28f, y + 76f, w - 56f, 64f, $"{LabCatalog.MaxNameLength} 字までの名前", LabCatalog.MaxNameLength, App.SetRenameDraft, strong: true);
+            _renameInput.SetTextWithoutNotify(App.RenameDraft);
+            _renameInput.onSelect.AddListener(_ => App.CancelVoice()); // 録音中はシステムキーボードが開かないため、入力欄を選んだら録音をやめる
+            _renameInput.onValueChanged.AddListener(_ => UpdateRenameCount());
+            bool mine = App.VoiceTarget == "name";
+            bool rec = mine && App.Voice == LabApp.VoiceState.Recording, conv = mine && App.Voice == LabApp.VoiceState.Transcribing;
+            c.Button(x + 28f, y + 152f, 120f, 52f, rec ? "止める" : conv ? "変換中" : "話す", () => App.ToggleVoice("name"), rec ? ConKind.On : ConKind.Normal, 19f,
+                (App.Voice == LabApp.VoiceState.Idle && App.ProxyOnline != false) || rec);
+            _renameCount = c.T(x + w - 28f, y + 186f, "", 17f, LabTheme.ConMut, anchor: 1);
+            UpdateRenameCount();
+
+            var items = new List<(string, Color)>();
+            if (App.RenameWarning != null) items.Add((App.RenameWarning, LabTheme.ConRed));
+            else if (rec) items.Add(($"録音中：{VoiceInput.MaxSeconds} 秒まで。話し終えたら止めるを押す", LabTheme.ConCy));
+            else if (conv) items.Add(("声を文字にしています", LabTheme.ConCy));
+            items.Add(("版の番号は変わりません。前の版にも同じ名前が付きます", LabTheme.ConMut));
+            if (inv != null && App.MineFor(inv.Current.Id) != null) items.Add(("公開中のページは「公開を更新する」まで前の名前のままです", LabTheme.ConMut));
+            ConParasJa(x + 28f, y + 222f, w - 56f, y + h - 112f, items, 17f);
+
+            const float bw = 220f, gap = 22f, by = y + h - 100f;
+            float bx = x + (w - (bw * 2f + gap)) * 0.5f;
+            c.Button(bx, by, bw, 68f, "変える", App.ApplyRename, ConKind.Primary, 21f, App.Voice == LabApp.VoiceState.Idle || !mine);
+            c.Button(bx + bw + gap, by, bw, 68f, "やめる", App.CancelRename, ConKind.Normal, 21f);
+            ConFrame(new List<ConBtn>(), null);
+        }
+
+        void UpdateRenameCount()
+        {
+            if (_renameCount == null) return;
+            int n = (_renameInput != null ? _renameInput.text : App.RenameDraft ?? "").Trim().Length;
+            _renameCount.text = $"{n} / {LabCatalog.MaxNameLength} 字";
+            _renameCount.color = n > LabCatalog.MaxNameLength ? LabTheme.ConRed : LabTheme.ConMut;
+        }
+
         void AskRegenerate() => App.AskConfirm("作り直しますか",
             App.ProxyOnline == true ? "今の設計は消え、AI にもう一度設計を頼みます。30〜50 秒ほどかかり、AI の利用料もかかります。"
                                     : "今の設計は消え、もう一度設計します。",
             "作り直す", App.Regenerate);
+
+        /// <summary>
+        /// 指示の画面の「AI に設計させる」：承認を待っている設計があれば、消えることを先に伝える（2026-12-09、132）。
+        /// 依頼の文に問題があるときは、確認を出さずにその知らせを出す。
+        /// </summary>
+        void AskSubmit()
+        {
+            if (!App.HasPendingDesign || RequestRules.Check(App.RequestText) != null) { App.SubmitRequest(); return; }
+            App.AskConfirm("新しく設計しますか",
+                $"承認を待っている設計「{ConsoleLayer.Fit(App.Preview.Name, 16)}」は消えます。"
+                + (App.ProxyOnline == true ? "AI の設計には 30〜50 秒ほどかかり、AI の利用料もかかります。" : ""),
+                "設計する", App.SubmitRequest);
+        }
 
         // ---------------- 初めての人への案内 ----------------
         Rect? _primaryRect;

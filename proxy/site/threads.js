@@ -87,13 +87,31 @@ function msgBlock(t, m) {
   return b;
 }
 
+/** 採用した版と今の公開（取り下げ・公開し直しで変わったとき）。2026-12-09 より前の採用は版が分からないので、取り下げだけ出す。 */
+function versionLine(t) {
+  const parts = [];
+  if (t.adoptedRevision != null) {
+    const renamed = t.adoptedName && t.adoptedName !== t.pubName ? `（当時の名前は「${t.adoptedName}」）` : "";
+    parts.push(`採用したのは Rev.${t.adoptedRevision}${renamed}`);
+    if (!t.withdrawnBy && t.currentRevision != null && t.currentRevision !== t.adoptedRevision) parts.push(`いまの公開は Rev.${t.currentRevision}`);
+  }
+  if (t.withdrawnBy) parts.push(t.withdrawnBy === "admin" ? "運営が公開を取り下げました" : "発案者が公開を取り下げました");
+  return parts.length ? el("p", "sub", parts.join("。") + "。") : null;
+}
+
 function drawThread(pane, t) {
   const h = el("h2");
-  const link = el("a", null, t.pubName);
-  link.href = `/inventions/${t.pubId}`;
-  h.append(link);
+  // 取り下げた発明のページは開けないので、名前だけ
+  if (t.withdrawnBy) h.textContent = t.pubName;
+  else {
+    const link = el("a", null, t.pubName);
+    link.href = `/inventions/${t.pubId}`;
+    h.append(link);
+  }
   // 発案者には、下に採用した人の登録の内容を並べるので、見出しの下は名前だけ
   pane.append(h, el("p", "sub", state.me.kind === "creator" ? `採用した開発者　${t.adopter.name}` : other(t)));
+  const v = versionLine(t);
+  if (v) pane.append(v);
   // 発案者には、採用した人の登録の内容を見せる（ほかの人には見せない）
   if (state.me.kind === "creator" && !t.adopter.gone) {
     const kv = el("dl", "kv partner");
@@ -117,7 +135,7 @@ function drawThread(pane, t) {
   if (t.messages.length === 0) list.append(el("p", "note msg", state.me.kind === "creator" ? "採用の理由への返事を、下の欄に書いてください。" : "まだ返事はありません。発案者が Quest かこのサイトで書くと、ここに出ます。"));
   for (const m of t.messages) list.append(msgBlock(t, m));
   pane.append(list);
-  if (t.closed) { pane.append(el("p", "note compose", "採用した人が退会したため、このやりとりは終わりました。")); return; }
+  if (t.closed) { pane.append(el("p", "note compose", t.closedBy === "takedown" ? "運営が発明の公開を取り下げたため、このやりとりは終わりました。" : "採用した人が退会したため、このやりとりは終わりました。")); return; }
 
   const form = el("form", "compose");
   const label = el("label", "field");

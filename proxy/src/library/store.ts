@@ -178,7 +178,8 @@ type Side = "adopter" | "creator";
 /** やりとりを開いた所：サイトか Quest か。 */
 export type Via = "site" | "quest";
 
-interface Adoption { id: string; accountId: string; reason: string; at: string; threadId: string; purpose?: AdoptPurpose }
+/** 採用。revision と name は採用したときの版と名前（公開し直すと公開は変わるので、どれを採用したかを残す。2026-12-09 より前の採用には無い）。 */
+interface Adoption { id: string; accountId: string; reason: string; at: string; threadId: string; purpose?: AdoptPurpose; revision?: number; name?: string }
 export interface ImageInput { kind: "stage" | "experiment" | "result"; caption: string; revision: number; jpg: Buffer }
 interface ImageMeta { kind: ImageInput["kind"]; caption: string; revision: number }
 interface Considering { accountId: string; at: string }
@@ -228,8 +229,9 @@ interface ThreadRecord {
   readAt?: { adopter?: string; creator?: string };
   /** それぞれが、相手の新しい言葉のあとに初めて開いた時刻と所（相手の言葉の下に出す）。 */
   opens?: { adopter?: Open[]; creator?: Open[] };
-  /** 採用した人が退会したら終わる。 */
+  /** 採用した人が退会したら終わる。運営が発明を取り下げても終わる（closedBy: "takedown"。2026-12-09）。 */
   closed?: boolean;
+  closedBy?: "left" | "takedown";
 }
 /** やりとりから運営に送った、契約の相談。 */
 /** 契約の相談。handledAt は運営が対応した時刻（済んだ相談は上限に数えない）。 */
@@ -380,6 +382,7 @@ export class LibraryStore {
       };
     }
     if (rec.withdrawn && rec.withdrawnBy === "admin") throw new HttpError(403, "taken_down", "運営が取り下げた発明は公開し直せません");
+    const before = created ? null : { inv: this.pubData.get(rec.id)?.invention, anonymous: rec.anonymous, displayName: rec.displayName, withdrawn: rec.withdrawn };
     rec.displayName = publication.creator.anonymous ? "" : publication.creator.displayName.trim();
     rec.anonymous = publication.creator.anonymous || rec.displayName === "";
     rec.consentVersion = publication.consent.version;
@@ -394,14 +397,53 @@ export class LibraryStore {
     this.writeAtomic(this.pubPath(rec.id, ".json"), JSON.stringify(publication));
     this.pubData.set(rec.id, publication);
     if (created) this.db.pubs.push(rec);
+    // 採用した人と検討中の人に、公開し直したことと、変わったこと（版・名前・発案者の名前の出し方）を知らせる（SERVICE_READINESS 141）
+    if (before) {
+      const changes = this.publicChanges(before, rec, inv);
+      if (before.withdrawn) this.notifyFollowers(rec, { kind: "republished", note: changes.join("・") });
+      else if (changes.length) this.notifyFollowers(rec, { kind: "updated", note: changes.join("・") });
+    }
     this.save();
     return { id: rec.id, created };
   }
 
+  /** 公開し直したときに、採用した人と検討中の人に伝える違い：版・名前・発案者の名前の出し方。 */
+  private publicChanges(before: { inv?: Invention; anonymous: boolean; displayName: string }, rec: PubRecord, inv: Invention) {
+    const out: string[] = [];
+    if (before.inv && before.inv.revision !== inv.revision) out.push(`Rev.${before.inv.revision} → Rev.${inv.revision}`);
+    if (before.inv && before.inv.name !== inv.name) out.push(`名前「${before.inv.name}」→「${inv.name}」`);
+    if (before.anonymous !== rec.anonymous) out.push(rec.anonymous ? "発案者の名前を出さない公開になりました" : `発案者の名前（${rec.displayName}）を出す公開になりました`);
+    else if (!rec.anonymous && before.displayName !== rec.displayName) out.push(`発案者の名前「${before.displayName}」→「${rec.displayName}」`);
+    return out;
+  }
+
+  /**
+   * 採用した開発者（やりとりつき）と、検討中の開発者（採用していない人）に知らせる。退会した人には送らない（2026-12-09、SERVICE_READINESS 140・141）。
+   * 運営が取り下げた理由（note）は発案者にだけ伝えるので、ここでは送らない。
+   */
+  private notifyFollowers(rec: PubRecord, n: { kind: "withdrawn" | "republished" | "updated"; note?: string; by?: "creator" | "admin" }) {
+    const pubName = this.nameOf(rec.id);
+    const exists = (id: string) => this.db.accounts.some((a) => a.id === id);
+    const adopters = new Set(rec.adoptions.map((a) => a.accountId));
+    for (const a of rec.adoptions) {
+      if (!exists(a.accountId)) continue;
+      this.members.notify({ kind: "account", id: a.accountId }, { kind: n.kind, pubId: rec.id, pubName, threadId: a.threadId, ...(n.note ? { note: n.note } : {}), ...(n.by ? { by: n.by } : {}) });
+    }
+    for (const c of rec.considering) {
+      if (adopters.has(c.accountId) || !exists(c.accountId)) continue;
+      this.members.notify({ kind: "account", id: c.accountId }, { kind: n.kind, pubId: rec.id, pubName, ...(n.note ? { note: n.note } : {}), ...(n.by ? { by: n.by } : {}) });
+    }
+  }
+
+  /** 発案者が取り下げる。採用した人と検討中の人に知らせる（やりとりは続けられる。SERVICE_READINESS 140）。 */
   withdraw(id: string, creatorKey: string) {
     const rec = this.pubOrThrow(id, true);
     if (rec.creatorHash !== creatorHashOf(creatorKey)) throw new HttpError(403, "not_owner", "この端末で公開した発明ではありません");
-    if (!rec.withdrawn) { rec.withdrawn = true; rec.withdrawnBy = "creator"; rec.updatedAt = this.now(); this.save(); }
+    if (!rec.withdrawn) {
+      rec.withdrawn = true; rec.withdrawnBy = "creator"; rec.updatedAt = this.now();
+      this.notifyFollowers(rec, { kind: "withdrawn", by: "creator" });
+      this.save();
+    }
     return { id, withdrawn: true };
   }
 
@@ -420,7 +462,7 @@ export class LibraryStore {
       wants: this.wantsOf(p), // total は VR とサイトの両方で押した同じ人を1人と数えた合計
       tried: p.tried.length,
       adoptions: p.adoptions.map((a) => ({
-        id: a.id, at: a.at, reason: a.reason, purpose: a.purpose ?? null, adopter: this.partner(a.accountId), threadId: a.threadId, ...this.threadCounts(a.threadId),
+        id: a.id, at: a.at, reason: a.reason, purpose: a.purpose ?? null, revision: a.revision ?? null, adopter: this.partner(a.accountId), threadId: a.threadId, ...this.threadCounts(a.threadId),
       })),
       considering: p.considering.length, publishedAt: p.publishedAt, sample: p.sample,
     }));
@@ -659,7 +701,8 @@ export class LibraryStore {
     if (this.db.threads.length >= LIMITS.maxThreads) throw new HttpError(507, "library_full", "やりとりの数の上限です");
     const now = this.now();
     const thread: ThreadRecord = { id: this.newId("t"), pubId: rec.id, accountId, creatorHash: rec.creatorHash, createdAt: now, messages: [] };
-    const adoption: Adoption = { id: this.newId("a"), accountId, reason: reason.trim(), at: now, threadId: thread.id, ...(purpose ? { purpose } : {}) };
+    const inv = this.pubData.get(rec.id)!.invention;
+    const adoption: Adoption = { id: this.newId("a"), accountId, reason: reason.trim(), at: now, threadId: thread.id, ...(purpose ? { purpose } : {}), revision: inv.revision, name: inv.name };
     rec.adoptions.push(adoption);
     this.db.threads.push(thread);
     this.members.notify({ kind: "creator", hash: rec.creatorHash }, { kind: "adopted", pubId: rec.id, pubName: this.nameOf(rec.id), threadId: thread.id, fromName: acc.name });
@@ -718,7 +761,7 @@ export class LibraryStore {
     }
     const mine = new Set(this.db.threads.filter((t) => t.accountId === id).map((t) => t.id));
     if (this.db.consults) this.db.consults = this.db.consults.filter((c) => !(mine.has(c.threadId) && c.from === "adopter"));
-    for (const t of this.db.threads) if (t.accountId === id) t.closed = true;
+    for (const t of this.db.threads) if (t.accountId === id && !t.closed) { t.closed = true; t.closedBy = "left"; }
     this.members.dropNoticesOf(who);
     this.members.endAllSessions(who);
     this.save();
@@ -747,13 +790,20 @@ export class LibraryStore {
     return [...byId.values()];
   }
 
-  /** 自分のページ：採用した発明と検討中の発明。 */
+  /**
+   * 自分のページ：採用した発明と検討中の発明。採用した発明は、取り下げられても残す（やりとりを開けるように。2026-12-09）。
+   * revision は採用した版（前の採用には無い）、currentRevision は今の公開の版、withdrawnBy は取り下げた人（公開中は null）。
+   */
   accountActivity(id: string) {
     this.accountOrThrow(id);
     const live = this.db.pubs.filter((p) => !p.withdrawn);
     return {
-      adopted: live.filter((p) => p.adoptions.some((x) => x.accountId === id))
-        .map((p) => { const a = p.adoptions.find((x) => x.accountId === id)!; return { id: p.id, name: this.nameOf(p.id), at: a.at, threadId: a.threadId }; }),
+      adopted: this.db.pubs.filter((p) => p.adoptions.some((x) => x.accountId === id))
+        .map((p) => {
+          const a = p.adoptions.find((x) => x.accountId === id)!;
+          return { id: p.id, name: this.nameOf(p.id), at: a.at, threadId: a.threadId, revision: a.revision ?? null,
+            currentRevision: this.pubData.get(p.id)!.invention.revision, withdrawnBy: p.withdrawn ? p.withdrawnBy : null };
+        }),
       considering: live.filter((p) => p.considering.some((x) => x.accountId === id) && !p.adoptions.some((x) => x.accountId === id))
         .map((p) => ({ id: p.id, name: this.nameOf(p.id), at: p.considering.find((x) => x.accountId === id)!.at })),
     };
@@ -798,7 +848,7 @@ export class LibraryStore {
 
   postMessage(id: string, who: Identity, text: string, via: Via = "site") {
     const t = this.threadFor(id, who);
-    if (t.closed) throw new HttpError(410, "closed", "採用した人が退会したため、このやりとりは終わりました");
+    if (t.closed) throw new HttpError(410, "closed", t.closedBy === "takedown" ? "運営が発明の公開を取り下げたため、このやりとりは終わりました" : "採用した人が退会したため、このやりとりは終わりました");
     if (t.messages.length >= LIMITS.maxMessagesPerThread) throw new HttpError(429, "too_many", "このやりとりの上限に達しました");
     const from = this.sideOf(who);
     const at = this.now();
@@ -856,12 +906,18 @@ export class LibraryStore {
     return { id, verified };
   }
 
-  /** 規約に反する公開を運営が取り下げる（発案者は公開し直せない）。この発明の通報は片づける。 */
+  /**
+   * 規約に反する公開を運営が取り下げる（発案者は公開し直せない）。この発明の通報は片づける。
+   * 採用した人と検討中の人にも知らせ（理由は発案者にだけ）、この発明のやりとりは終える（SERVICE_READINESS 140）。
+   */
   takedown(id: string, reason: string) {
     const rec = this.pubOrThrow(id, true);
+    const already = rec.withdrawn && rec.withdrawnBy === "admin";
     rec.withdrawn = true; rec.withdrawnBy = "admin"; rec.withdrawReason = reason.trim(); rec.updatedAt = this.now();
     for (const r of this.db.reports ?? []) if (r.pubId === id && r.status === "open") { r.status = "takedown"; r.resolvedAt = this.now(); r.note = reason.trim(); }
     this.members.notify({ kind: "creator", hash: rec.creatorHash }, { kind: "takedown", pubId: rec.id, pubName: this.nameOf(rec.id), note: reason.trim() });
+    if (!already) this.notifyFollowers(rec, { kind: "withdrawn", by: "admin" });
+    for (const t of this.db.threads) if (t.pubId === rec.id && !t.closed) { t.closed = true; t.closedBy = "takedown"; }
     this.save();
     return { id, withdrawn: true };
   }
@@ -983,7 +1039,12 @@ export class LibraryStore {
       creator: rec ? this.creatorPublic(rec) : { name: "発案者", publicId: null },
       reason: adoption?.reason ?? "",
       purpose: adoption?.purpose ?? null,
+      // 採用した版と名前（前の採用には無い）と、今の公開の版。取り下げた人（公開中は null）。終わった訳（退会・運営の取り下げ）
+      adoptedRevision: adoption?.revision ?? null, adoptedName: adoption?.name ?? null,
+      currentRevision: this.pubData.get(t.pubId)?.invention.revision ?? null,
+      withdrawnBy: rec?.withdrawn ? rec.withdrawnBy : null,
       closed: t.closed ?? false,
+      closedBy: t.closed ? (t.closedBy ?? "left") : null,
       unread: who ? t.messages.filter((m) => m.from !== side && m.at > readAt).length : 0,
       turn: t.closed ? null : !last ? (side === "creator" ? "you" : "partner") : last.from === side ? "partner" : "you",
       partnerOpens: (t.opens?.[other] ?? []).map((o) => ({ ...o })),

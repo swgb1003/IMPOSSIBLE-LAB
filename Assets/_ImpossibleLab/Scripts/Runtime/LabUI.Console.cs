@@ -170,7 +170,12 @@ namespace ImpossibleLab
             // 結果の画面と同じ言い方（目安 80 %）
             string pass = g.Pass.HasValue ? $"目安 {g.Pass.Value:0.##}{(g.Unit == "%" ? " %" : g.Unit)}{(g.LowerIsBetter ? " 以下" : "")}" : null;
             if (gauge) c.Gauge(g.Value, g.Max, g.Pass, pass, prev, prevLabel);
-            c.BigNumber(g.ValueText, g.Unit, labelPrefix + g.LabelJa);
+            // 今の版をまだ実験していないときは、どの版の値かを書き、色を落とす（今の版の値に見えないように。2026-12-09）
+            int rev = App.Current.Current != null ? App.Current.Current.Revision : last.Revision;
+            if (last.Revision != rev)
+                c.BigNumber(g.ValueText, g.Unit, $"Rev.{last.Revision} の実験の{g.LabelJa}・Rev.{rev} は未実験", LabTheme.ConMut);
+            else
+                c.BigNumber(g.ValueText, g.Unit, labelPrefix + g.LabelJa);
         }
 
         // ---------------- S03 編集 ----------------
@@ -220,6 +225,7 @@ namespace ImpossibleLab
                 left.Add(new ConBtn("保存", App.Save, ConKind.Normal, 120f));
                 right.Add(new ConBtn("製品の説明", OpenExplain, ConKind.Quiet, 170f));
                 right.Add(new ConBtn("指示に戻る", App.BackToRequest, ConKind.Quiet, 170f)); // 保存していなければ確認を出す
+                right.Add(new ConBtn("名前を変える", App.OpenRename, ConKind.Quiet, 170f, App.CanRename)); // 改良案を待っている間は押せない
             }
             ConFrame(left, new ConBtn("実験へ進む", App.GoToTestSetup, App.PendingRevision != null ? ConKind.Normal : ConKind.Primary, 260f), right: right);
         }

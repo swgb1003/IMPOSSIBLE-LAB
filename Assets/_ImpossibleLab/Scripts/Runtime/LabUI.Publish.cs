@@ -131,11 +131,14 @@ namespace ImpossibleLab
             if (mine != null)
             {
                 int wants = mine.WantsTotal;
+                // 名前を変えたあと：公開中のページは、公開を更新するまで前の名前のまま（2026-12-09、D-97）
+                bool renamed = !string.IsNullOrEmpty(mine.Name) && inv != null && mine.Name != inv.Current.Name;
                 ConParasJa(RX + 20f, 248f, 414f, 402f, new[]
                 {
                     ($"{mine.StatusJa}　Rev.{mine.Revision} を公開しています", LabTheme.ConCy),
                     ($"ほしい {wants} 人・採用 {mine.Adoptions.Count} 件", ink),
-                    ("ブラウザで " + App.SiteAddress + " を開くと見られます", mut),
+                    renamed ? ("公開中のページは前の名前のままです。「公開を更新する」で変わります", LabTheme.ConOr)
+                            : ("ブラウザで " + App.SiteAddress + " を開くと見られます", mut),
                 }, 17f);
                 c.Button(RX + 20f, 408f, 200f, 52f, "公開を更新する", App.StartPublish, ConKind.Normal, 18f, App.PublishProblemNow == null);
                 c.Button(RX + 228f, 408f, 206f, 52f, "公開をやめる", App.AskWithdraw, ConKind.Quiet, 18f);

@@ -380,7 +380,7 @@ namespace ImpossibleLab.Core
                 P("sprayDeg", "水の広がり", "°", 0f, 120f, 30f, "0"),
                 P("aimDeg", "上向きの角度", "°", -60f, 60f, 20f, "0") } },
             new BehaviorInfo { Type = "blow_air", LabelJa = "風を送る", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "fan" }, ModelJa = "丸い吹き出し口の風：口から K·D の先は u = u0 K D ÷ 距離 で弱まる。電力 = ½ρAu0³ ÷ ファンの効率", Parameters = new[] {
+                AllowedTargetTypes = new[] { "fan" }, ModelJa = "丸い吹き出し口の風：口から K·D の先は u = u0 K D ÷ 距離 で弱まる。電力 = ½ρAu0³ ÷ ファンの効率（ファンをその回転で回す電力 = 品番の電力 × 回転数の比³ の方が大きければ、そちら）", Parameters = new[] {
                 P("airSpeed", "吹き出しの風速", "m/s", 0.5f, 25f, 4f, "0.0") } },
             new BehaviorInfo { Type = "show_display", LabelJa = "画面に出す", RequiresTargetPart = true,
                 AllowedTargetTypes = new[] { "display", "projector" }, ModelJa = "読める距離 = 文字の高さ ÷ tan(20 分)。周りの光が映る分とのコントラスト比 3 以上で読める。プロジェクターは光束 ÷ 映す面積で明るさが決まる", Parameters = new[] {

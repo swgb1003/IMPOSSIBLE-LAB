@@ -83,9 +83,11 @@ namespace ImpossibleLab
                 c.Row(RX, 124f + i * 68f, PW, 64f, item.Title, $"{item.Kind}・{item.Experiment}", sel: App.RequestText == item.Request,
                     onClick: () => { App.PickQuickInvention(item.Request); if (_requestInput != null) _requestInput.SetTextWithoutNotify(item.Request); UpdateEcho(); }, name: "Quick" + i);
             }
-            ConFrame(new List<ConBtn>(), App.ProxyOnline == false
-                ? new ConBtn("見本から作る", App.SubmitRequest, ConKind.Primary, 300f)
-                : new ConBtn("AI に設計させる", App.SubmitRequest, ConKind.Primary, 300f));
+            // 承認を待っている設計があれば戻れる（設計の確認の画面で「指示に戻る」を押した・アプリを起動し直した。132）
+            var back = App.HasPendingDesign ? new List<ConBtn> { new ConBtn("設計の確認に戻る", App.ResumePendingDesign, ConKind.Normal, 230f) } : new List<ConBtn>();
+            ConFrame(back, App.ProxyOnline == false
+                ? new ConBtn("見本から作る", AskSubmit, ConKind.Primary, 300f)
+                : new ConBtn("AI に設計させる", AskSubmit, ConKind.Primary, 300f));
             UpdateEcho();
         }
 
@@ -442,13 +444,13 @@ namespace ImpossibleLab
             c.Dial(rings: false, dirs: false, orbit: false);
             c.Gauge(null, 100f);
             bool offline = App.ProxyOnline == false || App.ErrorKind == DesignStatus.Offline;
-            string head = App.ErrorKind == DesignStatus.Unsupported ? "今の部品では作れません" : offline ? "AI につながりません" : "設計できませんでした";
+            string head = App.ErrorInBuild ? "組み立てられませんでした" : App.ErrorKind == DesignStatus.Unsupported ? "今の部品では作れません" : offline ? "AI につながりません" : "設計できませんでした";
             // 失敗は赤と × で示す（色だけに頼らない）
             c.BigWord("× " + head, null, LabTheme.ConRed);
             c.Plate(LX, 78f, PW, 670f, "起きたこと");
             var items = new List<(string, Color)> { (App.ErrorMessage ?? "原因が分かりません", LabTheme.ConInk) };
             foreach (var s in App.ErrorSuggestions) items.Add((s, LabTheme.ConMut));
-            ConParas(48f, 130f, 414f, 740f, items, 18f);
+            ConParasJa(48f, 130f, 414f, 740f, items, 18f); // 語の切れ目で折り返す（「もう一度」が「も／う一度」に割れないように）
             // 見本から選ぶ（AI が使えなくても、検証済みの見本の設計図で続けられる）
             c.Plate(RX, 78f, PW, 670f, "見本から選ぶ", "AI を使わずに作る");
             for (int i = 0; i < Mathf.Min(9, QuickInventions.All.Length); i++)
@@ -459,7 +461,8 @@ namespace ImpossibleLab
             }
             var left = new List<ConBtn> { new ConBtn("指示に戻る", App.DismissError, ConKind.Quiet, 170f) };
             // つながらないときと、今の部品では作れないときは、同じ依頼でもう一度試しても変わらないので出さない
-            if (!offline && App.ErrorKind != DesignStatus.Unsupported) left.Add(new ConBtn("もう一度", App.SubmitRequest, ConKind.Normal, 150f));
+            // 組み立ての失敗も、設計からやり直すと AI の料金がかかるので出さない（設計は指示の画面から戻れる）
+            if (!offline && !App.ErrorInBuild && App.ErrorKind != DesignStatus.Unsupported) left.Add(new ConBtn("もう一度", App.SubmitRequest, ConKind.Normal, 150f));
             ConFrame(left, null);
         }
 

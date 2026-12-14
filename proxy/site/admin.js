@@ -125,7 +125,7 @@ function confirmTakedown(row, p) {
   no.type = "button";
   no.addEventListener("click", () => tr.remove());
   acts.append(ok, no);
-  box.append(el("p", null, `${p.name}を一覧から消します。発案者はこの発明を公開し直せません。`), label, err, acts);
+  box.append(el("p", null, `${p.name}を一覧から消します。発案者はこの発明を公開し直せません。採用した開発者と検討中の開発者にも知らせ（理由は伝えません）、この発明のやりとりは終わります。`), label, err, acts);
   box.addEventListener("submit", async (e) => {
     e.preventDefault();
     ok.disabled = true;

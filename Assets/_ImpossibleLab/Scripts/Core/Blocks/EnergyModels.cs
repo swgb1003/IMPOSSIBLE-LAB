@@ -33,8 +33,6 @@ namespace ImpossibleLab.Core
         static readonly HashSet<string> ConditionalPower = new HashSet<string> { "open_close", "scrub" };
         /// <summary>必要なときだけ電気を使う機能（話す・振動する・開け閉めする・出す間だけ）。</summary>
         static readonly HashSet<string> IntermittentBehaviors = new HashSet<string> { "play_audio", "navigate", "open_close", "dispense", "hoist" };
-        /// <summary>ファンで風を起こす機能（ファンの部品があれば、最初のファンの電力として数える）。</summary>
-        static readonly HashSet<string> AirMoving = new HashSet<string> { "vacuum", "purify_air" };
         /// <summary>部品を動かす機能（対象の部品を決めなくても、モーター・脚・推進ユニットを使う）。</summary>
         static readonly HashSet<string> MovingBehaviors = new HashSet<string> { "follow_user", "avoid_obstacle", "carry_load", "hover", "move_forward", "stabilize", "follow_head", "grip", "lift_load", "drive" };
         static readonly HashSet<string> Movers = new HashSet<string> { "motor", "leg", "thruster" };
@@ -149,12 +147,9 @@ namespace ImpossibleLab.Core
             var thermal = targeting.FirstOrDefault(b => b.Type == "heat" || b.Type == "cool");
             if (thermal != null && thermal.Parameters.TryGetValue("powerW", out float tw))
                 return new Consumer { PartId = p.Id, Type = p.Type, Watts = Mathf.Max(0f, tw), Continuous = true, From = Source.Behavior };
-            // 吸い込む・空気をきれいにする風は、最初のファンの電力として数える（ファンの品番の電力ではなく、機能の風量から）
-            if (p.Type == "fan" && dna.Parts.FirstOrDefault(x => x.Type == "fan") == p)
-            {
-                var air = dna.Behaviors.FirstOrDefault(b => AirMoving.Contains(b.Type));
-                if (air != null) return new Consumer { PartId = p.Id, Type = p.Type, Watts = AirWatts(dna, air), Continuous = true, From = Source.Behavior };
-            }
+            // 風を送る・吸い込む・空気をきれいにする風を受け持つファンは、回す回転と機能の式から数える（FanWatts。2026-12-09、D-94）
+            if (p.Type == "fan" && FanWatts(dna, p, out var fanFrom) is float fw)
+                return new Consumer { PartId = p.Id, Type = p.Type, Watts = fw, Continuous = true, From = fanFrom };
             if (!cont && !inter)
             {
                 // 電気を使わない種類の部品でも、対象にする機能の値から電力が分かれば数える（もみ玉・ブラシ・吸い込み口・ノズルなど。2026-12-01）
@@ -196,7 +191,8 @@ namespace ImpossibleLab.Core
                     if (target?.Type != "pump" && dna.Parts.Any(x => x.Type == "pump")) return null;
                     return SprayModel.Evaluate(Param(b, "flowLpm", 2f), Param(b, "pressureKPa", 150f), Param(b, "sprayDeg", 30f), Param(b, "aimDeg", 20f), 0.5f).PowerW;
                 case "blow_air":
-                    return BreezeModel.Evaluate(Param(b, "airSpeed", 4f), target != null ? BlockParts.FaceDiameter(target) : 0.08f, 1f).PowerW;
+                    if (target?.Type != "fan" && dna.Parts.Any(x => x.Type == "fan")) return null; // 風を受け持つファンで数える（FanWatts）
+                    return AirFormulaWatts(dna, b);
                 case "show_display":
                     if (target?.Type == "projector") return ProjectorModel.Lumens(target) / BlockCoefficients.V("projectorLmPerW");
                     return ScreenModel.Evaluate(Param(b, "charHeightMm", 20f), Param(b, "brightnessNits", 400f), 0f, target != null ? BlockParts.FaceArea(target) : 0.003f).PowerW;
@@ -210,7 +206,7 @@ namespace ImpossibleLab.Core
                 // 2026-12-01：機能 第2弾（docs/blocks.md 16章）
                 case "vacuum":
                 case "purify_air":
-                    if (target?.Type != "fan" && dna.Parts.Any(x => x.Type == "fan")) return null; // 最初のファンで数える
+                    if (target?.Type != "fan" && dna.Parts.Any(x => x.Type == "fan")) return null; // 風を受け持つファンで数える（FanWatts）
                     return AirWatts(dna, b);
                 case "scrub":
                     if (!dna.Parts.Any(x => x.Type == "motor")) return null; // 手で動かす
@@ -224,6 +220,53 @@ namespace ImpossibleLab.Core
                 case "rotate_table": return TypeMedian("turntable", "powerW") ?? BlockCoefficients.V("jointMotorPowerW");
                 default: return null;
             }
+        }
+
+        /// <summary>
+        /// ファンの電力（W。2026-12-09、D-94）：受け持つ風量で回す電力（<see cref="CheckModels.FanWattsAt"/>：品番の電力 × 回転数の比の 3 乗）と、
+        /// 受け持つ機能の式の電力（風を起こすのに要る力 ÷ ファンの効率。機能の風のうち受け持つ割合の分。フィルターや吸い込み口の抵抗を含む）の大きい方。
+        /// 風を決める機能が無いファンは null（品番の電力か、同じ種類の中央値で数える）。
+        /// </summary>
+        public static float? FanWatts(InventionDna dna, PartSpec fan, out Source from, Dictionary<string, List<CheckModels.FanShare>> shares = null)
+        {
+            from = Source.Behavior;
+            shares = shares ?? CheckModels.FanShares(dna);
+            if (fan == null || !shares.TryGetValue(fan.Id, out var mine) || mine.Count == 0) return null;
+            float formula = 0f;
+            foreach (var s in mine)
+            {
+                float total = shares.Values.SelectMany(l => l).Where(x => x.Behavior == s.Behavior).Sum(x => x.M3h);
+                if (total > 0f) formula += AirFormulaWatts(dna, s.Behavior) * s.M3h / total;
+            }
+            float spin = CheckModels.FanWattsAt(fan, mine.Sum(x => x.M3h));
+            if (spin >= formula) from = fan.ModelInfo?.Spec("powerW") != null ? Source.Model : Source.TypeMedian;
+            return Mathf.Max(spin, formula);
+        }
+
+        /// <summary>
+        /// 風を起こす機能の電力（実験の「機能の消費電力」。2026-12-09）：その機能の風を受け持つファンの電力（<see cref="FanWatts"/>）を、
+        /// ファンが受け持つ風量のうちこの機能の分の割合で足す。ファンが無ければ式の値 <paramref name="formulaW"/>。
+        /// </summary>
+        public static float AirBehaviorWatts(InventionDna dna, BehaviorSpec b, float formulaW)
+        {
+            if (b == null) return formulaW;
+            var shares = CheckModels.FanShares(dna);
+            float w = 0f; bool any = false;
+            foreach (var kv in shares)
+            {
+                float need = kv.Value.Sum(x => x.M3h), mine = kv.Value.Where(x => x.Behavior == b).Sum(x => x.M3h);
+                if (mine <= 0f || need <= 0f) continue;
+                if (FanWatts(dna, dna.FindPart(kv.Key), out _, shares) is float fw) { w += fw * mine / need; any = true; }
+            }
+            return any ? w : formulaW;
+        }
+
+        /// <summary>風を起こす機能の、式の電力（W）：風を送るは吹き出しの風の運動エネルギー、吸い込む・空気をきれいにするは風量 × 圧力。どれも ÷ ファンの効率。</summary>
+        static float AirFormulaWatts(InventionDna dna, BehaviorSpec b)
+        {
+            if (b.Type != "blow_air") return AirWatts(dna, b);
+            var target = b.TargetPart != null ? dna.FindPart(b.TargetPart) : null;
+            return BreezeModel.Evaluate(Param(b, "airSpeed", 4f), target != null ? BlockParts.FaceDiameter(target) : 0.08f, 1f).PowerW;
         }
 
         /// <summary>吸い込む・空気をきれいにする機能の、風を起こす電力（W）。</summary>

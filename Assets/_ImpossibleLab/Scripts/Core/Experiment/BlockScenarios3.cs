@@ -30,7 +30,7 @@ namespace ImpossibleLab.Core
             ctx.AddMetric("pickedRatio", r.PickedRatio);
             ctx.AddMetric("inletSpeedMs", r.InletMs);
             ctx.AddMetric("floorPassMin", r.Pass90Min);
-            ctx.BlockPowerW += r.PowerW; // ファンがあってもなくても、吸い込む風を起こす電力は同じ式で数える
+            ctx.BlockPowerW += EnergyModel.AirBehaviorWatts(dna, b, r.PowerW); // ファンがあれば、回す回転と式の大きい方（D-94）
             res.Assumptions.Add($"吸い込む：風量 {BlockText.F(q, "0")} m³/時 を、幅 {BlockText.F(width * 100f, "0")} cm・床との隙間 {BlockText.F(BlockCoefficients.V("vacuumGapM") * 100f, "0.#")} cm の口から吸う → 口の風速 {BlockText.F(r.InletMs, "0.0")} m/s");
             res.Assumptions.Add($"粒 {BlockText.F(grain, "0.##")} mm のゴミを吸い上げるのに要る風速 {BlockText.F(r.NeedMs, "0.0")} m/s（粒の大きさの平方根に比例{(brush ? "。回転ブラシでかき出すので " + BlockText.F(BlockCoefficients.V("vacuumBrushFactor"), "0.0") + " 倍" : "")}）。通った所のゴミを {BlockText.F(r.PickProb * 100f, "0")}% 吸い上げる");
             res.Assumptions.Add(FloorPlan.Describe(plan) + $"。{BlockText.F(speed, "0.00")} m/s で動かし、床の {BlockText.F(r.Coverage * 100f, "0")}% を通る");
@@ -79,7 +79,7 @@ namespace ImpossibleLab.Core
             var r = AirCleanModel.Evaluate(q, eff, pa, area * h);
             ctx.AddMetric("airChangesH", r.ChangesPerHour);
             ctx.AddMetric("cleanHalfMin", r.HalfMin);
-            ctx.BlockPowerW += r.PowerW;
+            ctx.BlockPowerW += EnergyModel.AirBehaviorWatts(dna, b, r.PowerW); // ファンがあれば、回す回転と式の大きい方（D-94）
             res.Assumptions.Add($"空気をきれいにする：風量 {BlockText.F(q, "0")} m³/時 を、捕集率 {BlockText.F(eff * 100f, "0.#")}% の{BlockText.Name(dna, filter?.Id)}に通す → きれいな空気 {BlockText.F(r.CleanM3h, "0")} m³/時");
             res.Assumptions.Add($"部屋 {BlockText.F(area, "0.#")} m² × 天井 {BlockText.F(h, "0.0")} m = {BlockText.F(area * h, "0")} m³。1 時間に {BlockText.F(r.ChangesPerHour, "0.0")} 回入れ替わり、空気の汚れは {BlockText.F(r.HalfMin, "0")} 分で半分になる（部屋の空気がよく混ざる仮定）");
             if (!dna.Parts.Any(p => p.Type == "fan")) res.Limits.Add("風を起こすファンの部品がないため、フィルターに風を通す仕組みがある前提");

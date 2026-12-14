@@ -184,6 +184,66 @@ namespace ImpossibleLab
             Check(_app.Publish == PublishStep.None && !library.Withdrawn, "publish: withdraw can be cancelled");
         }
 
+        /// <summary>
+        /// 名前を変える（D-97）：保存の画面から編集に戻って変える。版は上がらず、前の版にも同じ名前が入り、保存するまで残らない。
+        /// 公開中のページは、公開を更新するまで前の名前のまま（保存の画面に出す）。最後に元の名前に戻す（あとの確認は元の名前で進む）。
+        /// </summary>
+        IEnumerator RenameFlow()
+        {
+            var inv = _app.Current;
+            string oldName = inv.Current.Name; int rev = inv.Current.Revision, hist = inv.History.Count;
+            _app.ContinueEditing();
+            yield return WaitState(LabState.Editing);
+            Check(_app.CanRename && FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.gameObject.activeInHierarchy && t.text == "名前を変える"),
+                "rename: the edit screen offers renaming");
+            _app.OpenRename();
+            yield return null; yield return null;
+            Check(_app.RenameOpen && FindObjectsByType<TMPro.TMP_InputField>(FindObjectsSortMode.None).Any(f => f.gameObject.activeInHierarchy && f.text == oldName),
+                "rename: the input opens with the current name");
+            _app.SetRenameDraft("　 ");
+            _app.ApplyRename();
+            yield return null;
+            Check(_app.RenameOpen && _app.RenameWarning == "名前を入れてください" && inv.Current.Name == oldName, "rename: a blank name is refused");
+            _app.SetRenameDraft(new string('長', LabCatalog.MaxNameLength + 1));
+            _app.ApplyRename();
+            yield return null;
+            Check(_app.RenameOpen && _app.RenameWarning != null && _app.RenameWarning.Contains($"{LabCatalog.MaxNameLength} 字まで") && inv.Current.Name == oldName,
+                "rename: a name over the limit is refused: " + _app.RenameWarning);
+            yield return null; yield return null;
+            Check(FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.gameObject.activeInHierarchy && t.text.StartsWith("公開中のページは「公開を更新する」") && t.overflowMode == TMPro.TextOverflowModes.Overflow),
+                "rename: with the warning shown, the published-page note still fits");
+            yield return Shot("S03_rename_warning_face", facePanel: "MainConsole");
+            _app.SetRenameDraft("頭の上の<雨よけ>");
+            yield return null; yield return null;
+            yield return Shot("S03_rename_face", facePanel: "MainConsole");
+            _app.ApplyRename();
+            yield return null; yield return null;
+            const string want = "頭の上の＜雨よけ＞";
+            Check(!_app.RenameOpen && inv.Current.Name == want && inv.Current.Revision == rev && inv.History.Count == hist && hist > 0 && inv.History.All(h => h.Name == want) && _app.HasUnsavedChanges,
+                $"rename: renamed without a new revision (Rev.{inv.Current.Revision}), the {hist} older versions too, not saved yet");
+            Check(FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.gameObject.activeInHierarchy && t.text == want), "rename: the header shows the new name");
+            _app.Save();
+            yield return WaitState(LabState.Saved);
+            var saved = _app.Repo.Load(inv.Current.Id, out var rerr);
+            Check(saved != null && saved.Current.Name == want && saved.Current.Revision == rev && saved.History.All(h => h.Name == want) && saved.Experiments.Count == inv.Experiments.Count,
+                "rename: saved and read back with the experiments kept " + rerr);
+            yield return null;
+            Check(FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.gameObject.activeInHierarchy && t.text.Contains("前の名前のまま")),
+                "rename: the save screen says the published page keeps the old name until it is updated");
+            yield return Shot("S06_renamed_face", facePanel: "MainConsole");
+            // 元の名前に戻す
+            _app.ContinueEditing();
+            yield return WaitState(LabState.Editing);
+            _app.OpenRename();
+            _app.SetRenameDraft(oldName);
+            _app.ApplyRename();
+            _app.Save();
+            yield return WaitState(LabState.Saved);
+            yield return null;
+            Check(inv.Current.Name == oldName && !FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.gameObject.activeInHierarchy && t.text.Contains("前の名前のまま")),
+                "rename: back to the published name, the note goes away");
+        }
+
         void Check(bool cond, string what) { Log((cond ? "PASS " : "FAIL ") + what); if (!cond) _failed = true; }
         void Log(string s) { _log.AppendLine(s); Debug.Log("[ILAB_VERIFY] " + s); }
 
@@ -402,6 +462,13 @@ namespace ImpossibleLab
                 yield return CheckFlows();
                 yield break;
             }
+            // -ilabVerifyOnly ai：AI に頼まないと確かめられない流れだけを、本物の AI で通す（-ilabLiveAi <url> と一緒に。料金がかかる。2026-12-09）
+            if (oi >= 0 && oi + 1 < onlyArgs.Length && onlyArgs[oi + 1] == "ai")
+            {
+                yield return new WaitForSeconds(1f);
+                yield return LiveAiFlow();
+                yield break;
+            }
             // -ilabVerifyOnly samples：見本の設計図の試用だけを通す（試用の机・壁の板・枠を早く確かめるため。2026-12-07）
             if (oi >= 0 && oi + 1 < onlyArgs.Length && onlyArgs[oi + 1] == "samples")
             {
@@ -433,6 +500,24 @@ namespace ImpossibleLab
             yield return Shot("settings_face", facePanel: "MainConsole");
             uiForSettings.ToggleSettings();
             yield return null;
+            // 座って使う：視点を 40 cm 上げ、Quest の正面の合わせ直しで XR Origin が高さを戻しても保つ（134）
+            if (_app.Origin != null && _app.Origin.CameraFloorOffsetObject != null)
+            {
+                var offT = _app.Origin.CameraFloorOffsetObject.transform;
+                float y0 = offT.localPosition.y;
+                _app.ToggleSeated();
+                yield return null;
+                Check(_app.Seated && Mathf.Abs(offT.localPosition.y - (y0 + LabApp.SeatedLift)) < 0.01f, $"seated: the view goes up 40 cm ({y0:0.00} -> {offT.localPosition.y:0.00}, mode {_app.Origin.CurrentTrackingOriginMode})");
+                var lp = offT.localPosition; lp.y = y0; offT.localPosition = lp; // XR Origin が合わせ直しで高さを戻したとき
+                yield return null; yield return null;
+                Check(Mathf.Abs(offT.localPosition.y - (y0 + LabApp.SeatedLift)) < 0.01f, $"seated: the lift comes back after the origin resets the height ({offT.localPosition.y:0.00})");
+                _app.ToggleSeated();
+                yield return null;
+                Check(!_app.Seated && Mathf.Abs(offT.localPosition.y - y0) < 0.01f, $"seated: standing returns to the original height ({offT.localPosition.y:0.00})");
+                _app.Toast = null; _app.Notify();
+                yield return null;
+            }
+            else Check(false, "seated: the XR Origin has a camera offset object");
             // S01：クイック発明は入力欄に反映するだけ
             _app.PickQuickInvention(LabAppText.RainRequest);
             Check(_app.Sm.State == LabState.Drafting, "quick pick does not start generation");
@@ -489,6 +574,22 @@ namespace ImpossibleLab
             yield return Shot("S02_generating_face", facePanel: "MainConsole");
             yield return WaitState(LabState.AwaitingApproval);
             Check(_app.Preview != null && _app.Preview.Category == "protection", "preview DNA valid");
+            // 設計の確認の「指示に戻る」は設計を残し、指示の画面の「設計の確認に戻る」で戻れる。アプリが止まっても残るよう、ファイルにも置く（132）
+            var pendingDna = _app.Preview;
+            Check(File.Exists(PendingDesignStore.PathIn(_app.DataRoot)), "pending: the design waiting for approval is kept on disk");
+            _app.BackToDraft();
+            yield return null;
+            Check(_app.Sm.State == LabState.Drafting && _app.HasPendingDesign && ReferenceEquals(_app.Preview, pendingDna), "pending: back to the request keeps the design");
+            int backBtn = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t => t.gameObject.activeInHierarchy && t.text == "設計の確認に戻る");
+            Check(backBtn >= 1, $"pending: the request screen offers the way back ({backBtn} buttons)");
+            yield return Shot("S01_pending_face", facePanel: "MainConsole");
+            var restored = PendingDesignStore.Load(_app.DataRoot, out string restoredRequest);
+            Check(restored != null && DnaJson.ToJson(restored.Dna) == DnaJson.ToJson(pendingDna) && restoredRequest == _app.RequestText,
+                "pending: the saved design reads back the same (as after a restart)");
+            _app.ResumePendingDesign();
+            yield return WaitState(LabState.AwaitingApproval);
+            yield return null;
+            Check(ReferenceEquals(_app.Preview, pendingDna), "pending: resuming shows the same design");
             // 設計ができたら、まず製品の説明のページ（概要・しくみ・部品の役割）
             var exUi = FindFirstObjectByType<LabUI>();
             Check(exUi != null && exUi.ExplainPage, "explain page shown first after design");
@@ -506,11 +607,30 @@ namespace ImpossibleLab
             }
             yield return Shot("S02_preview");
             yield return Shot("S02_preview_face", facePanel: "MainConsole");
+            // 組み立ての途中で例外が出ても「組み立て中」のまま止まらず、エラーの画面へ移る。設計は残り、もう一度組み立てられる（133）
+            _app.FailNextBuildForVerify = true;
+            _app.ApprovePreview();
+            yield return WaitState(LabState.Error, 10f);
+            Check(_app.Sm.State == LabState.Error && _app.ErrorInBuild && _app.HasPendingDesign && _app.View == null && _app.Current == null
+                && _app.Stages[DesignStage.Assembly] == StageStatus.Failed && File.Exists(PendingDesignStore.PathIn(_app.DataRoot)),
+                "build failure: leaves the building state for the error screen and keeps the design");
+            yield return Shot("S02_build_error_face", facePanel: "MainConsole");
+            int retryBtn = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t => t.gameObject.activeInHierarchy && t.text == "もう一度");
+            Check(retryBtn == 0, $"build failure: no paid retry button ({retryBtn})");
+            _app.DismissError();
+            yield return null;
+            Check(_app.Sm.State == LabState.Drafting && _app.HasPendingDesign, "build failure: back to the request with the design kept");
+            _app.ResumePendingDesign();
+            yield return WaitState(LabState.AwaitingApproval);
+            yield return null;
+            Check(ReferenceEquals(_app.Preview, pendingDna) && _app.Stages[DesignStage.Assembly] == StageStatus.Waiting, "build failure: the same design can be approved again");
+            if (exUi != null) { exUi.ShowExplain(false); yield return null; }
             _app.ApprovePreview();
             yield return new WaitForSeconds(0.6f);
             yield return Shot("S02_building");
             yield return Shot("S02_building_face", facePanel: "MainConsole");
             yield return WaitState(LabState.Editing);
+            Check(!File.Exists(PendingDesignStore.PathIn(_app.DataRoot)) && !_app.HasPendingDesign, "pending: approving clears the pending design");
             yield return Shot("S03_edit");
             yield return Shot("S03_edit_face", facePanel: "MainConsole");
             // 輪の中は試作品の立体。部品を選ぶとその部品に寄り、「全体を見る」で戻る
@@ -599,6 +719,15 @@ namespace ImpossibleLab
             t = 0; while (_app.PendingRevision == null && t < 5f) { t += Time.unscaledDeltaTime; yield return null; }
             _app.ApproveRevision();
             yield return Shot("S03_after_revision");
+            // 編集の画面の数字は、今の版（まだ実験していない）の値に見せず、どの版の実験かを書く
+            yield return null;
+            {
+                int curRev = _app.Current.Current.Revision;
+                bool labeled = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
+                    .Any(tx => tx.gameObject.activeInHierarchy && tx.text.Contains("の実験の") && tx.text.Contains($"Rev.{curRev} は未実験"));
+                Check(labeled, $"edit: the last result names its revision and says Rev.{curRev} is untested");
+                yield return Shot("S03_after_revision_face", facePanel: "MainConsole");
+            }
             // 承認したあとも、編集の画面から製品の説明を開ける（戻ると編集のまま）
             if (exUi != null)
             {
@@ -668,8 +797,15 @@ namespace ImpossibleLab
                 yield return Shot("S04_coefficients_p" + p, rainLab: true);
             }
             _app.HideCoefficients();
+            Vector3 driftBefore = _app.View != null ? _app.View.ExtraOffset : Vector3.zero;
             _app.BackToEditing();
             yield return WaitState(LabState.Editing, 20f);
+            // 実験場の流れによるずれと、判定用マネキンの頭について行く先を残したまま研究室へ戻らない（139）
+            {
+                var fh = _app.View != null ? _app.View.Get<FollowHeadBehavior>() : null;
+                Check(!_app.InRainLab && _app.View != null && _app.View.ExtraOffset == Vector3.zero && (fh == null || fh.Target == null),
+                    $"back from the rain lab: the drift and the head follow are cleared (before {driftBefore:F2}, after {(_app.View != null ? _app.View.ExtraOffset : Vector3.zero):F2})");
+            }
 
             // 保存 → ギャラリー
             _app.Save();
@@ -711,6 +847,7 @@ namespace ImpossibleLab
             // 発明ライブラリに公開する（PC の代わりに、送った中身を受け取って採用を1件返す）
             var library = new FakeLibrary { InventionId = _app.Current.Current.Id, Name = _app.Current.Current.Name };
             yield return PublishFlow(library);
+            yield return RenameFlow();
 
             _app.OpenGallery();
             yield return WaitState(LabState.Gallery);
@@ -899,6 +1036,7 @@ namespace ImpossibleLab
                 if (cat == "mobility") Check(c2 != null && c2.Limits.Any(l => l.Contains("電池切れ")), "mobility: shows the power limit");
                 _app.Save();
                 yield return WaitState(LabState.Saved, 20f);
+                Check(!_app.InRainLab && _app.View != null && _app.View.ExtraOffset == Vector3.zero, $"{cat}: saving from the result screen leaves no drift (139)");
                 var saved = _app.Repo.Load(_app.Current.Current.Id, out var serr);
                 Check(saved != null && saved.Experiments.Count >= 2 && saved.Experiments.All(e => e.Environment == LabEnvironments.ForCategory(cat)), $"{cat}: saved with experiments {serr}");
             }
@@ -1948,6 +2086,24 @@ namespace ImpossibleLab
             yield return Shot("S05_result_fix");
             yield return Shot("S05_result_fix_face", facePanel: "MainConsole");
             int rev = _app.Current.Current.Revision;
+            // 研究室へ戻る暗転の途中は、結果の画面のボタンを受け付けない（138）。前は「この案で再実験」が改良だけして実験を始めず、
+            // 「編集して改良する」をもう一度押すと移動が 2 回走った
+            _app.ImproveAndRetest();
+            bool fading = _app.Transitioning;
+            _app.ApplyFixAndRetest(0);
+            _app.ImproveAndRetest();
+            Check(fading && _app.Current.Current.Revision == rev, $"fade: result buttons are ignored while moving back (transitioning={fading}, Rev.{_app.Current.Current.Revision})");
+            yield return WaitState(LabState.Editing, 20f);
+            tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
+            Check(_app.Sm.State == LabState.Editing && !_app.InRainLab && _app.Current.Current.Revision == rev, "fade: one move back to the lab, no revision");
+            // 同じ実験をもう一度して、結果の画面から改良する
+            _app.GoToTestSetup();
+            yield return WaitState(LabState.ConfiguringTest);
+            want = _app.PlanOptions.FindIndex(c => c.Plan.Scenario == ExperimentCatalog.StepOver);
+            if (want > 0) { _app.SelectPlan(want); yield return null; }
+            _app.StartExperiment();
+            yield return WaitState(LabState.RunningTest);
+            yield return WaitState(LabState.ReviewingResult, 60f);
             _app.ApplyFixAndRetest(0);
             yield return WaitState(LabState.RunningTest);
             yield return WaitState(LabState.ReviewingResult, 60f);
@@ -1958,6 +2114,140 @@ namespace ImpossibleLab
             yield return Shot("S05_result_fix_after_face", facePanel: "MainConsole");
             _app.Save();
             yield return WaitState(LabState.Saved, 20f);
+        }
+
+        const string LiveRequest = "机の上で使う、首振りする小さな扇風機";
+        const string LiveRevise1 = "風を少し強くして";
+        const string LiveRevise2 = "もう少し軽くして";
+
+        IEnumerator WaitWhile(Func<bool> busy, float timeout)
+        {
+            float t = 0;
+            while (busy() && t < timeout) { t += Time.unscaledDeltaTime; yield return null; }
+        }
+
+        int ButtonsWith(string label) => FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t => t.gameObject.activeInHierarchy && t.text == label);
+
+        /// <summary>
+        /// -ilabVerifyOnly ai（-ilabLiveAi と一緒に）：AI に頼まないと確かめられない流れを、本物の AI で通す（2026-12-09。AI の利用料がかかる）。
+        /// 承認待ちの設計と、あとから届く実験の案が残ること（132・135）、AI の案の保存と頼み直し（135）、改良に送る結果（136）。
+        /// </summary>
+        IEnumerator LiveAiFlow()
+        {
+            if (LabApp.LiveAiUrl == null) { Check(false, "live: -ilabLiveAi <url> is required"); yield break; }
+            // つながりの確認と読み上げは止め、つながっている扱いにする（読み上げで PC が話さないように）
+            _app.VerifyHoldsPc = true;
+            _app.ProxyOnline = true;
+            _app.Notify();
+
+            // 1. AI の設計：承認待ちの設計がファイルに残り、あとから届いた実験の案も入る（132・135）
+            _app.SetRequestText(LiveRequest);
+            _app.SubmitRequest();
+            yield return WaitState(LabState.AwaitingApproval, 150f);
+            var first = _app.LastOutcome;
+            Check(_app.Sm.State == LabState.AwaitingApproval && first != null && first.Source == "ai" && _app.Preview != null,
+                $"live: AI designed ({first?.Status} {first?.Message} parts={_app.Preview?.Parts.Count})");
+            if (_app.Preview == null) yield break;
+            yield return WaitWhile(() => _app.AiPlansPending, 150f);
+            Log($"live: plans {first.Plans.Count} ok [{string.Join(" / ", first.Plans.Select(p => p.Title))}], rejected {first.PlanErrors.Count} [{string.Join(" / ", first.PlanErrors)}]");
+            Check(!_app.AiPlansPending && first.Plans.Count > 0, $"live: AI experiment plans arrived ({first.Plans.Count})");
+            var saved = PendingDesignStore.Load(_app.DataRoot, out string savedRequest);
+            Check(saved != null && saved.Source == "ai" && saved.Plans.Count == first.Plans.Count && !saved.PlansLater && savedRequest == LiveRequest
+                && DnaJson.ToJson(saved.Dna) == DnaJson.ToJson(first.Dna), $"live: the pending design on disk has the late plans ({saved?.Plans.Count})");
+
+            // 2. 起動し直したのと同じ：ファイルから読み直して、設計の確認に戻る
+            _app.BackToDraft();
+            yield return null;
+            _app.RestorePendingDesign();
+            Check(_app.HasPendingDesign && !ReferenceEquals(_app.LastOutcome, first) && _app.LastOutcome.Plans.Count == first.Plans.Count,
+                "live: the pending design reads back from the file with its plans");
+            _app.ResumePendingDesign();
+            yield return WaitState(LabState.AwaitingApproval);
+            yield return null;
+            Check(!_app.AiPlansPending, "live: plans already saved are not asked again");
+            yield return Shot("live_S02_restored_face", facePanel: "MainConsole");
+            _app.ApprovePreview();
+            yield return WaitState(LabState.Editing, 60f);
+            var inv = _app.Current;
+            Check(inv != null && inv.AiPlans.Count == first.Plans.Count && inv.DesignSource == "ai", $"live: the approved invention carries the AI plans ({inv?.AiPlans.Count})");
+            if (inv == null) yield break;
+
+            // 3. AI の案で実験する（Rev.1 の結果。実験の終わりの保存で、案も書かれる）
+            _app.TestConfig.Mode = LabModes.Reality;
+            _app.GoToTestSetup();
+            yield return WaitState(LabState.ConfiguringTest);
+            int aiIdx = _app.PlanOptions.FindIndex(c => c.FromAi);
+            Check(aiIdx >= 0, $"live: AI plans are offered ({_app.PlanOptions.Count(c => c.FromAi)} of {_app.PlanOptions.Count}; rejected: {string.Join(" / ", _app.PlanRejected)})");
+            if (aiIdx >= 0) { _app.SelectPlan(aiIdx); yield return null; }
+            yield return Shot("live_S04_ai_plans_face", facePanel: "MainConsole");
+            yield return WaitWhile(() => _app.Transitioning, 10f);
+            _app.StartExperiment();
+            yield return WaitState(LabState.RunningTest, 20f);
+            yield return WaitState(LabState.ReviewingResult, 90f);
+            var r1 = _app.LastResult;
+            Check(r1 != null && r1.Revision == inv.Current.Revision, $"live: ran an experiment on Rev.{inv.Current.Revision} ({r1?.Scenario} passed={r1?.Passed})");
+            var reread = _app.Repo.Load(inv.Current.Id, out var err);
+            Check(reread != null && reread.AiPlans.Count == inv.AiPlans.Count, $"live: the saved invention keeps the AI plans ({reread?.AiPlans.Count}, {err})");
+
+            // 4. 開き直しても AI の案を選べる（135）
+            _app.BackToEditing();
+            yield return WaitState(LabState.Editing, 20f);
+            yield return WaitWhile(() => _app.Transitioning, 10f);
+            _app.OpenGallery();
+            yield return WaitState(LabState.Gallery);
+            yield return LoadDiscarding(inv.Current.Id);
+            yield return WaitState(LabState.Editing);
+            var reopened = _app.Current;
+            Check(reopened != null && reopened != inv && reopened.AiPlans.Count == inv.AiPlans.Count, $"live: the reopened invention has the AI plans ({reopened?.AiPlans.Count})");
+            _app.GoToTestSetup();
+            yield return WaitState(LabState.ConfiguringTest);
+            Check(_app.PlanOptions.Any(c => c.FromAi), "live: the reopened invention offers the AI plans");
+            _app.BackToEditing();
+            yield return WaitState(LabState.Editing, 20f);
+
+            // 5. 改良に送る結果（136）：Rev.1 は Rev.1 で測った結果を送る。AI の改良を承認した Rev.2 は、まだ測っていないので結果を送らない
+            var rev1 = reopened.Current;
+            var sent1 = reopened.ResultForRevision(rev1, _app.LastResult);
+            Check(sent1 != null && sent1.Revision == rev1.Revision && ProxyProtocol.ReviseRequestJson(rev1, sent1, LiveRevise1).Contains("\"lastResult\""),
+                $"live: Rev.{rev1.Revision} sends its own result (Rev.{sent1?.Revision})");
+            _app.PickRevision(LiveRevise1);
+            _app.RequestRevision();
+            yield return null;
+            yield return WaitWhile(() => _app.RevisionBusy, 150f);
+            Check(_app.PendingRevision != null && _app.PendingRevision.Success, $"live: AI revises Rev.{rev1.Revision} with its result ({_app.PendingProposal?.Summary} / {_app.RevisionMessage})");
+            if (_app.PendingRevision == null) yield break;
+            _app.ApproveRevision();
+            yield return null;
+            var rev2 = reopened.Current;
+            var sent2 = reopened.ResultForRevision(rev2, _app.LastResult);
+            Check(rev2.Revision == rev1.Revision + 1 && sent2 == null && !ProxyProtocol.ReviseRequestJson(rev2, sent2, LiveRevise2).Contains("lastResult"),
+                $"live: Rev.{rev2.Revision} sends no result (the last result is Rev.{_app.LastResult?.Revision})");
+            _app.PickRevision(LiveRevise2);
+            _app.RequestRevision();
+            yield return null;
+            yield return WaitWhile(() => _app.RevisionBusy, 150f);
+            Check(_app.PendingRevision != null && _app.PendingRevision.Success, $"live: AI revises Rev.{rev2.Revision} without a result ({_app.PendingProposal?.Summary} / {_app.RevisionMessage})");
+            yield return Shot("live_S03_revised_face", facePanel: "MainConsole");
+            _app.RejectRevision();
+            yield return null;
+
+            // 6. AI の案が無い発明（この修正より前の保存）は、実験の設定の画面から頼み直せる（135）
+            reopened.AiPlans.Clear();
+            _app.GoToTestSetup();
+            yield return WaitState(LabState.ConfiguringTest);
+            yield return null;
+            Check(_app.CanAskAiPlans && !_app.PlanOptions.Any(c => c.FromAi) && ButtonsWith("AI に案を頼む") >= 1, "live: without AI plans, the setup screen offers to ask again");
+            yield return Shot("live_S04_ask_face", facePanel: "MainConsole");
+            _app.AskAiPlans();
+            yield return null;
+            Check(_app.AiPlansComing && ButtonsWith("AI の案を作成中") >= 1, "live: asking shows that the plans are coming");
+            yield return Shot("live_S04_asking_face", facePanel: "MainConsole");
+            yield return WaitWhile(() => _app.AiPlansComing, 150f);
+            yield return null;
+            Check(reopened.AiPlans.Count > 0 && _app.PlanOptions.Any(c => c.FromAi), $"live: the plans asked again arrive ({reopened.AiPlans.Count}; toast: {_app.Toast})");
+            yield return Shot("live_S04_asked_face", facePanel: "MainConsole");
+            var reread2 = _app.Repo.Load(reopened.Current.Id, out err);
+            Check(reread2 != null && reread2.AiPlans.Count == reopened.AiPlans.Count, $"live: the plans asked again are saved ({reread2?.AiPlans.Count}, unsaved={_app.HasUnsavedChanges})");
         }
 
         /// <summary>見本の JSON の "id" の値（"..."）。</summary>

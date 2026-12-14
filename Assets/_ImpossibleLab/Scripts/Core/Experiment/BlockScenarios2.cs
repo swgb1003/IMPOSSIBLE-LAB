@@ -88,7 +88,7 @@ namespace ImpossibleLab.Core
             var r = BreezeModel.Evaluate(u0, dia, Mathf.Max(0f, dist - ductLen));
             if (plan.Has("breeze")) ctx.AddMetric("breezeAtTargetMs", r.SpeedAtTarget);
             ctx.AddMetric("breezeReachM", r.FeelReachM + ductLen);
-            ctx.BlockPowerW += power;
+            ctx.BlockPowerW += EnergyModel.AirBehaviorWatts(dna, b, power); // ファンがあれば、回す回転と式の大きい方（D-94）
             if (duct != null)
                 res.Assumptions.Add($"ダクト（長さ {BlockText.F(ductLen, "0.00")} m・直径 {BlockText.F(dia * 100f, "0.#")} cm）を通すので、吹き出し口は相手に {BlockText.F(ductLen, "0.00")} m 近く、風速は {BlockText.F(BlockCoefficients.V("ductSpeedFactor") * 100f, "0")}% になる");
             float core = BlockCoefficients.V("jetDecayK") * dia;

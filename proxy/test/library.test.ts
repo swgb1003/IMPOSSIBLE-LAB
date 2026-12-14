@@ -172,6 +172,87 @@ test("takedown by the operator cannot be undone by republishing", () => {
   assert.equal(store.adminList()[0].withdrawnBy, "admin");
 });
 
+// ---------------- 取り下げと公開し直しを、採用した人と検討中の人に伝える（2026-12-09、SERVICE_READINESS 140・141） ----------------
+function followers() {
+  const { store } = freshStore();
+  const { id } = store.publish(KEY_A, pub(), tinyGlb());
+  const adopter = store.createAccount({ name: "山田", affiliation: "大学", field: "", intro: "" });
+  const thinker = store.createAccount({ name: "佐藤", affiliation: "メーカー", field: "", intro: "" });
+  const both = store.createAccount({ name: "鈴木", affiliation: "", field: "", intro: "" });
+  store.consider(id, thinker.id);
+  store.consider(id, both.id);
+  const a = store.adopt(id, adopter.id, ADOPT_REASON);
+  const b = store.adopt(id, both.id, ADOPT_REASON);
+  const who = (x: { id: string }) => ({ kind: "account", id: x.id }) as const;
+  const notes = (x: { id: string }) => store.members.notices(who(x)).filter((n) => ["withdrawn", "republished", "updated"].includes(n.kind));
+  return { store, id, adopter, thinker, both, a, b, who, notes };
+}
+
+test("withdraw by the creator: adopters and considering developers are told; the conversation goes on and stays on the adopter's page", () => {
+  const { store, id, adopter, thinker, both, a, who, notes } = followers();
+  store.withdraw(id, KEY_A);
+  const n = notes(adopter);
+  assert.equal(n.length, 1);
+  assert.deepEqual([n[0].kind, n[0].by, n[0].threadId, n[0].pubName], ["withdrawn", "creator", a.threadId, "ハンズフリー雨よけ装置"]);
+  assert.equal(notes(thinker).length, 1, "検討中の人にも伝える");
+  assert.equal(notes(thinker)[0].threadId, undefined);
+  assert.equal(notes(both).length, 1, "検討中で採用もした人には 1 回だけ");
+  // やりとりは続けられ、自分のページの採用した発明から消えない
+  store.postMessage(a.threadId, who(adopter), "取り下げのあとも続けたいです");
+  const act = store.accountActivity(adopter.id).adopted[0];
+  assert.deepEqual([act.id, act.withdrawnBy, act.revision], [id, "creator", 3]);
+  const view = store.thread(a.threadId, who(adopter));
+  assert.deepEqual([view.withdrawnBy, view.closed, view.closedBy], ["creator", false, null]);
+  // 2 回取り下げても、もう一度は知らせない
+  store.withdraw(id, KEY_A);
+  assert.equal(notes(adopter).length, 1);
+});
+
+test("takedown by the operator: adopters and considering developers are told without the reason, and the conversations end", () => {
+  const { store, id, adopter, thinker, a, b, who, notes } = followers();
+  store.takedown(id, "他人の権利を侵す内容");
+  const n = notes(adopter)[0];
+  assert.deepEqual([n.kind, n.by, n.note], ["withdrawn", "admin", undefined], "理由は発案者にだけ");
+  assert.equal(notes(thinker).length, 1);
+  for (const t of [a.threadId, b.threadId]) assert.equal(store.thread(t, { kind: "creator", hash: creatorHashOf(KEY_A) }).closedBy, "takedown");
+  assert.equal(code(() => store.postMessage(a.threadId, who(adopter), "続けられますか")), "410 closed");
+  assert.equal(code(() => store.postMessage(a.threadId, { kind: "creator", hash: creatorHashOf(KEY_A) }, "はい")), "410 closed");
+  // 発案者への知らせ（理由つき）は今までどおり
+  assert.equal(store.members.notices({ kind: "creator", hash: creatorHashOf(KEY_A) }).find((x) => x.kind === "takedown")?.note, "他人の権利を侵す内容");
+});
+
+test("republish: the adoption keeps its version, and adopters are told what changed", () => {
+  const { store, id, adopter, thinker, a, who, notes } = followers();
+  // 同じ版・同じ名前で送り直しただけなら知らせない
+  store.publish(KEY_A, pub(), tinyGlb());
+  assert.equal(notes(adopter).length, 0);
+  const next = pub({ name: "雨よけ 改", anonymous: true });
+  next.invention.revision = 5;
+  store.publish(KEY_A, next, tinyGlb());
+  const n = notes(adopter)[0];
+  assert.equal(n.kind, "updated");
+  assert.equal(n.note, "Rev.3 → Rev.5・名前「ハンズフリー雨よけ装置」→「雨よけ 改」・発案者の名前を出さない公開になりました");
+  assert.equal(notes(thinker)[0].kind, "updated");
+  const view = store.thread(a.threadId, who(adopter));
+  assert.deepEqual([view.adoptedRevision, view.adoptedName, view.currentRevision], [3, "ハンズフリー雨よけ装置", 5]);
+  assert.equal(store.mine(KEY_A)[0].adoptions[0].revision, 3, "発案者にも、どの版が採用されたかが分かる");
+  // 取り下げてから公開し直すと、公開し直したと伝える
+  store.withdraw(id, KEY_A);
+  store.publish(KEY_A, next, tinyGlb());
+  assert.deepEqual(notes(adopter).map((x) => x.kind), ["republished", "withdrawn", "updated"]);
+  assert.equal(store.accountActivity(adopter.id).adopted[0].withdrawnBy, null);
+});
+
+test("follower notices skip people who left", () => {
+  const { store, id, adopter, notes } = followers();
+  const leaver = store.createAccount({ name: "退会する人", affiliation: "", field: "", intro: "", email: "leave@example.com", password: "leave-pass-1234" });
+  store.adopt(id, leaver.id, ADOPT_REASON); // 採用の記録は「退会した人」として残る
+  store.deleteAccount(leaver.id, "leave-pass-1234");
+  store.withdraw(id, KEY_A);
+  assert.equal(notes(adopter).length, 1);
+  assert.equal(store.members.notices({ kind: "account", id: leaver.id }).length, 0);
+});
+
 // ---------------- ほしい・試した ----------------
 test("wants: site once per signed-in person, VR only after trying and once per device", () => {
   const { store } = freshStore();

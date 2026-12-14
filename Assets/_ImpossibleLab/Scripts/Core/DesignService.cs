@@ -82,6 +82,28 @@ namespace ImpossibleLab.Core
     }
 
     /// <summary>
+    /// 利用者が発明の名前を変えるときの決まり（2026-12-09）。設計の検証（DnaJson の name）と同じく、前後の空白を除き、
+    /// 書式のタグとして読まれる山かっこと制御文字を普通の文字にして、1〜40 字。改行は断る。
+    /// </summary>
+    public static class NameRules
+    {
+        /// <summary>問題があればその知らせ、無ければ null（clean に使う名前）。</summary>
+        public static string Check(string text, out string clean)
+        {
+            clean = null;
+            if (text != null && (text.IndexOf('\n') >= 0 || text.IndexOf('\r') >= 0)) return "名前は 1 行で入れてください";
+            var s = PlainText.Of((text ?? "").Trim());
+            if (s.Length == 0) return "名前を入れてください";
+            if (s.Length > LabCatalog.MaxNameLength) return $"名前は {LabCatalog.MaxNameLength} 字までです（今は {s.Length} 字）";
+            clean = s;
+            return null;
+        }
+
+        /// <summary>声から入れた名前の終わりの句点を取る（「雨よけ帽子。」→「雨よけ帽子」）。</summary>
+        public static string FromSpeech(string text) => (text ?? "").Trim().TrimEnd('。', '.', '．', '、', ',').Trim();
+    }
+
+    /// <summary>
     /// ネットワーク不要のサンプル設計サービス（仕様2 MUST-11, 6.3）。AIではないことをUIに明示する。
     /// キーワードでサンプル設計図を選び、必ず DnaJson で検証する。
     /// </summary>

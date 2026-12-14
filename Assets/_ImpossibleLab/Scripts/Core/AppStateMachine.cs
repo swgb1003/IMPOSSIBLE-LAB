@@ -23,8 +23,9 @@ namespace ImpossibleLab.Core
     {
         static readonly Dictionary<LabState, LabState[]> Allowed = new Dictionary<LabState, LabState[]>
         {
-            [LabState.Idle] = new[] { LabState.Drafting, LabState.Gallery },
-            [LabState.Drafting] = new[] { LabState.GeneratingDesign, LabState.Idle, LabState.Gallery },
+            // 指示の画面から、承認を待っている設計へ戻れる（設計の確認の画面で「指示に戻る」を押した・アプリを起動し直した。2026-12-09）
+            [LabState.Idle] = new[] { LabState.Drafting, LabState.Gallery, LabState.AwaitingApproval },
+            [LabState.Drafting] = new[] { LabState.GeneratingDesign, LabState.Idle, LabState.Gallery, LabState.AwaitingApproval },
             [LabState.GeneratingDesign] = new[] { LabState.AwaitingApproval },
             [LabState.AwaitingApproval] = new[] { LabState.Building, LabState.Drafting, LabState.GeneratingDesign },
             [LabState.Building] = new[] { LabState.Editing },

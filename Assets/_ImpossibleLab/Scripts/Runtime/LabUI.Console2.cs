@@ -233,8 +233,11 @@ namespace ImpossibleLab
             ConParas(RX + 20f, 606f, 414f, 742f, lines);
 
             if (errors.Count > 0) c.T(1560f, 776f, ConsoleLayer.Fit("実行できません：" + errors[0], 30), 16f, LabTheme.ConRed, anchor: 1);
+            // AI の実験の案が 1 件も無ければ頼み直せる（届かなかった・使えなかった・案を保存する前の発明。135）
+            var askAi = App.AiPlansComing ? new List<ConBtn> { new ConBtn("AI の案を作成中", App.AskAiPlans, ConKind.Quiet, 230f, false) }
+                : App.CanAskAiPlans ? new List<ConBtn> { new ConBtn("AI に案を頼む", App.AskAiPlans, ConKind.Quiet, 230f) } : null;
             ConFrame(new List<ConBtn> { new ConBtn("編集に戻る", App.BackToEditing, ConKind.Quiet, 170f) },
-                new ConBtn("実験を始める", App.StartExperiment, ConKind.Primary, 280f, errors.Count == 0));
+                new ConBtn("実験を始める", App.StartExperiment, ConKind.Primary, 280f, errors.Count == 0), right: askAi);
         }
 
         /// <summary>計器の中に環境を描く：雨（粒の数＝雨量）、風（向きと強さ）。外周のゲージは先頭の条件の値。</summary>

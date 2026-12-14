@@ -16,10 +16,14 @@ export interface CreatorLoginRecord { creatorHash: string; email: string; passwo
 export interface SessionRecord { tokenHash: string; who: Who; createdAt: string; expiresAt: string }
 export interface MailTokenRecord { tokenHash: string; kind: "verify" | "reset"; who: Who; email: string; expiresAt: string; used: boolean }
 export interface MailRecord { id: string; to: string; subject: string; body: string; link: string; at: string }
-export type NoticeKind = "adopted" | "considering" | "message" | "verified" | "takedown";
+/**
+ * 知らせの種類。withdrawn・republished・updated は、採用した開発者と検討中の開発者に送る（2026-12-09、SERVICE_READINESS 140・141）：
+ * 取り下げ（by：発案者か運営か）・取り下げたものを公開し直した・公開したまま版や名前などを変えた（note に何が変わったか）。
+ */
+export type NoticeKind = "adopted" | "considering" | "message" | "verified" | "takedown" | "withdrawn" | "republished" | "updated";
 export interface NoticeRecord {
   id: string; to: string; kind: NoticeKind; at: string; read: boolean;
-  pubId?: string; pubName?: string; threadId?: string; fromName?: string; note?: string;
+  pubId?: string; pubName?: string; threadId?: string; fromName?: string; note?: string; by?: "creator" | "admin";
 }
 export interface ReportRecord {
   id: string; pubId: string; reason: string; detail: string; at: string;

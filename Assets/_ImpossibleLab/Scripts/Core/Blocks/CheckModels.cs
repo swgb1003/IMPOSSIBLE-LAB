@@ -694,12 +694,24 @@ namespace ImpossibleLab.Core
         /// 機能の相手がファンならそのファン、ほかの部品（吸い込み口・フィルター）なら、相手にされていないファンが最大の風量の比で分ける。
         /// 風量を決める機能が無いファンは入れない（最大の回転とみなす）。
         /// </summary>
-        public static Dictionary<string, float> FanNeedM3h(InventionDna dna)
+        public static Dictionary<string, float> FanNeedM3h(InventionDna dna) =>
+            FanShares(dna).ToDictionary(kv => kv.Key, kv => kv.Value.Sum(x => x.M3h));
+
+        /// <summary>ファンが受け持つ風：どの機能の風を、何 m³/時 受け持つか（分け方は <see cref="FanNeedM3h"/> と同じ）。</summary>
+        public struct FanShare { public BehaviorSpec Behavior; public float M3h; }
+
+        /// <summary>ファンごとの、受け持つ機能の風（<see cref="FanNeedM3h"/> の内訳。電力を機能ごとに分けるのに使う。2026-12-09）。</summary>
+        public static Dictionary<string, List<FanShare>> FanShares(InventionDna dna)
         {
             var fans = dna.Parts.Where(p => p.Type == "fan").ToList();
-            var need = new Dictionary<string, float>();
-            if (fans.Count == 0) return need;
-            float shared = 0f;
+            var shares = new Dictionary<string, List<FanShare>>();
+            if (fans.Count == 0) return shares;
+            void Add(string id, BehaviorSpec b, float q)
+            {
+                if (!shares.TryGetValue(id, out var list)) shares[id] = list = new List<FanShare>();
+                list.Add(new FanShare { Behavior = b, M3h = q });
+            }
+            var shared = new List<FanShare>();
             float P(BehaviorSpec b, string k, float d) => b.Parameters.TryGetValue(k, out var v) ? v : d;
             foreach (var b in dna.Behaviors)
             {
@@ -713,21 +725,31 @@ namespace ImpossibleLab.Core
                     q = P(b, "airSpeed", 4f) * Mathf.PI * d * d * 0.25f * 3600f;
                 }
                 else continue;
-                if (target != null && target.Type == "fan") need[target.Id] = (need.TryGetValue(target.Id, out var n) ? n : 0f) + Mathf.Max(0f, q);
-                else shared += Mathf.Max(0f, q);
+                if (target != null && target.Type == "fan") Add(target.Id, b, Mathf.Max(0f, q));
+                else shared.Add(new FanShare { Behavior = b, M3h = Mathf.Max(0f, q) });
             }
-            if (shared > 0f)
+            if (shared.Sum(x => x.M3h) > 0f)
             {
-                var free = fans.Where(f => !need.ContainsKey(f.Id)).ToList();
+                var free = fans.Where(f => !shares.ContainsKey(f.Id)).ToList();
                 if (free.Count == 0) free = fans;
                 float total = free.Sum(FanMaxM3h);
                 foreach (var f in free)
-                {
-                    float part = total > 0f ? shared * FanMaxM3h(f) / total : shared / free.Count;
-                    need[f.Id] = (need.TryGetValue(f.Id, out var n) ? n : 0f) + part;
-                }
+                    foreach (var s in shared)
+                        Add(f.Id, s.Behavior, total > 0f ? s.M3h * FanMaxM3h(f) / total : s.M3h / free.Count);
             }
-            return need;
+            return shares;
+        }
+
+        /// <summary>
+        /// ファンを、求める風量（m³/時）で回したときの電力（W。2026-12-09、D-94）：品番の電力（最大の回転。品番が無ければ同じ種類の上側の中央値）×
+        /// 回転数の比の 3 乗（ファンの相似則。風量は回転数に、電力は回転数の 3 乗に比例する。回転の比は音と同じで、下げられるのは fanMinSpeedRatio まで、最大を超えれば最大）。
+        /// </summary>
+        public static float FanWattsAt(PartSpec fan, float needM3h)
+        {
+            float rated = fan.ModelInfo?.Spec("powerW") ?? Median("fan", "powerW") ?? 0f, max = FanMaxM3h(fan);
+            if (rated <= 0f || max <= 0f) return 0f;
+            float ratio = Mathf.Clamp(needM3h / max, BlockCoefficients.V("fanMinSpeedRatio"), 1f);
+            return rated * ratio * ratio * ratio;
         }
 
         /// <summary>
@@ -782,7 +804,7 @@ namespace ImpossibleLab.Core
             if (r.Sources > 0) r.OperatingDb = (float)(10.0 * System.Math.Log10(sum));
             var notes = new List<string>();
             if (slowed.Count > 0)
-                notes.Add($"ファンの回転を、求める風量に合わせて下げた：{string.Join("、", slowed)}。音は {Inv(BlockCoefficients.V("fanNoiseSpeedDb"), "0")} × log10(回転数の比) dB 変わる（ASHRAE・AMCA の相似則。下げられるのは最大の {Inv(BlockCoefficients.V("fanMinSpeedRatio") * 100f, "0")} % まで）");
+                notes.Add($"ファンの回転を、求める風量に合わせて下げた：{string.Join("、", slowed)}。音は {Inv(BlockCoefficients.V("fanNoiseSpeedDb"), "0")} × log10(回転数の比) dB、電力は回転数の比の 3 乗で変わる（ASHRAE・AMCA の相似則。下げられるのは最大の {Inv(BlockCoefficients.V("fanMinSpeedRatio") * 100f, "0")} % まで）");
             if (shortOf.Count > 0)
                 notes.Add($"求める風量が最大の風量を超えるので、最大の回転の音のまま：{string.Join("、", shortOf)}");
             if (notes.Count > 0) r.FanNote = string.Join("。", notes);

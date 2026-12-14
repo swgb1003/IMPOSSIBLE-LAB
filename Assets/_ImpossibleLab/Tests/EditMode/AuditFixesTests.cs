@@ -9,7 +9,8 @@ namespace ImpossibleLab.Tests
 {
     /// <summary>
     /// 2026-12-09 の点検で直したもの（版の番号の使い回し・条件を外して測れなくなった合格条件・期待の割合の下限・
-    /// 部品の能力を超える性能の値（SERVICE_READINESS 126）・逆向きの合格条件と周りの明るさを足す照度（127））。
+    /// 部品の能力を超える性能の値（SERVICE_READINESS 126）・逆向きの合格条件と周りの明るさを足す照度（127）・
+    /// 承認待ちの設計を残す（132）・AI の実験の案を保存する（135）・改良に送る結果（136）・名前を変える（D-97））。
     /// </summary>
     public class AuditFixesTests
     {
@@ -257,6 +258,212 @@ namespace ImpossibleLab.Tests
             float added = IlluminateModel.Evaluate(10f, 60f, 50f, BodyGeometry.MountHeight("back")).AverageLx;
             Assert.AreEqual(added, res.Metric("footIlluminance").Value, 1e-4f, "周りの 1000 lx は足さない");
             Assert.IsFalse(res.Passed == true, "周りを明るくしても、暗い明かりは合格にならない");
+        }
+
+        // ---------- D-94：ファンの電力は、音と同じ回転で数える ----------
+        static EnergyModel.Consumer FanUse(InventionDna dna) =>
+            EnergyModel.Evaluate(dna, 8f, 20f, 0f).Consumers.Single(c => c.Type == "fan");
+
+        [Test]
+        public void FanPower_FollowsTheSpin_LikeTheNoise_AndKeepsTheFilterWork()
+        {
+            // 上限で回す扇風機（120 mm・品番 3.0 W）は品番の電力。実験の「機能の消費電力」も同じ値
+            var full = Sample("desk_fan");
+            float area = Mathf.PI * 0.12f * 0.12f * 0.25f;
+            float r = 2.7f * area * 3600f / 110f;
+            Assert.AreEqual(3f * r * r * r, FanUse(full).Watts, 1e-3f);
+            Assert.AreEqual(EnergyModel.Source.Model, FanUse(full).From);
+            var breeze = PlanEditor.Clone(PlanCandidates.Standard(full).First(c => c.Plan.Scenario == ExperimentCatalog.Stand && c.Plan.Modules.Any(m => m.Type == "breeze")).Plan);
+            breeze.Mode = LabModes.Reality;
+            Assert.AreEqual(FanUse(full).Watts, ScenarioRunner.RunPlan(full, breeze).Result.Metric("blockPowerW").Value, 1e-3f, "吹き出しの風の式（0.5 W）ではなく、ファンを回す電力");
+
+            // 風を半分にすると、回転も半分で、電力は 3 乗の 1/8
+            var half = Edited("desk_fan", (@"{""airSpeed"": 2.7}", @"{""airSpeed"": 1.35}"));
+            Assert.AreEqual(3f * (r / 2f) * (r / 2f) * (r / 2f), FanUse(half).Watts, 1e-3f);
+
+            // 空気清浄機は、フィルターに風を通す電力（式）の方が大きいので、式の値のまま
+            var purifier = Sample("air_purifier");
+            AirCleanModel.FilterSpec(purifier.FindPart("hepa"), out float eff, out float pa);
+            float filterWork = AirCleanModel.Evaluate(110f, eff, pa, 30f).PowerW;
+            Assert.Greater(filterWork, 3f);
+            Assert.AreEqual(filterWork, FanUse(purifier).Watts, 1e-3f);
+            Assert.AreEqual(EnergyModel.Source.Behavior, FanUse(purifier).From);
+
+            // 吸い込む機能の相手が吸い込み口でも、電力は風を受け持つファンで 1 回だけ数える
+            var vacuum = Sample("desk_vacuum");
+            var use = EnergyModel.Evaluate(vacuum, 8f, 20f, 0f);
+            Assert.IsFalse(use.Consumers.Any(c => c.PartId == "inlet"), string.Join(", ", use.Consumers.Select(c => c.PartId + " " + c.Watts)));
+            Assert.AreEqual(FanUse(vacuum).Watts, use.UsePowerW, 1e-4f);
+        }
+
+        // ---------- 改良を頼むときに送る結果（136） ----------
+        [Test]
+        public void Revise_SendsOnlyTheResultOfTheVersionBeingRevised()
+        {
+            var rev1 = Rev(Sample("desk_fan"), 1, null);
+            var rev2 = Rev(rev1, 2, 1);
+            var inv = new SavedInvention { Current = rev2 };
+            inv.History.Add(rev1);
+            var r1 = Run(1);
+            inv.Experiments.Add(r1);
+            // Rev.2 はまだ実験していない：最後の結果が Rev.1 でも、Rev.2 の結果として送らない
+            Assert.IsNull(inv.ResultForRevision(rev2, r1));
+            var r2 = Run(2);
+            inv.Experiments.Add(r2);
+            Assert.AreSame(r2, inv.ResultForRevision(rev2, null), "開き直したあと（画面の最後の結果が無い）も、その版の記録から選ぶ");
+            Assert.AreSame(r2, inv.ResultForRevision(rev2, r1));
+            // 元に戻した Rev.1 を直すときは、Rev.1 の結果
+            Assert.AreSame(r1, inv.ResultForRevision(rev1, r2));
+            // 重さと電力を入れない、前の版の空想の条件の記録は送らない
+            var dream = new RainExperimentResult { Revision = 2, Environment = LabEnvironments.RainLab, Config = new RainExperimentConfig { Mode = LabModes.Dream } };
+            inv.Experiments.Add(dream);
+            Assert.AreSame(r2, inv.ResultForRevision(rev2, dream));
+        }
+
+        // ---------- AI の実験の案を発明と一緒に保存する（135） ----------
+        [Test]
+        public void AiPlans_AreSavedWithTheInvention_AndBrokenOnesAreDropped()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ilab-aiplans-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var repo = new InventionRepository(dir);
+                var fan = Sample("desk_fan");
+                var plan = PlanCandidates.Standard(fan).First().Plan;
+                var inv = new SavedInvention { Current = fan };
+                inv.AiPlans.Add(new ProposedPlan { Title = "<size=90>風の強さ</size>", Aim = "机の上で風を測る", Plan = plan });
+                repo.Save(inv);
+                var back = repo.Load(fan.Id, out var err);
+                Assert.IsNotNull(back, err);
+                Assert.AreEqual(1, back.AiPlans.Count);
+                Assert.IsFalse(back.AiPlans[0].Title.Contains("<"), "書式のタグとして読まれない：" + back.AiPlans[0].Title);
+                Assert.AreEqual("机の上で風を測る", back.AiPlans[0].Aim);
+                Assert.IsTrue(PlanCandidates.SameShape(plan, back.AiPlans[0].Plan), "計画の形がそのまま戻る");
+                Assert.IsTrue(PlanCandidates.Build(back.Current, back.AiPlans).Any(c => c.FromAi), "読み直した案が実験の候補に出る");
+
+                // 形の検証を通らない案は外す（発明そのものは読める）
+                string path = Path.Combine(dir, "inventions", fan.Id + ".json");
+                var root = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
+                ((Newtonsoft.Json.Linq.JArray)root["aiPlans"]).Add(Newtonsoft.Json.Linq.JObject.Parse(@"{""title"": ""壊れた案"", ""plan"": {""scenario"": ""no_such_scenario""}}"));
+                File.WriteAllText(path, root.ToString());
+                back = repo.Load(fan.Id, out err);
+                Assert.IsNotNull(back, err);
+                Assert.AreEqual(1, back.AiPlans.Count);
+
+                // 案の欄が無い前の保存も読める
+                root.Remove("aiPlans");
+                File.WriteAllText(path, root.ToString());
+                back = repo.Load(fan.Id, out err);
+                Assert.IsNotNull(back, err);
+                Assert.AreEqual(0, back.AiPlans.Count);
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+
+        // ---------- 承認待ちの設計を残す（132） ----------
+        [Test]
+        public void PendingDesign_SurvivesARestart_UntilApprovedOrReplaced()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ilab-pending-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var repo = new InventionRepository(dir);
+                var fan = Sample("desk_fan");
+                var outcome = new DesignOutcome { Status = DesignStatus.Success, Dna = fan, Source = "ai", Message = "AI が設計しました", PlansLater = true };
+                outcome.DesignPoints.Add("<b>風</b>を首振りで広げる");
+                PendingDesignStore.Save(dir, outcome, "机の上で使う小さな扇風機");
+                Assert.AreEqual(0, repo.List().Count, "保存した発明の一覧には出さない");
+
+                var back = PendingDesignStore.Load(dir, out string request);
+                Assert.IsNotNull(back);
+                Assert.AreEqual(DesignStatus.Success, back.Status);
+                Assert.AreEqual(DnaJson.ToJson(fan), DnaJson.ToJson(back.Dna));
+                Assert.AreEqual("机の上で使う小さな扇風機", request);
+                Assert.AreEqual("ai", back.Source);
+                Assert.AreEqual("AI が設計しました", back.Message);
+                Assert.IsTrue(back.PlansLater, "案を頼んでいる途中で止まったら、戻ったときに頼み直す");
+                Assert.IsFalse(back.DesignPoints[0].Contains("<"), back.DesignPoints[0]);
+                Assert.IsNotNull(back.Report);
+
+                // 案が届いたら、案ごと残す（もう頼まない）
+                outcome.Plans.Add(new ProposedPlan { Title = "風の強さ", Plan = PlanCandidates.Standard(fan).First().Plan });
+                outcome.PlansLater = false;
+                PendingDesignStore.Save(dir, outcome, "机の上で使う小さな扇風機");
+                back = PendingDesignStore.Load(dir, out _);
+                Assert.AreEqual(1, back.Plans.Count);
+                Assert.IsFalse(back.PlansLater);
+
+                // 壊れた・検証を通らない設計は使わない
+                string path = PendingDesignStore.PathIn(dir);
+                File.WriteAllText(path, "{");
+                Assert.IsNull(PendingDesignStore.Load(dir, out _));
+                var bad = Newtonsoft.Json.Linq.JObject.Parse(@"{""format"": 1, ""dna"": {""id"": ""../x""}}");
+                File.WriteAllText(path, bad.ToString());
+                Assert.IsNull(PendingDesignStore.Load(dir, out _));
+
+                // 承認した・新しく頼んだら消す
+                PendingDesignStore.Save(dir, outcome, "机の上で使う小さな扇風機");
+                PendingDesignStore.Clear(dir);
+                Assert.IsFalse(File.Exists(path));
+                Assert.IsNull(PendingDesignStore.Load(dir, out _));
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+
+        [Test]
+        public void InstructionScreen_CanGoBackToThePendingDesign()
+        {
+            var sm = new AppStateMachine();
+            Assert.IsTrue(sm.Transition(LabState.AwaitingApproval), "起動した直後の指示の画面から");
+            Assert.IsTrue(sm.Transition(LabState.Drafting), "指示に戻る");
+            Assert.IsTrue(sm.Transition(LabState.AwaitingApproval), "設計の確認に戻る");
+            Assert.IsTrue(sm.Transition(LabState.Building));
+            Assert.IsTrue(sm.Transition(LabState.Editing));
+            Assert.IsFalse(sm.Transition(LabState.AwaitingApproval), "編集の画面からは戻らない（指示の画面を通る）");
+        }
+
+        // ---------- 名前を変える（D-97） ----------
+        [Test]
+        public void NameRules_MatchTheDesignCheck()
+        {
+            Assert.AreEqual("名前を入れてください", NameRules.Check("　 ", out var clean));
+            Assert.IsNull(clean);
+            Assert.AreEqual("名前を入れてください", NameRules.Check(null, out _));
+            Assert.AreEqual("名前は 1 行で入れてください", NameRules.Check("雨よけ\n帽子", out _));
+            Assert.IsNotNull(NameRules.Check(new string('長', LabCatalog.MaxNameLength + 1), out _));
+            Assert.IsNull(NameRules.Check(new string('長', LabCatalog.MaxNameLength), out clean));
+            Assert.AreEqual(LabCatalog.MaxNameLength, clean.Length);
+            // 書式のタグとして読まれる山かっこは普通の文字にし、前後の空白は除く（設計の検証の name と同じ）
+            Assert.IsNull(NameRules.Check("  頭の上の<b>雨よけ</b> ", out clean));
+            Assert.AreEqual("頭の上の＜b＞雨よけ＜/b＞", clean);
+            Assert.AreEqual("雨よけ帽子", NameRules.FromSpeech(" 雨よけ帽子。"));
+        }
+
+        [Test]
+        public void Rename_KeepsTheRevision_NamesTheOlderVersions_AndSurvivesSaveAndLoad()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ilab-rename-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var repo = new InventionRepository(dir);
+                var rev1 = Rev(Sample("desk_fan"), 1, null);
+                var inv = new SavedInvention { Current = Rev(rev1, 2, 1) };
+                inv.History.Add(rev1);
+                inv.Experiments.Add(Run(1));
+                string id = inv.Current.Id;
+                inv.Rename("風の机上ファン");
+                Assert.AreEqual(2, inv.Current.Revision, "版の番号は上げない");
+                Assert.AreEqual("風の机上ファン", inv.Current.Name);
+                Assert.AreEqual("風の机上ファン", inv.History[0].Name, "元に戻しても古い名前に戻らない");
+                repo.Save(inv);
+                var back = repo.Load(id, out var err);
+                Assert.IsNull(err);
+                Assert.AreEqual(id, back.Current.Id, "ID は変えない");
+                Assert.AreEqual("風の机上ファン", back.Current.Name);
+                Assert.IsTrue(back.History.All(h => h.Name == "風の机上ファン"));
+                Assert.AreEqual(1, back.Experiments.Count, "実験の記録はそのまま");
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         }
     }
 }
