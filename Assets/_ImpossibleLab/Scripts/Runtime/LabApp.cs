@@ -151,7 +151,7 @@ namespace ImpossibleLab
             InitSpeech();
             // 保存した発明の一覧を起動中（読み込みの間）に一度読んでおく。初めて一覧を開いたときに 0.17 秒止まらないように
             try { Repo.List(); } catch (Exception e) { Debug.LogWarning("[ILAB] gallery warmup failed: " + e.Message); }
-            Sm.Changed += (a, b) => { if (b != LabState.Editing) { RenameOpen = false; RenameWarning = null; } if (b != LabState.Gallery) GalleryTrash = false; GuideOnState(b); Notify(); };
+            Sm.Changed += (a, b) => { if (b != LabState.Editing) { RenameOpen = false; RenameWarning = null; } if (b != LabState.Gallery) GalleryTrash = false; if (b != LabState.Editing) VersionsOpen = false; GuideOnState(b); Notify(); };
             InitGuide(verify);
             ResetStages();
             if (RainLab != null)
@@ -1318,6 +1318,65 @@ namespace ImpossibleLab
             PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null;
             RebuildView(prev);
             ShowToast("Rev." + prev.Revision + " に戻しました");
+        }
+
+        // ================= 版の一覧（2026-12-14、SERVICE_READINESS 137） =================
+        /// <summary>編集の画面の代わりに、版の一覧を出しているか。</summary>
+        [NonSerialized] public bool VersionsOpen;
+        /// <summary>版の一覧で選んでいる版と、比べる相手の版の番号。</summary>
+        [NonSerialized] public int VersionPick, VersionBase;
+
+        /// <summary>
+        /// 版が 2 つ以上あり、改良案を待っていない・作っていないとき。改良案は今の版から作るので、
+        /// 別の版に戻すと案が使えなくなる（承認のときに捨てられる）。
+        /// </summary>
+        public bool CanOpenVersions => Current != null && Current.History.Count > 0 && Sm.State == LabState.Editing && !_transitioning
+            && PendingRevision == null && !RevisionBusy && !RenameOpen;
+
+        /// <summary>開いた直後は、今の版を比べる相手にし、1 つ前の版を選ぶ。</summary>
+        public void OpenVersions()
+        {
+            if (!CanOpenVersions) return;
+            VersionBase = Current.Current.Revision;
+            VersionPick = Current.History[Current.History.Count - 1].Revision;
+            VersionsOpen = true;
+            Notify();
+        }
+
+        public void CloseVersions()
+        {
+            if (!VersionsOpen) return;
+            VersionsOpen = false;
+            Notify();
+        }
+
+        public void PickVersion(int revision)
+        {
+            if (!VersionsOpen || VersionPick == revision) return;
+            VersionPick = revision;
+            Notify();
+        }
+
+        /// <summary>選んでいる版を比べる相手にする（そのあと選んだ版と比べる）。</summary>
+        public void UseVersionAsBase()
+        {
+            if (!VersionsOpen || VersionBase == VersionPick) return;
+            VersionBase = VersionPick;
+            Notify();
+        }
+
+        /// <summary>
+        /// 選んだ版の中身で、今の版の次の版を作る（<see cref="SavedInvention.BuildRestore"/>）。後の版と実験の記録は消さない。
+        /// 手で値を変えたときと同じく、すぐには保存しない（保存していない変更の確認で守る）。
+        /// </summary>
+        public void RestoreVersion(int revision)
+        {
+            if (Current == null || Sm.State != LabState.Editing || _transitioning || RevisionBusy || PendingRevision != null) return;
+            var res = Current.BuildRestore(revision, out string error);
+            if (res == null) { ShowToast("この版に戻すことができません：" + error); return; }
+            Commit(res, new RevisionProposal { Source = "manual", Summary = $"Rev.{revision} の中身に戻した" }, null);
+            VersionsOpen = false;
+            ShowToast($"Rev.{revision} の中身で Rev.{res.NewDna.Revision} を作りました。後の版も残っています");
         }
 
         // ================= 名前を変える（2026-12-09、D-97） =================

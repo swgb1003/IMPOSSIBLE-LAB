@@ -206,6 +206,62 @@ namespace ImpossibleLab
         /// 削除とごみ箱（2026-12-14、SERVICE_READINESS 131）：公開中の発明は「公開をやめて削除」になり、PC とつながっていないと押せない。
         /// 削除すると公開をやめてからごみ箱へ移り、ごみ箱から戻すと改良の履歴と実験の記録も戻る。公開していない発明は、ごみ箱に移すとだけ書く。
         /// </summary>
+        /// <summary>
+        /// 版の一覧（SERVICE_READINESS 137）：開く・比べる・比べる相手を変える・選んだ版に戻す。
+        /// 戻したあとは「元に戻す」で前の状態にし、このあとの確認（保存した版と改良の記録）を変えない。
+        /// </summary>
+        IEnumerator VersionsFlow()
+        {
+            var inv = _app.Current;
+            int cur = inv.Current.Revision, hist = inv.History.Count, notes = inv.RevisionNotes.Count, exps = inv.Experiments.Count;
+            int prev = inv.History[inv.History.Count - 1].Revision, first = inv.History[0].Revision;
+            var firstDna = inv.History[0];
+            yield return null;
+            Check(ButtonOn("版の一覧") == true && ButtonOn("元に戻す") == true, "versions: the edit screen has an enabled version list button beside undo");
+            _app.OpenVersions();
+            yield return null; yield return null;
+            Check(_app.VersionsOpen && _app.VersionBase == cur && _app.VersionPick == prev, "versions: opens comparing the current version with the one before");
+            var lines = VersionCompare.Changes(inv.Current, inv.History[inv.History.Count - 1]);
+            Check(HasText($"比べる相手 Rev.{cur} → 選んだ版 Rev.{prev}") && lines.Count > 0 && HasText(lines[0].Label) && HasText($"{lines[0].Before} → {lines[0].After}"),
+                $"versions: the differences from Rev.{cur} to Rev.{prev} are listed ({lines.Count})");
+            var texts = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Where(t => t.gameObject.activeInHierarchy).Select(t => t.text).ToList();
+            Check(texts.Count(t => t == "最初の設計") >= 1 && texts.Count(t => t.StartsWith("見本の決まりの改良案")) >= hist,
+                "versions: each row says how the version was made");
+            Check(ButtonOn("この版に戻す") == true && ButtonOn("比べる相手にする") == true && ButtonOn("編集に戻る") == true, "versions: restore, compare-with and back are enabled");
+            yield return Shot("S03_versions_face", facePanel: "MainConsole");
+
+            // 今の版を選ぶと戻せない。選んだ版を比べる相手にすると、同じ版どうしになる
+            _app.PickVersion(cur);
+            yield return null;
+            Check(ButtonOn("この版に戻す") == false && HasText("今の版です。戻すときは、ほかの版を選びます"), "versions: the current version cannot be restored");
+            _app.PickVersion(first);
+            _app.UseVersionAsBase();
+            yield return null;
+            Check(_app.VersionBase == first && ButtonOn("比べる相手にする") == false && HasText("比べる相手と同じ版です。一覧からほかの版を選ぶと、違いが出ます"),
+                "versions: the picked version becomes the one to compare with");
+            _app.PickVersion(cur);
+            yield return null;
+            Check(HasText($"比べる相手 Rev.{first} → 選んだ版 Rev.{cur}"), "versions: then another pick is compared with it");
+            yield return Shot("S03_versions_base_face", facePanel: "MainConsole");
+
+            // Rev.1 に戻す：新しい版として足し、後の版と実験の記録は残す
+            _app.PickVersion(first);
+            yield return null;
+            _app.RestoreVersion(first);
+            yield return null; yield return null;
+            int now = inv.Current.Revision;
+            var lineage = VersionCompare.Lineage(inv).Select(d => d.Revision).ToList();
+            Check(!_app.VersionsOpen && _app.Sm.State == LabState.Editing && now > cur && inv.History.Count == hist + 1 && inv.Experiments.Count == exps
+                && VersionCompare.SameDesign(inv.Current, firstDna) && lineage.Contains(prev) && lineage.Contains(cur),
+                $"versions: restoring Rev.{first} adds Rev.{now} and keeps the later versions ({string.Join(",", lineage)})");
+            Check(_app.Toast != null && _app.Toast.Contains("後の版も残っています") && HasText($"Rev.{now}") && inv.NoteFor(now)?.Summary == $"Rev.{first} の中身に戻した",
+                "versions: the restore is announced and recorded");
+            yield return Shot("S03_versions_restored_face", facePanel: "MainConsole");
+            _app.Undo();
+            yield return null;
+            Check(inv.Current.Revision == cur && inv.History.Count == hist && inv.RevisionNotes.Count == notes, "versions: undo after restoring goes back");
+        }
+
         IEnumerator TrashFlow(FakeLibrary library, string id)
         {
             var before = _app.Repo.Load(id, out _);
@@ -880,6 +936,8 @@ namespace ImpossibleLab
                 Check(!_app.InRainLab && _app.View != null && _app.View.ExtraOffset == Vector3.zero && (fh == null || fh.Target == null),
                     $"back from the rain lab: the drift and the head follow are cleared (before {driftBefore:F2}, after {(_app.View != null ? _app.View.ExtraOffset : Vector3.zero):F2})");
             }
+
+            yield return VersionsFlow();
 
             // 保存 → ギャラリー
             _app.Save();

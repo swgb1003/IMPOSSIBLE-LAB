@@ -28,7 +28,7 @@ namespace ImpossibleLab
 
         // ---------------- 枠（上の帯・下の帯） ----------------
         // 上の帯：名前、今どの段階か（押せない表示）、保存した発明・設定、つながり。
-        // 下の帯：左に操作（3つまで）、真ん中に主役のボタン、右に補助の操作。ボタンの間は 20 mm あける。
+        // 下の帯：左に操作（3つまで。編集の画面だけ、版の操作を足して4つ）、真ん中に主役のボタン、右に補助の操作。ボタンの間は 20 mm あける。
         // nav は前の形（段階を押して移る）の名残で、使わない。
         void ConFrame(IList<ConBtn> left, ConBtn? primary, Dictionary<int, UnityAction> nav = null, IList<ConBtn> right = null)
         {
@@ -183,6 +183,8 @@ namespace ImpossibleLab
 
         void BuildC03()
         {
+            if (App.VersionsOpen) { BuildVersions(); return; }
+            _versionsShown = false;
             var c = _con;
             var dna = App.Current.Current;
             // 真ん中は試作品の立体（計器の輪は出さない。前回の実験の結果は下に数字で出す）
@@ -220,9 +222,11 @@ namespace ImpossibleLab
             }
             else
             {
-                left.Add(new ConBtn("元に戻す", App.Undo, ConKind.Quiet, 140f, App.CanUndo));
-                left.Add(new ConBtn(App.DeviceRunning ? "停止" : "試用する", App.ToggleDevice, App.DeviceRunning ? ConKind.On : ConKind.Normal, 140f));
-                left.Add(new ConBtn("保存", App.Save, ConKind.Normal, 120f));
+                // 版の操作（1 段戻す・版の一覧）を並べる。4 つでも主役のボタンとの間を 70 px あける
+                left.Add(new ConBtn("元に戻す", App.Undo, ConKind.Quiet, 130f, App.CanUndo));
+                left.Add(new ConBtn("版の一覧", App.OpenVersions, ConKind.Quiet, 130f, App.CanOpenVersions)); // 版が 1 つのときと改良案を待っている間は押せない
+                left.Add(new ConBtn(App.DeviceRunning ? "停止" : "試用する", App.ToggleDevice, App.DeviceRunning ? ConKind.On : ConKind.Normal, 130f));
+                left.Add(new ConBtn("保存", App.Save, ConKind.Normal, 110f));
                 right.Add(new ConBtn("製品の説明", OpenExplain, ConKind.Quiet, 170f));
                 right.Add(new ConBtn("指示に戻る", App.BackToRequest, ConKind.Quiet, 170f)); // 保存していなければ確認を出す
                 right.Add(new ConBtn("名前を変える", App.OpenRename, ConKind.Quiet, 170f, App.CanRename)); // 改良案を待っている間は押せない

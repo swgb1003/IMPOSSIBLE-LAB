@@ -526,5 +526,98 @@ namespace ImpossibleLab.Tests
             }
             finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         }
+
+        // ---------- 版の一覧・比べる・選んだ版に戻す（SERVICE_READINESS 137） ----------
+        static RevisionResult Change(InventionDna dna, RevisionOperation op)
+        {
+            var proposal = new RevisionProposal { Source = "manual", Summary = "test" };
+            proposal.Operations.Add(op);
+            var res = RevisionEngine.Apply(dna, proposal);
+            Assert.IsTrue(res.Success, string.Join(" / ", res.Errors));
+            return res;
+        }
+
+        [Test]
+        public void Versions_CompareAnyTwo_AndRestoreAddsANewRevisionWithoutDroppingLaterOnes()
+        {
+            // Rev.1 → Rev.2（風を弱く）→ Rev.3（台の素材と、ファンの品番）
+            var rev1 = Rev(Sample("desk_fan"), 1, null);
+            var r2 = Change(rev1, new RevisionOperation { Op = RevisionOps.UpdateParameter, BehaviorType = "blow_air", Parameter = "airSpeed", Value = 2.0f });
+            var inv = new SavedInvention { Current = rev1 };
+            inv.Renumber(r2.NewDna); inv.History.Add(inv.Current); inv.Current = r2.NewDna; inv.RecordRevision(r2, new RevisionProposal { Source = "ai", Summary = "風を弱く" }, "音を静かに", "2026-12-14T10:00:00");
+            var basePart = inv.Current.FindPart("base");
+            string otherMaterial = LabCatalog.Materials.First(m => m.Id != basePart.MaterialOrDefault).Id;
+            var r3 = Change(inv.Current, new RevisionOperation { Op = RevisionOps.UpdatePart, PartId = "base", Material = otherMaterial });
+            inv.Renumber(r3.NewDna); inv.History.Add(inv.Current); inv.Current = r3.NewDna; inv.RecordRevision(r3, null, null, "2026-12-14T10:05:00");
+            var fan = inv.Current.FindPart("fan");
+            var otherFan = PartModels.OfType("fan").FirstOrDefault(m => m.Id != fan.Model && m.Shape == fan.ShapeOrDefault);
+            if (otherFan != null) fan.Model = otherFan.Id;
+            inv.Experiments.Add(Run(1)); inv.Experiments.Add(Run(2)); inv.Experiments.Add(Run(3));
+
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, VersionCompare.Lineage(inv).Select(d => d.Revision).ToArray());
+            Assert.AreEqual(2, VersionCompare.LastResult(inv, 2).Revision);
+            Assert.IsNull(VersionCompare.LastResult(inv, 9));
+
+            // 違い：Before は比べる相手（Rev.3）、After は選んだ版（Rev.1）。値・素材・品番が出る
+            var lines = VersionCompare.Changes(inv.Current, rev1);
+            var speed = lines.Single(l => l.Label.Contains("風") || l.Label.Contains(LabCatalog.Behavior("blow_air").Param("airSpeed").LabelJa));
+            StringAssert.StartsWith("2.0", speed.Before);
+            StringAssert.StartsWith("2.7", speed.After);
+            Assert.IsTrue(lines.Any(l => l.Label.EndsWith("：素材") && l.Before == LabCatalog.Material(otherMaterial).LabelJa), "素材の違い");
+            if (otherFan != null) Assert.IsTrue(lines.Any(l => l.Label.EndsWith("：品番") && l.Before == otherFan.LabelJa), "品番の違い");
+            Assert.IsTrue(lines.All(l => !l.Label.Contains("fan") && !l.Label.Contains("base")), "内部の id は出さない");
+            // 部品の有無と位置
+            var moved = Rev(rev1, 7, 6);
+            moved.FindPart("button").Position += new Vector3(0f, 0.05f, 0f);
+            moved.Parts.RemoveAll(x => x.Id == "guard");
+            var ml = VersionCompare.Changes(rev1, moved);
+            Assert.IsTrue(ml.Any(l => l.Label.EndsWith("：位置")), "位置の違い");
+            Assert.IsTrue(ml.Any(l => l.Label == "部品" && l.After == "なし"), "なくなった部品");
+
+            // 名前・外観・版の番号だけが違うものは、同じ中身
+            var look = Rev(rev1, 5, 4);
+            look.Name = "別の名前"; look.Appearance = LabCatalog.Appearances.First(a => a.Id != rev1.Appearance).Id;
+            Assert.IsTrue(VersionCompare.SameDesign(rev1, look));
+            Assert.IsEmpty(VersionCompare.Changes(rev1, look));
+            Assert.IsFalse(VersionCompare.SameDesign(rev1, inv.Current));
+
+            // 戻せないとき
+            Assert.IsNull(inv.BuildRestore(3, out var err)); StringAssert.Contains("今の版", err);
+            Assert.IsNull(inv.BuildRestore(9, out err)); StringAssert.Contains("残っていません", err);
+
+            // Rev.1 に戻す：Rev.4 として足し、Rev.2・Rev.3 と実験はそのまま。名前と外観は今のまま
+            inv.Current.Appearance = look.Appearance;
+            var res = inv.BuildRestore(1, out err);
+            Assert.IsNotNull(res, err);
+            inv.Renumber(res.NewDna);
+            Assert.AreEqual(4, res.NewDna.Revision);
+            Assert.AreEqual(3, res.NewDna.ParentRevision);
+            Assert.IsTrue(VersionCompare.SameDesign(rev1, res.NewDna), "中身は Rev.1 と同じ");
+            Assert.AreEqual(look.Appearance, res.NewDna.Appearance, "外観は今のまま");
+            Assert.IsNotEmpty(res.Changes);
+            inv.History.Add(inv.Current); inv.Current = res.NewDna;
+            inv.RecordRevision(res, new RevisionProposal { Source = "manual", Summary = "Rev.1 の中身に戻した" }, null, "2026-12-14T10:10:00");
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, VersionCompare.Lineage(inv).Select(d => d.Revision).ToArray());
+            Assert.AreEqual(3, inv.Experiments.Count, "実験の記録は消さない");
+            Assert.IsTrue(inv.InLineage(2) && inv.InLineage(3), "後の版も今の版に至る版のまま");
+            Assert.AreEqual("manual", inv.NoteFor(4).Source);
+            Assert.AreEqual(3, inv.NoteFor(4).ParentRevision);
+            Assert.IsNotNull(inv.NoteFor(2), "Rev.2 の記録も残る");
+            Assert.IsNull(VersionCompare.LastResult(inv, 4), "戻した版は、まだ実験していない");
+            // 今の版と同じ中身の版には戻さない
+            Assert.IsNull(inv.BuildRestore(1, out err)); StringAssert.Contains("同じ中身", err);
+            // 保存して読み直しても、版の一覧は同じ
+            string dir = Path.Combine(Path.GetTempPath(), "ilab-versions-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var repo = new InventionRepository(dir);
+                repo.Save(inv);
+                var back = repo.Load(inv.Current.Id, out err);
+                Assert.IsNull(err);
+                CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, VersionCompare.Lineage(back).Select(d => d.Revision).ToArray());
+                Assert.IsTrue(VersionCompare.SameDesign(back.Current, rev1));
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
     }
 }

@@ -122,6 +122,34 @@ namespace ImpossibleLab.Core
 
         /// <summary>元に戻した版（とそれより後）の記録を消す。</summary>
         public void ForgetRevision(int revision) => RevisionNotes.RemoveAll(n => n.Revision >= revision);
+
+        /// <summary>
+        /// 版の一覧の「この版に戻す」（2026-12-14、SERVICE_READINESS 137）：選んだ版の中身で、今の版の次の版を作る。
+        /// 今の版より後ろに足すだけなので、選んだ版より後の版も実験の記録も消えない（「元に戻す」で戻ることもできる）。
+        /// 名前と外観は今のまま（名前は全部の版で同じ。外観は版を増やさずに変えるので、前の版の外観は記録ではない）。
+        /// 今の決まりで検証し直し、通らなければ戻さない。戻せないときは null と理由を返す。版の番号は呼ぶ側が Renumber で付け直す。
+        /// </summary>
+        public RevisionResult BuildRestore(int revision, out string error)
+        {
+            error = null;
+            if (Current == null) { error = "発明がありません"; return null; }
+            if (revision == Current.Revision) { error = "今の版です"; return null; }
+            var src = History.LastOrDefault(h => h != null && h.Revision == revision);
+            if (src == null) { error = $"Rev.{revision} は残っていません"; return null; }
+            var next = src.Clone();
+            next.Id = Current.Id;
+            next.Name = Current.Name;
+            next.Appearance = Current.Appearance;
+            next.Revision = Current.Revision + 1;
+            next.ParentRevision = Current.Revision;
+            var report = DnaJson.Parse(DnaJson.ToJson(next));
+            if (!report.IsValid) { error = $"Rev.{revision} は今の決まりに合わないので戻せません：" + report.Errors.FirstOrDefault(); return null; }
+            if (VersionCompare.SameDesign(Current, report.Dna)) { error = $"Rev.{revision} は今の版と同じ中身です"; return null; }
+            var res = new RevisionResult { NewDna = report.Dna };
+            res.Changes.AddRange(VersionCompare.Changes(Current, report.Dna));
+            res.Warnings.AddRange(report.Warnings);
+            return res;
+        }
     }
 
     /// <summary>1つの版を作った改良の記録（公開ページの改良の履歴に使う）。音声そのものは残さない。</summary>
