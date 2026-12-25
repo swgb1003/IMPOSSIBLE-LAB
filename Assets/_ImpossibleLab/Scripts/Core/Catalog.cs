@@ -206,7 +206,7 @@ namespace ImpossibleLab.Core
             new PartTypeInfo { Type = "helmet_shell", LabelJa = "ヘルメットの殻", MinScale = 0.05f, MaxScale = 0.5f, DefaultShape = "box", Group = "living" },
             new PartTypeInfo { Type = "glove", LabelJa = "手袋", MinScale = 0.01f, MaxScale = 0.4f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "living" },
             new PartTypeInfo { Type = "shoe_sole", LabelJa = "靴底", MinScale = 0.01f, MaxScale = 0.4f, DefaultShape = "box", DefaultMaterial = "rubber", Group = "living" },
-            new PartTypeInfo { Type = "shoe", LabelJa = "靴（片足）", MinScale = 0.03f, MaxScale = 0.5f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "living" },
+            new PartTypeInfo { Type = "shoe", LabelJa = "片足の靴", MinScale = 0.03f, MaxScale = 0.5f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "living" },
             new PartTypeInfo { Type = "garment", LabelJa = "服の生地", MinScale = 0.002f, MaxScale = 2.0f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "living" },
             new PartTypeInfo { Type = "planter", LabelJa = "プランター", MinScale = 0.05f, MaxScale = 1.5f, DefaultShape = "box", Group = "living" },
             new PartTypeInfo { Type = "umbrella_frame", LabelJa = "傘の骨", MinScale = 0.02f, MaxScale = 1.6f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "living" },
@@ -531,7 +531,7 @@ namespace ImpossibleLab.Core
                 AllowedTargetTypes = new[] { "hinge", "latch", "slide_rail", "motor", "drawer", "solenoid", "lid", "sliding_door", "shutter", "zipper" }, ModelJa = "近づいて決めた距離に入ると開き始め、開き切るまでの時間がかかる。着くまでに開き切らなければ待つ", Parameters = new[] {
                 P("openAngleDeg", "開く角度", "°", 10f, 180f, 90f, "0"),
                 P("openSec", "開き切るまでの時間", "秒", 0.2f, 10f, 1.5f, "0.0"),
-                P("triggerM", "近づくと開く距離（0 は手で開ける）", "m", 0f, 3f, 1f, "0.0") } },
+                P("triggerM", "近づくと開く距離", "m", 0f, 3f, 1f, "0.0") } },
             new BehaviorInfo { Type = "play_audio", LabelJa = "音声を流す", RequiresTargetPart = true,
                 AllowedTargetTypes = new[] { "speaker" }, ModelJa = "声は距離の逆二乗で弱まり、周りの騒音より 15 dB 大きい所まで聞き取れる", Parameters = new[] {
                 P("loudnessDb", "1 m 先の声の大きさ", "dB", 40f, 110f, 70f, "0") } },

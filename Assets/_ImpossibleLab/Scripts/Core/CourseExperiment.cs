@@ -179,6 +179,9 @@ namespace ImpossibleLab.Core
             point = pts.Count > 0 ? pts[0] : Vector2.zero; tangent = Vector2.right;
         }
 
+        /// <summary>計算で扱わないことの断り書きか（性能を下げる注意ではないので、「計算の前提」だけに出す）。</summary>
+        public static bool IsScopeNote(string limit) => limit.Contains("扱わない") || limit.EndsWith("前提", System.StringComparison.Ordinal);
+
         /// <summary>計測値に基づく改善案（単純な規則。AIではない）。</summary>
         public static List<string> Hints(RainExperimentResult r, InventionDna dna = null)
         {
@@ -194,13 +197,14 @@ namespace ImpossibleLab.Core
                 {
                     string label = ExperimentCatalog.Metric(c.Metric)?.LabelJa ?? c.Metric;
                     string req = dna != null ? OfflineRevisionRules.RequestForMetric(dna, c.Metric) : null;
-                    h.Add($"{label}が目標に届かない → " + (req != null ? $"「{req}」" : "編集の画面で改良を依頼"));
+                    h.Add($"{label}が目標に届かない" + (req != null ? $" → 「{req}」" : ""));
                 }
-                foreach (var l in r.Limits.Where(l => !l.StartsWith("合格条件", System.StringComparison.Ordinal)).Take(3 - h.Count))
+                // 計算で扱わないことの断り書きは「計算の前提」にだけ出す
+                foreach (var l in r.Limits.Where(l => !l.StartsWith("合格条件", System.StringComparison.Ordinal) && !IsScopeNote(l)).Take(3 - h.Count))
                     h.Add(l.StartsWith("後ろに倒れる", System.StringComparison.Ordinal)
-                        ? "後ろに倒れる → 編集の画面で、重い部品を低くするか、後ろの車輪を後ろへ出す"
-                        : l + " → 編集の画面で改良を依頼");
-                if (h.Count == 0) h.Add("合格条件をすべて満たしました。条件を厳しくして試してください");
+                        ? "後ろに倒れるので、重い部品を低くするか、後ろの車輪を後ろへ出してください"
+                        : ProductExplain.Plain(l));
+                if (h.Count == 0) h.Add(r.Success ? "条件を厳しくして試せます" : "測れない基準があります");
                 return h;
             }
             if (r.Environment == LabEnvironments.ObstacleCourse)
@@ -217,7 +221,7 @@ namespace ImpossibleLab.Core
                 if (V("stabilityScore") < StabilityPassScore && V("maxDeviation") > 0.1f) h.Add($"横に {V("maxDeviation"):0.00} m 揺れました →「風で揺れないようにして」");
                 if (V("completionTime") > 12f) h.Add("目標まで時間がかかります →「もっと速く飛んで」");
             }
-            if (h.Count == 0) h.Add(r.Environment == LabEnvironments.ObstacleCourse ? "大きな問題は見つかりませんでした。障害物や積荷を増やして試してください" : "大きな問題は見つかりませんでした。風速や距離を上げて試してください");
+            if (h.Count == 0) h.Add(r.Environment == LabEnvironments.ObstacleCourse ? "障害物や積荷を増やして試せます" : "風速や距離を上げて試せます");
             return h;
         }
     }

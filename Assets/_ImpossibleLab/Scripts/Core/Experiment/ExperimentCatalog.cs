@@ -155,7 +155,7 @@ namespace ImpossibleLab.Core
             new ModuleInfo { Id = "approach", LabelJa = "近づき方", Params = new[] {
                 P("count", "くり返す回数", "回", 1f, 10f, 3f, step: 1f, integer: true),
                 P("speed", "歩く速さ", "m/s", 0.3f, 2f, 1f, step: 0.1f),
-                P("nearM", "いちばん近づく距離", "m", 0.2f, 3f, 0.5f, step: 0.1f),
+                P("nearM", "近づく距離", "m", 0.2f, 3f, 0.5f, step: 0.1f),
                 P("farM", "離れる距離", "m", 1.5f, 6f, 3f, step: 0.5f),
                 P("dwellSec", "近くに留まる時間", "秒", 0f, 10f, 2f, step: 1f) } },
             new ModuleInfo { Id = "slope", LabelJa = "坂", Params = new[] {
@@ -297,7 +297,7 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "standTipDeg", LabelJa = "置いたときに倒れない傾き", Unit = "°", Format = "0.0", LowerIsBetter = false, Scenarios = new[] { SafetyCheck }, Needs = "ground", Min = 0, Max = 90 },
             new MetricInfo { Key = "fallEnergyJ", LabelJa = "落ちたときのエネルギー", Unit = " J", Format = "0.0", Scenarios = new[] { SafetyCheck }, Needs = "flying", Min = 0, Max = 1000000 },
             // 2026-12-07：1 人で床から持ち上げる負担（NIOSH の持ち上げ指数。CheckModels.Lift。既定の合格条件には入れない）
-            new MetricInfo { Key = "liftIndex", LabelJa = "1 人で持ち上げる負担（持ち上げ指数）", Format = "0.00", Scenarios = new[] { SafetyCheck }, Needs = "ground", Min = 0, Max = CheckModels.LiftIndexCap },
+            new MetricInfo { Key = "liftIndex", LabelJa = "1 人で持ち上げる負担", Format = "0.00", Scenarios = new[] { SafetyCheck }, Needs = "ground", Min = 0, Max = CheckModels.LiftIndexCap },
             // 2026-12-07：取っ手の太さと長さが握りやすい範囲から外れる量（NIOSH。CheckModels.Grip。既定の合格条件には入れない）
             new MetricInfo { Key = "handleOffMm", LabelJa = "取っ手の寸法の、握りやすい範囲からのずれ", Unit = " mm", Format = "0", Scenarios = new[] { SafetyCheck }, Needs = "handle", Min = 0, Max = 10000 },
             new MetricInfo { Key = "keepRatio", LabelJa = "保てる時間と保ちたい時間の比", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { KeepTemp }, Modules = new[] { "keep" }, Needs = "container", Min = 0, Max = 1000 },

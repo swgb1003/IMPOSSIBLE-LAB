@@ -8,7 +8,7 @@ if (!s.live || !s.user) {
   for (const k of ["password", "sessions"]) $(k).remove();
 } else {
   const u = s.user;
-  $("lead").textContent = u.email ? `${u.email} でログインしています。` : "Quest の番号で入っています。";
+  $("lead").textContent = u.email ? u.email : "Quest の番号で入っています。";
   drawPassword($("password"), u);
   drawSessions($("sessions"));
   if (u.kind === "account") drawLeave($("leave"));
@@ -18,7 +18,7 @@ phraseBreaks(document.querySelector("main"));
 function drawPassword(pane, u) {
   pane.append(el("h2", null, "パスワードの変更"));
   if (!u.email) {
-    pane.append(el("p", "note gap-t", "Quest の番号で入ったときは、パスワードはありません。次に入るときも、Quest で新しい番号を出してください。"));
+    pane.append(el("p", "note gap-t", "Quest の番号で入ったときは、パスワードはありません。"));
     return;
   }
   const form = el("form", "form");
@@ -33,7 +33,7 @@ function drawPassword(pane, u) {
   form.append(
     field("今のパスワード", "current", { type: "password", max: 128, auto: "current-password", required: true }),
     field("新しいパスワード", "next", { type: "password", max: 128, hint: "8 文字以上", auto: "new-password", required: true }),
-    el("p", "note", "変えると、この端末のほかはすべてログアウトします。"),
+    el("p", "note", "ほかの端末はログアウトします。"),
     err, acts,
   );
   form.addEventListener("submit", async (e) => {
@@ -62,13 +62,13 @@ function drawSessions(pane) {
   all.type = "button";
   all.addEventListener("click", async () => { all.disabled = true; await api("/api/logout-all", { method: "POST", body: {} }).catch(() => {}); location.href = "/login"; });
   acts.append(here, all);
-  pane.append(el("p", "note gap-t", "ほかのパソコンやスマホで入ったままのときは、すべての端末でログアウトできます。"), acts);
+  pane.append(acts);
 }
 
 function drawLeave(pane) {
   pane.hidden = false;
   pane.append(el("h2", null, "退会"));
-  pane.append(el("p", "note gap-t", "登録とログインを消します。採用した発明のページには退会した人として残り、発案者とのやりとりは終わります。元に戻せません。"));
+  pane.append(el("p", "note gap-t", "発案者とのやりとりは終わります。元に戻せません。"));
   const b = el("button", "btn neg sm", "退会する");
   b.type = "button";
   b.addEventListener("click", leaveDialog);
@@ -92,7 +92,7 @@ function leaveDialog() {
   no.addEventListener("click", () => dlg.close());
   const acts = el("div", "acts");
   acts.append(ok, no);
-  form.append(h, el("p", "note", "確かめるため、パスワードを入れてください。退会すると元に戻せません。"),
+  form.append(h, el("p", "note", "元に戻せません。"),
     field("パスワード", "password", { type: "password", max: 128, auto: "current-password", required: true }), err, acts);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

@@ -74,7 +74,7 @@ namespace ImpossibleLab
                     case "move_forward":
                         // 発明台での試用では見た目の変化なし。性能は実験場（CourseSimulator）で計測する
                         behavior = root.AddComponent<PassiveBehavior>(); ((PassiveBehavior)behavior).Type = b.Type; break;
-                    default: result.Warnings.Add($"{LabCatalog.Behavior(b.Type)?.LabelJa ?? b.Type}は試用では動かず、実験で計算します"); break;
+                    default: result.Warnings.Add($"{LabCatalog.Behavior(b.Type)?.LabelJa ?? b.Type}は実験で確かめます"); break;
                 }
                 if (behavior == null) continue;
                 behavior.Configure(b, view);

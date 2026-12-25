@@ -91,6 +91,9 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual("越えられない", MetricText.Value(step, 0f));
             StringAssert.Contains("70 %", MetricText.Criterion(ratio, ">=", 0.7f));
             Assert.AreEqual("段差を越えられたか：越えた", MetricText.Criterion(step, ">=", 1f));
+            // 値と判定が横に並ぶ所では、できたかどうかの目安は名前だけ
+            Assert.AreEqual("段差を越えられたか", MetricText.Goal(new PlanCriterion { Metric = "stepCleared", Op = ">=", Value = 1f }));
+            Assert.AreEqual("段差を越えられたか：越えられない", MetricText.Goal(new PlanCriterion { Metric = "stepCleared", Op = "<=", Value = 0f }));
         }
 
         [Test] public void JaWrap_DoesNotBreakInsideTagsOrNobr()

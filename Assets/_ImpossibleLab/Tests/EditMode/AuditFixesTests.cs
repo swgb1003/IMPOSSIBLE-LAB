@@ -154,11 +154,11 @@ namespace ImpossibleLab.Tests
             var withModel = EditedReport("desk_fan", (@"{""airSpeed"": 2.7}", @"{""airSpeed"": 25}"));
             float q = 110f / 3600f / (Mathf.PI * 0.12f * 0.12f * 0.25f);
             Assert.AreEqual(q, withModel.Dna.FindBehavior("blow_air").Parameters["airSpeed"], 1e-3f);
-            Assert.IsTrue(withModel.Warnings.Any(w => w.Contains("品番「ファン（120 mm）」") && w.Contains("能力の上限")), string.Join(" / ", withModel.Warnings));
+            Assert.IsTrue(withModel.Warnings.Any(w => w.Contains("能力の上限")), string.Join(" / ", withModel.Warnings));
             // 品番が無いファンは、ファンの品番の中央値（30 m³/時）で数える
             var typical = EditedReport("desk_fan", (@"""model"": ""fan-120"", ", ""), (@"{""airSpeed"": 2.7}", @"{""airSpeed"": 25}"));
             Assert.AreEqual(30f / 3600f / (Mathf.PI * 0.12f * 0.12f * 0.25f), typical.Dna.FindBehavior("blow_air").Parameters["airSpeed"], 1e-3f);
-            Assert.IsTrue(typical.Warnings.Any(w => w.Contains("品番が無いので") && w.Contains("中央値")), string.Join(" / ", typical.Warnings));
+            Assert.IsTrue(typical.Warnings.Any(w => w.Contains("能力の上限")), string.Join(" / ", typical.Warnings));
             // 上限より弱い値は、そのまま
             Assert.AreEqual(1.5f, Edited("desk_fan", (@"{""airSpeed"": 2.7}", @"{""airSpeed"": 1.5}")).FindBehavior("blow_air").Parameters["airSpeed"], 1e-4f);
         }

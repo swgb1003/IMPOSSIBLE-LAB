@@ -245,7 +245,7 @@ namespace ImpossibleLab.Tests
             var c0 = CoefficientRange.For(lead, w0);
             Assert.AreEqual(CoefficientRangeResult.Robust, c0.Level);
             Assert.AreEqual(0, c0.Varied);
-            StringAssert.Contains("結果が変わらず", c0.Line());
+            Assert.AreEqual("係数を悪い側にしても合格", c0.Line());
             // 空想の条件の雨の実験は対象外
             var dream = new RainSimulator(inv.Current, new RainExperimentConfig { Mode = LabModes.Dream, RainIntensity = 20, WindSpeed = 3, Seed = 1, DurationSec = 10 }).RunToEnd();
             Assert.IsNull(CoefficientRange.For(inv.Current, dream));

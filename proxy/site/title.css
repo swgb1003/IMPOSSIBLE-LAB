@@ -127,13 +127,13 @@
   width: min(880px, calc(100% - 2 * var(--col))); margin: 0 auto; text-align: center;
   display: grid; justify-items: center;
 }
-.s-test .chapter-text { width: min(560px, 40%); margin: 0 auto 0 52%; text-align: left; justify-items: start; top: 22svh; }
+.s-test .chapter-text { width: min(680px, 46%); margin: 0 auto 0 50%; text-align: left; justify-items: start; top: 22svh; }
 .chapter h2 { font: 600 var(--h2)/1.1 var(--jp); }
 .quote { margin-top: 28px; font: 500 28px/1.5 var(--jp); }
 .note { margin-top: 14px; font-size: var(--s1); color: var(--mut); max-width: 40em; }
 .f-title { margin-top: 32px; font-size: var(--s2); color: var(--mut); }
 .facts { margin-top: 20px; display: grid; gap: 22px; }
-.facts li { font: 500 24px/1.45 var(--jp); }
+.facts li { font: 500 22px/1.45 var(--jp); }
 .facts .who-said { display: block; font: 400 var(--s1)/1.5 var(--jp); color: var(--mut); margin-bottom: 2px; }
 .facts .pass { color: var(--cy); }
 .facts .num { font-size: 26px; }
@@ -233,7 +233,7 @@
 
 /* ---------- 横幅がせまい画面 ---------- */
 @media (max-width: 1100px) {
-  .s-test .chapter-text { width: min(46%, 520px); margin-left: 50%; }
+  .s-test .chapter-text { width: 48%; margin-left: 50%; }
   .quote { font-size: 24px; }
   .others-stage { grid-column: 1 / span 6; }
   .others-list { grid-column: 7 / span 6; padding-right: var(--pad); }
@@ -256,7 +256,6 @@
   .hero-acts .btn { width: 100%; }
 
   .tags { display: none; }
-  .br-wide { display: none; }
   .chapter { min-height: 120svh; }
   .chapter-text, .s-test .chapter-text {
     top: 50svh; width: auto; margin: 0 var(--edge); padding: 24px var(--pad) 32px; background: var(--bg);

@@ -130,7 +130,7 @@ if (page === "reset") {
 if (page === "verify") {
   const token = takeToken();
   const state = $("state");
-  if (!token) state.textContent = "このリンクは使えません。自分のページから、確認のメールを送り直してください。";
+  if (!token) state.textContent = "このリンクは使えません。確認のメールを送り直してください。";
   else {
     try {
       await api("/api/verify-email", { method: "POST", body: { token } });

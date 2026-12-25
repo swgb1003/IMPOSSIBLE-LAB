@@ -94,7 +94,7 @@ namespace ImpossibleLab.Core
             if (text != null && (text.IndexOf('\n') >= 0 || text.IndexOf('\r') >= 0)) return "名前は 1 行で入れてください";
             var s = PlainText.Of((text ?? "").Trim());
             if (s.Length == 0) return "名前を入れてください";
-            if (s.Length > LabCatalog.MaxNameLength) return $"名前は {LabCatalog.MaxNameLength} 字までです（今は {s.Length} 字）";
+            if (s.Length > LabCatalog.MaxNameLength) return $"名前は {LabCatalog.MaxNameLength} 字までです";
             clean = s;
             return null;
         }
@@ -211,7 +211,7 @@ namespace ImpossibleLab.Core
                     Message = cat == null
                         ? "この依頼に合う見本の設計図がありません"
                         : $"{cat.LabelJa}の見本の設計図は、この版にはまだありません",
-                    Suggestions = { $"右の見本 {QuickInventions.All.Length} 件なら作れます", "AI につながると、自由な依頼から設計できます" },
+                    Suggestions = { "AI につながると、自由な依頼から設計できます" },
                 };
             }
 
@@ -376,39 +376,39 @@ namespace ImpossibleLab.Core
         static readonly (string behavior, string request)[] BehaviorRequests =
         {
             ("illuminate", "もっと明るくして"), ("sun_shade", "日陰を広げて"), ("heat", "もっと温かくして"), ("cool", "もっと涼しくして"),
-            ("impact_cushion", "落としても壊れないようにして"), ("grip", "落とさないようにしっかりつかんで"), ("lift_load", "もっと速く持ち上げて"),
+            ("impact_cushion", "落としても壊れなくして"), ("grip", "落とさずしっかりつかんで"), ("lift_load", "もっと速く持ち上げて"),
             ("detect", "もっと遠く広く気づいて"), ("alert", "もっと目立つように知らせて"), ("drive", "急な坂も上れるようにして"),
             ("stabilize", "風で揺れないようにして"),
-            ("spray_water", "もっと遠くまで水を届かせて"), ("blow_air", "もっと強い風にして"), ("show_display", "文字を大きく読めるようにして"),
-            ("open_close", "待たずにすぐ開くようにして"), ("attach", "外れないようにしっかり付けて"), ("play_audio", "声が聞こえるように大きくして"),
-            ("notify_phone", "電波が遠くまで届くようにして"), ("navigate", "曲がり角を早めに知らせて"),
-            ("vacuum", "もっと強く吸い込んで"), ("scrub", "汚れがよく落ちるようにして"), ("purify_air", "空気を早くきれいにして"),
+            ("spray_water", "もっと遠くまで水を届かせて"), ("blow_air", "もっと強い風にして"), ("show_display", "文字をもっと大きくして"),
+            ("open_close", "待たずにすぐ開いて"), ("attach", "外れないように付けて"), ("play_audio", "声をもっと大きくして"),
+            ("notify_phone", "電波を遠くまで届かせて"), ("navigate", "曲がり角を早めに知らせて"),
+            ("vacuum", "もっと強く吸い込んで"), ("scrub", "汚れをもっと落として"), ("purify_air", "空気を早くきれいにして"),
             ("humidify", "もっと加湿して"), ("dispense", "1回の量を増やして"), ("massage", "もっと強くもんで"),
-            ("hoist", "もっと重い物も吊り上げて"), ("convey", "もっとたくさん流して運んで"), ("rotate_table", "載せた物が滑らないようにゆっくり回して"),
-            ("inflate", "もっと早くふくらませて"), ("generate_power", "もっと発電して"), ("fold", "もっと小さくたためるようにして"),
-            ("brake_stop", "坂でしっかり止まるようにして"),
+            ("hoist", "もっと重い物も吊り上げて"), ("convey", "もっとたくさん流して運んで"), ("rotate_table", "もっとゆっくり回して"),
+            ("inflate", "もっと早くふくらませて"), ("generate_power", "もっと発電して"), ("fold", "もっと小さくたたんで"),
+            ("brake_stop", "坂でしっかり止まって"),
             // 2026-12-25：分野の機能 22
             ("spring_drive", "もっと長く動くようにして"),
-            ("soft_stop", "もっとゆっくり閉まるようにして"),
-            ("assist_motion", "もっと腰が楽になるように助けて"),
+            ("soft_stop", "もっとゆっくり閉めて"),
+            ("assist_motion", "もっと腰を助けて"),
             ("float_on_water", "もっと沈まないようにして"),
             ("propel_water", "流れに負けずに速く進んで"),
             ("purify_water", "水のにごりをもっと取って"),
-            ("glide_down", "もっとゆっくり降りるようにして"),
+            ("glide_down", "もっとゆっくり降ろして"),
             ("heat_cook", "もっと早く温めて"),
             ("stir", "温めむらをなくして"),
-            ("magnify", "もっと大きく見えるようにして"),
+            ("magnify", "もっと大きく見せて"),
             ("soften_light", "まぶしくないようにして"),
             ("protect_circuit", "危ないときに早く止めて"),
-            ("store_sort", "もっと分けて見つけやすくして"),
+            ("store_sort", "もっと見つけやすくして"),
             ("lock_access", "番号を当てられにくくして"),
-            ("prevent_slip", "ぬれてもすべらないようにして"),
-            ("support_lean", "寄りかかってもしっかり支えて"),
+            ("prevent_slip", "ぬれてもすべらなくして"),
+            ("support_lean", "もっとしっかり支えて"),
             ("block_sound", "もっと静かにして"),
             ("wash", "汚れをもっと落として"),
             ("dry", "もっと早く乾かして"),
-            ("grow", "留守のあいだも枯れないようにして"),
-            ("play_tone", "聞こえるように大きな音で鳴らして"),
+            ("grow", "留守でも枯れなくして"),
+            ("play_tone", "もっと大きな音で鳴らして"),
             ("play_control", "遅れなくすぐ反応して"),
         };
 
@@ -437,7 +437,7 @@ namespace ImpossibleLab.Core
         /// <summary>機能ごとの依頼文とは別の言い方が必要な計測項目（同じ機能でも、変える値が違う）。</summary>
         static readonly (string metric, string behavior, string request)[] MetricRequests =
         {
-            ("cushionCompression", "impact_cushion", "緩衝材がつぶれ切らないように硬くして"),
+            ("cushionCompression", "impact_cushion", "緩衝材を硬くして"),
             ("painRatio", "massage", "痛くないように弱くして"),
             ("liftTime", "hoist", "もっと速く巻き上げて"),
             ("deploySec", "fold", "すぐ広げられるようにして"),
@@ -586,11 +586,11 @@ namespace ImpossibleLab.Core
                     {
                         p.Operations.Add(new RevisionOperation { Op = RevisionOps.SetModel, PartId = pick.part.Id, Model = pick.model.Id });
                         p.Operations.Add(new RevisionOperation { Op = RevisionOps.UpdateParameter, BehaviorType = rule.Behavior, Parameter = rule.Parameter, Value = UnityEngine.Mathf.Min(target, pick.cap) });
-                        texts.Add($"{rule.Text}（{LabCatalog.Part(pick.part.Type)?.LabelJa ?? pick.part.Type}を{pick.model.LabelJa}にする）");
+                        texts.Add($"{LabCatalog.Part(pick.part.Type)?.LabelJa ?? pick.part.Type}を{pick.model.LabelJa}に替えて、{rule.Text}");
                         continue;
                     }
                     target = UnityEngine.Mathf.Max(now, cap.Value.Value);
-                    if (UnityEngine.Mathf.Approximately(now, target) || target <= now) { p.Notes.Add($"{info.LabelJa}は、部品の能力の上限の {LabCatalog.FormatValue(info, now)} です（{cap.Value.BasisJa}）"); continue; }
+                    if (UnityEngine.Mathf.Approximately(now, target) || target <= now) { p.Notes.Add($"{info.LabelJa}は、部品の能力の上限の {LabCatalog.FormatValue(info, now)} です"); continue; }
                 }
                 if (UnityEngine.Mathf.Approximately(now, target)) { p.Notes.Add($"{info.LabelJa}は、すでに範囲の端の {LabCatalog.FormatValue(info, now)} です"); continue; }
                 p.Operations.Add(new RevisionOperation { Op = RevisionOps.UpdateParameter, BehaviorType = rule.Behavior, Parameter = rule.Parameter, Value = target });

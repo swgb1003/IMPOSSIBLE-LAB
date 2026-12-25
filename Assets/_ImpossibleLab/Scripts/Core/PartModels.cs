@@ -86,7 +86,7 @@ namespace ImpossibleLab.Core
                 var size = o["size"] as JArray;
                 var m = new PartModelInfo
                 {
-                    Id = (string)o["id"] ?? "", Type = (string)o["type"] ?? "", LabelJa = (string)o["labelJa"] ?? "",
+                    Id = (string)o["id"] ?? "", Type = (string)o["type"] ?? "", LabelJa = PlainLabel((string)o["labelJa"] ?? ""),
                     Shape = (string)o["shape"] ?? "", Variant = (string)o["variant"] ?? "",
                     Size = size != null && size.Count == 3 ? new Vector3((float)size[0], (float)size[1], (float)size[2]) : Vector3.one * 0.05f,
                     MassKg = (float?)o["massKg"] ?? 0f, PriceJpy = (float?)o["priceJpy"] ?? 0f, Ip = (int?)o["ip"] ?? -1,
@@ -98,6 +98,19 @@ namespace ImpossibleLab.Core
                 list.Add(m);
             }
             return list;
+        }
+
+        /// <summary>品番の名前の（）を外す：最後の（）は空白でつなぎ（スピーカー（直径 28 mm） → スピーカー 直径 28 mm）、途中の（）は消す。</summary>
+        public static string PlainLabel(string s)
+        {
+            int i;
+            while ((i = s.IndexOf('（')) >= 0)
+            {
+                int j = s.IndexOf('）', i);
+                if (j < 0) return s;
+                s = j == s.Length - 1 ? s.Substring(0, i) + " " + s.Substring(i + 1, j - i - 1) : s.Substring(0, i) + s.Substring(j + 1);
+            }
+            return s;
         }
 
         /// <summary>品番の体積（m³）。品番と大きさの違う部品の重さ・仕様を、体積の比で見積もるときに使う。</summary>
@@ -211,7 +224,7 @@ namespace ImpossibleLab.Core
                     return new Capacity
                     {
                         Value = q / 3600f / (Mathf.PI * d * d * 0.25f), Part = target, Typical = typical,
-                        BasisJa = $"{Source(target, typical, "最大風量")} {Num(q, "0")} m³/時 ÷ 口の面積（直径 {Num(d * 100f, "0.#")} cm）",
+                        BasisJa = $"{Source(target, typical, "最大風量")} {Num(q, "0")} m³/時 ÷ 直径 {Num(d * 100f, "0.#")} cm の口の面積",
                     };
                 }
                 case "vacuum.airflowM3h":
@@ -223,7 +236,7 @@ namespace ImpossibleLab.Core
                     if (q <= 0f) return null;
                     bool typical = fans.Any(f => f.ModelInfo == null);
                     string basis = fans.Count == 1 ? $"{Source(fans[0], typical, "最大風量")} {Num(q, "0")} m³/時"
-                        : $"ファン {fans.Count} 個の最大風量の合計 {Num(q, "0")} m³/時" + (typical ? "（品番の無いファンは中央値）" : "");
+                        : $"ファン {fans.Count} 個の最大風量の合計 {Num(q, "0")} m³/時" + (typical ? "、品番の無いファンは中央値" : "");
                     return new Capacity { Value = q, Part = fans[0], Typical = typical, BasisJa = basis };
                 }
                 case "attach.holdForceN":
@@ -345,7 +358,7 @@ namespace ImpossibleLab.Core
                     b.Parameters[parameter] = to;
                     string shown = info != null ? LabCatalog.FormatValue(info, to) : Num(to, "0.##");
                     string more = cap.Value.Part != null && parameter != "thicknessM" ? "。強くするには、能力の高い品番にする" : "";
-                    report?.Warnings.Add($"{binfo?.LabelJa ?? b.Type}の{info?.LabelJa ?? parameter}を、部品の能力の上限 {shown} までにしました（{cap.Value.BasisJa}）{more}");
+                    report?.Warnings.Add($"{info?.LabelJa ?? parameter}を、部品の能力の上限 {shown} までにしました{more}");
                 }
             }
         }
@@ -369,7 +382,7 @@ namespace ImpossibleLab.Core
                     var info = binfo?.Param(kv.Key);
                     string shown = info != null ? LabCatalog.FormatValue(info, kv.Value) : Num(kv.Value, "0.##");
                     bool fan = b.Type == "blow_air" || b.Type == "vacuum" || b.Type == "purify_air";
-                    notes.Add($"{binfo?.LabelJa ?? b.Type}の{info?.LabelJa ?? kv.Key} {shown} は、部品の能力の上限（{cap.Value.BasisJa}）" + (fan ? "。ファンは最大の回転で、音と電力もその回転で数えた" : ""));
+                    notes.Add($"{info?.LabelJa ?? kv.Key} {shown} は、部品の能力の上限：{cap.Value.BasisJa}" + (fan ? "。ファンは最大の回転で、音と電力もその回転で数えた" : ""));
                 }
             }
             return notes;

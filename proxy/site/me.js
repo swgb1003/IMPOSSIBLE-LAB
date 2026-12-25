@@ -28,7 +28,7 @@ phraseBreaks(document.querySelector("main"));
 function drawAccount(me) {
   $("name").textContent = me.name;
   $("lead").textContent = welcome
-    ? "登録しました。発明のページから、理由を書いて採用できます。"
+    ? "登録しました。"
     // 所属の確認済みの印は、所属を確かめる仕組みができるまで出さない（SERVICE_READINESS 19）
     : [me.affiliation, `${date(me.createdAt)}に登録`].filter(Boolean).join("・");
   if (!me.emailVerified) drawVerify(me);
@@ -40,7 +40,7 @@ function drawAccount(me) {
 function drawVerify(me) {
   const box = $("verify");
   box.hidden = false;
-  const p = el("p", null, `${me.email} に送ったメールのリンクを開くと、確認が終わります。`);
+  const p = el("p", null, `${me.email} に送ったメールのリンクを開いてください。`);
   const acts = el("div", "acts");
   const b = el("button", "btn s sm", "確認のメールを送り直す");
   b.type = "button";
@@ -68,7 +68,7 @@ function drawProfile(pane, me) {
     field("所属", "affiliation", { max: 60, auto: "organization", value: me.affiliation }),
     field("専門の分野", "field", { max: 60, value: me.field }),
     field("ひとことの紹介", "intro", { max: 200, area: true, hint: "200 字まで", value: me.intro }),
-    el("p", "note", "名前・所属・専門・紹介は、あなたが採用した発明の発案者にだけ伝わります。メールアドレスは、ほかの人には見せません。"),
+    el("p", "note", "ここまでは、採用した発明の発案者にだけ伝わります。"),
   );
   const kv = el("dl", "kv");
   const row = (k, v) => { const d = el("div"); d.append(el("dt", null, k), el("dd", null, v)); kv.append(d); };
@@ -131,24 +131,24 @@ function drawActivity(pane, me) {
     const p = el("p", "note gap-t");
     const a = el("a", null, "発明品一覧");
     a.href = "/inventions";
-    p.append("まだ採用した発明はありません。", a, "から探せます。");
+    p.append("まだありません。", a, "から探せます。");
     pane.append(p);
   } else pane.append(linkList(me.adopted, adoptedLine, (p) => `/messages/${p.threadId}`));
   pane.append(el("h3", null, `検討中の発明　${me.considering.length} 件`));
-  if (me.considering.length === 0) pane.append(el("p", "note", "検討中にした発明はありません。"));
+  if (me.considering.length === 0) pane.append(el("p", "note", "ありません"));
   else pane.append(linkList(me.considering, (p) => `${date(p.at)}に検討中にした`, (p) => `/inventions/${p.id}`));
 }
 
 function drawCreator(me) {
   $("name").textContent = me.named ? me.name : "発案者";
-  $("lead").textContent = me.email ? `${me.email} でログインしています。` : "Quest の番号で入っています。";
+  $("lead").textContent = me.email ? me.email : "Quest の番号で入っています。";
   if (me.publicId) { const a = el("a", "btn s sm", "ほかの人から見えるページ"); a.href = `/creators/${me.publicId}`; $("head-acts").append(a); }
   const main = $("main");
   main.className = "t span12 pane";
   $("side").remove();
   main.append(el("div", "blk-h"));
   main.firstChild.append(el("h2", null, "公開した発明"), el("span", "num", `${me.inventions.length} 件`));
-  if (me.inventions.length === 0) { main.append(el("p", "note", "まだ公開した発明はありません。Quest の保存の画面から公開できます。")); return; }
+  if (me.inventions.length === 0) { main.append(el("p", "note", "まだありません。Quest の保存の画面から公開できます。")); return; }
   const tbl = el("table", "tbl");
   const head = el("thead");
   const hr = el("tr");
@@ -161,15 +161,15 @@ function drawCreator(me) {
     const b = el("b");
     if (p.status === "withdrawn") b.textContent = p.name;
     else { const a = el("a", null, p.name); a.href = `/inventions/${p.id}`; b.append(a); }
-    name.append(b, el("span", "sub", `Rev.${p.revision}・${date(p.publishedAt)}に公開${p.sample ? "・見本" : ""}`));
+    name.append(b, el("span", "sub", `Rev.${p.revision}・${date(p.publishedAt)} 公開${p.sample ? "・見本" : ""}`));
     const st = el("td");
     st.append(el("span", p.status === "adopted" ? "is-adopted nw" : "nw", p.status === "withdrawn" && p.withdrawnBy === "admin" ? "運営が取り下げ" : STATUS[p.status] ?? p.status));
     // ほしいは、サイトと VR の合計だけを出す（Quest と同じ入口なので、ライブラリーは分けて返す）
     const w = el("td", "num", String(p.wants.total ?? p.wants.vr + p.wants.site)), n = el("td", "num", String(p.adoptions.length));
     const th = el("td");
-    if (p.adoptions.length === 0) th.append(el("span", "note", "まだありません"));
+    if (p.adoptions.length === 0) th.append(el("span", "note", "—"));
     for (const a of p.adoptions) {
-      const l = el("a", "th-link", `${a.adopter.name}${a.end === "finished" ? "（終えた採用）" : ""}${a.messageCount ? `　${a.messageCount} 通・${stamp(a.lastAt ?? a.at)}` : ""}`);
+      const l = el("a", "th-link", `${a.adopter.name}${a.end === "finished" ? "・終えた採用" : ""}${a.messageCount ? `　${a.messageCount} 通・${stamp(a.lastAt ?? a.at)}` : ""}`);
       l.href = `/messages/${a.threadId}`;
       th.append(l);
     }

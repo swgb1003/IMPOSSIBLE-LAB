@@ -143,7 +143,7 @@ namespace ImpossibleLab
             catch (PublicationInconsistentException e)
             {
                 Debug.LogWarning("[ILAB] publish blocked: " + e.Message);
-                PublishFailed("数値が食い違っています（" + e.Problems[0] + "）");
+                PublishFailed("数値が食い違っています：" + e.Problems[0]);
                 return;
             }
             catch (Exception e)
@@ -161,7 +161,7 @@ namespace ImpossibleLab
             Library.Terms = opt.Terms;
             SaveLibrary();
             Publish = PublishStep.None;
-            ShowToast("発明ライブラリーに公開しました。サイトで見られます");
+            ShowToast("発明ライブラリーに公開しました");
             RefreshMine();
         }
 
@@ -185,7 +185,7 @@ namespace ImpossibleLab
             Publish = PublishStep.None;
             if (err != null || code != 200) { ShowToast("公開をやめられませんでした：" + (err ?? LibraryProtocol.ErrorMessage(code, null))); return; }
             m.Status = "withdrawn";
-            ShowToast("公開をやめました。サイトの一覧から消えます");
+            ShowToast("公開をやめました");
             RefreshMine();
         }
 

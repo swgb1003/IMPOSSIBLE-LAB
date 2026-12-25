@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace ImpossibleLab.Core
 {
@@ -158,8 +159,30 @@ namespace ImpossibleLab.Core
 
         public static Text Overview(InventionDna dna)
         {
-            if (!string.IsNullOrEmpty(dna.Overview)) return new Text(dna.Overview, false);
-            return new Text(dna.Purpose, string.IsNullOrEmpty(dna.Purpose));
+            if (!string.IsNullOrEmpty(dna.Overview)) return new Text(Plain(dna.Overview), false);
+            return new Text(Plain(dna.Purpose), string.IsNullOrEmpty(dna.Purpose));
+        }
+
+        static readonly Regex Notes = new Regex("（[^（）]*）");
+        static readonly Regex AimQuestion = new Regex("か(?:どうか)?を?(?:確かめる|確認する|調べる|テストする|見る|測る)$");
+        static readonly Regex AimNoun = new Regex("を(?:確かめる|確認する|調べる)$");
+
+        /// <summary>画面に出す文から、（…）の補足を外す（AI の文にも付くため。2026-12-25）。</summary>
+        public static string Plain(string s)
+        {
+            if (string.IsNullOrEmpty(s) || s.IndexOf('（') < 0) return s;
+            string t = s, was;
+            do { was = t; t = Notes.Replace(t, ""); } while (t != was);
+            t = t.Trim();
+            return t.Length > 0 ? t : s;
+        }
+
+        /// <summary>「確かめる」の欄の文：補足と、欄の名前のくり返しの「〜を確かめる。」を外す（日陰ができるかを確かめる。→ 日陰ができるか）。</summary>
+        public static string Aim(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return s;
+            string t = Plain(s).TrimEnd('。', ' ');
+            return AimNoun.Replace(AimQuestion.Replace(t, "か"), "");
         }
 
         /// <summary>この部品を対象にする機能の名前（無ければ空）。</summary>
@@ -168,34 +191,32 @@ namespace ImpossibleLab.Core
 
         public static Text Role(InventionDna dna, PartSpec part)
         {
-            if (!string.IsNullOrEmpty(part.Role)) return new Text(part.Role, false);
-            var blocks = BehaviorsOf(dna, part);
+            if (!string.IsNullOrEmpty(part.Role)) return new Text(Plain(part.Role), false);
             string typeRole = TypeRole.TryGetValue(part.Type, out var t) ? t : (LabCatalog.Part(part.Type)?.LabelJa ?? part.Type);
             // 走る機能を受け持つモーターは車輪を回す（関節のモーターと区別する）
             if (part.Type == "motor" && part.Joint == null && dna.Behaviors.Any(b => b.Type == "drive" && b.TargetPart == part.Id))
                 typeRole = "車輪を回すモーター";
-            if (part.Joint != null) typeRole += "。関節で動く";
-            return new Text(blocks.Count > 0 ? $"{string.Join("・", blocks)}の機能を受け持つ。{typeRole}" : typeRole, true);
+            return new Text(typeRole, true);
         }
 
-        /// <summary>しくみ：その要望の機能を、どの部品が受け持つか。</summary>
+        /// <summary>しくみ：その要望の機能を、どの部品が受け持つか。設計に文が無ければ、部品の名前だけを出す。</summary>
         public static Text How(InventionDna dna, FunctionNeed need)
         {
-            if (!string.IsNullOrEmpty(need.How)) return new Text(need.How, false);
+            if (!string.IsNullOrEmpty(need.How)) return new Text(Plain(need.How), false);
             if (need.Status != "unverifiable" && need.Blocks.Count == 0 && need.Metrics.Count > 0)
                 // しくみだけを書く（確かめ方は発明のページの「まだ確かめていないこと」と実験の記録に出す。2026-12-09）
-                return new Text($"{string.Join("・", need.Metrics.Select(m => ExperimentCatalog.Metric(m)?.LabelJa ?? m))}は、部品の品番の値で決まる", true);
+                return new Text("部品の品番で決まる", true);
             if (need.Status == "unverifiable" || need.Blocks.Count == 0)
-                return new Text(dna.Program != null && need.Status == "demonstrated" ? "動作プログラムの手順で動きを見せる" : "対応する機能がない", true);
-            var lines = new List<string>();
+                return new Text(dna.Program != null && need.Status == "demonstrated" ? "動きの手順で動く" : "対応する機能がない", true);
+            var names = new List<string>();
             foreach (var type in need.Blocks)
             {
-                var label = LabCatalog.Behavior(type)?.LabelJa ?? type;
                 var b = dna.FindBehavior(type);
                 var part = b != null && !string.IsNullOrEmpty(b.TargetPart) ? dna.FindPart(b.TargetPart) : null;
-                lines.Add(part != null ? $"{PartNames.Label(dna, part)}が{label}を受け持つ" : $"{label}の機能で実現する");
+                if (part != null) names.Add(PartNames.Label(dna, part));
             }
-            return new Text(string.Join("。", lines), true);
+            if (names.Count == 0) names.AddRange(need.Blocks.Select(t => LabCatalog.Behavior(t)?.LabelJa ?? t));
+            return new Text(string.Join("・", names.Distinct()), true);
         }
 
         /// <summary>部品の種類の名前から、補足の（…）を外す（例：キャノピー（覆い） → キャノピー）。</summary>

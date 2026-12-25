@@ -218,7 +218,7 @@ namespace ImpossibleLab.Core
                 b.Parameters[pinfo.Key] = v;
             }
             dna.Behaviors.Add(b);
-            r.Changes.Add(new ChangeLine { Label = "機能追加", Before = "—", After = info.LabelJa + (target != null ? $"（{target}）" : "") });
+            r.Changes.Add(new ChangeLine { Label = "機能追加", Before = "—", After = info.LabelJa + (target != null ? "・" + target : "") });
         }
 
         static void ApplyRemoveBehavior(InventionDna dna, RevisionOperation op, RevisionResult r)

@@ -9,12 +9,12 @@
 // ・数値の板は1枚：数値のすぐ下に目安を満たしたかと目安、その下に何をどの版で測ったか、最後に数値の注記を1つ。
 //   安全に関わる計測は合否を出さない。結果が無ければ、数値の板は出さずに「実験の結果はまだありません」とだけ書く。
 // 文字はすべて textContent で入れる（公開データをそのまま HTML にしない）。
-import { $, el, date, isShownRun, NO_RESULT, phraseBreaks, runName, shownImages, VALUE_NOTE } from "./text.js";
+import { $, el, date, isShownRun, NO_RESULT, phraseBreaks, runName, sceneOf, shownImages, VALUE_NOTE } from "./text.js";
 import { api, failBox, idOf, loadError, markInvalid, mountAccount, stamp } from "./session.js";
 
 // 要望の確かめ方（アプリの設計の確認の画面と同じ言い方）
 const SOURCE = { ai: "AI の改良案", offline: "用意した改良案", manual: "手で直した", unknown: "記録なし" };
-const SAFETY_NOTE = "安全に関わる計測のため合否なし";
+const SAFETY_NOTE = "安全に関わるため合否なし";
 // 製品にするときの発案者の希望（Quest の公開の画面で選ぶ。許諾ではない）
 const TERMS = { free: "無償で使ってほしい", royalty: "使用料を相談したい", codevelop: "一緒に開発したい", undecided: "まだ決めていない" };
 
@@ -37,21 +37,26 @@ const short = (v) => String(Number(v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v
 function recheckLines(e) {
   // サーバーで同じ計算をし直した照合（プロキシが付けたもの。2026-12-07）。安全に関わる実験にも出す（合否は出さず、値がそろったかだけ）
   const v = e.serverCheck;
-  const server = !v ? [] : v.status === "match" ? ["サーバーで同じ計算をし直して、値が一致"]
-    : v.status === "error" ? ["サーバーで計算し直せなかった"]
-    : [`サーバーで計算し直すと値が違う（${v.keys.map((k) => (k === "passed" ? "合否" : e.metrics.find((m) => m.key === k)?.label ?? k)).join("・")}）`];
+  const server = !v ? [] : v.status === "match" ? ["サーバーの計算と一致"]
+    : v.status === "error" ? ["サーバーで計算し直せない"]
+    : [`サーバーの計算と違う：${v.keys.map((k) => (k === "passed" ? "合否" : e.metrics.find((m) => m.key === k)?.label ?? k)).join("・")}`];
   if (e.safety) return server;
   const out = [...server];
   const s = e.sweep;
-  if (s) out.push(`偶然で決まる所を変えた ${s.runs} 回のうち ${s.passed} 回合格${s.metric ? `（${s.metric} ${short(s.min)}〜${short(s.max)}${s.unit ? ` ${s.unit}` : ""}）` : ""}`);
+  if (s) out.push(`くり返し ${s.runs} 回のうち ${s.passed} 回合格`);
   const c = e.coefRange;
-  if (c?.level === "robust") out.push(c.varied === 0 ? "係数の幅：係数の幅で結果が変わらず、合格" : "係数の幅：悲観の値でも合格"); // taste-skill-ignore robust はアプリの段の名前（画面には出さない）
-  else if (c?.level === "nominal") out.push(`係数の幅：悲観の値では不合格（${c.failedMetric}：${c.pessimistic}）`);
+  if (c?.level === "robust") out.push("係数を悪い側にしても合格"); // taste-skill-ignore robust はアプリの段の名前（画面には出さない）
+  else if (c?.level === "nominal") out.push(`係数を悪い側にすると不合格：${c.failedMetric} ${c.pessimistic}`);
   return out;
 }
 const metricText = (m) => `${m.label} ${m.display} ${m.unit}`.trim();
 /** 部品の ID（core など）を文から外す。 */
 const noIds = (s) => s.replace(/（[a-z0-9_-]+(?:・[a-z0-9_-]+)*）/gi, "").replace(/\s{2,}/g, " ").trim();
+/** 部品の役割・しくみ・確かめられない理由からは、（…）の補足を外す。計算の前提の（範囲）は残す。 */
+const plain = (s) => s.replace(/（[^（）]*）/g, "").replace(/\s{2,}/g, " ").trim();
+/** 前の版のアプリが作った定型文（「ライトが照明を受け持つ」「照明の機能を受け持つ。…」）は、部品の名前や役割だけにする。 */
+const shortRole = (s) => plain(s).replace(/^[^。]+の機能を受け持つ。(?=.)/, "");
+const shortHow = (s) => plain(s).split("。").map((x) => x.replace(/^(.+?)が.+を受け持つ$/, "$1")).join("。").replace(/。[^。]+の機能で実現する$/, "");
 
 // ---------------- 読む ----------------
 /**
@@ -94,7 +99,7 @@ function render(page, me, live) {
   $("summary").textContent = inv.summary;
   $("rev").textContent = `Rev.${inv.revision}`;
 
-  // 名前の下の1行：見本の印と、発案者・分類・付ける所・版・部品と実験の数・公開日
+  // 名前の下の1行：見本の印と、発案者・分類・使う場面・付ける所・公開日
   const meta = $("meta");
   meta.replaceChildren();
   if (page.sample) meta.append(el("span", "sample", "見本"));
@@ -103,10 +108,9 @@ function render(page, me, live) {
     a.href = `/creators/${enc(page.creator.publicId)}`;
     meta.append(a);
   } else meta.append(page.creator.publicId ? `発案者 ${page.creator.name}` : "発案者は匿名");
-  // 項目ごとに折り返さない（「実験 3 回」が行をまたがないように）
+  // 項目ごとに折り返さない
   const scenes = (inv.sceneTags ?? []).map((x) => x.label).join("・");
-  for (const t of [inv.tags.map((x) => x.label).join("・"), scenes ? `${scenes}で使う` : "", `${inv.mount.label}に付ける`, `Rev.${inv.revision}`,
-    `部品 ${inv.partCount} 点`, `実験 ${inv.experiments.length} 回`, `${date(page.publishedAt)} 公開`].filter(Boolean)) meta.append("　", el("span", "nw", t));
+  for (const t of [inv.tags.map((x) => x.label).join("・"), scenes, `${inv.mount.label}に付ける`, `${date(page.publishedAt)} 公開`].filter(Boolean)) meta.append("　", el("span", "nw", t));
 
   figures(page, inv);
   demand(page, me, live);
@@ -116,8 +120,7 @@ function render(page, me, live) {
   if (page.detail) details(inv);
   else locked(page, me, live);
   $("sample-note").textContent = page.sample
-    ? "このページは見本です。IMPOSSIBLE LAB の動作確認で作った記録で、実在の発案者はいません。"
-    : `${date(page.updatedAt)} 更新。公開を取り下げると、このページは見られなくなります。`;
+    ? "見本です。実在の発案者はいません。" : `${date(page.updatedAt)} 更新`;
   if (live) reportLink(page);
 }
 
@@ -158,12 +161,12 @@ function figures(page, inv) {
     state.append("　");
     e.criteria.split("・").forEach((c, i) => state.append(...(i ? ["・"] : []), el("span", "nw", i ? c : `目安 ${c}`)));
   }
-  $("fig-label").textContent = `${m.label}。`;
-  const where = [`${runName(e.title)}で測った ${before ? `Rev.${before.e.revision} と ` : ""}Rev.${e.revision} の値。`];
+  $("fig-label").textContent = m.label;
+  const where = [runName(e.title), `${before ? `Rev.${before.e.revision} → ` : ""}Rev.${e.revision}`];
   // 主な計測が2つ以上あれば残りも書く（ほかの計測は実験の記録の表にある）
   const rest = primaries(e).filter((x) => x.key !== m.key);
-  if (rest.length) where.push(`${rest.map(metricText).join("・")}。`);
-  $("fig-where").textContent = where.join("");
+  where.push(...rest.map(metricText));
+  $("fig-where").replaceChildren(...where.flatMap((t) => ["　", el("span", "nw", t)]));
   $("fig-note").textContent = VALUE_NOTE;
 }
 
@@ -179,7 +182,7 @@ function demand(page, me, live) {
   const note = el("p", "w-note");
   note.setAttribute("role", "status");
   box.replaceChildren(big, small, act);
-  if (!live) { act.append(el("p", "w-note", "見本の発明には、ほしいを押せません。")); return; }
+  if (!live) { return; }
   if (!me) {
     const a = el("a", "btn s sm", "ログインして、ほしいを押す");
     a.href = `/login?next=${enc(location.pathname)}`;
@@ -187,7 +190,7 @@ function demand(page, me, live) {
     return;
   }
   if (me.kind === "operator") return;
-  if (page.own) { act.append(el("p", "w-note", "自分の発明のほしいは数えません。")); return; }
+  if (page.own) return;
   const b = el("button", `btn s sm want${page.wanted ? " on" : ""}`);
   b.append(heart(), el("span", null, page.wanted ? "ほしいを押しました" : "ほしい"));
   b.type = "button";
@@ -278,11 +281,11 @@ function actions(page, me, live) {
   adopt.type = "button";
   acts.replaceChildren();
   note.textContent = "";
-  text.textContent = "採用は、発案者との連絡を始める宣言です。製品にしてよいという許諾ではありません。";
+  text.textContent = "採用は、製品化の許諾ではありません。";
   const terms = $("terms");
   terms.hidden = !TERMS[page.terms];
   if (TERMS[page.terms]) { terms.replaceChildren(el("span", "terms-l", "発案者の希望"), el("b", null, TERMS[page.terms])); }
-  if (!live) { text.textContent = "見本の発明は採用できません。採用は、公開された発明のページでできます。"; return; }
+  if (!live) { text.textContent = "見本の発明は採用できません。"; return; }
   if (!me) {
     const login = el("a", "btn", "ログインして採用する");
     login.href = `/login?next=${enc(location.pathname)}`;
@@ -291,16 +294,16 @@ function actions(page, me, live) {
     acts.append(login, join);
     return;
   }
-  if (me.kind === "creator") { text.textContent = page.own ? "あなたが公開した発明です。採用されると、お知らせが届き、相手とやりとりできます。" : "採用できるのは、登録した開発者です。"; return; }
+  if (me.kind === "creator") { text.textContent = page.own ? "あなたが公開した発明です。" : "採用できるのは、登録した開発者です。"; return; }
   if (me.kind === "operator") { text.textContent = "運営のアカウントでは採用できません。"; return; }
   // メールアドレスを確認するまでは、検討中と採用はできない（SERVICE_READINESS 19）
   if (!me.emailVerified) {
-    text.textContent = "メールアドレスを確認すると、検討中と採用ができます。登録したアドレスに届いたメールのリンクを開いてください。";
+    text.textContent = "届いたメールのリンクを開くと、採用できます。";
     acts.append(verifyLink());
     return;
   }
   if (page.mine?.adopted) {
-    text.textContent = `${me.name}として採用しました。発案者とのやりとりが始まっています。採用の取り消しと終えるのは、やりとりの画面からできます。`;
+    text.textContent = "採用しました。";
     const a = el("a", "btn", "やりとりを開く");
     a.href = page.mine.threadId ? `/messages/${page.mine.threadId}` : "/messages";
     acts.append(a);
@@ -309,7 +312,7 @@ function actions(page, me, live) {
   // 発案者に断られたら、もう採用も質問もできない（2026-12-14）
   const ended = page.mine?.lastEnd;
   if (page.mine?.declined) {
-    text.textContent = "発案者が、この発明の採用を断りました。この発明は、もう採用も質問もできません。";
+    text.textContent = "発案者が採用を断りました。もう採用も質問もできません。";
     if (ended?.threadId) { const a = el("a", "txt", "終わったやりとりを開く"); a.href = `/messages/${ended.threadId}`; acts.append(a); }
     return;
   }
@@ -332,7 +335,7 @@ function actions(page, me, live) {
   const c = el("button", "txt", considering ? "検討中を取り消す" : "検討中にする");
   c.type = "button";
   c.setAttribute("aria-pressed", String(considering));
-  note.textContent = considering ? "検討中です。発案者には、だれかを伏せて知らせています。" : "検討中にすると、だれかを伏せて発案者に知らせます。あとで取り消せます。";
+  note.textContent = considering ? "検討中です。" : "検討中にすると、発案者に匿名で伝わります。";
   c.addEventListener("click", async () => {
     c.disabled = true;
     try {
@@ -356,8 +359,7 @@ function askDialog(page, me, live) {
   form.noValidate = true;
   const h = el("h2", null, "採用の前に質問する");
   h.id = "dlg-h";
-  const lead = el("p", "dlg-lead", `${page.invention.name}の発案者に、採用する前に聞きたいことを送れます。採用ではないので、採用の数には入りません。`);
-  const who = el("p", "note", `${me.name}として送ります。名前・所属・専門・紹介が発案者に伝わり、2人だけのやりとりになります。採用すると、同じやりとりのまま続けられます。`);
+  const who = el("p", "note", "名前・所属・専門・紹介が発案者に伝わります。");
   const label = el("label", "field");
   const s = el("span", null, "聞きたいこと");
   s.append(el("small", "req", "必須"), el("small", null, `${MAX_ASK} 字まで`));
@@ -375,7 +377,7 @@ function askDialog(page, me, live) {
   no.addEventListener("click", () => dlg.close());
   const acts = el("div", "acts");
   acts.append(ok, no);
-  form.append(h, lead, who, label, err, acts);
+  form.append(h, who, label, err, acts);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = ta.value.trim();
@@ -386,7 +388,7 @@ function askDialog(page, me, live) {
       dlg.close();
       page.mine = { ...(page.mine ?? {}), questionThreadId: r.threadId };
       actions(page, me, live);
-      $("act-note").textContent = "質問を送りました。発案者の返事は、やりとりの画面に届きます。";
+      $("act-note").textContent = "質問を送りました。";
       phraseBreaks($("act"));
       $("act").querySelector("a.txt")?.focus();
     } catch (x) { err.textContent = x.message; ok.disabled = false; }
@@ -409,8 +411,8 @@ function adoptDialog(page, me) {
   form.noValidate = true;
   const h = el("h2", null, `${page.invention.name}を採用する`);
   h.id = "dlg-h";
-  const promise = el("p", "dlg-lead", "採用は、発案者との連絡を始める宣言で、製品にする許諾ではありません。製品化の条件は、このあと発案者と話し合って決めます。");
-  const who = el("p", "note", `${me.name}として採用します。名前・所属・専門・紹介が発案者に伝わり、2人だけのやりとりができます。`);
+  const promise = el("p", "dlg-lead", "製品化の条件は、採用のあとに発案者と決めます。");
+  const who = el("p", "note", "名前・所属・専門・紹介が発案者に伝わります。");
   // 目的
   const fs = el("fieldset", "field");
   const lg = el("legend", null, "目的");
@@ -427,13 +429,10 @@ function adoptDialog(page, me) {
   // 理由
   const label = el("label", "field");
   const s = el("span", null, "採用する理由");
-  s.append(el("small", "req", "必須"), el("small", null, `${MIN_REASON}〜${MAX_REASON} 字。発案者に伝わります`));
+  s.append(el("small", "req", "必須"), el("small", null, `${MIN_REASON}〜${MAX_REASON} 字`));
   const ta = el("textarea");
   ta.rows = 5; ta.maxLength = MAX_REASON; ta.required = true; ta.name = "reason";
   ta.setAttribute("aria-required", "true");
-  const hint = el("p", "note", "書くこと：この発明のどこに惹かれたか、何に使いたいか、次にしたいこと。");
-  hint.id = idOf(hint, "hint");
-  ta.setAttribute("aria-describedby", hint.id);
   label.append(s, ta);
   const count = el("span", "count", `0 / ${MAX_REASON}`);
   const err = el("p", "err");
@@ -446,7 +445,7 @@ function adoptDialog(page, me) {
   no.addEventListener("click", () => dlg.close());
   const acts = el("div", "acts");
   acts.append(ok, no, count);
-  form.append(h, promise, who, fs, label, hint, err, acts);
+  form.append(h, promise, who, fs, label, err, acts);
   const len = () => [...ta.value.trim()].length;
   ta.addEventListener("input", () => {
     const n = len();
@@ -496,7 +495,6 @@ function reportDialog(page, opener) {
   form.noValidate = true;
   const h = el("h2", null, "運営に知らせる");
   h.id = "dlg-h";
-  const what = el("p", "note", `${page.invention.name}について、規約に反すると思う所を運営に知らせます。`);
   const fs = el("fieldset", "field");
   fs.append(el("legend", null, "知らせる理由"));
   const seg = el("div", "seg-r col");
@@ -509,7 +507,7 @@ function reportDialog(page, opener) {
   fs.append(seg);
   const label = el("label", "field");
   const s = el("span", null, "くわしく");
-  s.append(el("small", null, `${MAX} 字まで。運営だけが読みます`));
+  s.append(el("small", null, `${MAX} 字まで・運営だけが読みます`));
   const ta = el("textarea");
   ta.rows = 3; ta.maxLength = MAX; ta.name = "detail";
   label.append(s, ta);
@@ -522,14 +520,14 @@ function reportDialog(page, opener) {
   no.addEventListener("click", () => dlg.close());
   const acts = el("div", "acts");
   acts.append(ok, no);
-  form.append(h, what, fs, label, err, acts);
+  form.append(h, fs, label, err, acts);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     ok.disabled = true; err.textContent = "";
     try {
       const d = new FormData(form);
       await api(`/api/library/${enc(page.id)}/report`, { method: "POST", body: { reason: d.get("reason"), detail: String(d.get("detail") ?? "").trim() } });
-      form.replaceChildren(h, el("p", null, "運営に知らせました。運営が確かめて、規約に反していれば公開を取り下げます。"));
+      form.replaceChildren(h, el("p", null, "運営に知らせました。"));
       phraseBreaks(form);
       const close = el("button", "btn s sm", "閉じる");
       close.type = "button";
@@ -595,9 +593,9 @@ function verdictCell(e) {
   const d = el("div");
   d.append(el("span", "line", verdict(e)));
   for (const t of lines) {
-    // 括弧の中（計測の名前と幅）は途中で折り返さない
+    // 「：」のあと（計測の名前と値）は途中で折り返さない
     const s = el("span", "line recheck");
-    const i = t.indexOf("（");
+    const i = t.indexOf("：") + 1;
     if (i > 0) s.append(t.slice(0, i), el("span", "nw", t.slice(i))); else s.textContent = t;
     d.append(s);
   }
@@ -609,14 +607,14 @@ function experiments(page, inv) {
   const list = [...inv.experiments].sort((a, b) => b.revision - a.revision);
   $("exp-count").textContent = `${list.length} 回`;
   const box = $("exp-table");
-  if (list.length === 0) box.append(el("p", "note", `${NO_RESULT}。`));
+  if (list.length === 0) box.append(el("p", "note", NO_RESULT));
   else {
     const detail = page.detail;
     const cols = [["版", false], ["実験", false], ["主な計測", false], ["結果", false], ["目安", false], ...(detail ? [["条件", false], ["条件の番号", true]] : [])];
     const rows = [], groups = [];
     for (const e of list) {
       const tr = el("tr");
-      const what = el("b", null, e.title.replace(/（[^）]*）/g, "")); // 主な条件は条件の欄にある
+      const what = el("b", null, sceneOf(e.title)); // 主な条件は条件の欄にある
       const ms = el("div");
       for (const m of primaries(e)) ms.append(el("span", "line nw", metricText(m)));
       tr.append(
@@ -636,10 +634,10 @@ function experiments(page, inv) {
         const td = el("td");
         td.colSpan = cols.length;
         const d = el("details");
-        d.append(el("summary", null, `Rev.${e.revision} のほかの計測と計算の注記`));
+        d.append(el("summary", null, `Rev.${e.revision} の計算の注記`));
         if (others.length) d.append(el("p", null, `ほかの計測：${others.map(metricText).join("・")}`));
         if (e.notes.length) { const ul = el("ul"); for (const n of e.notes) ul.append(el("li", null, n)); d.append(ul); }
-        if (e.at) d.append(el("p", "sub", `${stamp(e.at)} に測った`));
+        if (e.at) d.append(el("p", "sub", stamp(e.at)));
         td.append(d);
         sub.append(td);
         rows.push(sub);
@@ -648,7 +646,6 @@ function experiments(page, inv) {
     }
     box.append(table(cols, rows));
     collapse(box, groups, 6, "実験");
-    if (!detail) box.append(el("p", "note", "条件・ほかの計測・計算の注記は、ログインした開発者が読めます。"));
   }
   // 写真：実験の様子 → 結果の画面の順。発明台の写真は上の回せる試作品と同じ物なので並べない
   // （3D を出せない時の代わりとして、上の試作品の場所でだけ使う。2026-12-08）
@@ -685,7 +682,7 @@ async function togglePrice(btn, row, model) {
   row.classList.toggle("closed", !open);
   if (!open || row.dataset.loaded === "1") return;
   const td = row.firstChild;
-  td.replaceChildren(el("p", "note", "Yahoo!ショッピングから今の価格を取っています…"));
+  td.replaceChildren(el("p", "note", "価格を調べています"));
   try {
     const r = await api(`/api/prices?model=${encodeURIComponent(model)}`);
     row.dataset.loaded = "1";
@@ -698,7 +695,7 @@ async function togglePrice(btn, row, model) {
 function pricePanel(r) {
   const yen = (n) => `${Math.round(n).toLocaleString("ja-JP")} 円`;
   const box = el("div", "prices");
-  box.append(el("p", "sub", `Yahoo!ショッピングの今の価格（${stamp(r.fetchedAt)} に取得）。推定価格 ${yen(r.estimateJpy)} の 1/4〜4 倍の商品から、検索の上位 ${r.items.length} 件`));
+  box.append(el("p", "sub", `Yahoo!ショッピング・${stamp(r.fetchedAt)}`));
   if (r.items.length) {
     const ul = el("ul", "price-list");
     for (const it of r.items) {
@@ -713,7 +710,6 @@ function pricePanel(r) {
   const more = el("a", "txt", `Yahoo!ショッピングで「${r.query}」を探す`);
   more.href = r.searchUrl; more.target = "_blank"; more.rel = "noopener";
   box.append(more);
-  box.append(el("p", "note", "価格と在庫は変わることがあります。買う前に、商品ページの価格を確かめてください。"));
   // クレジット：Yahoo!デベロッパーネットワークが決めた HTML をそのまま、価格の下に出す（https://developer.yahoo.co.jp/attribution/）
   const credit = el("p", "credit");
   credit.innerHTML = `<!-- Begin Yahoo! JAPAN Web Services Attribution Snippet -->
@@ -730,7 +726,7 @@ function details(inv) {
   for (const p of inv.parts) {
     const key = `${p.model || p.label}|${p.role}|${p.material}`;
     let g = partGroups.find((x) => x.key === key);
-    if (!g) { g = { key, label: p.label, model: p.model ?? "", role: noIds(p.role || ""), parts: [] }; partGroups.push(g); }
+    if (!g) { g = { key, label: p.label, model: p.model ?? "", role: shortRole(p.role || ""), parts: [] }; partGroups.push(g); }
     g.parts.push(p);
   }
   const cm = (m) => (m * 100 >= 10 ? Math.round(m * 100) : Math.round(m * 1000) / 10);
@@ -745,8 +741,8 @@ function details(inv) {
     b.setAttribute("aria-pressed", "false");
     b.append(el("b", null, g.parts.length > 1 ? `${g.label} ×${g.parts.length}` : g.label));
     if (g.role) b.append(el("span", "sub", g.role));
-    if (p.origin === "assumed") b.append(el("span", "sub assumed", `計算で仮定した部品${p.basis ? `。重さは${p.basis}` : ""}`));
-    else if (p.origin === "function") b.append(el("span", "sub", `機能の値から決まる部品${p.basis ? `。重さは${p.basis}` : ""}`));
+    if (p.origin === "assumed") b.append(el("span", "sub assumed", "計算で仮定"));
+    else if (p.origin === "function") b.append(el("span", "sub", "機能の値から計算"));
     b.addEventListener("click", () => select(b.getAttribute("aria-pressed") === "true" ? null : g.parts.map((x) => x.id)));
     // 品番のある部品は、Yahoo!ショッピングの今の価格を押したときだけ引く（prices.ts。ためない）
     let modelCell = g.model || "—";
@@ -786,9 +782,7 @@ function details(inv) {
     [...rows.flatMap((r) => (priceRows.has(r) ? [r, priceRows.get(r)] : [r])), total]);
   $("parts").append(pt);
   const gaps = [mass.length < inv.parts.length ? `重さの分からない部品 ${inv.parts.length - mass.length} 点` : "", price.length < inv.parts.length ? `推定価格の無い部品 ${inv.parts.length - price.length} 点` : ""].filter(Boolean);
-  if (gaps.length) $("parts").append(el("p", "note", `合計に入れていないもの：${gaps.join("・")}。`));
-  const assumed = inv.parts.filter((p) => p.origin === "assumed");
-  if (assumed.length) $("parts").append(el("p", "note", `${assumed.map((p) => p.label).join("・")}は設計に無く、実験の計算のために仮定した部品です。重さと推定価格の合計、実験の値には入っています。`));
+  if (gaps.length) $("parts").append(el("p", "note", `${gaps.join("・")}を除いた合計`));
   for (const basis of new Set(inv.parts.filter((p) => p.model && p.modelBasis && !p.modelBasis.startsWith("出典：")).map((p) => p.modelBasis))) $("parts").append(el("p", "note", basis));
   collapse($("parts"), rows.map((r) => (priceRows.has(r) ? [r, priceRows.get(r)] : r)), 8, "部品");
 
@@ -796,7 +790,7 @@ function details(inv) {
   const needs = $("needs");
   for (const n of inv.needs) {
     const li = el("li");
-    li.append(el("p", "need", n.need), el("p", "what", noIds(n.how) || "しくみの記録なし"));
+    li.append(el("p", "need", n.need), el("p", "what", shortHow(n.how) || "しくみの記録なし"));
     needs.append(li);
   }
 
@@ -806,7 +800,7 @@ function details(inv) {
   const judged = inv.needs.some((n) => n.check);
   const todo = inv.needs.filter((n) => (n.check ? n.check.state !== "checked" : n.status === "unverifiable"));
   $("todo-count").textContent = `${todo.length} 件`;
-  if (todo.length === 0) $("todo").append(el("p", "note", judged ? "設計の要望は、すべて今の版の実験で目安を満たしました。" : "記録なし"));
+  if (todo.length === 0) $("todo").append(el("p", "note", judged ? "すべての要望が目安を満たしました。" : "記録なし"));
   else {
     const trows = todo.map((n) => {
       const tr = el("tr");
@@ -814,16 +808,16 @@ function details(inv) {
       const open = state !== "unverifiable";
       const plans = n.check?.plans ?? [];
       const by = `「${(n.check?.by ?? []).join("」「")}」`;
-      const how = !open ? noIds(n.note) || "この研究所の実験では確かめられない"
-        : state === "short" ? `今の版の${by}の実験で測ったが、目安に届かなかった`
-        : state === "measured" ? `今の版の${by}の実験で測ったが、この要望の目安を決めていない`
-        : plans.length ? `「${plans.join("」か「")}」の実験で確かめられる`
-        : n.check.anyExperiment ? "目安を決めれば、どの実験でも確かめられる" : "確かめる実験がまだ決まっていない";
+      const how = !open ? plain(n.note) || "確かめる実験がない"
+        : state === "short" ? `${by}の実験で目安に届かなかった`
+        : state === "measured" ? `${by}の実験で測ったが、目安を決めていない`
+        : plans.length ? `「${plans.join("」か「")}」の実験`
+        : n.check.anyExperiment ? "目安を決める" : "確かめる実験が決まっていない";
       const label = { untested: "未実験", short: "目安に届かない", measured: "測っただけ", unverifiable: "確かめられない" }[state] ?? "未実験";
-      tr.append(cell(n.need, { label: "要望" }), cell(label, { cls: "nw", label: "状態" }), cell(how, { label: open ? "確かめるには" : "理由" }));
+      tr.append(cell(n.need, { label: "要望" }), cell(label, { cls: "nw", label: "状態" }), cell(how, { label: open ? "確かめる実験" : "理由" }));
       return tr;
     });
-    $("todo").append(table([["要望", false], ["状態", false], ["確かめるには・理由", false]], trows));
+    $("todo").append(table([["要望", false], ["状態", false], ["確かめる実験・理由", false]], trows));
   }
 
   // 改良の履歴（全件。新しい順）
@@ -894,8 +888,7 @@ function spec(inv) {
       tr.append(cell(el("b", null, r.label)), cell(r.value, { cls: "nw", label: "値" }), cell(r.range || "—", { cls: "num nw", label: "幅" }), cell(r.note || "—", { label: "補足" }));
       return tr;
     });
-    box.append(table([["項目", false], ["値", false], ["幅（良い場合〜悪い場合）", true], ["補足", false]], trs));
-    box.append(el("p", "note", "今の版を測った実験と部品表から出した参考値です。"));
+    box.append(table([["項目", false], ["値", false], ["幅", true], ["補足", false]], trs));
   }
   cad(inv);
 }
@@ -907,7 +900,7 @@ function specSize(size) {
   const tr = el("tr");
   tr.dataset.size = "";
   tr.append(cell(el("b", null, "大きさ")), cell(`幅 ${size.x.toFixed(2)} × 高さ ${size.y.toFixed(2)} × 奥行 ${size.z.toFixed(2)} m`, { cls: "nw", label: "値" }),
-    cell("—", { cls: "num nw", label: "幅" }), cell("試作品の 3D から測った外形", { label: "補足" }));
+    cell("—", { cls: "num nw", label: "幅" }), cell("試作品の外形", { label: "補足" }));
   body.prepend(tr);
 }
 
@@ -922,13 +915,11 @@ function cad(inv) {
   glb.setAttribute("download", `${base}.glb`);
   const note = $("cad-note");
   $("cad-step").hidden = !cadApi;
-  note.textContent = cadApi
-    ? "図面（STEP）と形（STL）は、部品ごとの閉じた立体です。単位は mm です。"
-    : "この版には部品の位置の記録が無いので、図面（STEP）は書き出せません。";
+  note.textContent = cadApi ? "" : "この版は、図面 STEP を書き出せません。";
   const run = (btn, kind) => btn.addEventListener("click", async () => {
     btn.disabled = true;
     const was = note.textContent;
-    note.textContent = kind === "step" ? "書き出しています。最初の 1 回は 10 秒ほどかかります" : "書き出しています";
+    note.textContent = kind === "step" ? "書き出しています。10 秒ほどかかります" : "書き出しています";
     try {
       let blob, ext;
       if (cadApi && kind !== "dxf") {
@@ -961,11 +952,10 @@ function cad(inv) {
 function cadPreview() {
   const tile = $("cad-pic").closest(".t"), img = $("cad-img"), cap = $("cad-cap");
   const CAP = {
-    dxf: "三面図：正面・平面・右側面と、幅・高さ・奥行の寸法",
-    // 英字の後ろの空白で折り返さない（keep-all では空白だけが折り返し位置になる）
-    step: "図面：部品ごとの立体。CAD で寸法を測り、形を直せます",
-    stl: "形：色の無い立体。3D プリンタや CAD で読めます",
-    glb: "3D：色と質感のある立体。このページの試作品と同じです",
+    dxf: "三面図",
+    step: "CAD 用の立体",
+    stl: "3D プリンタ用の立体",
+    glb: "色と質感のある立体",
   };
   let thumbs = null;
   const show = (kind) => {
@@ -1016,9 +1006,8 @@ function locked(page, me, live) {
     login.href = `/login?next=${enc(location.pathname)}`;
     head.append(login);
   }
-  tile.append(head, el("p", null, "依頼文、部品表としくみ、実験の条件、改良の履歴です。"));
-  if (me?.kind === "creator") tile.append(el("p", "note", "発案者のアカウントでは、ほかの人の発明の詳しい内容は読めません。"));
-  if (page.needVerify) tile.append(el("p", "note", "メールアドレスを確認すると読めます。登録したアドレスに届いたメールのリンクを開いてください。"));
+  tile.append(head, el("p", null, "依頼文・部品表・しくみ・実験の条件・改良の履歴"));
+  if (page.needVerify) tile.append(el("p", "note", "届いたメールのリンクを開くと読めます。"));
   $("request").closest(".t").replaceWith(tile);
   for (const k of ["board-spec", "board-todo", "board-parts", "board-revs", "board-notes"]) $(k).remove();
 }
@@ -1056,7 +1045,7 @@ function stage(src, inv) {
 async function start3d(src, inv, lite) {
   const stageEl = $("stage"), canvas = $("canvas"), load = $("load");
   const hint = $("stage-hint");
-  hint.textContent = PHONE.matches ? "横に動かすと回せます。部品を押すと光ります" : "押したまま動かすと回せます。部品を押すと光ります";
+  hint.textContent = PHONE.matches ? "横に動かすと回せます" : "ドラッグで回せます";
   load.hidden = false;
   load.textContent = "3D を読み込んでいます";
   let lib;

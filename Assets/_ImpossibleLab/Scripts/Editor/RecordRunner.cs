@@ -54,6 +54,10 @@ namespace ImpossibleLab.EditorTools
             // 応募資料の表紙用：実験場の静止画だけを書き出す（-ilabRecordStills <フォルダ>）
             var stills = Arg("-ilabRecordStills");
             if (!string.IsNullOrEmpty(stills)) rec.StillDir = Path.GetFullPath(stills);
+            rec.GlbJobs = Arg("-ilabRecordGlb");
+            // 改良も、記録した AI の応答を使う（-ilabRecordRevisions <フォルダ>。中身は DemoRecorder.RevisionDir を参照）
+            var revisions = Arg("-ilabRecordRevisions");
+            if (!string.IsNullOrEmpty(revisions)) rec.RevisionDir = Path.GetFullPath(revisions);
         }
 
         static void Poll()

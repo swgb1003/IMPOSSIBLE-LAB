@@ -30,7 +30,6 @@
   <section class="board" aria-labelledby="page-h">
     <div class="t span6c form-plate">
       <h1 id="page-h">パスワードの再設定</h1>
-      <p class="lead-s">登録したメールアドレスに、新しいパスワードを決めるためのリンクを送ります。</p>
       <form class="form" data-slot="form" novalidate>
         <label class="field"><span>メールアドレス</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label>
         <p class="err" role="alert" data-slot="err"></p>
@@ -38,7 +37,7 @@
       </form>
       <div class="done" data-slot="done" hidden>
         <p>登録があれば、再設定のメールを送りました。リンクは 30 分間使えます。</p>
-        <p class="note" data-slot="mail-note" hidden>このデモではメールを外へ送りません。<a href="/mail">送ったメール</a>の画面で開いてください。</p>
+        <p class="note" data-slot="mail-note" hidden><a href="/mail">送ったメールを見る</a></p>
       </div>
       <div class="alt-ways"><p><a href="/login">ログインの画面に戻る</a></p></div>
     </div>

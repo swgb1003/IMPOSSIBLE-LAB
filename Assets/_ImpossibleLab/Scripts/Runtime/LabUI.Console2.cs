@@ -179,31 +179,28 @@ namespace ImpossibleLab
             if (r != null && r.IsScenarioLab)
             {
                 foreach (var a in r.Assumptions) list.Add((a, ink));
-                list.Add(("開始時にまとめて計算し、実験場では記録を再生します。同じ条件なら結果も同じです", mut));
+                foreach (var k in ResultCriteria.Evaluate(r))
+                    if (!string.IsNullOrEmpty(k.Reason)) list.Add(($"基準 {k.Target}：{ProductExplain.Plain(k.Reason)}", mut));
             }
             else if (plan != null && !PlanCandidates.IsLegacy(plan))
             {
                 // 組み立て式の実験の実行中（結果ができる前）は、シナリオの説明を出す（雨の実験の説明を出さない）
                 list.Add((ExperimentCatalog.Scenario(plan.Scenario)?.Description ?? "", ink));
-                list.Add(("開始時にまとめて計算し、実験場では記録を再生します。同じ条件なら結果も同じです", mut));
             }
             else if (cfg.Environment == LabEnvironments.ObstacleCourse)
             {
-                list.Add(("案内役が決まったルートを歩き、ロボットは追従速度・追従距離・検知距離に従って動きます", ink));
-                list.Add(("衝突回数は、障害物の円柱に触れた回数です。到着の遅れは、案内役の到着から、ロボットが追従距離まで近づくまでの秒数です", ink));
-                list.Add(("ゲーム的な運動モデルです。同じ条件なら同じ結果になります", mut));
+                list.Add(("衝突：障害物に触れた回数", ink));
+                list.Add(("到着の遅れ：案内役の到着から、ロボットが追いつくまでの秒数", ink));
             }
             else if (cfg.Environment == LabEnvironments.FlightDeck)
             {
-                list.Add(("人型モデルが靴で離陸し、目標地点まで飛んで着地します。横風と突風で横に揺れます", ink));
-                list.Add(("安定度＝100×(1−横揺れの RMS÷0.4 m)。着地点のずれは、目標地点の中心からの距離です", ink));
-                list.Add(("視点は動きません。同じ条件なら同じ結果になります", mut));
+                list.Add(("安定度 = 100 × (1 − 横揺れの RMS ÷ 0.4 m)", ink));
+                list.Add(("着地点のずれ：目標地点の中心からの距離", ink));
             }
             else
             {
-                list.Add(("雨粒を直線とみなし、キャノピーと、人に見立てた半径 0.22 m・高さ 1.75 m の円筒に当たるかを計算します", ink));
-                list.Add(("被濡れスコア＝身体に当たった雨粒の数÷実験の秒数。防護率＝1−装置あり命中÷装置なし命中", ink));
-                list.Add(("流体解析ではありません。同じ条件なら同じ結果になります", mut));
+                list.Add(("防護率 = 1 − 装置ありで当たった数 ÷ 装置なしで当たった数", ink));
+                list.Add(("人は半径 0.22 m・高さ 1.75 m の円筒、雨粒は直線で計算", mut));
             }
             if (r != null) foreach (var l in r.Limits) list.Add(("注意：" + l, LabTheme.ConRed));
             return list;
@@ -222,22 +219,24 @@ namespace ImpossibleLab
                 var elsewhere = rows.Where(v => v.Verifiable && !v.CoveredHere && v.PlanTitle != null).ToList();
                 var none = rows.Where(v => v.Verifiable && !v.CoveredHere && v.PlanTitle == null).ToList();
                 var unv = rows.Where(v => !v.Verifiable).ToList();
-                items.Add(($"この実験で{(done ? "確かめた" : "確かめる")} {here.Count} 件：" + (here.Count > 0 ? Names(here) : "なし"), LabTheme.ConCy));
-                if (elsewhere.Count > 0) items.Add(($"別の実験で確かめる {elsewhere.Count} 件：" + Names(elsewhere), LabTheme.ConInk));
-                if (none.Count > 0) items.Add(($"実験の候補がない {none.Count} 件：" + Names(none), LabTheme.ConMut));
-                if (unv.Count > 0) items.Add(($"確かめられない {unv.Count} 件：" + Names(unv), LabTheme.ConMut));
+                if (here.Count > 0) items.Add(($"この実験で{(done ? "確かめた" : "確かめる")}：" + Names(here), LabTheme.ConCy));
+                if (elsewhere.Count > 0) items.Add(("別の実験で確かめる：" + Names(elsewhere), LabTheme.ConInk));
+                if (none.Count > 0) items.Add(("実験の候補なし：" + Names(none), LabTheme.ConMut));
+                if (unv.Count > 0) items.Add(("確かめられない：" + Names(unv), LabTheme.ConMut));
             }
-            string cat = dna?.Category;
-            items.Add((cat == "carrier" ? "現実にするときに考えられる課題：人混み・段差での安全、歩道のルール。近い技術は追従型の運搬ロボット"
-                : cat == "mobility" ? "現実にするときに考えられる課題：人を浮かせる数十〜数百 kW の電力、噴流・転落の安全、法規制"
-                : cat == "protection" ? "現実にするときに考えられる課題：電池、プロペラの安全、騒音、強風。近い技術はドローン・頭上追従カメラ"
-                : "現実にするときの課題：試作品での計測と、係数の出典の確認", LabTheme.ConInk));
-            items.Add(("実現性・安全性は保証しません", LabTheme.ConMut));
+            if (done)
+            {
+                string cat = dna?.Category;
+                string todo = cat == "carrier" ? "人混みや段差での安全、歩道のルール"
+                    : cat == "mobility" ? "人を浮かせる電力、転落の安全、法律"
+                    : cat == "protection" ? "電池、プロペラの安全、騒音、強風" : null;
+                items.Add(("作るときの課題：" + (todo != null ? todo + "、" : "") + "専門家による検証", LabTheme.ConInk));
+            }
             ConParas(x, y, 414f, yMax, items);
         }
 
         // ---------------- S04 実験の条件 ----------------
-        const int ConPlansPerPage = 3, ConEnvRowsPerPage = 5;
+        const int ConEnvRowsPerPage = 5;
 
         void BuildC04()
         {
@@ -262,7 +261,7 @@ namespace ImpossibleLab
             ConEnvironment(mods, ConTopView(dna, -1));
 
             // 左上：実験を選ぶ ／ 計算の前提
-            c.Plate(LX, 78f, PW, 468f);
+            c.Plate(LX, 78f, PW, 670f);
             ConTabs(LX, 78f, new[] { "実験を選ぶ", "計算の前提" }, _tabL, i => { _tabL = i; Refresh(); }, "TabL");
             CourseRun preview = null; string fail = null;
             if (!legacy && plan != null)
@@ -291,7 +290,7 @@ namespace ImpossibleLab
                 }
                 float Extra((string title, string aim, string ms) t) =>
                     c.NameHeight(t.title, 330f, 21f, true) + c.NameHeight(t.aim, 336f, 16f, false, 3) + c.NameHeight(t.ms, 336f, 16f, false, 3);
-                var starts = PageStarts(texts.Select(t => 138f + Extra(t)).ToList(), ConPlansPerPage * 138f);
+                var starts = PageStarts(texts.Select(t => 138f + Extra(t)).ToList(), 612f);
                 int pages = starts.Count;
                 // 選んだ計画が変わったら、その計画が見える頁にする
                 if (App.PlanIndex != _planShownIndex) { _planShownIndex = App.PlanIndex; _planPage = Mathf.Max(0, starts.FindLastIndex(st => st <= App.PlanIndex)); }
@@ -330,19 +329,15 @@ namespace ImpossibleLab
                     if (preview != null) foreach (var s in preview.Result.Assumptions) items.Add((s, LabTheme.ConInk));
                     else if (fail != null) items.Add(("実行できません：" + fail, LabTheme.ConRed));
                 }
-                ConParas(48f, 136f, 414f, 540f, items);
+                ConParas(48f, 136f, 414f, legacy ? 680f : 740f, items);
+                if (legacy) c.Button(48f, 690f, 220f, 48f, "使っている数値", App.ShowCoefficients, ConKind.Quiet, 17f);
             }
-
-            // 左下：計算のしかた（いつも重さと電力を入れて計算する）
-            c.Plate(LX, 558f, PW, 190f, "計算のしかた");
-            ConParas(48f, 606f, 414f, 690f, new[] { ("装置の重さと電池の電力を入れた、簡単な計算です。", LabTheme.ConInk), ("実物の性能を保証するものではありません。", LabTheme.ConMut) }, 17f);
-            if (legacy) c.Button(48f, 696f, 220f, 44f, "使っている数値", App.ShowCoefficients, ConKind.Quiet, 17f);
 
             ConEnvBox(plan, mods, dna, legacy, cfg);
 
             // 右下：合格の基準
             var crit = legacy ? (plan != null ? plan.Criteria : new List<PlanCriterion>()) : PlanEditor.EffectiveCriteria(plan, dna);
-            string src = legacy ? "実験場の基準" : plan.Criteria.Count > 0 ? (App.SelectedPlan?.FromAi == true ? "AI の案の条件" : "計画の条件") : "出典未確認の目安";
+            string src = legacy ? null : plan.Criteria.Count == 0 ? "出典未確認" : App.SelectedPlan?.FromAi == true ? "AI の案" : null;
             c.Plate(RX, 558f, PW, 190f, "合格の基準", src);
             var lines = new List<(string, Color)>();
             // 実行できない理由は、合格の基準の先頭に全文を出す（前は右下に 30 字で切っていた。2026-12-20）
@@ -350,14 +345,13 @@ namespace ImpossibleLab
             if (!legacy && plan.Scenario == ExperimentCatalog.ApproachDevice)
             {
                 var ex = plan.Expect ?? ProgramExpectation.FromProgram(dna);
-                lines.Add(("期待：" + (ex != null ? ex.Describe(dna) : "距離の条件で関節を動かすルールがないため、決められません"), LabTheme.ConInk));
+                lines.Add(("期待：" + (ex != null ? ex.Describe(dna) : "決められません"), LabTheme.ConInk));
             }
-            if (crit.Count == 0) lines.Add(("なし：測れる項目に目安がないため、結果は合否なしになります", LabTheme.ConMut));
-            // 理由は、かっこでくくらず薄い色で続ける（行数を増やさない）
-            string mutHex = LabTheme.ToHex(LabTheme.ConMut);
-            foreach (var k in crit) lines.Add((PlanText.Criterion(k) + (string.IsNullOrEmpty(k.Reason) ? "" : $"　<color=#{mutHex}>{k.Reason}</color>"), LabTheme.ConInk));
+            if (crit.Count == 0) lines.Add(("なし", LabTheme.ConMut));
+            // 基準の理由は、結果の画面の条件のカードに出す（ここには書かない）
+            foreach (var k in crit) lines.Add((PlanText.Criterion(k), LabTheme.ConInk));
             foreach (var s in removed) lines.Add(("外した計測：" + s, LabTheme.ConMut));
-            if (preview != null) foreach (var l in preview.Result.Limits.Where(l => !l.StartsWith("合格条件", System.StringComparison.Ordinal))) lines.Add(("注意：" + l, LabTheme.ConRed));
+            if (preview != null) foreach (var l in preview.Result.Limits.Where(l => !l.StartsWith("合格条件", System.StringComparison.Ordinal) && !IsScopeNote(l))) lines.Add(("注意：" + l, LabTheme.ConRed));
             if (App.PlanRejected.Count > 0) lines.Add(($"使えなかった AI の案 {App.PlanRejected.Count} 件：{App.PlanRejected[0]}", LabTheme.ConMut));
             ConParas(RX + 20f, 606f, 414f, 742f, lines);
 
@@ -367,6 +361,9 @@ namespace ImpossibleLab
             ConFrame(new List<ConBtn> { new ConBtn("編集に戻る", App.BackToEditing, ConKind.Quiet, 170f) },
                 new ConBtn("実験を始める", App.StartExperiment, ConKind.Primary, 280f, errors.Count == 0), right: askAi);
         }
+
+        /// <summary>計算で扱わないことの断り書きか（性能を下げる注意ではないので、「計算の前提」だけに出す）。</summary>
+        static bool IsScopeNote(string limit) => CourseSimulator.IsScopeNote(limit);
 
         /// <summary>計器の中に環境を描く：雨（粒の数＝雨量）、風（向きと強さ）。外周のゲージは先頭の条件の値。</summary>
         void ConEnvironment(List<PlanModule> mods, float shieldR)
@@ -402,13 +399,12 @@ namespace ImpossibleLab
                 c.Dirs(); // 風の向きを前後左右で読めるように
             }
             var first = mods.FirstOrDefault(m => ExperimentCatalog.Module(m.Type) != null && m.Params.Count > 0);
-            if (first == null) { c.Gauge(null, 100f); c.BigWord("条件なし", "その場で装置の性能だけを測ります"); return; }
+            if (first == null) { c.Gauge(null, 100f); c.BigWord("条件なし", null); return; }
             var info = ExperimentCatalog.Module(first.Type);
             var p = info.Params.First(x => first.Params.ContainsKey(x.Key));
             float val = first.Params[p.Key];
             c.Gauge(val - p.Min, Mathf.Max(1e-6f, p.Max - p.Min));
-            string rest = string.Join("　", mods.Where(m => m != first).Select(m => ExperimentCatalog.Module(m.Type)?.LabelJa).Where(s => s != null).Take(3));
-            c.BigNumber(val.ToString(p.Integer ? "0" : "0.##", System.Globalization.CultureInfo.InvariantCulture), p.Unit, p.LabelJa + (rest.Length > 0 ? " ／ ほかの条件：" + rest : ""));
+            c.BigNumber(val.ToString(p.Integer ? "0" : "0.##", System.Globalization.CultureInfo.InvariantCulture), p.Unit, p.LabelJa);
         }
 
         /// <summary>右上：環境（条件ごとの値、足す・外す、シード）。</summary>
@@ -451,7 +447,7 @@ namespace ImpossibleLab
             int pages = starts.Count;
             _modulePage = Mathf.Clamp(_modulePage, 0, pages - 1);
             ConPager(RX, _modulePage, pages, () => { _modulePage--; Refresh(); }, () => { _modulePage++; Refresh(); });
-            if (rows.Count == 0) c.T(RX + 20f, 160f, "条件なし：その場で装置の性能だけを測ります", 16f, LabTheme.ConMut);
+            if (rows.Count == 0) c.T(RX + 20f, 160f, "条件なし", 16f, LabTheme.ConMut);
             var (from, to) = PageRange(starts, _modulePage, rows.Count);
             float y = 124f;
             for (int ri = from; ri < to; ri++)
@@ -474,11 +470,10 @@ namespace ImpossibleLab
                 y += RowH(row);
             }
             // 下の帯：条件を足す、シード、初期値
-            if (legacy) c.T(RX + 20f, 480f, "この実験場は、値の変更だけができます", 16f, LabTheme.ConMut);
-            else
+            if (!legacy)
             {
                 var addable = PlanEditor.Addable(App.EditPlan, dna);
-                c.T(RX + 20f, 482f, addable.Count > 0 ? "足す" : "足せる条件はありません", 16f, LabTheme.ConMut);
+                if (addable.Count > 0) c.T(RX + 20f, 482f, "足す", 16f, LabTheme.ConMut);
                 if (addable.Count <= 3)
                 {
                     int i = 0;
@@ -516,14 +511,13 @@ namespace ImpossibleLab
             var model = RealityModel.Default;
             int pages = Mathf.Max(1, App.CoefficientPageCount);
             int page = Mathf.Clamp(App.CoefficientPage, 0, pages - 1);
-            c.Plate(LX, 78f, TW, 670f, "計算に使っている数値と出典");
+            c.Plate(LX, 78f, TW, 670f, "数値と出典");
             ConPager(LX, page, pages, () => App.StepCoefficientPage(-1), () => App.StepCoefficientPage(+1), TW);
-            c.T(LX + 20f, 148f, "幅は、各係数の下限から上限までで計算します", 16f, LabTheme.ConMut);
             // 行の高さは出典の行数で変わる（出典は切らずに折り返す）。板の下の端（740）までに収める（2026-12-20）
             var rows = model.Coefficients.Skip(page * LabApp.CoefficientsPerPage).Take(LabApp.CoefficientsPerPage).ToList();
             var extra = rows.Select(k => c.ParaHeight(k.Source, TW - 48f, 16f)).ToList();
-            float baseH = Mathf.Min(78f, (574f - extra.Sum()) / Mathf.Max(1, rows.Count));
-            float y = 166f;
+            float baseH = Mathf.Min(82f, (610f - extra.Sum()) / Mathf.Max(1, rows.Count));
+            float y = 130f;
             for (int i = 0; i < rows.Count; i++)
             {
                 var k = rows[i]; float rowH = baseH + extra[i];
@@ -541,17 +535,15 @@ namespace ImpossibleLab
             c.Plate(RX, 78f, PW, 400f, "計算式");
             ConParas(RX + 20f, 130f, 414f, 470f, new[]
             {
-                ("総重量 = 本体 + キャノピー面積×面密度 + 側面カバー面積×面密度 + 電池", LabTheme.ConInk),
-                ("風荷重 F = ½ρ Cd A v²（A：横から見た面積）", LabTheme.ConInk),
+                ("総重量 = 本体 + 覆いの面積 × 面密度 + 電池", LabTheme.ConInk),
+                ("風荷重 F = ½ρ Cd A v²", LabTheme.ConInk),
                 ("必要推力 T = √(重さ² + F²)", LabTheme.ConInk),
-                ("運動量理論のホバー電力 = T^1.5 / √(2ρA) ÷ (FM × 駆動効率) + 制御電力", LabTheme.ConInk),
-                ("稼働時間 = 電池容量 ÷ 消費電力", LabTheme.ConInk),
-                ("風の中で誘導電力が下がる効果は無視しており、電力は多めに見積もっています。", LabTheme.ConMut),
+                ("電力 = T^1.5 ÷ √(2ρA) ÷ (FM × 駆動効率) + 制御電力", LabTheme.ConInk),
+                ("稼働時間 = 電池容量 ÷ 電力", LabTheme.ConInk),
             });
             c.Plate(RX, 490f, PW, 258f, "確度の内訳");
             var st = new List<(string, Color)>();
             st.Add((string.Join("　", new[] { "standard", "literature", "design", "estimate", "tuning" }.Select(x => $"{model.StatusLabel(x)} {model.CountStatus(x)} 件")), LabTheme.ConInk));
-            st.Add(("要調査・要確認の値は、文献や市販品の公開仕様で確かめてから確定します。", LabTheme.ConMut));
             ConParas(RX + 20f, 540f, 414f, 742f, st);
             ConFrame(new List<ConBtn> { new ConBtn("条件に戻る", App.HideCoefficients, ConKind.Quiet, 170f) }, null);
         }
@@ -577,8 +569,8 @@ namespace ImpossibleLab
             {
                 float? prev = null; string prevLabel = null;
                 var pg = ResultCriteria.Headline(App.BaselineResult);
-                if (pg != null && pg.Key == g.Key) { prev = pg.Value; prevLabel = $"Rev.{App.BaselineResult.Revision} {pg.ValueText}"; }
-                string pass = g.Pass.HasValue ? $"目安 {g.Pass.Value:0.##}{(g.Unit == "%" ? " %" : g.Unit)}{(g.LowerIsBetter ? " 以下" : "")}" : null;
+                if (!g.YesNo && pg != null && pg.Key == g.Key) { prev = pg.Value; prevLabel = $"Rev.{App.BaselineResult.Revision} {pg.ValueText}"; }
+                string pass = g.Pass.HasValue && !g.YesNo ? $"目安 {g.Pass.Value:0.##}{(g.Unit == "%" ? " %" : g.Unit)}{(g.LowerIsBetter ? " 以下" : "")}" : null;
                 // 合否は、色（水色・赤）・形（✓ ×）・言葉の3つで示す
                 Color vc = ok ? LabTheme.ConCy : LabTheme.ConRed;
                 c.Gauge(g.YesNo ? (float?)null : g.Value, g.Max, g.YesNo ? null : g.Pass, pass, prev, prevLabel, vc);
@@ -598,16 +590,16 @@ namespace ImpossibleLab
 
             // 左下：この実験の条件
             var plan = ResultCriteria.PlanOf(r);
-            c.Plate(LX, 558f, PW, 190f, "この実験の条件", $"Rev.{r.Revision}");
+            // 「簡易モデルの参考値」は、結果の画面でここだけに出す（仕様 8 章）
+            c.Plate(LX, 558f, PW, 190f, "この実験の条件", $"簡易モデルの参考値　Rev.{r.Revision}");
             // 偶然で決まる所（雨粒の位置・障害物の置き方・風の揺れ）を変えて計算し直した結果（2026-12-03。乱数で変わらない実験は出さない）
             var sweep = App.SweepFor(r, out bool sweeping);
             var condLines = new List<(string, Color)> { (NoBreakValues(r.DescribeConditions()), LabTheme.ConInk) };
             // 係数の幅（悲観の値）で計算し直した 3 段の合否（2026-12-07。入り切らないときは、偶然の幅の行より先に残す）
             var coef = App.CoefRangeFor(r, out bool coefBusy);
-            string coefLine = coefBusy ? (sweeping ? null : "係数の幅で、計算し直しています") : coef?.Line();
-            Color coefCol = coefBusy || coef?.Level != CoefficientRangeResult.Robust ? LabTheme.ConMut : LabTheme.ConInk;
-            if (sweeping) condLines.Add(("偶然で決まる所を変えて、計算し直しています", LabTheme.ConMut));
-            else if (sweep != null) condLines.Add(($"偶然で決まる所を変えた {sweep.Runs} 回のうち {sweep.Passed} 回合格", LabTheme.ConInk));
+            string coefLine = coefBusy ? null : coef?.Line();
+            Color coefCol = coef?.Level != CoefficientRangeResult.Robust ? LabTheme.ConMut : LabTheme.ConInk;
+            if (!sweeping && sweep != null) condLines.Add(($"くり返し {sweep.Runs} 回のうち {sweep.Passed} 回合格", LabTheme.ConInk));
             if (coefLine != null) condLines.Add((coefLine, coefCol));
             if (!sweeping && sweep != null && !string.IsNullOrEmpty(sweep.MetricLabel))
             {
@@ -663,7 +655,7 @@ namespace ImpossibleLab
                     var tl = r.Timeline.Where(t => !t.Contains(" set_flag ")).Select(t => ProgramText.TimelineLine(t, dna)).ToList();
                     blocks.AddRange(ParaBlocks(RX + 20f, 414f, $"動作 {r.Timeline.Count(t => t.Contains(" start "))} 回：" + string.Join(" → ", tl), LabTheme.ConMut, 17f, 178f));
                 }
-                if (fixes.Count == 0 && !anyHint && !hasTimeline) blocks.AddRange(ParaBlocks(RX + 20f, 414f, "計測値から出せる改善案はありません", LabTheme.ConMut, 17f, 178f));
+                if (fixes.Count == 0 && !anyHint && !hasTimeline) blocks.AddRange(ParaBlocks(RX + 20f, 414f, "改善案はありません", LabTheme.ConMut, 17f, 178f));
                 ConBlocks("nextstep", 140f, 322f, blocks, new Rect(RX, 78f, PW, 468f), RX + 20f + 414f);
                 c.Button(RX + 20f, 330f, 203f, 56f, "同じ条件でもう一度", App.RerunSameConditions, ConKind.Normal, 18f);
                 c.Button(RX + 231f, 330f, 203f, 56f, "条件を変える", App.ChangeConditions, ConKind.Normal, 18f);
@@ -696,13 +688,13 @@ namespace ImpossibleLab
             // 頁に分けるときは、送りを見出しの右に置き、版の組（Rev.1 → Rev.3）は板の中の1行目に移す
             bool cmpPaged = rows.Sum(rw => rw.h) > cmpMax - cmpY + 0.5f;
             c.Plate(RX, 558f, PW, 190f, head, cmpPaged ? null : pair);
-            if (modelChanged) c.T(RX + 20f, 742f, "アプリの更新で計算が変わった前後の結果です", 16f, LabTheme.ConMut);
+            if (modelChanged) c.T(RX + 20f, 742f, "計算方法が変わる前後の比較です", 16f, LabTheme.ConMut);
             if (a != null)
             {
                 if (cmpPaged) { c.T(RX + 20f, cmpY + 22f, pair, 16f, LabTheme.ConMut); cmpY += 30f; }
                 ConBlocks("compare", cmpY, cmpMax, rows, new Rect(RX, 558f, PW, 190f), RX + 434f);
             }
-            else ConParas(RX + 20f, 610f, 414f, 742f, new[] { ("比べる相手がまだありません。改良してもう一度実験すると、ここに差が出ます。", LabTheme.ConMut) });
+            else ConParas(RX + 20f, 610f, 414f, 742f, new[] { ("まだありません", LabTheme.ConMut) });
 
             // 合格したら保存を主役に、届かなければ改良を主役にする
             ConFrame(new List<ConBtn>(), ok ? new ConBtn("保存する", App.Save, ConKind.Primary, 300f) : new ConBtn("編集して改良する", App.ImproveAndRetest, ConKind.Primary, 300f),
@@ -727,9 +719,6 @@ namespace ImpossibleLab
             ConParas(48f, 606f, 414f, 742f, new[] { (NoBreakValues(lab ? PlanText.Describe(rp) : cfg.Describe()), LabTheme.ConInk) }, 17f);
             c.Plate(RX, 78f, PW, 468f, "要望の確認");
             ConRequests(RX + 20f, 136f, 540f, rp ?? ExperimentPlan.FromConfig(App.TestConfig), false);
-            c.Plate(RX, 558f, PW, 190f, "計算の前提");
-            var res = lab && App.Course?.Run != null && App.Course.Run.Result.IsScenarioLab ? App.Course.Run.Result : null;
-            ConParas(RX + 20f, 606f, 414f, 742f, ConMethodLines(cfg, res, rp));
             ConFrame(new List<ConBtn> { new ConBtn("記録せずに停止", App.StopExperiment, ConKind.Normal, 260f) }, null);
             UpdateLive();
         }
@@ -755,7 +744,7 @@ namespace ImpossibleLab
             }
             var lines = new[]
             {
-                ("装置なしで当たる数", $"{r.BaselineHits} 粒 ／ 全 {r.DropsTotal} 粒"),
+                ("装置なしで当たる数", $"{r.BaselineHits} 粒"),
                 ("キャノピーで遮った数", $"{r.Blocked} 粒"),
                 ("風による装置のずれ", $"{r.DriftM:0.00} m" + (r.CanHoldPosition ? "" : "　位置を保てない")),
                 ("消費エネルギー", r.EnergyWh.HasValue ? $"{r.EnergyWh.Value:0.000} Wh ／ 約 {r.RuntimeMinutes ?? 0:0} 分" : "—"),
@@ -774,12 +763,10 @@ namespace ImpossibleLab
             var checks = ResultCriteria.Evaluate(r);
             int passedN = checks.Count(k => k.Passed);
             // 条件はすべて満たしたのに不合格（積荷を運べない・電池切れなど）のときは、その理由を出す
-            string why = checks.Count == 0 ? "合格条件なし：測れる項目に目安がありません"
-                : ok ? $"合格条件 {checks.Count} 件をすべて満たしました"
-                : passedN < checks.Count ? $"合格条件 {passedN} / {checks.Count} 件を満たしました"
-                : "条件は満たしましたが、" + (r.Limits.FirstOrDefault() ?? "ほかの条件を満たしません");
-            c.Name(48f, 152f, 414f, why, 16f, ok || checks.Count == 0 ? LabTheme.ConMut : LabTheme.ConRed);
-            float y = c.LastBaseline + 14f;
+            string why = checks.Count == 0 ? "合格の基準なし" : ok || passedN < checks.Count ? null
+                : r.Limits.FirstOrDefault(l => !IsScopeNote(l)) ?? "ほかの条件を満たしません";
+            float y = 136f;
+            if (why != null) { c.Name(48f, 152f, 414f, why, 16f, checks.Count == 0 ? LabTheme.ConMut : LabTheme.ConRed); y = c.LastBaseline + 14f; }
             var dnaNow = App.Current?.Current;
             // 条件ごとのカード（目標・理由は切らずに折り返す）と、そのほかの計測値。入りきらなければ頁で送る（前は 4 件までで、残りは出していなかった）
             var blocks = new List<(float h, System.Action<float> draw)>();
@@ -787,7 +774,7 @@ namespace ImpossibleLab
             {
                 var guide = SafetyCriteria.LooserDefault(k.Criterion, dnaNow);
                 float? measured = guide != null ? ResultCriteria.ValueOf(r, k.Metric) : null;
-                string sub; Color subCol;
+                string sub = ""; Color subCol = LabTheme.ConMut;
                 if (guide != null)
                 {
                     // 安全と体の負担の計測で、AI の基準がアプリの既定の目安より緩いときは、理由の代わりに既定の目安と、それを満たすかを出す（2026-12-03）
@@ -797,19 +784,30 @@ namespace ImpossibleLab
                     sub = $"アプリの目安 {gv}：{(!measured.HasValue ? "測れず" : meets ? "達成" : "未達")}";
                     subCol = measured.HasValue && !meets ? LabTheme.ConRed : LabTheme.ConMut;
                 }
-                else
-                {
-                    sub = string.IsNullOrEmpty(k.Reason) ? (r.IsScenarioLab ? "簡易モデルの計算" : "シミュレーションの実測") : k.Reason;
-                    subCol = LabTheme.ConMut;
-                }
+                string goal = MetricText.Goal(k.Criterion);
                 string status = !k.Measured ? "測れず" : k.Passed ? "✓ 達成" : "× 未達";
                 float tw = 460f - c.Width(k.Actual, 20f, true) - 16f - 52f, sw = 460f - c.Width(status, 16f, true) - 16f - 52f;
-                float extra = c.NameHeight(k.Target, tw, 17f) + c.NameHeight(sub, sw, 16f, false, 3);
+                float extra = c.NameHeight(goal, tw, 17f) + c.NameHeight(sub, sw, 16f, false, 3);
                 var kk = k;
+                if (sub.Length == 0)
+                {
+                    // 目標・計測した値・判定を 1 行に並べる
+                    Color statusCol = !kk.Measured ? LabTheme.ConMut : kk.Passed ? LabTheme.ConCy : LabTheme.ConRed;
+                    float statusW = c.Width(status, 16f, true) + 14f, targetW = 460f - statusW - c.Width(k.Actual, 20f, true) - 16f - 52f;
+                    float more = c.NameHeight(goal, targetW, 17f);
+                    blocks.Add((46f + more, yy =>
+                    {
+                        c.G.Rect(36f, yy, 438f, 42f + more, VecGraphic.Soft(LabTheme.ConCy, 0.05f));
+                        c.Name(52f, yy + 28f, targetW, goal, 17f);
+                        c.T(460f - statusW, yy + 28f, kk.Actual, 20f, kk.Measured ? LabTheme.ConCy : LabTheme.ConMut, bold: true, anchor: 1);
+                        c.T(460f, yy + 28f, status, 16f, statusCol, bold: true, anchor: 1);
+                    }));
+                    continue;
+                }
                 blocks.Add((62f + extra, yy =>
                 {
                     c.G.Rect(36f, yy, 438f, 58f + extra, VecGraphic.Soft(LabTheme.ConCy, 0.05f));
-                    c.Name(52f, yy + 25f, tw, kk.Target, 17f);
+                    c.Name(52f, yy + 25f, tw, goal, 17f);
                     float sy = c.LastBaseline + 23f;
                     c.Name(52f, sy, sw, sub, 16f, subCol, maxLines: 3);
                     c.T(460f, yy + 25f, kk.Actual, 20f, kk.Measured ? LabTheme.ConCy : LabTheme.ConMut, bold: true, anchor: 1);
@@ -823,7 +821,7 @@ namespace ImpossibleLab
                 blocks.Add((30f, yy => c.T(52f, yy + 22f, "そのほかの計測値", 16f, LabTheme.ConMut)));
                 foreach (var m in others)
                 {
-                    string label = (m.Primary ? "" : "参考：") + m.LabelJa, disp = m.Display;
+                    string label = m.LabelJa, disp = m.Display;
                     float lw = 460f - c.Width(disp, 16f) - 16f - 52f;
                     float extra = c.NameHeight(label, lw, 16f);
                     blocks.Add((26f + extra, yy => { c.Name(52f, yy + 20f, lw, label, 16f); c.T(460f, yy + 20f, disp, 16f, LabTheme.ConCy, anchor: 1); }));

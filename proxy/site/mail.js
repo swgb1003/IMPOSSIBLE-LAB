@@ -30,7 +30,7 @@ function draw() {
     pane.append(back);
   }
   const m = items.find((x) => x.id === selected);
-  if (!m) { pane.append(el("h2", null, "メールを選んでください"), el("p", "note", "左の一覧から選ぶと、本文とリンクが出ます。")); return; }
+  if (!m) { pane.append(el("h2", null, "メールを選んでください")); return; }
   const kv = el("dl", "kv");
   const row = (k, v) => { const d = el("div"); d.append(el("dt", null, k), el("dd", null, v)); kv.append(d); };
   row("宛先", m.to);

@@ -81,7 +81,7 @@ namespace ImpossibleLab
               .Append('|').Append(App.PendingRevision != null).Append(App.RevisionBusy).Append(App.RevisionMessage)
               .Append('|').Append(App.TestConfig.Describe()).Append(App.TestConfig.Seed).Append(App.TestConfig.Mode).Append('|').Append(App.PendingDeleteId).Append('|').Append(App.GalleryEntries.Count)
               .Append('|').Append(App.DeviceRunning).Append(App.InRainLab).Append(App.Seated).Append('|').Append(App.LastResult?.ExperimentId)
-              .Append('|').Append(string.Join(",", App.Stages.Values)).Append('|').Append(App.Current?.History.Count).Append('|').Append(App.CoefficientPage).Append('|').Append(_paramPage).Append('|').Append(App.PlanSignature).Append(_modulePage).Append('|').Append(_needPage).Append('|').Append(_galleryPage).Append('|').Append(App.SelectedPartIndex).Append(_galleryTag).Append(_s03Program).Append(_programPage).Append('|').Append(App.Voice).Append(App.SpeechOn).Append(App.VoiceTarget).Append(App.ProxyOnline).Append(App.TrialPersonDistance).Append(App.TrialMoving).Append('|').Append(_selParam).Append(_tabL).Append(_tabR).Append(_planPage).Append(_galleryPick)
+              .Append('|').Append(string.Join(",", App.Stages.Values)).Append('|').Append(App.Current?.History.Count).Append('|').Append(App.CoefficientPage).Append('|').Append(_paramPage).Append('|').Append(App.PlanSignature).Append(_modulePage).Append('|').Append(_needPage).Append('|').Append(_galleryPage).Append('|').Append(App.SelectedPartIndex).Append(_galleryTag).Append(_s03Program).Append(_programPage).Append('|').Append(App.Voice).Append(App.SpeechOn).Append(App.VoiceTarget).Append(App.ProxyOnline).Append(App.Design?.DisplayName).Append(App.TrialPersonDistance).Append(App.TrialMoving).Append('|').Append(_selParam).Append(_tabL).Append(_tabR).Append(_planPage).Append(_galleryPick)
               .Append('|').Append(_explain).Append(_explainPart).Append(_explainNeedPage).Append(_zoom)
               .Append('|').Append(App.LibrarySignature).Append('|').Append(App.SweepSignature).Append('|').Append(App.StreamingDna?.Parts.Count).Append('|').Append(App.LeavePrompt).Append(App.ConfirmTitle).Append(App.GuideStep).Append(_settings).Append(App.PanelScale).Append(App.SoundOn).Append(App.ReduceMotion).Append(App.CanOpenGallery)
               .Append('|').Append(App.HasPendingDesign).Append(App.AiPlansComing).Append(App.CanAskAiPlans)
@@ -121,10 +121,8 @@ namespace ImpossibleLab
         {
             switch (App.Sm.State)
             {
-                case LabState.GeneratingDesign: return "設計中：キャンセルのほかは操作できません";
-                case LabState.Building: return "組み立て中…";
-                case LabState.RunningTest: return "実験中：停止すると記録は残りません";
-                default: return App.TrialStatus() ?? (App.ShowControlHint ? "パネルの高さ：右手の A で下げる・B で上げる ／ 移動：パネルの下のバーを握る" : "");
+                case LabState.GeneratingDesign: case LabState.Building: case LabState.RunningTest: return ""; // 大きい文字と操作のボタンで分かる
+                default: return App.TrialStatus() ?? (App.ShowControlHint ? "パネルの高さ：右手の A・B" : "");
             }
         }
 
@@ -241,7 +239,6 @@ namespace ImpossibleLab
             _productShown = true;
             var p = _product;
             c.Window(p.Texture, ProductX, ProductY, ProductW, ProductH, d => p.Orbit(d));
-            c.T(ProductX + 8f, ProductY + ProductH - 14f, "トリガーを押したまま動かすと回せます", 15f, LabTheme.ConMut, halo: true);
             if (_zoom && part >= 0)
                 c.Button(ProductX + ProductW - 168f, ProductY + ProductH - 52f, 160f, 44f, "全体を見る", ShowWholeProduct, ConKind.Quiet, 16f);
         }
@@ -397,7 +394,7 @@ namespace ImpossibleLab
             int sec = Mathf.FloorToInt(Time.realtimeSinceStartup - App.GenerationStartedAt);
             if (sec == _waitShownSec) return;
             _waitShownSec = sec;
-            _waitText.text = App.GeneratingWithAi ? $"{sec} 秒　ふつうは 30〜50 秒" : $"{sec} 秒";
+            _waitText.text = App.GeneratingWithAi ? $"{sec} 秒 ／ ふつう 30〜50 秒" : $"{sec} 秒";
             bool longWait = App.GeneratingWithAi && sec >= LongWaitSec;
             if (longWait != _waitLong) { _waitLong = longWait; _signature = null; Refresh(); }
         }
@@ -432,13 +429,13 @@ namespace ImpossibleLab
                     switch (res.Scenario)
                     {
                         case ExperimentCatalog.SitStill: body += string.Format(ci, "\n{0:0} 分を早送り\n装着部の温度 {1:0.0} °C", res.Plan?.Get("temperature", "minutes") ?? 0f, f.Value.Aux); break;
-                        case ExperimentCatalog.DropTest: body += string.Format(ci, "\n高さ {0:0.00} m", f.Value.Device.y) + (f.Value.Aux > 0f ? string.Format(ci, "\n床に当たった：最大の衝撃 <color=#{1}>{0:0} G</color>", f.Value.Aux, LabTheme.ToHex(LabTheme.ConRed)) : ""); break;
+                        case ExperimentCatalog.DropTest: body += string.Format(ci, "\n高さ {0:0.00} m", f.Value.Device.y) + (f.Value.Aux > 0f ? string.Format(ci, "\n最大の衝撃 <color=#{1}>{0:0} G</color>", f.Value.Aux, LabTheme.ToHex(LabTheme.ConRed)) : ""); break;
                         case ExperimentCatalog.DailyUse:
                             {
                                 float hour = c.Elapsed / DailyUseScenario.PlaybackSec * 24f;
                                 string pct = string.Format(ci, "{0:0} %", f.Value.Aux);
                                 if (f.Value.Aux <= 0.5f) pct = $"<color=#{LabTheme.ToHex(LabTheme.ConRed)}>{pct}　電池切れ</color>";
-                                body += string.Format(ci, "\n1日を早送り\n{0}　電池の残り {1}", DailyUseScenario.Clock(Mathf.Min(hour, 24f)), pct);
+                                body += string.Format(ci, "\n1日を早送り　{0}\n電池の残り {1}", DailyUseScenario.Clock(Mathf.Min(hour, 24f)), pct);
                                 break;
                             }
                         case ExperimentCatalog.ClimbSlope: body += string.Format(ci, "\n坂を進んだ距離 {0:0.0} / {1:0.0} m", f.Value.Aux, res.Plan?.Get("slope", "lengthM") ?? 0f); break;
@@ -449,7 +446,7 @@ namespace ImpossibleLab
                                 : f.Value.Device.y > 1e-4f ? "\n段差に乗り上げた" : $"\n<color=#{LabTheme.ToHex(LabTheme.ConRed)}>段差に当たって進めない</color>";
                             break;
                         case ExperimentCatalog.LiftTask: body += string.Format(ci, "\n荷物の高さ {0:0.00} m", f.Value.Device.y) + (f.Value.Aux > 0f ? $"\n<color=#{LabTheme.ToHex(LabTheme.ConRed)}>持ち上げられない・落とした</color>" : ""); break;
-                        default: body += "\n計算済み：" + string.Join("　", res.Metrics.Where(m => m.Primary).Take(2).Select(m => m.LabelJa + " " + m.Display)); break;
+                        default: body += string.Concat(res.Metrics.Where(m => m.Primary).Take(2).Select(m => "\n" + m.LabelJa + " " + m.Display)); break;
                     }
                 }
                 else if (f.HasValue && res.Environment == LabEnvironments.ObstacleCourse)
@@ -460,7 +457,7 @@ namespace ImpossibleLab
                 else if (f.HasValue)
                 {
                     float dev = f.Value.Device.z - c.Run.Layout.Start.y;
-                    body += string.Format(CultureInfo.InvariantCulture, "\n高度 {0:0.00} m　横の揺れ {1:+0.00;-0.00;0.00} m\n目標まで {2:0.0} m", f.Value.Device.y, dev, Mathf.Abs(c.Run.Layout.Goal.x - f.Value.Device.x));
+                    body += string.Format(CultureInfo.InvariantCulture, "\n高度 {0:0.00} m\n横の揺れ {1:+0.00;-0.00;0.00} m\n目標まで {2:0.0} m", f.Value.Device.y, dev, Mathf.Abs(c.Run.Layout.Goal.x - f.Value.Device.x));
                 }
                 _liveText.text = body;
                 ConsoleLayer.SetLive(_liveArc, c.Run.Duration > 0f ? c.Elapsed / c.Run.Duration : 0f);
@@ -471,8 +468,8 @@ namespace ImpossibleLab
             var r = sim.Result;
             float cov = r.BaselineHits == 0 ? 1f : 1f - (float)r.DeviceHits / r.BaselineHits;
             _liveText.text = string.Format(CultureInfo.InvariantCulture,
-                "経過 {0:0.0} / {1:0} 秒\n処理した雨粒 {2} / {3}\n身体への命中 <color=#{6}>{4}</color>　キャノピーで遮った {5}\n途中の防護率 {7:0.0}%",
-                App.RainLab.Elapsed, sim.Result.Config.DurationSec, r.DropsTotal, sim.TotalDrops, r.DeviceHits, r.Blocked, LabTheme.ToHex(LabTheme.ConRed), cov * 100f);
+                "経過 {0:0.0} / {1:0} 秒\n体に当たった <color=#{4}>{2}</color> 粒\nキャノピーで遮った {3} 粒\n防護率 {5:0.0} %",
+                App.RainLab.Elapsed, sim.Result.Config.DurationSec, r.DeviceHits, r.Blocked, LabTheme.ToHex(LabTheme.ConRed), cov * 100f);
             ConsoleLayer.SetLive(_liveArc, sim.Result.Config.DurationSec > 0f ? App.RainLab.Elapsed / sim.Result.Config.DurationSec : 0f);
         }
 

@@ -182,7 +182,7 @@ namespace ImpossibleLab.Tests
             inv.Experiments.Add(run.Result);
             var o = PublicationBuilder.Build(inv, new PublishOptions());
             var exp = o["invention"]["experiments"][0];
-            StringAssert.Contains("（", (string)exp["title"], "場面（主な条件）");
+            StringAssert.Contains("・", (string)exp["title"], "場面・主な条件");
             var shade = exp["metrics"].First(m => (string)m["key"] == "shadeRatio");
             Assert.AreEqual("%", (string)shade["unit"]);
             Assert.AreEqual(((float)shade["value"] * 100f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), (string)shade["display"]);

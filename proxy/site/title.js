@@ -8,7 +8,7 @@
 // 一覧が読めないときは見本へ切り替えず、その場所に理由と「もう一度読む」を出す。見本は、公開が本当に 0 件のときだけ見本と書いて出す。
 // しくみの紹介（分解と実験の場面）は、運営が作った見本1件（showcase.json）で見せる。
 // 実験の結果は REALITY（重さと電力を入れた計算）だけを出す。見本のファイルに残る DREAM の記録は出さない。
-import { $, el, isShownRun, NO_RESULT, phrases, phraseBreaks, runName, shownImages, shownResult, VALUE_NOTE } from "./text.js";
+import { $, el, isShownRun, NO_RESULT, phraseBreaks, runName, shownImages, shownResult, VALUE_NOTE } from "./text.js";
 import { api, failBox, loadError, mountAccount } from "./session.js";
 
 mountAccount();
@@ -98,8 +98,8 @@ function fillStory(feat, page) {
   const inv = page?.invention;
   if (inv) {
     if (inv.designSource !== "ai") $("parts-h").textContent = "依頼文から部品を組み立てる";
-    if (inv.request) quoteLines($("request"), `「${inv.request}」`);
-    if (inv.parts) $("part-list").textContent = `使った部品は${[...new Set(inv.parts.map((p) => p.label))].join("・")}です。`;
+    if (inv.request) $("request").textContent = `「${inv.request}」`;
+    if (inv.parts) $("part-list").textContent = [...new Set(inv.parts.map((p) => p.label))].join("・");
     facts(inv);
   }
 
@@ -114,8 +114,7 @@ function fillNewest(items, sample) {
   const ul = $("newest");
   ul.removeAttribute("aria-busy");
   const list = [...items].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, GAL_MAX);
-  $("newest-meta").textContent = items.length === 0 ? "まだ公開された発明はありません。"
-    : sample ? "まだ公開された発明がないため、見本を出しています。" : `公開中 ${items.length} 件のうち新しい ${list.length} 件`;
+  $("newest-meta").textContent = items.length === 0 ? "まだありません" : sample ? "見本" : "";
   ul.replaceChildren(...list.map((x, i) => slide(x, i, list.length)));
   phraseBreaks(ul);
   return list;
@@ -131,7 +130,7 @@ function slide(x, i, n) {
   const sub = el("p", "gal-sub");
   if (x.sample) sub.append(el("span", "sample", "見本"));
   const scenes = (x.sceneTags ?? []).map((s) => s.label).join("・");
-  sub.append(el("span", "sep", `Rev.${x.revision}`), scenes ? `${scenes}で使う` : "");
+  sub.append(el("span", "sep", `Rev.${x.revision}`), scenes);
   t.append(el("h3", "gal-name", x.name), el("p", "gal-sum", x.summary));
   const r = shownResult(x);
   if (r) {
@@ -139,8 +138,7 @@ function slide(x, i, n) {
     fig.append(el("span", "v", r.after.display), el("span", "u", r.unit));
     const label = el("p", "gal-fig-l");
     const verdict = r.safety ? "安全に関わるため合否なし" : r.after.passed === true ? "目安を満たした" : r.after.passed === false ? "目安に届かない" : "合否なし";
-    const from = r.before && r.before.revision !== r.after.revision ? `。Rev.${r.before.revision} では ${r.before.display} ${r.unit}` : "";
-    label.append(`${r.label}（${runName(r.title)}、Rev.${r.after.revision}）`, el("br"), el(r.after.passed === true && !r.safety ? "b" : "span", null, verdict), from);
+    label.append(el("span", "sep", r.label), el(r.after.passed === true && !r.safety ? "b" : "span", "nw", verdict));
     t.append(fig, label);
   } else t.append(el("p", "gal-none", NO_RESULT));
   t.append(sub);
@@ -375,7 +373,7 @@ function fillShelf(items, sample) {
     li.append(a);
     return li;
   }));
-  $("sample-note").textContent = sample ? "載っている発明は見本です。IMPOSSIBLE LAB の動作確認で作った記録で、実在の発案者はいません。" : "";
+  $("sample-note").textContent = sample ? "見本です。実在の発案者はいません。" : "";
   phraseBreaks($("rows").parentElement);
   phraseBreaks(document.querySelector("footer"));
 }
@@ -404,19 +402,6 @@ function fillFailed(x, retry) {
   $("rows").replaceChildren(li2);
   phraseBreaks(ul);
   phraseBreaks($("rows"));
-}
-
-// 依頼の原文：2行に分かれるとき、助詞や読点の後のうち真ん中に近い所で分ける（スマホでは自然に折り返す）
-function quoteLines(node, text) {
-  const ps = phrases(text);
-  let at = -1, best = Infinity, len = 0;
-  const total = [...text].length;
-  ps.forEach((p, i) => {
-    len += [...p].length;
-    if (i < ps.length - 1 && /[をにでがは、]$/.test(p) && Math.abs(len - total / 2) < best) { best = Math.abs(len - total / 2); at = i; }
-  });
-  if (at < 0) { node.textContent = text; return; }
-  node.replaceChildren(ps.slice(0, at + 1).join(""), el("br", "br-wide"), ps.slice(at + 1).join(""));
 }
 
 // 実験の場面：最初の実験、改良の依頼と変えた値、その後の実験を順に（多いときは最後の5つ）

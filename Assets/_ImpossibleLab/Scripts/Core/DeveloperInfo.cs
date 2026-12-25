@@ -37,9 +37,9 @@ namespace ImpossibleLab.Core
             rows.Add(new SpecRow
             {
                 Label = "付け方",
-                Value = HeadForm.Worn(dna) ? "頭に付ける（バンドと支柱で覆いを支える）"
-                    : HeadForm.Floats(dna) ? "頭の上に浮いてついていく（体に触れない）"
-                    : MassModel.BodyLoadLimitKg(dna) != null ? $"{mount}に付ける" : $"{mount}（体に付けない）",
+                Value = HeadForm.Worn(dna) ? "頭に付ける"
+                    : HeadForm.Floats(dna) ? "頭の上に浮いてついていく"
+                    : MassModel.BodyLoadLimitKg(dna) != null ? $"{mount}に付ける" : mount,
             });
             float lo = MassModel.TotalKg(dna, RealityCase.Optimistic), hi = MassModel.TotalKg(dna, RealityCase.Pessimistic);
             var assumed = budget.Assumed.Select(a => a.LabelJa).ToList();
@@ -55,7 +55,7 @@ namespace ImpossibleLab.Core
                 if (rain.RuntimeMinutes.HasValue)
                     rows.Add(new SpecRow { Label = "電池で使える時間", Value = $"{rain.RuntimeMinutes.Value.ToString("0", Ci)} 分", Range = Range(rain.RuntimeMinutesMin, rain.RuntimeMinutesMax, "0", "分") });
             }
-            if (StabilityModel.Applies(dna)) { var st = StabilityModel.Evaluate(dna); if (st.Valid) rows.Add(new SpecRow { Label = "後ろに倒れずに上れる坂", Value = $"{Mathf.Clamp(st.TipBackDeg, 0f, 90f).ToString("0.0", Ci)}°" }); }
+            if (StabilityModel.Applies(dna)) { var st = StabilityModel.Evaluate(dna); if (st.Valid) rows.Add(new SpecRow { Label = StabilityModel.Moves(dna) ? "後ろに倒れずに上れる坂" : "後ろに倒れない傾き", Value = $"{Mathf.Clamp(st.TipBackDeg, 0f, 90f).ToString("0.0", Ci)}°" }); }
             // 実験ごとの主な結果と条件（どの条件で、どこまでできたか）
             foreach (var r in current)
             {
@@ -136,7 +136,7 @@ namespace ImpossibleLab.Core
 
             var powered = dna.Parts.Where(p => Powered.Contains(p.Type)).Select(p => LabCatalog.Part(p.Type)?.LabelJa ?? p.Type).Distinct().ToList();
             if (powered.Count > 0 && !dna.Parts.Any(p => PowerSources.Contains(p.Type)) && !HeadForm.Floats(dna))
-                list.Add($"電気で動く部品（{string.Join("・", powered.Take(3))}）があるのに、電池や電源が設計に無い");
+                list.Add($"{string.Join("・", powered.Take(3))}を動かす電池や電源が設計に無い");
             if (dna.Parts.Any(p => p.Type == "heater"))
                 list.Add("加熱部がある。やけどと発火を防ぐ温度の上限と、止めるしくみが要る");
             if (dna.Parts.Any(p => p.Type == "fan" || p.Type == "thruster") && MassModel.BodyLoadLimitKg(dna) != null)
@@ -149,7 +149,7 @@ namespace ImpossibleLab.Core
                 if (estimate > 0) list.Add($"電力の計算に使った係数のうち {estimate} 件は、文献の裏付けがない要調査の値");
             }
             if (list.Count == 0)
-                list.Add("試作品を作り、実験の数値を実物で測り直す必要がある（ここの数値は簡単な計算による参考値）");
+                list.Add("試作品を作り、実験の数値を実物で測り直す");
             return list.Distinct().Take(12).ToList();
         }
     }

@@ -24,11 +24,19 @@ namespace ImpossibleLab.Core
         public static string Value(string metricKey, float v, string format = "0.00", string unit = "") =>
             Value(ExperimentCatalog.Metric(metricKey), v, format, unit);
 
+        /// <summary>計測値と並べて出すときの目安。できたかどうかの計測は、値と判定が横にあるので名前だけ（「段差を越えられたか」）。</summary>
+        public static string Goal(PlanCriterion c)
+        {
+            var i = c != null ? ExperimentCatalog.Metric(c.Metric) : null;
+            if (i == null) return "";
+            return i.YesNo && c.Op == ">=" ? i.LabelJa : Criterion(i, c.Op, c.Value);
+        }
+
         /// <summary>合格の目安（例：「日陰率 ≥ 70 %」「段差を越えられたか：越えた」）。</summary>
         public static string Criterion(MetricInfo i, string op, float value)
         {
             if (i == null) return "";
-            if (i.YesNo) return $"{i.LabelJa}：{((op == ">=") == (value >= 0.5f) ? i.YesText : i.NoText)}";
+            if (i.YesNo) return $"{i.LabelJa}：{(op == ">=" ? i.YesText : i.NoText)}";
             return $"{i.LabelJa} {(op == ">=" ? "≥" : "≤")} {Value(i, value).Trim()}";
         }
     }

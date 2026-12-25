@@ -11,7 +11,7 @@ namespace ImpossibleLab.Core
     {
         /// <summary>何を変えるか（短く。例：車輪を直径 46 cm にする）。</summary>
         public string Title = "";
-        /// <summary>計算し直した結果（例：段差を越えられたか 0 → 1）。</summary>
+        /// <summary>計算し直した結果（例：日陰率 0.58 → 0.75、計算では合格）。</summary>
         public string Detail = "";
         public string Metric;
         public RevisionProposal Proposal;
@@ -63,13 +63,13 @@ namespace ImpossibleLab.Core
             var crit = ResultCriteria.Evaluate(after).FirstOrDefault(c => c.Metric == metric);
             if (crit == null || !crit.Measured || !crit.Passed) return null;
             var info = ExperimentCatalog.Metric(metric);
-            string Fmt(RainExperimentResult x) { var m = x.Metric(metric); return m == null ? "—" : m.Value.ToString(info?.Format ?? "0.##", Ci) + (info?.Unit ?? "").TrimEnd(); }
+            string Fmt(RainExperimentResult x) { var m = x.Metric(metric); return m == null ? "—" : info != null && info.YesNo ? MetricText.Value(info, m.Value) : m.Value.ToString(info?.Format ?? "0.##", Ci) + (info?.Unit ?? "").TrimEnd(); }
             string label = System.Text.RegularExpressions.Regex.Replace(info?.LabelJa ?? metric, "（[^）]*）", "");
             proposal.Summary = title;
             return new FixSuggestion
             {
                 Title = title, Metric = metric, Proposal = proposal, PassesAll = after.Passed == true,
-                Detail = $"{label} {Fmt(before)} → {Fmt(after)}、" + (after.Passed == true ? "計算では合格" : "ほかの条件はまだ届かない"),
+                Detail = (info != null && info.YesNo ? "" : label + " ") + $"{Fmt(before)} → {Fmt(after)}、" + (after.Passed == true ? "計算では合格" : "ほかの条件はまだ届かない"),
             };
         }
 
@@ -447,8 +447,7 @@ namespace ImpossibleLab.Core
                 {
                     float v = k == 0f ? top : Mathf.Min(top, now * k);
                     if (v <= now + 1e-6f || !tried.Add(v)) continue;
-                    string full = cap.HasValue && v >= cap.Value.Value * 0.999f ? "（部品の能力いっぱい）" : "";
-                    yield return ($"{pi.LabelJa}を {LabCatalog.FormatValue(pi, v)}{full} にする", P(Param(behavior, key, v)));
+                    yield return ($"{pi.LabelJa}を {LabCatalog.FormatValue(pi, v)} にする", P(Param(behavior, key, v)));
                 }
             }
         }
@@ -485,7 +484,7 @@ namespace ImpossibleLab.Core
             foreach (var (title, p) in BetterModel(dna, "purify_air", "efficiency", true))
             {
                 p.Operations.Add(Param("purify_air", "airflowM3h", v));
-                yield return ($"{title}、風量を {LabCatalog.FormatValue(info, v)}（ファンの能力いっぱい）にする", p);
+                yield return ($"{title}、風量を {LabCatalog.FormatValue(info, v)} にする", p);
             }
         }
 
@@ -551,7 +550,7 @@ namespace ImpossibleLab.Core
                 yield return ($"{Name(rope)}を {m.LabelJa} にする", P(Update(rope, model: m.Id)));
             if (rope.Model == null || rope.ModelInfo == null)
             {
-                if (rope.MaterialOrDefault != "steel") yield return ($"{Name(rope)}をワイヤー（鉄）にする", P(Update(rope, material: "steel")));
+                if (rope.MaterialOrDefault != "steel") yield return ($"{Name(rope)}を鉄のワイヤーにする", P(Update(rope, material: "steel")));
                 foreach (float k in new[] { 1.5f, 2f })
                     yield return ($"{Name(rope)}を {k.ToString("0.0", Ci)} 倍の太さにする", P(Update(rope, scale: new Vector3(rope.Scale.x * k, rope.Scale.y, rope.Scale.z * k))));
             }

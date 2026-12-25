@@ -13,10 +13,10 @@ const PURPOSE = { research: "研究のテーマにする", product: "製品化�
 const NOTE_MAX = 400;
 /** やりとりを終える操作の名前と、確かめる画面の説明。 */
 const END = {
-  cancel: { label: "採用を取り消す", title: "採用を取り消しますか", text: "この発明の採用の数から外れ、発案者に知らせます。やりとりは読めるまま残り、あとで採用し直すこともできます。" },
-  decline: { label: "採用を断る", title: "採用を断りますか", text: "相手に知らせ、この発明の採用の数から外れます。相手は、この発明をもう採用も質問もできません。やりとりは読めるまま残ります。" },
-  finish: { label: "採用を終える", title: "採用を終えますか", text: "取り組みが済んだときに選びます。採用の数には残り、相手に知らせます。やりとりは読めるまま残ります。" },
-  end: { label: "質問を終える", title: "質問のやりとりを終えますか", text: "相手に知らせ、このやりとりには書けなくなります。やりとりは読めるまま残ります。" },
+  cancel: { label: "採用を取り消す", title: "採用を取り消しますか", text: "発案者に知らせます。採用の数から外れます。" },
+  decline: { label: "採用を断る", title: "採用を断りますか", text: "相手に知らせます。相手は、この発明をもう採用も質問もできません。" },
+  finish: { label: "採用を終える", title: "採用を終えますか", text: "相手に知らせます。採用の数には残ります。" },
+  end: { label: "質問を終える", title: "質問のやりとりを終えますか", text: "相手に知らせます。もう書けなくなります。" },
 };
 const phone = () => matchMedia("(max-width: 760px)").matches;
 let state, items = [], open = null;
@@ -46,16 +46,14 @@ function stateOf(t) {
 function drawList() {
   const you = items.filter((t) => t.turn === "you" && !t.closed).length;
   const them = items.filter((t) => t.turn === "partner" && !t.closed).length;
-  $("lead").textContent = items.length === 0 ? "まだやりとりはありません。"
-    : !you && !them ? "返事を待っているやりとりはありません。"
-    : [you ? `あなたの返事待ちが ${you} 件あります。` : "", them ? `相手の返事待ちが ${them} 件あります。` : ""].join("");
+  $("lead").textContent = [you ? `あなたの返事待ち ${you} 件` : "", them ? `相手の返事待ち ${them} 件` : ""].filter(Boolean).join("・");
   $("count").textContent = `${items.length} 件`;
   const ul = $("threads");
   ul.replaceChildren();
   if (items.length === 0) {
     ul.append(el("li", "note", state.me.kind === "creator"
-      ? "まだ採用されていません。開発者が採用するか、採用の前に質問すると、ここでやりとりできます。"
-      : "まだ発明を採用していません。発明のページで採用するか、採用の前に質問すると、ここで発案者とやりとりできます。"));
+      ? "採用や質問が届くと、ここに出ます。"
+      : "発明を採用するか質問すると、ここに出ます。"));
     return;
   }
   for (const t of items) {
@@ -91,7 +89,7 @@ function msgBlock(t, m) {
   const b = el("div", "msg" + (mine(m) ? " mine" : ""));
   const from = el("div", "from");
   const name = m.from === "adopter" ? t.adopter.name : t.creator.name;
-  from.append(el("b", null, mine(m) ? `${name}（あなた）` : name), el("span", null, stamp(m.at)));
+  from.append(el("b", null, mine(m) ? "あなた" : name), el("span", null, stamp(m.at)));
   b.append(from, el("p", null, m.text));
   if (mine(m)) b.append(seenLine(t, m.at));
   return b;
@@ -101,19 +99,19 @@ function msgBlock(t, m) {
 function versionLine(t) {
   const parts = [];
   if (t.adoptedRevision != null) {
-    const renamed = t.adoptedName && t.adoptedName !== t.pubName ? `（当時の名前は「${t.adoptedName}」）` : "";
-    parts.push(`採用したのは Rev.${t.adoptedRevision}${renamed}`);
-    if (!t.withdrawnBy && t.currentRevision != null && t.currentRevision !== t.adoptedRevision) parts.push(`いまの公開は Rev.${t.currentRevision}`);
+    const renamed = t.adoptedName && t.adoptedName !== t.pubName ? `・当時の名前「${t.adoptedName}」` : "";
+    parts.push(`採用した版 Rev.${t.adoptedRevision}${renamed}`);
+    if (!t.withdrawnBy && t.currentRevision != null && t.currentRevision !== t.adoptedRevision) parts.push(`いまの版 Rev.${t.currentRevision}`);
   }
-  if (t.withdrawnBy) parts.push(t.withdrawnBy === "admin" ? "運営が公開を取り下げました" : "発案者が公開を取り下げました");
-  return parts.length ? el("p", "sub", parts.join("。") + "。") : null;
+  if (t.withdrawnBy) parts.push(t.withdrawnBy === "admin" ? "運営が公開を取り下げ" : "発案者が公開を取り下げ");
+  return parts.length ? el("p", "sub", parts.join("・")) : null;
 }
 
 /** 採用の理由（と目的）。採用した人には、発案者が開いたかを出す。 */
 function reasonBlock(t) {
   const at = t.adoptedAt ?? t.createdAt;
   const r = el("div", "reason");
-  r.append(el("h3", null, `${t.adopter.name}が${date(at)}に採用した理由`));
+  r.append(el("h3", null, "採用の理由"), el("p", "sub", `${t.adopter.name}・${date(at)}`));
   if (t.purpose) r.append(el("p", "purpose", `目的：${PURPOSE[t.purpose] ?? t.purpose}`));
   r.append(el("p", null, t.reason));
   if (state.me.kind === "account") r.append(seenLine(t, at));
@@ -130,8 +128,8 @@ function timeline(t) {
     out.push(msgBlock(t, m));
   }
   if (!placed) out.push(reasonBlock(t));
-  if (t.kind !== "question" && !t.closed && !t.messages.some((m) => m.at >= at)) {
-    out.push(el("p", "note msg", state.me.kind === "creator" ? "採用の理由への返事を、下の欄に書いてください。" : "まだ返事はありません。発案者が Quest かこのサイトで書くと、ここに出ます。"));
+  if (t.kind !== "question" && !t.closed && state.me.kind !== "creator" && !t.messages.some((m) => m.at >= at)) {
+    out.push(el("p", "note msg", "まだ返事はありません"));
   }
   return out;
 }
@@ -140,19 +138,18 @@ function timeline(t) {
 function closedBox(t) {
   const box = el("div", "note compose ended-box");
   const you = (side) => side === (state.me.kind === "creator" ? "creator" : "adopter");
-  const who = you(t.closedSide) ? "あなた" : t.closedSide === "creator" ? `発案者（${t.creator.name}）` : t.adopter.name;
+  const who = you(t.closedSide) ? "あなた" : t.closedSide === "creator" ? t.creator.name : t.adopter.name;
   const when = t.closedAt ? `${date(t.closedAt)}に` : "";
   const text = {
-    left: `${t.kind === "question" ? "質問した人" : "採用した人"}が退会したため、このやりとりは終わりました。`,
-    takedown: "運営が発明の公開を取り下げたため、このやりとりは終わりました。",
-    cancelled: `${who}が${when}採用を取り消しました。このやりとりは終わりました。`,
-    declined: `${who}が${when}採用を断りました。このやりとりは終わりました。${you("adopter") ? "この発明は、もう採用も質問もできません。" : ""}`,
-    finished: `${who}が${when}採用を終えました。このやりとりは終わりました。`,
+    left: `${t.kind === "question" ? "質問した人" : "採用した人"}が退会しました。`,
+    takedown: "運営が公開を取り下げました。",
+    cancelled: `${who}が${when}採用を取り消しました。`,
+    declined: `${who}が${when}採用を断りました。${you("adopter") ? "もう採用も質問もできません。" : ""}`,
+    finished: `${who}が${when}採用を終えました。`,
     ended: `${who}が${when}質問のやりとりを終えました。`,
   }[t.closedBy] ?? "このやりとりは終わりました。";
   box.append(el("p", null, text));
   if (t.closedNote) box.append(el("p", "ended-note", `添えた言葉：${t.closedNote}`));
-  if (t.closedBy === "ended" && state.me.kind === "account") box.append(el("p", null, "聞きたいことがあれば、発明のページからもう一度質問できます。"));
   return box;
 }
 
@@ -161,9 +158,6 @@ function endBlock(t) {
   const acts = t.kind === "question" ? ["end"] : state.me.kind === "creator" ? ["decline", "finish"] : ["cancel", "finish"];
   const box = el("div", "consult end-box");
   box.append(el("h3", null, "やりとりを終える"));
-  box.append(el("p", null, t.kind === "question" ? "質問が済んだら終えてください。相手に知らせます。"
-    : state.me.kind === "creator" ? "採用を断ると、相手はこの発明をもう採用できず、採用の数からも外れます。取り組みが済んだときは「採用を終える」を選んでください。採用の数に残ります。"
-    : "採用を取り消すと、この発明の採用の数から外れます。取り組みが済んだときは「採用を終える」を選んでください。採用の数に残ります。"));
   const row = el("div", "acts");
   for (const a of acts) {
     const b = el("button", "btn s sm", END[a].label);
@@ -185,7 +179,7 @@ function endDialog(t, action) {
   h.id = "dlg-h";
   const label = el("label", "field");
   const s = el("span", null, `${partnerName(t)}に添える言葉`);
-  s.append(el("small", null, `書かなくてもかまいません。${NOTE_MAX} 字まで`));
+  s.append(el("small", null, `任意・${NOTE_MAX} 字まで`));
   const ta = el("textarea");
   ta.rows = 3; ta.maxLength = NOTE_MAX;
   label.append(s, ta);
@@ -197,7 +191,7 @@ function endDialog(t, action) {
   no.addEventListener("click", () => dlg.close());
   const acts = el("div", "acts");
   acts.append(ok, no);
-  form.append(h, el("p", "dlg-lead", e0.text), el("p", "note", `${t.pubName}の、${partnerName(t)}とのやりとりです。`), label, err, acts);
+  form.append(h, el("p", "dlg-lead", e0.text), label, err, acts);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     ok.disabled = true; err.textContent = "";
@@ -229,7 +223,7 @@ function drawThread(pane, t) {
   // 発案者には、下に採用した人の登録の内容を並べるので、見出しの下は名前だけ
   const q = t.kind === "question";
   pane.append(h, el("p", "sub", state.me.kind === "creator" ? `${q ? "質問した開発者" : "採用した開発者"}　${t.adopter.name}` : other(t)));
-  if (q) pane.append(el("p", "kind-q", state.me.kind === "creator" ? "採用の前の質問です。まだ採用されていません。" : "採用の前の質問です。採用すると、このやりとりのまま続けられます。"));
+  if (q) pane.append(el("p", "kind-q", "採用の前の質問"));
   const v = versionLine(t);
   if (v) pane.append(v);
   // 発案者には、採用した人の登録の内容を見せる（ほかの人には見せない）
@@ -240,7 +234,7 @@ function drawThread(pane, t) {
     row("専門の分野", t.adopter.field);
     row("紹介", t.adopter.intro);
     // 所属を確かめる仕組みはまだ無い（運営の画面の印は形だけ）。発案者には、本人の申告であることだけを伝える（SERVICE_READINESS 19）
-    row("所属の確認", "本人が書いた内容です。運営は確かめていません");
+    row("所属の確認", "本人の申告");
     pane.append(kv);
   }
   // 採用の理由（と目的）は、採用した時刻の位置に置く（採用のやりとりでは最初の言葉になる）
@@ -286,7 +280,7 @@ function drawThread(pane, t) {
 function consultBlock(t) {
   const box = el("div", "consult");
   box.append(el("h3", null, "運営に契約の相談をする"),
-    el("p", null, "対価や名前の表示など、製品化の条件を決めるときに運営に相談できます。相談は運営だけが読み、相手には見せません。"));
+    el("p", null, "相手には見せません。"));
   const status = el("p", "note");
   status.setAttribute("role", "status");
   if (t.consultedAt) status.textContent = `${stamp(t.consultedAt)} に運営に相談を送りました。`;
@@ -306,7 +300,7 @@ function consultDialog(t, status) {
   h.id = "dlg-h";
   const label = el("label", "field");
   const s = el("span", null, "相談したいこと");
-  s.append(el("small", "req", "必須"), el("small", null, `${MAX} 字まで。運営だけが読みます`));
+  s.append(el("small", "req", "必須"), el("small", null, `${MAX} 字まで・運営だけが読みます`));
   const ta = el("textarea");
   ta.rows = 5; ta.maxLength = MAX; ta.required = true;
   ta.setAttribute("aria-required", "true");
@@ -319,7 +313,7 @@ function consultDialog(t, status) {
   no.addEventListener("click", () => dlg.close());
   const acts = el("div", "acts");
   acts.append(ok, no);
-  form.append(h, el("p", "note", `${t.pubName}の、${partnerName(t)}とのやりとりについての相談です。`), label, err, acts);
+  form.append(h, label, err, acts);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = ta.value.trim();
@@ -366,7 +360,7 @@ async function draw() {
     } catch (x) {
       open = null;
       pane.append(el("h2", null, "このやりとりは読めません"));
-      pane.append(x.status === 404 ? el("p", "note", "このアカウントが加わっていないやりとりか、アドレスが違います。") : failBox(x.message, () => draw()));
+      pane.append(x.status === 404 ? el("p", "note", "アドレスかアカウントが違います。") : failBox(x.message, () => draw()));
     }
   }
   phraseBreaks(document.querySelector("main"));

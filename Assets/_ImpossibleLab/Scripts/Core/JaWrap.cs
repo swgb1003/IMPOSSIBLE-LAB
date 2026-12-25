@@ -6,13 +6,68 @@ namespace ImpossibleLab.Core
     public static class JaWrap
     {
         const string Particles = "をにでがはもとへやの";
-        const string BreakAfter = "、。，．）」』！？：・ 　";
         const string NoLineStart = "、。，．）」』！？：・ーぁぃぅぇぉっゃゅょァィゥェォッャュョ%";
         const char NewLine = (char)10;
 
         static bool Hiragana(char c) => c >= 0x3041 && c <= 0x309F;
         static float Em(char c) => c < 0x2E80 ? 0.55f : 1f;
         static bool WordChar(char c) => (c > ' ' && c < 0x2E80) || (c >= 0x30A0 && c <= 0x30FF);
+        static bool Kanji(char c) => (c >= 0x4E00 && c <= 0x9FFF) || c == '々';
+        static bool Katakana(char c) => c >= 0x30A0 && c <= 0x30FF && c != '・';
+        /// <summary>助詞が付く語の終わりの字（漢字・カタカナ・英数字・閉じかっこ）か。</summary>
+        static bool Content(char c) => Kanji(c) || Katakana(c) || "）」』".IndexOf(c) >= 0 || (c < 0x2E80 && char.IsLetterOrDigit(c));
+
+        // 後ろに漢字・カタカナが来たら、そこで文節が終わると見てよいひらがな（「近づく｜距離」「使って｜調べる」）。
+        // 「取り組む」「受け持つ」「使い方」のような送りがなで終わる字（り・け・い など）は入れない
+        const string PhraseEnds = "くうすつぬむるぐぶただでてがをにはもとへやのかばなよらどんずま";
+
+        /// <summary>
+        /// 助詞と同じ字でも、送りがな・「です」「できる」の一部か（上がる・落とす・見にくい・見やすい・積もる・設定できる）。
+        /// ここで切ると「落と／した」になる（2026-12-25）。
+        /// </summary>
+        static bool Okurigana(char a, char b)
+        {
+            switch (a)
+            {
+                case 'が': return "らりるれろ".IndexOf(b) >= 0;
+                case 'と': return "さしすせそ".IndexOf(b) >= 0;
+                case 'で': return "きすし".IndexOf(b) >= 0;
+                case 'に': return b == 'く';
+                case 'も': return "らりるれ".IndexOf(b) >= 0;
+                case 'や': return "さしすか".IndexOf(b) >= 0;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// 字 i の後ろが語の切れ目か（2026-12-25 に作り直し。前は切れ目が少なく、行の途中の早い所や「距／離」「も／う一度」で折り返していた）。
+        /// </summary>
+        static bool WordEnd(string p, int i)
+        {
+            char a = p[i], b = p[i + 1], prev = i > 0 ? p[i - 1] : ' ';
+            if ("、。，．！？：・ 　".IndexOf(a) >= 0) return true;
+            if (a == 'を') return true; // 「を」はいつも助詞
+            if (Particles.IndexOf(b) >= 0) return false; // 助詞の前では切らない（「）と」「カバーの」「には」を分けない）
+            if ("）」』".IndexOf(a) >= 0 || b == '（' || b == '「') return true;
+            if (WordChar(a) != WordChar(b) && (a < 0x2E80 || b < 0x2E80)) return true;
+            // 漢字・カタカナ・数のすぐ後ろの助詞（「できます」「そのもの」「、もう一度」の中の同じ字では切らない）
+            if (Particles.IndexOf(a) >= 0 && !Okurigana(a, b) && (Content(prev) || (prev == ' ' && i > 1 && char.IsLetterOrDigit(p[i - 2])))) return true;
+            if (!Hiragana(a) || !(Kanji(b) || Katakana(b))) return false;
+            if (a == 'い') return "なしたかすくきさる".IndexOf(prev) >= 0 && b != '方'; // ない・しい・たい・かい・やすい・にくい・大きい・小さい・明るい
+            if (a == 'り') return prev == 'よ';
+            if (a == 'め') return prev == 'た'; // ため
+            if (a == 'け') return prev == 'だ'; // だけ
+            if (a == 'き') return prev == 'と'; // とき
+            if (PhraseEnds.IndexOf(a) < 0) return false;
+            if (b == '目' && a != 'の') return false;      // 見た目・3つ目
+            if (b == '方' && a == 'て') return false;      // 組み立て方
+            if (a == 'う' && prev == 'も' && b == '一') return false; // もう一度
+            return true;
+        }
+
+        /// <summary>語の切れ目が無いときに、次に使ってよい切れ目か（漢字とカタカナの境目「発明｜ライブラリー」）。</summary>
+        public static bool ScriptChange(string p, int at) =>
+            at > 0 && at < p.Length && ((Kanji(p[at - 1]) && Katakana(p[at])) || (Katakana(p[at - 1]) && Kanji(p[at]))) && !NoStart(p[at]);
 
         /// <summary>行の頭に置かない字（句読点・閉じかっこ・小さい字など）か。</summary>
         public static bool NoStart(char c) => NoLineStart.IndexOf(c) >= 0;
@@ -41,13 +96,7 @@ namespace ImpossibleLab.Core
                 }
                 if (nobr || i + 1 >= para.Length || NoLineStart.IndexOf(para[i + 1]) >= 0) continue;
                 char a = para[i], b = para[i + 1];
-                bool cut = any;
-                if (!cut)
-                {
-                    bool particle = Particles.IndexOf(a) >= 0 && i > 0 && !Hiragana(para[i - 1]) && Particles.IndexOf(b) < 0;
-                    cut = particle || BreakAfter.IndexOf(a) >= 0 || b == '（' || b == '「' || (WordChar(a) != WordChar(b) && (a < 0x2E80 || b < 0x2E80));
-                    if (Particles.IndexOf(b) >= 0 && a != '、' && a != '。') cut = false;
-                }
+                bool cut = any || WordEnd(para, i);
                 // 英数字の語の途中（"Rev" や "1.5" の中）は、語の途中でよいときも切らない
                 if (any && a < 0x2E80 && b < 0x2E80 && a > ' ' && b > ' ' && WordChar(a) && WordChar(b)) cut = false;
                 // 数と、その後ろの単位・助数詞（「3 件」「0.05 m」）は分けない
@@ -91,14 +140,7 @@ namespace ImpossibleLab.Core
                     w += Em(para[i]);
                     if (!nobr && i + 1 < para.Length && NoLineStart.IndexOf(para[i + 1]) < 0)
                     {
-                        char a = para[i], b = para[i + 1];
-                        // 助詞は、漢字・カタカナなどの語のすぐ後ろのときだけ切れ目にする（できます・そのもの を切らない）
-                        // 「との」「には」のように助詞が続くときは、その間で切らない
-                        bool particle = Particles.IndexOf(a) >= 0 && i > 0 && !Hiragana(para[i - 1]) && Particles.IndexOf(b) < 0;
-                        bool cut = particle || BreakAfter.IndexOf(a) >= 0 || b == '（' || b == '「' || (WordChar(a) != WordChar(b) && (a < 0x2E80 || b < 0x2E80));
-                        // 助詞の前では切らない（「）と」「カバーの」を行の頭に分けない）。読点・句点の後ろは別
-                        if (Particles.IndexOf(b) >= 0 && a != '、' && a != '。') cut = false;
-                        if (cut) { prevBreak = lastBreak; lastBreak = i + 1; }
+                        if (WordEnd(para, i)) { prevBreak = lastBreak; lastBreak = i + 1; }
                     }
                     // 句読点・閉じかっこは、実際の幅（maxEm + 0.6）に収まる間は行末にぶら下げてよい
                     if (w <= maxEm || i == start || (NoLineStart.IndexOf(para[i]) >= 0 && w <= maxEm + 0.6f)) continue;

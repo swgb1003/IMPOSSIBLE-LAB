@@ -142,7 +142,7 @@ namespace ImpossibleLab.Core
                     e.WornWindForceN = model != null ? model.Estimate(e.Radius, e.SkirtLength, e.Stabilization, cfg.WindSpeed, RealityCase.Nominal).WindForceN : 0f;
                     e.Assumptions.Add($"頭に付ける形：バンドを頭に載せ、支柱で覆いを支える。飛ばないので電力はかからず、風で流されない");
                     var limit = MassModel.MountLimitKg("head");
-                    e.Assumptions.Add($"全体の重さ 約 {e.WornMassKg:0.00} kg が頭に載る" + (limit.HasValue ? $"（頭に付ける重さの目安 {limit.Value:0.00} kg）" : ""));
+                    e.Assumptions.Add($"全体の重さ 約 {e.WornMassKg:0.00} kg が頭に載る" + (limit.HasValue ? $"。目安は {limit.Value:0.00} kg まで" : ""));
                     e.Assumptions.Add($"風の力 F = ½ρ Cd A v² = {e.WornWindForceN:0.0} N が覆いにかかり、首を約 {e.WornWindForceN * (e.HeightOffset + 0.1f):0.0} N·m の力で横に倒そうとする");
                 }
                 else if (model == null)
@@ -163,11 +163,11 @@ namespace ImpossibleLab.Core
                     if (!n.CanHoldPosition)
                         e.Limits.Add($"風荷重 {n.WindForceN:0.0} N に対し必要な傾き {n.TiltDeg:0}° が上限 {model.Get("maxTiltDeg").Value:0}° を超え、位置を保てない");
                     var assumed = MassBudget.Of(dna).Assumed.Select(a => a.LabelJa).ToList();
-                    e.Assumptions.Add($"総重量 約 {n.MassKg:0.00} kg：部品表の重さの合計" + (assumed.Count > 0 ? $"（設計に無い{string.Join("と", assumed)}は計算で仮定）" : ""));
+                    e.Assumptions.Add($"総重量 約 {n.MassKg:0.00} kg：部品表の重さの合計" + (assumed.Count > 0 ? $"。設計に無い{string.Join("と", assumed)}は計算で仮定" : ""));
                     e.Assumptions.Add($"ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 {n.PowerW:0} W");
-                    e.Assumptions.Add($"風荷重 F = ½ρ Cd A v² = {n.WindForceN:0.0} N。位置ずれ = F ÷ 位置保持の強さ（{n.HoldStiffnessNPerM:0.#} N/m。悲観の値 {e.Pessimistic.Value.HoldStiffnessNPerM:0.#} N/m）");
+                    e.Assumptions.Add($"風荷重 F = ½ρ Cd A v² = {n.WindForceN:0.0} N。位置ずれ = F ÷ 位置保持の強さ {n.HoldStiffnessNPerM:0.#} N/m。悲観の値は {e.Pessimistic.Value.HoldStiffnessNPerM:0.#} N/m");
                     if (e.Stabilization > 0f)
-                        e.Assumptions.Add($"姿勢安定の強さ {e.Stabilization:0.00}：位置を強く保つぶん、飛ぶ電力が約 {n.StabilizationPowerW:0} W 増える（調整用の仮定）");
+                        e.Assumptions.Add($"姿勢安定の強さ {e.Stabilization:0.00}：位置を強く保つぶん、飛ぶ電力が約 {n.StabilizationPowerW:0} W 増えると仮定");
                     e.Assumptions.Add($"電池 {MassBudget.Of(dna).BatteryKg:0.00} kg × エネルギー密度 × 使用可能割合 = 約 {n.BatteryWh:0} Wh");
                     e.Assumptions.Add($"係数 {model.Coefficients.Count} 件のうち、要調査 {model.CountStatus("estimate")} 件・調整用 {model.CountStatus("tuning")} 件。幅は各係数の上下限で計算");
                 }
@@ -192,13 +192,13 @@ namespace ImpossibleLab.Core
                     float theta = e.WindLead * Mathf.Atan(slant);
                     e.TiltDeg = theta * Mathf.Rad2Deg;
                     e.Lead = -WindDir(cfg) * (e.HeightOffset * Mathf.Sin(theta));
-                    e.Assumptions.Add($"風上への寄せ：支柱を風上へ {e.TiltDeg:0}° 傾け、覆いを雨の来る向きに向ける（風の向きと強さを測れる前提）");
+                    e.Assumptions.Add($"風上への寄せ：支柱を風上へ {e.TiltDeg:0}° 傾け、覆いを雨の来る向きに向ける");
                 }
                 else
                 {
                     float drop = RainSimulator.BodyHeight + e.HeightOffset - RainSimulator.BodyHeight * 0.5f;
                     e.Lead = -WindDir(cfg) * (e.WindLead * slant * drop);
-                    e.Assumptions.Add($"風上への寄せ：雨の傾きに合わせて風上へ {e.Lead.magnitude:0.00} m 寄る（風の向きと強さを測れる前提）");
+                    e.Assumptions.Add($"風上への寄せ：雨の傾きに合わせて風上へ {e.Lead.magnitude:0.00} m 寄る");
                 }
             }
             return e;
@@ -518,7 +518,10 @@ namespace ImpossibleLab.Core
                 {
                     var b = before.Metric(a.Key);
                     if (b == null || !a.Primary) continue;
-                    list.Add(Row(a.LabelJa, b.Value, a.Value, a.Format, a.LowerIsBetter, a.Unit));
+                    var row = Row(a.LabelJa, b.Value, a.Value, a.Format, a.LowerIsBetter, a.Unit);
+                    var info = ExperimentCatalog.Metric(a.Key);
+                    if (info != null && info.YesNo) { row.Before = MetricText.Value(info, b.Value); row.After = MetricText.Value(info, a.Value); }
+                    list.Add(row);
                 }
                 return list;
             }

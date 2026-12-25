@@ -49,13 +49,26 @@ namespace ImpossibleLab.Tests
             var dna = DnaJson.Parse(o.ToString()).Dna;
             var role = ProductExplain.Role(dna, dna.FindPart("eye"));
             Assert.IsTrue(role.Derived);
-            StringAssert.Contains("検知", role.Value, "受け持つ機能の名前を入れる");
+            StringAssert.DoesNotContain("受け持つ", role.Value, "機能の名前は「しくみ」に出す");
             var how = ProductExplain.How(dna, dna.FunctionMap[0]);
             Assert.IsTrue(how.Derived);
             StringAssert.Contains("センサー", how.Value);
             Assert.IsTrue(ProductExplain.How(dna, dna.FunctionMap[1]).Derived);
             Assert.AreEqual(dna.Purpose, ProductExplain.Overview(dna).Value, "概要が無ければ目的");
         }
+
+        [TestCase("センサー（eye）が距離を測り、モーター（motor）が回す", "センサーが距離を測り、モーターが回す")]
+        [TestCase("左右（内側（下）も）に付ける", "左右に付ける")]
+        [TestCase("（目安）", "（目安）")]
+        [TestCase("補足なし", "補足なし")]
+        public void Plain_DropsNotesInParentheses(string s, string want) => Assert.AreEqual(want, ProductExplain.Plain(s));
+
+        [TestCase("高い太陽の下で日陰を作れるかを確かめる。", "高い太陽の下で日陰を作れるか")]
+        [TestCase("頭上に浮かせるのに必要な電力を確かめる。", "頭上に浮かせるのに必要な電力")]
+        [TestCase("歩いてもついてくるかどうか調べる", "歩いてもついてくるか")]
+        [TestCase("机の上で風を測る", "机の上で風を測る")]
+        [TestCase("ぶつからずに歩けるか", "ぶつからずに歩けるか")]
+        public void Aim_DropsRepeatOfTheLabel(string s, string want) => Assert.AreEqual(want, ProductExplain.Aim(s));
 
         [Test] public void Samples_HaveTextForEveryPart()
         {

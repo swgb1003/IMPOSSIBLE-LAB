@@ -1,7 +1,7 @@
 // 発明の一覧。ライブラリの入口（/library）から読む。
 // ・読み込み中は行の形を先に出す。読めないとき（つながらない）は、その場所に理由と「もう一度読む」を出す（見本へ黙って切り替えない）。
 // ・公開が本当に 0 件のときだけ、見本（sample/list.json）を見本と書いて出す。
-// ・結果は REALITY（重さと電力を入れた計算）だけ（サーバーが選ぶ）。数値のすぐ下に、目安を満たしたかと目安を1行で出す。
+// ・結果は REALITY（重さと電力を入れた計算）だけ（サーバーが選ぶ）。数値のすぐ下に、何の計測かと、目安を満たしたかを出す（目安の値は発明のページ）。
 //   結果が無ければ「実験の結果はまだありません」。見本のファイルに残る DREAM の結果も出さない。
 // ・ほしいは、サイトと VR の合計だけを出す。
 // 並べ替えと絞り込みはこの画面の中で行い、板は新しい位置へ滑って動く。スマホでは絞り込みを1つのボタンに畳み、押すと下から開く。
@@ -57,7 +57,7 @@ function ordered() {
 }
 
 /** 目安を満たしたかの言葉（合格・不合格とは言わない。安全に関わる計測は合否を出さない）。 */
-const verdict = (r, p) => (r.safety ? "安全に関わる計測のため合否なし" : p === true ? "目安を満たした" : p === false ? "目安に届かない" : "合否なし");
+const verdict = (r, p) => (r.safety ? "安全に関わるため合否なし" : p === true ? "目安を満たした" : p === false ? "目安に届かない" : "合否なし");
 
 // ---------------- 1件の板 ----------------
 let entered = false;
@@ -102,7 +102,7 @@ function row(x) {
   if (x.sample) meta.append(el("span", "sample", "見本"));
   meta.append(el("span", `st ${x.status}`, STATUS_TEXT[x.status] ?? ""));
   // 項目の途中で折り返さない（「採用／0 件」と切れないように）
-  for (const t of [x.tags.map((t) => t.label).join("・"), `Rev.${x.revision}`, `${date(x.publishedAt)} 公開`, `ほしい ${x.wants} 人`, `採用 ${x.adoptions} 件`].filter(Boolean)) {
+  for (const t of [x.tags.map((t) => t.label).join("・"), date(x.publishedAt), `ほしい ${x.wants} 人`, `採用 ${x.adoptions} 件`].filter(Boolean)) {
     meta.append("　", el("span", "nw", t));
   }
   body.append(h, el("p", "row-sum", x.summary), meta);
@@ -115,20 +115,14 @@ function row(x) {
     if (r.before) big.append(el("span", "res-was", r.before.display), el("span", "res-arrow", "→"));
     big.append(el("span", "res-now", r.after.display), el("small", null, r.unit));
     res.append(big);
-    // 数値のすぐ下の1行：目安を満たしたか・目安（条件の途中では折り返さない）
+    // 数値のすぐ下に何の計測か。その下に、目安を満たしたか
+    res.append(el("p", "res-l", r.label));
     const s = el("p", "res-s");
     s.append(el("span", "nw", verdict(r, r.after.passed)));
     // 偶然で決まる所を変えて計算し直した回数（1 回の値だけで見出しを決めない。2026-12-09）
-    if (!r.safety && r.sweep) s.append("　", el("span", "nw", `偶然を変えた ${r.sweep.runs} 回中 ${r.sweep.passed} 回で満たす`));
-    if (!r.safety && r.criteria) {
-      s.append("　");
-      // 区切りの「・」は前の目安の終わりに付ける（「・」だけが行に残ったり、行の頭に来たりしないように）
-      const cs = r.criteria.split("・");
-      cs.forEach((c, i) => s.append(el("span", "nw", `${i ? "" : "目安 "}${c}${i < cs.length - 1 ? "・" : ""}`)));
-    }
+    if (!r.safety && r.sweep) s.append("　", el("span", "nw", `くり返し ${r.sweep.runs} 回のうち ${r.sweep.passed} 回合格`));
     res.append(s);
-    // その下に、何の計測か。どの実験の、どの版の値か
-    res.append(el("p", "res-l", r.label));
+    // どの実験の、どの版の値か
     res.append(el("p", "res-n", `${runName(r.title)}　${r.before ? `Rev.${r.before.revision} → ` : ""}Rev.${r.after.revision}`));
   } else res.append(el("p", "res-n", NO_RESULT));
   li.append(res);
@@ -292,12 +286,11 @@ placeControls();
 PHONE.addEventListener("change", placeControls);
 $("filter-btn").addEventListener("click", () => { placeControls(); sheet.showModal(); phraseBreaks(sheet); });
 
-/** 畳んだボタンに、いま選んでいる条件と件数を書く。 */
+/** 畳んだボタンに、いま選んでいる条件を書く（件数は見出しの下にある）。 */
 function filterSummary(n) {
   const sort = SORTS.find((s) => s.id === view.sort)?.label ?? "";
   const picked = [tags.find((t) => t.id === view.tag && t.id)?.label, STATUS.find((s) => s.id === view.status && s.id)?.label].filter(Boolean);
   $("filter-text").textContent = `${sort}・${picked.length ? picked.join("・") : "絞り込みなし"}`;
-  $("filter-count").textContent = `${n} 件`;
   sheetDone.textContent = `${n} 件を見る`;
 }
 
@@ -332,10 +325,8 @@ async function run() {
   seg("status", STATUS.map((s) => ({ ...s, count: s.id ? items.filter((x) => x.status === s.id).length : undefined })), "status");
   const banner = $("sample-banner");
   banner.hidden = !sample;
-  banner.textContent = sample ? "まだ公開された発明がないため、見本を出しています。見本は IMPOSSIBLE LAB の動作確認で作った記録で、実在の発案者はいません。" : "";
+  banner.textContent = sample ? "見本です。実在の発案者はいません。" : "";
   draw();
-  // 見本のときは上の知らせと同じことを繰り返さない
-  $("sample-note").textContent = sample ? "この一覧は見本です。" : "公開を取り下げた発明は、この一覧から消えます。";
   phraseBreaks(document.querySelector("main"));
 }
 

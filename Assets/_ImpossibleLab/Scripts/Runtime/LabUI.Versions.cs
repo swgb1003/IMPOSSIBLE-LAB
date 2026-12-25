@@ -21,7 +21,7 @@ namespace ImpossibleLab
         void BuildVersions()
         {
             var c = _con;
-            const float LX = ConsoleLayer.LX, PW = ConsoleLayer.PW, RX = ConsoleLayer.RX;
+            const float PW = ConsoleLayer.PW, RX = ConsoleLayer.RX;
             var inv = App.Current;
             var cur = inv.Current;
             var all = VersionCompare.Lineage(inv);
@@ -50,11 +50,11 @@ namespace ImpossibleLab
             // 真ん中：選んだ版の立体と、その版の最後の実験
             ConProduct(pick, -1);
             // どの版の形かは立体の左上に書く（下の大きい数字と重ならないように）
-            c.T(ProductX + 8f, ProductY + 30f, pick == cur ? $"Rev.{pick.Revision} の形（今の版）" : $"Rev.{pick.Revision} の形", 19f, LabTheme.ConInk, bold: true, halo: true);
+            c.T(ProductX + 8f, ProductY + 30f, $"Rev.{pick.Revision}", 19f, LabTheme.ConInk, bold: true, halo: true);
             var pickRes = VersionCompare.LastResult(inv, pick.Revision);
             var pg = ResultCriteria.Headline(pickRes);
-            if (pg != null) c.BigNumber(pg.ValueText, pg.Unit, $"Rev.{pick.Revision} の実験の{pg.LabelJa}{VerPass(pg)}");
-            else c.BigWord("未実験", $"Rev.{pick.Revision} はまだ実験していません");
+            if (pg != null) c.BigNumber(pg.ValueText, pg.Unit, $"{pg.LabelJa}{VerPass(pg)}");
+            else c.BigWord("未実験", null);
 
             // 左上：比べる相手から選んだ版への違い
             ConDiff(bas, pick);
@@ -81,13 +81,11 @@ namespace ImpossibleLab
             var info = new List<(string, string)>
             {
                 ("作った", note != null && !string.IsNullOrEmpty(note.At) ? VerWhen(note.At) : "記録なし"),
-                ("作り方", VerHowMade(inv, pick, all)),
+                ("作り方", VerHowMade(inv, pick, all, false)),
             };
             if (note != null && !string.IsNullOrEmpty(note.Request)) info.Add(("頼んだ", note.Request));
             bool same = pick != cur && VersionCompare.SameDesign(cur, pick);
-            string hint = pick == cur ? "今の版です。戻すときは、ほかの版を選びます"
-                : same ? "今の版と同じ中身なので、戻す必要はありません"
-                : $"戻すと、この中身で Rev.{inv.UsedMaxRevision + 1} を作ります。後の版も残ります";
+            string hint = same ? "今の版と同じ中身です" : null;
             // 作り方・頼んだ文は切らずに折り返す。入りきらなければ右下の ◀ ▶ で送る（2026-12-20）
             var blocks = new List<(float h, System.Action<float> draw)>();
             foreach (var (label, value) in info)
@@ -95,9 +93,7 @@ namespace ImpossibleLab
                 float extra = c.NameHeight(value, 334f, 17f, false, 4);
                 blocks.Add((28f + extra, yy => { c.T(RX + 20f, yy + 22f, label, 16f, LabTheme.ConMut); c.Name(RX + 100f, yy + 22f, 334f, value, 17f, maxLines: 4); }));
             }
-            Color hintCol = same || pick == cur ? LabTheme.ConMut : LabTheme.ConCy;
-            float hx = c.NameHeight(hint, 414f, 16f);
-            blocks.Add((30f + hx, yy => c.Name(RX + 20f, yy + 26f, 414f, hint, 16f, hintCol)));
+            if (hint != null) blocks.Add((30f + c.NameHeight(hint, 414f, 16f), yy => c.Name(RX + 20f, yy + 26f, 414f, hint, 16f, LabTheme.ConMut)));
             ConBlocks("verinfo", 602f, 744f, blocks, new Rect(RX, 558f, PW, 190f), RX + 434f);
 
             int pickRev = pick.Revision;
@@ -118,9 +114,9 @@ namespace ImpossibleLab
             int pages = Mathf.Max(1, (lines.Count + DiffRowsPerPage - 1) / DiffRowsPerPage);
             _diffPage = Mathf.Clamp(_diffPage, 0, pages - 1);
             ConPager(LX, _diffPage, pages, () => { _diffPage--; Refresh(); }, () => { _diffPage++; Refresh(); });
-            c.T(48f, 142f, bas == pick ? $"Rev.{pick.Revision} どうし" : $"比べる相手 Rev.{bas.Revision} → 選んだ版 Rev.{pick.Revision}", 16f, LabTheme.ConMut);
-            if (bas == pick) { ConParasJa(48f, 176f, 414f, 530f, new[] { ("比べる相手と同じ版です。一覧からほかの版を選ぶと、違いが出ます", LabTheme.ConMut) }, 17f); return; }
-            if (lines.Count == 0) { ConParasJa(48f, 176f, 414f, 530f, new[] { ("部品も値も同じです（名前と外観は比べません）", LabTheme.ConMut) }, 17f); return; }
+            if (bas == pick) { c.T(48f, 142f, "比べる相手と同じ版です", 16f, LabTheme.ConMut); return; }
+            c.T(48f, 142f, $"比べる相手 Rev.{bas.Revision} → 選んだ版 Rev.{pick.Revision}", 16f, LabTheme.ConMut);
+            if (lines.Count == 0) { c.T(48f, 190f, "部品も値も同じです", 17f, LabTheme.ConMut); return; }
             int shown = 0;
             foreach (var l in lines.Skip(_diffPage * DiffRowsPerPage).Take(DiffRowsPerPage))
             {
@@ -147,27 +143,27 @@ namespace ImpossibleLab
                 c.TLine(130f, y, 332f, g != null ? $"{g.LabelJa} {VerValue(g)}{VerPass(g)}" : "未実験", 17f, g != null ? LabTheme.ConInk : LabTheme.ConMut);
             }
             if (rows.Length < 2) return;
-            string note;
-            if (res[0] == null || res[1] == null) note = "どちらかの版を実験すると、ここで比べられます";
-            else if (!VersionCompare.Comparable(res[0], res[1])) note = "実験の条件が違うので、数字はそのまま比べられません";
+            string note = null;
+            if (res[0] == null || res[1] == null) return;
+            if (!VersionCompare.Comparable(res[0], res[1])) note = "実験の条件が違います";
             else
             {
                 var a = ResultCriteria.Headline(res[0]); var b = ResultCriteria.Headline(res[1]);
                 note = a != null && b != null && a.Key == b.Key && !a.YesNo
-                    ? $"同じ条件の実験です。選んだ版は {(b.Value - a.Value).ToString("+0.0;-0.0;±0", CultureInfo.InvariantCulture)}{(a.Unit == "%" ? " ポイント" : string.IsNullOrEmpty(a.Unit) ? "" : " " + a.Unit)}"
-                    : "同じ条件の実験です";
+                    ? $"差 {(b.Value - a.Value).ToString("+0.0;-0.0;±0", CultureInfo.InvariantCulture)}{(a.Unit == "%" ? " ポイント" : string.IsNullOrEmpty(a.Unit) ? "" : " " + a.Unit)}"
+                    : null;
             }
             ConParasJa(48f, 690f, 414f, 744f, new[] { (note, LabTheme.ConMut) }, 16f);
         }
 
         /// <summary>その版をどう作ったか（改良の記録から）。</summary>
-        static string VerHowMade(SavedInvention inv, InventionDna d, List<InventionDna> all)
+        static string VerHowMade(SavedInvention inv, InventionDna d, List<InventionDna> all, bool withChange = true)
         {
             var note = inv.NoteFor(d.Revision);
             if (note == null) return d == all.FirstOrDefault() && d.ParentRevision == null ? "最初の設計" : "記録なし";
-            string how = note.Source == "ai" ? "AI の改良案" : note.Source == "offline" ? "見本の決まりの改良案" : "画面で変更";
+            string how = note.Source == "ai" ? "AI の改良案" : note.Source == "offline" ? "見本の改良案" : "画面で変更";
             string what = !string.IsNullOrEmpty(note.Summary) ? note.Summary : note.Changes.FirstOrDefault()?.Label;
-            return string.IsNullOrEmpty(what) ? how : $"{how}：{what}";
+            return !withChange || string.IsNullOrEmpty(what) ? how : $"{how}：{what}";
         }
 
         static string VerValue(GaugeReading g) => string.IsNullOrEmpty(g.Unit) ? g.ValueText : $"{g.ValueText} {g.Unit}";

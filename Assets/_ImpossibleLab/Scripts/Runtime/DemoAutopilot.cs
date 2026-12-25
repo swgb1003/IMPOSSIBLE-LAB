@@ -226,7 +226,7 @@ namespace ImpossibleLab
             Check(HasText($"比べる相手 Rev.{cur} → 選んだ版 Rev.{prev}") && lines.Count > 0 && HasText(lines[0].Label) && HasText($"{lines[0].Before} → {lines[0].After}"),
                 $"versions: the differences from Rev.{cur} to Rev.{prev} are listed ({lines.Count})");
             var texts = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Where(t => t.gameObject.activeInHierarchy).Select(t => t.text).ToList();
-            Check(texts.Count(t => t == "最初の設計") >= 1 && texts.Count(t => t.StartsWith("見本の決まりの改良案")) >= hist,
+            Check(texts.Count(t => t == "最初の設計") >= 1 && texts.Count(t => t.StartsWith("見本の改良案")) >= hist,
                 "versions: each row says how the version was made");
             Check(ButtonOn("この版に戻す") == true && ButtonOn("比べる相手にする") == true && ButtonOn("編集に戻る") == true, "versions: restore, compare-with and back are enabled");
             yield return Shot("S03_versions_face", facePanel: "MainConsole");
@@ -234,11 +234,11 @@ namespace ImpossibleLab
             // 今の版を選ぶと戻せない。選んだ版を比べる相手にすると、同じ版どうしになる
             _app.PickVersion(cur);
             yield return null;
-            Check(ButtonOn("この版に戻す") == false && HasText("今の版です。戻すときは、ほかの版を選びます"), "versions: the current version cannot be restored");
+            Check(ButtonOn("この版に戻す") == false, "versions: the current version cannot be restored");
             _app.PickVersion(first);
             _app.UseVersionAsBase();
             yield return null;
-            Check(_app.VersionBase == first && ButtonOn("比べる相手にする") == false && HasText("比べる相手と同じ版です。一覧からほかの版を選ぶと、違いが出ます"),
+            Check(_app.VersionBase == first && ButtonOn("比べる相手にする") == false && HasText("比べる相手と同じ版です"),
                 "versions: the picked version becomes the one to compare with");
             _app.PickVersion(cur);
             yield return null;
@@ -255,7 +255,7 @@ namespace ImpossibleLab
             Check(!_app.VersionsOpen && _app.Sm.State == LabState.Editing && now > cur && inv.History.Count == hist + 1 && inv.Experiments.Count == exps
                 && VersionCompare.SameDesign(inv.Current, firstDna) && lineage.Contains(prev) && lineage.Contains(cur),
                 $"versions: restoring Rev.{first} adds Rev.{now} and keeps the later versions ({string.Join(",", lineage)})");
-            Check(_app.Toast != null && _app.Toast.Contains("後の版も残っています") && HasText($"Rev.{now}") && inv.NoteFor(now)?.Summary == $"Rev.{first} の中身に戻した",
+            Check(_app.Toast != null && _app.Toast.Contains($"Rev.{now} を作りました") && HasText($"Rev.{now}") && inv.NoteFor(now)?.Summary == $"Rev.{first} の中身に戻した",
                 "versions: the restore is announced and recorded");
             yield return Shot("S03_versions_restored_face", facePanel: "MainConsole");
             _app.Undo();
@@ -271,12 +271,12 @@ namespace ImpossibleLab
             yield return WaitState(LabState.Gallery);
             _app.AskDelete(id);
             yield return null; yield return null;
-            Check(_app.PublicationToWithdraw(id, out bool unsure) == library.Id && !unsure && ButtonOn("公開をやめて削除") == true && HasText("公開中です。公開をやめてから、ごみ箱に移します"),
+            Check(_app.PublicationToWithdraw(id, out bool unsure) == library.Id && !unsure && ButtonOn("公開をやめて削除") == true && HasText("公開中です。公開もやめます"),
                 "trash: deleting a published invention withdraws it first");
             // 自分の公開をまだ読めていないときは、端末の記録から「公開したことがある」と出す
             _app.ForgetMineForVerify();
             yield return null; yield return null;
-            Check(_app.PublicationToWithdraw(id, out unsure) == library.Id && unsure && HasText("公開したことがある発明です。公開中なら、公開をやめてからごみ箱に移します"),
+            Check(_app.PublicationToWithdraw(id, out unsure) == library.Id && unsure && HasText("公開中なら、公開もやめます"),
                 "trash: before the publications are read, the device record still asks to withdraw");
             _app.RefreshMine();
             yield return null; yield return null;
@@ -284,7 +284,7 @@ namespace ImpossibleLab
             _app.ProxyOnline = false;
             _app.Notify();
             yield return null; yield return null;
-            Check(ButtonOn("公開をやめて削除") == false && HasText("公開中です。公開をやめるには PC とのつながりが要ります"), "trash: without the PC, a published invention cannot be deleted");
+            Check(ButtonOn("公開をやめて削除") == false && HasText("公開中です。PC とつながると削除できます"), "trash: without the PC, a published invention cannot be deleted");
             yield return Shot("S06_delete_offline_face", facePanel: "MainConsole");
             _app.ConfirmDelete();
             yield return null;
@@ -312,7 +312,7 @@ namespace ImpossibleLab
             // 公開をやめた発明は、ごみ箱に移すとだけ書く
             _app.AskDelete(id);
             yield return null; yield return null;
-            Check(!_app.GalleryTrash && ButtonOn("削除する") == true && HasText($"ごみ箱に移します。{InventionRepository.TrashDays} 日のうちは戻せます"), "trash: an unpublished invention just goes to the trash");
+            Check(!_app.GalleryTrash && ButtonOn("削除する") == true && HasText($"{InventionRepository.TrashDays} 日のうちは戻せます"), "trash: an unpublished invention just goes to the trash");
             yield return Shot("S06_delete_plain_face", facePanel: "MainConsole");
             _app.CancelDelete();
             _app.CloseGallery();
@@ -341,8 +341,8 @@ namespace ImpossibleLab
             Check(_app.RenameOpen && _app.RenameWarning != null && _app.RenameWarning.Contains($"{LabCatalog.MaxNameLength} 字まで") && inv.Current.Name == oldName,
                 "rename: a name over the limit is refused: " + _app.RenameWarning);
             yield return null; yield return null;
-            Check(FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.gameObject.activeInHierarchy && t.text.StartsWith("公開中のページは「公開を更新する」") && t.overflowMode == TMPro.TextOverflowModes.Overflow),
-                "rename: with the warning shown, the published-page note still fits");
+            Check(FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.gameObject.activeInHierarchy && t.text == _app.RenameWarning && t.overflowMode == TMPro.TextOverflowModes.Overflow),
+                "rename: the warning is shown in full");
             yield return Shot("S03_rename_warning_face", facePanel: "MainConsole");
             _app.SetRenameDraft("頭の上の<雨よけ>");
             yield return null; yield return null;
@@ -876,6 +876,13 @@ namespace ImpossibleLab
                 yield return SampleExperimentFlows();
                 yield break;
             }
+            // -ilabVerifyOnly fix：失敗した段差の実験から改良の案で合格するまでだけを通す（2026-12-25）
+            if (oi >= 0 && oi + 1 < onlyArgs.Length && onlyArgs[oi + 1] == "fix")
+            {
+                yield return new WaitForSeconds(1f);
+                yield return FixFlow();
+                yield break;
+            }
             // -ilabVerifyOnly room：研究所の見た目だけを通す（部屋・組み立ての演出・試作品・ゲートの扉。写真のような研究所の確認用。2026-12-24）
             if (oi >= 0 && oi + 1 < onlyArgs.Length && onlyArgs[oi + 1] == "room")
             {
@@ -1130,7 +1137,7 @@ namespace ImpossibleLab
             {
                 int curRev = _app.Current.Current.Revision;
                 bool labeled = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None)
-                    .Any(tx => tx.gameObject.activeInHierarchy && tx.text.Contains("の実験の") && tx.text.Contains($"Rev.{curRev} は未実験"));
+                    .Any(tx => tx.gameObject.activeInHierarchy && tx.text.Contains($"Rev.{curRev} は未実験"));
                 Check(labeled, $"edit: the last result names its revision and says Rev.{curRev} is untested");
                 yield return Shot("S03_after_revision_face", facePanel: "MainConsole");
             }
@@ -1238,7 +1245,7 @@ namespace ImpossibleLab
                     ("stage", $"IMPOSSIBLE LAB で組み立てた Rev.{rev} の試作品", rev, StagePhoto(saved.Current)),
                     ("experiment", "Rev.1 の実験。横風 4 m/s、雨量 30 mm/h の中で人型の頭が濡れた", 1, CropJpg(_rainRunningShot, 440, 0, 720, 400)),
                     ("experiment", $"Rev.{rev} の実験。雨の傾きに合わせて風上へ寄せ、目安の 80 % に届いた", rev, CropJpg(_rainRealityShot, 440, 0, 720, 400)),
-                    ("result", "IMPOSSIBLE LAB の操作パネルで見た Rev.1 の結果", 1, CropJpg(_rainResultShot, 40, 80, 1060, 670)),
+                    ("result", "Rev.1 の結果", 1, CropJpg(_rainResultShot, 40, 80, 1060, 670)),
                 });
             }
             yield return Shot("S06_saved");
@@ -2102,7 +2109,7 @@ namespace ImpossibleLab
                     ("stage", $"IMPOSSIBLE LAB で組み立てた Rev.{rev} の試作品", rev, StagePhoto(saved.Current)),
                     ("experiment", $"Rev.{r1.Revision} の実験。{planTitle}", r1.Revision, CropJpg(rev1Shot, 300, 120, 1000, 560)),
                     ("experiment", $"Rev.{rev} の実験。依頼：{req}", rev, CropJpg(experimentShot, 300, 120, 1000, 560)),
-                    ("result", $"IMPOSSIBLE LAB の操作パネルで見た Rev.{r1.Revision} の結果", r1.Revision, CropJpg(rev1ResultShot, 40, 80, 1060, 670)),
+                    ("result", $"Rev.{r1.Revision} の結果", r1.Revision, CropJpg(rev1ResultShot, 40, 80, 1060, 670)),
                 });
             }
             _app.ContinueEditing();
@@ -2655,6 +2662,7 @@ namespace ImpossibleLab
             yield return WaitState(LabState.Editing, 20f);
             tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
             Check(_app.Sm.State == LabState.Editing && !_app.InRainLab && _app.Current.Current.Revision == rev, "fade: one move back to the lab, no revision");
+            yield return Shot("S03_edit_fix_face", facePanel: "MainConsole");
             // 同じ実験をもう一度して、結果の画面から改良する
             _app.GoToTestSetup();
             yield return WaitState(LabState.ConfiguringTest);
@@ -2673,6 +2681,8 @@ namespace ImpossibleLab
             yield return Shot("S05_result_fix_after_face", facePanel: "MainConsole");
             _app.Save();
             yield return WaitState(LabState.Saved, 20f);
+            tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
+            yield return Shot("S06_saved_fix_face", facePanel: "MainConsole");
         }
 
         const string LiveRequest = "机の上で使う、首振りする小さな扇風機";
@@ -2894,7 +2904,7 @@ namespace ImpossibleLab
                 yield return WaitState(LabState.RunningTest);
                 yield return new WaitForSeconds(2f);
             }
-            Check(!FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.text.StartsWith("実験中 — RainLab", StringComparison.Ordinal) || t.text.Contains("処理した雨粒")),
+            Check(!FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.text.StartsWith("実験中 — RainLab", StringComparison.Ordinal) || t.text.Contains("キャノピーで遮った") && t.text.Contains("経過")),
                 $"plan-{tag}: running screen shows the plan, not the rain lab");
             if (_app.Sm.State == LabState.RunningTest) yield return Shot($"S05_running_plan_{tag}", rainLab: true);
             if (tag == "wear")
@@ -2944,7 +2954,7 @@ namespace ImpossibleLab
                 yield return null;
                 Check(!cbusy && cr != null, $"plan-{tag}: coefficient range finished ({cr?.Level})");
                 if (cr != null && cr.Level != "fail")
-                    Check(ShownOrPaged("係数の幅："), $"plan-{tag}: result screen shows the coefficient range line");
+                    Check(ShownOrPaged("係数を悪い側に"), $"plan-{tag}: result screen shows the coefficient range line");
             }
             yield return Shot($"S05_result_plan_{tag}", rainLab: true);
             // 判定は左の板、要望の確認は右の板の2つ目の切り替えにある
@@ -2953,7 +2963,14 @@ namespace ImpossibleLab
             var resultUi = FindFirstObjectByType<LabUI>();
             resultUi.SetConsoleTabs(0, 1);
             yield return null;
-            bool coverage = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.text.StartsWith("この実験で確かめた", StringComparison.Ordinal));
+            // 要望は、確かめた・別の実験・候補なし・確かめられないのうち、あるものだけを出す（0 件の行は出さない。D-116）
+            var shown = FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Select(t => t.text).ToList();
+            var needs = _app.RequestRows(_app.Current.Current, r?.Plan, out _);
+            bool Line(string head, bool any) => shown.Any(t => t.StartsWith(head, StringComparison.Ordinal)) == any;
+            bool coverage = Line("この実験で確かめた：", needs.Any(v => v.CoveredHere))
+                && Line("別の実験で確かめる：", needs.Any(v => v.Verifiable && !v.CoveredHere && v.PlanTitle != null))
+                && Line("実験の候補なし：", needs.Any(v => v.Verifiable && !v.CoveredHere && v.PlanTitle == null))
+                && Line("確かめられない：", needs.Any(v => !v.Verifiable));
             CheckFits($"S05_result_plan_{tag}_requests");
             resultUi.SetConsoleTabs(1, 0);
             yield return null;

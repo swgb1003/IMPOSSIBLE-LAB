@@ -28,7 +28,7 @@ namespace ImpossibleLab.Core
             // ISO/TS 15066:2016 A.3.2 の手・指（指先・手のひら・手の甲）の準静的な接触の上限。規格の表を写した製品の資料で確かめた
             new VerifiedLimit { Metric = "pinchForceN", Op = "<=", Value = 140f, SourceJa = "ISO/TS 15066 の手・指の上限" },
             // 米国の自転車用ヘルメットの規格 16 CFR 1203.12：どの衝撃でも最大の加速度は 300 g を超えない
-            new VerifiedLimit { Metric = "peakImpactG", Op = "<=", Value = 300f, SourceJa = "自転車用ヘルメットの規格（16 CFR 1203.12）の上限", Applies = IsHelmet, AppliesTo = "helmet" },
+            new VerifiedLimit { Metric = "peakImpactG", Op = "<=", Value = 300f, SourceJa = "自転車用ヘルメットの規格 16 CFR 1203.12 の上限", Applies = IsHelmet, AppliesTo = "helmet" },
             // IEC 62368-1 の TS1：1 分を超えて触れる場合は金属も樹脂も 48 °C（UL の技術資料の表の抜粋で確かめた。2026-12-07）。
             // 倒れかかって離れられない場合も含むので、身に付けない物にも当てはめる。身に付ける物は、既定の目安（長く触れる 43 °C）を結果の画面に並べる
             new VerifiedLimit { Metric = "surfaceTempC", Op = "<=", Value = 48f, SourceJa = "IEC 62368-1 の、1 分を超えて触れる場合の上限" },

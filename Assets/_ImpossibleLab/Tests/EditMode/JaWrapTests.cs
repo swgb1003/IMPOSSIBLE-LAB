@@ -46,6 +46,27 @@ namespace ImpossibleLab.Tests
             }
         }
 
+        static string Marked(string s)
+        {
+            var ok = JaWrap.LineStarts(s, false);
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < s.Length; i++) { if (i > 0 && ok[i]) sb.Append('|'); sb.Append(s[i]); }
+            return sb.ToString();
+        }
+
+        [TestCase("いちばん近づく距離", "いちばん|近づく|距離")]
+        [TestCase("設計の確認から、もう一度組み立てられます", "設計の|確認から、|もう一度組み立てられます")]
+        [TestCase("両手を空けたまま使える", "両手を|空けたまま|使える")]
+        [TestCase("取り組み方と使い方を決めた後の見た目", "取り組み方と|使い方を|決めた|後の|見た目")]
+        [TestCase("雨には強い", "雨には|強い")]
+        [TestCase("ものを運ぶ", "ものを|運ぶ")]
+        [TestCase("注意：もう一度", "注意：|もう一度")]
+        [TestCase("囲み、落としたときに画面へ伝わる", "囲み、|落としたときに|画面へ|伝わる")]
+        [TestCase("坂を上がるときだけ速度を落とす", "坂を|上がるときだけ|速度を|落とす")]
+        [TestCase("体感温度はモデル化されていないため確かめられません", "体感温度は|モデル化されていないため|確かめられません")]
+        [TestCase("見やすい画面で設定できます", "見やすい|画面で|設定できます")]
+        public void LineStarts_AreBetweenPhrases(string s, string want) => Assert.AreEqual(want, Marked(s));
+
         [Test] public void ShortTextAndEmpty_AreUnchanged()
         {
             Assert.AreEqual("公開はいつでも取り下げられます。", JaWrap.Wrap("公開はいつでも取り下げられます。", 23.7f));

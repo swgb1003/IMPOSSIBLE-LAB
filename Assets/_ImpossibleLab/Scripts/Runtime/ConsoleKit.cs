@@ -343,8 +343,12 @@ namespace ImpossibleLab
                     if (cut < 0 || (cut - start) < (fit - start) * minFill)
                     {
                         cut = -1;
-                        for (int e = fit; e > start; e--)
-                            if (anyStart[e]) { cut = e; break; }
+                        // 長い語は、まず漢字とカタカナの境目（「発明｜ライブラリー」）で切る
+                        if (!any)
+                            for (int e = fit; e - start >= (fit - start) * 0.6f; e--)
+                                if (anyStart[e] && ImpossibleLab.Core.JaWrap.ScriptChange(para, e)) { cut = e; break; }
+                        for (int e = fit; cut < 0 && e > start; e--)
+                            if (anyStart[e]) cut = e;
                         if (cut < 0) cut = fit;
                     }
                     // 行の頭に置かない字は、前の行にぶら下げる
@@ -743,9 +747,9 @@ namespace ImpossibleLab
         }
 
         /// <summary>ゲージの下の切れ目に置く大きい数字。</summary>
-        public void BigNumber(string text, string unit, string label, Color? fill = null)
+        public void BigNumber(string text, string unit, string label, Color? fill = null, float size = 76f)
         {
-            var t = T(C.x, 688f, string.IsNullOrEmpty(unit) ? text : $"{text}<size=40%> {unit}</size>", 76f, fill ?? LabTheme.ConCy, bold: true, anchor: 0, halo: true);
+            var t = T(C.x, 688f, string.IsNullOrEmpty(unit) ? text : $"{text}<size=40%> {unit}</size>", size, fill ?? LabTheme.ConCy, bold: true, anchor: 0, halo: true);
             t.characterSpacing = -2f;
             if (!string.IsNullOrEmpty(label)) T(C.x, 716f, label, 16f, LabTheme.ConMut, anchor: 0);
         }

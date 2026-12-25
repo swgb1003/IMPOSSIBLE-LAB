@@ -105,7 +105,7 @@ namespace ImpossibleLab.Core
                 if (!(item is JObject po) || !(po["plan"] is JObject plan)) { errors.Add($"案{i}：形式が不正です"); continue; }
                 string title = Clip(po.Value<string>("title"), 40);
                 var r = ExperimentPlanJson.Parse(plan.ToString(Newtonsoft.Json.Formatting.None), dna);
-                if (!r.IsValid) { errors.Add($"案{i}（{title}）：{r.Summary}"); continue; }
+                if (!r.IsValid) { errors.Add($"{(title.Length > 0 ? title : $"案{i}")}：{r.Summary}"); continue; }
                 plans.Add(new ProposedPlan { Title = title.Length > 0 ? title : $"実験案{i}", Aim = Clip(po.Value<string>("aim"), 120), Plan = r.Plan });
             }
         }

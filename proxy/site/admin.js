@@ -9,11 +9,9 @@ async function load() {
     api("/api/admin/library").then((r) => r.items), api("/api/admin/accounts").then((r) => r.items), api("/api/admin/reports").then((r) => r.items),
     api("/api/admin/consults").then((r) => r.items),
   ]);
-  const live = pubs.filter((p) => p.status !== "withdrawn").length;
-  const unverified = accounts.filter((a) => !a.verified).length;
   const open = reports.filter((r) => r.status === "open").length;
   const consultOpen = consults.filter((c) => !c.handledAt).length;
-  $("lead").textContent = `まだ見ていない通報 ${open} 件、まだ対応していない契約の相談 ${consultOpen} 件。公開中 ${live} 件、取り下げ ${pubs.length - live} 件。所属をまだ確かめていない人が ${unverified} 人います。`;
+  $("lead").textContent = `未対応の通報 ${open} 件・相談 ${consultOpen} 件`;
   drawReports(reports);
   drawConsults(consults);
   $("pubs-count").textContent = `${pubs.length} 件`;
@@ -125,7 +123,7 @@ function confirmTakedown(row, p) {
   no.type = "button";
   no.addEventListener("click", () => tr.remove());
   acts.append(ok, no);
-  box.append(el("p", null, `${p.name}を一覧から消します。発案者はこの発明を公開し直せません。採用した開発者と検討中の開発者にも知らせ（理由は伝えません）、この発明のやりとりは終わります。`), label, err, acts);
+  box.append(el("p", null, `${p.name}を取り下げます。発案者は公開し直せません。採用した開発者と検討中の開発者にも知らせ、やりとりは終わります。`), label, err, acts);
   box.addEventListener("submit", async (e) => {
     e.preventDefault();
     ok.disabled = true;

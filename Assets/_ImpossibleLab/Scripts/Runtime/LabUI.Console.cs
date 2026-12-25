@@ -230,7 +230,7 @@ namespace ImpossibleLab
             if (g == null)
             {
                 if (gauge) c.Gauge(null, 100f);
-                c.BigWord("未実験", "実験すると、ここに結果が出ます");
+                c.BigWord("未実験", null);
                 return;
             }
             float? prev = null; string prevLabel = null;
@@ -245,13 +245,15 @@ namespace ImpossibleLab
             }
             // 結果の画面と同じ言い方（目安 80 %）
             string pass = g.Pass.HasValue ? $"目安 {g.Pass.Value:0.##}{(g.Unit == "%" ? " %" : g.Unit)}{(g.LowerIsBetter ? " 以下" : "")}" : null;
-            if (gauge) c.Gauge(g.Value, g.Max, g.Pass, pass, prev, prevLabel);
+            // できたかどうかの計測は輪の目盛りがないので、目安も前の版も輪に書かない（結果の画面と同じ）
+            if (gauge) { if (g.YesNo) c.Gauge(null, g.Max); else c.Gauge(g.Value, g.Max, g.Pass, pass, prev, prevLabel); }
             // 今の版をまだ実験していないときは、どの版の値かを書き、色を落とす（今の版の値に見えないように。2026-12-09）
             int rev = App.Current.Current != null ? App.Current.Current.Revision : last.Revision;
+            float size = g.YesNo ? 52f : 76f; // 言葉の結果は結果の画面と同じ大きさ
             if (last.Revision != rev)
-                c.BigNumber(g.ValueText, g.Unit, $"Rev.{last.Revision} の実験の{g.LabelJa}・Rev.{rev} は未実験", LabTheme.ConMut);
+                c.BigNumber(g.ValueText, g.Unit, $"Rev.{last.Revision} の{g.LabelJa}・Rev.{rev} は未実験", LabTheme.ConMut, size);
             else
-                c.BigNumber(g.ValueText, g.Unit, labelPrefix + g.LabelJa);
+                c.BigNumber(g.ValueText, g.Unit, g.YesNo ? g.LabelJa : labelPrefix + g.LabelJa, size: size); // 「最後の段差を越えられたか」と読めないように
         }
 
         // ---------------- S03 編集 ----------------
@@ -265,7 +267,7 @@ namespace ImpossibleLab
             var dna = App.Current.Current;
             // 真ん中は試作品の立体（計器の輪は出さない。前回の実験の結果は下に数字で出す）
             ConProduct(dna, App.SelectedPartIndex);
-            ConLastResult("前回の実験の", gauge: false);
+            ConLastResult("前回の", gauge: false);
 
             // 左上：性能の値 ／ 動きの手順
             const float LX = ConsoleLayer.LX, PW = ConsoleLayer.PW;
@@ -517,9 +519,9 @@ namespace ImpossibleLab
             {
                 // 案の説明・変える値・注意は切らない（前は 2 行で切り、残りを「ほか N 件」にしていた）。入りきらなければ見出しの右の ◀ ▶ で送る。
                 // そのため、どこから来た案かは見出しに入れる（2026-12-20）
-                c.Plate(LX, 558f, PW, 190f, App.PendingProposal.Source == "offline" ? "見本の決まりの改良案" : "AI の改良案");
+                c.Plate(LX, 558f, PW, 190f, App.PendingProposal.Source == "offline" ? "見本の改良案" : "AI の改良案");
                 var blocks = new List<(float h, System.Action<float> draw)>();
-                blocks.AddRange(ParaBlocks(48f, 414f, App.PendingProposal.Summary, LabTheme.ConOr, 16f, 100f, 2f));
+                blocks.AddRange(ParaBlocks(48f, 414f, App.PendingProposal.Summary, LabTheme.ConOr, 16f, 88f, 2f));
                 foreach (var ch in App.PendingRevision.Changes)
                 {
                     string line = $"{ch.Label}：{ch.Before} → {ch.After}";
@@ -527,8 +529,8 @@ namespace ImpossibleLab
                     blocks.Add((22f + extra, yy => c.Name(48f, yy + 17f, 414f, line, 16f, maxLines: 3)));
                 }
                 foreach (var w in App.PendingProposal.Notes.Concat(App.PendingRevision.Warnings))
-                    blocks.AddRange(ParaBlocks(48f, 414f, "注意：" + w, LabTheme.ConMut, 16f, 100f, 2f));
-                ConBlocks("revision", 590f, 692f, blocks, new Rect(LX, 558f, PW, 190f), LX + 434f);
+                    blocks.AddRange(ParaBlocks(48f, 414f, "注意：" + w, LabTheme.ConMut, 16f, 88f, 2f));
+                ConBlocks("revision", 606f, 694f, blocks, new Rect(LX, 558f, PW, 190f), LX + 434f);
                 c.Button(48f, 696f, 120f, 48f, "やめる", App.RejectRevision, ConKind.Quiet, 18f);
                 c.Button(176f, 696f, 294f, 48f, "この案を使う", App.ApproveRevision, ConKind.Warm, 19f);
                 return;
@@ -549,7 +551,7 @@ namespace ImpossibleLab
                 string text = sugs[0];
                 c.Button(212f, 678f, 250f, 44f, text, () => { App.PickRevision(text); if (_revisionInput != null) _revisionInput.SetTextWithoutNotify(text); }, ConKind.Quiet, 16f);
             }
-            if (rec) c.TLine(48f, 740f, 414f, $"録音中：{VoiceInput.MaxSeconds} 秒まで。話し終えたら止めるを押す", 16f, LabTheme.ConCy);
+            if (rec) c.TLine(48f, 740f, 414f, $"録音中　{VoiceInput.MaxSeconds} 秒まで", 16f, LabTheme.ConCy);
             else if (conv) c.TLine(48f, 740f, 414f, "声を文字にしています", 16f, LabTheme.ConCy);
             else if (App.RevisionMessage != null) c.TLine(48f, 740f, 414f, App.RevisionMessage, 16f, LabTheme.ConMut);
         }
@@ -590,7 +592,7 @@ namespace ImpossibleLab
             }
             ConOption(y0 + 150f, "外観", LabCatalog.Appearance(dna.Appearance)?.LabelJa ?? dna.Appearance, () => App.StepAppearance(-1), () => App.StepAppearance(+1), "Appearance");
             // 発明台の上で回して眺める（右スティックでも回せる。角度は出さない：回すたびに画面を作り直さないため）
-            ConOption(y0 + 200f, "向き", "45°ずつ<size=80%>　右スティックでも</size>", () => App.TurnDisplay(-45f), () => App.TurnDisplay(45f), "Turn");
+            ConOption(y0 + 200f, "向き", "45°ずつ", () => App.TurnDisplay(-45f), () => App.TurnDisplay(45f), "Turn");
         }
 
         /// <summary>品番の表示。長い品番も省かない（三角の間に入らなければ、行の部品が字を小さくして 2 行にする。2026-12-20）。</summary>
@@ -634,21 +636,21 @@ namespace ImpossibleLab
                 }
                 c.G.Line(new Vector2(X(limit.Value), 616f), new Vector2(X(limit.Value), 648f), 3f, LabTheme.ConInk);
                 c.T(X(limit.Value), 672f, $"体に付ける目安 {limit.Value:0.00} kg", 16f, LabTheme.ConMut, anchor: 0);
-                c.T(1138f, 718f, over ? $"× 目安を {kg - limit.Value:0.00} kg 超えています" : "目安の範囲内です", 17f, over ? LabTheme.ConRed : LabTheme.ConInk);
+                if (over) c.T(1138f, 718f, $"× 目安を {kg - limit.Value:0.00} kg 超えています", 17f, LabTheme.ConRed);
             }
             else
             {
+                float ly = 652f;
                 var st = StabilityModel.Evaluate(dna);
                 if (st.Valid)
                 {
                     // 地面を走る・置く道具：重さの目安の代わりに、重心から計算した倒れる角度を出す
                     bool falls = st.TipBackDeg < 0.5f;
-                    c.T(1138f, 652f, falls ? "重心が後ろの接地より後ろにあり、平らな床でも倒れます" : $"後ろに倒れずに上れる坂　{st.TipBackDeg:0} °", 17f, falls ? LabTheme.ConRed : LabTheme.ConInk);
+                    c.T(1138f, ly, falls ? "× 平らな床でも後ろに倒れます" : $"{(StabilityModel.Moves(dna) ? "上れる坂" : "後ろに倒れない傾き")}　{st.TipBackDeg:0}°まで", 17f, falls ? LabTheme.ConRed : LabTheme.ConInk);
+                    ly = 700f;
                 }
-                else
-                c.T(1138f, 652f, MassModel.FloatsOverHead(dna) ? "頭の上に浮いて体に触れないので、目安はありません" : "体に付けない道具なので、重さの目安はありません", 16f, LabTheme.ConMut);
                 var heavy = dna.Parts.OrderByDescending(p => MassModel.Part(p).Kg).FirstOrDefault();
-                if (heavy != null) c.T(1138f, 700f, $"いちばん重い部品　{LabCatalog.Part(heavy.Type)?.LabelJa ?? heavy.Type} {MassModel.Part(heavy).Kg:0.00} kg", 17f);
+                if (heavy != null) c.T(1138f, ly, $"いちばん重い部品　{LabCatalog.Part(heavy.Type)?.LabelJa ?? heavy.Type} {MassModel.Part(heavy).Kg:0.00} kg", 17f);
             }
         }
     }

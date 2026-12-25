@@ -36,12 +36,12 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual(CoefficientRangeResult.NominalOnly, tight.Level);
             StringAssert.Contains("首にかかる力のモーメント", tight.FailedCriterion);
             Assert.GreaterOrEqual(tight.Varied, 2, "歩くときの倍率と頭の傾き（と殻の厚み）が結果を動かす");
-            StringAssert.StartsWith("係数の幅：悲観の値では不合格（首にかかる力のモーメント：", tight.Line());
+            StringAssert.StartsWith("係数を悪い側にすると不合格：首にかかる力のモーメント ", tight.Line());
 
             // 余裕があれば悲観の値でも合格
             var loose = CoefficientRange.For(dna, NeckRun(dna, m0 * 4f));
             Assert.AreEqual(CoefficientRangeResult.Robust, loose.Level);
-            StringAssert.StartsWith("係数の幅：悲観の値でも合格", loose.Line());
+            Assert.AreEqual("係数を悪い側にしても合格", loose.Line());
 
             // 真ん中の値で不合格なら、計算し直さずに不合格
             var fail = CoefficientRange.For(dna, NeckRun(dna, m0 * 0.5f));

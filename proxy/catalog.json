@@ -787,7 +787,7 @@
     },
     {
       "type": "shoe",
-      "labelJa": "靴（片足）",
+      "labelJa": "片足の靴",
       "minScale": 0.03,
       "maxScale": 0.5,
       "group": "living",
@@ -2461,7 +2461,7 @@
         },
         {
           "key": "triggerM",
-          "labelJa": "近づくと開く距離（0 は手で開ける）",
+          "labelJa": "近づくと開く距離",
           "unit": "m",
           "min": 0.0,
           "max": 3.0,
@@ -2986,7 +2986,7 @@
       "parameters": [
         {
           "key": "floatVolumeL",
-          "labelJa": "浮きの体積（合計）",
+          "labelJa": "浮きの体積の合計",
           "unit": "L",
           "min": 0.05,
           "max": 400.0,
@@ -3674,7 +3674,7 @@
     {
       "id": "bat-cr2032",
       "type": "battery",
-      "labelJa": "コイン電池（3V）",
+      "labelJa": "コイン電池 3V",
       "shape": "cylinder",
       "size": [
         0.02,
@@ -4213,7 +4213,7 @@
     {
       "id": "bat-bank5000",
       "type": "battery",
-      "labelJa": "モバイルバッテリー 5000mAh（USB）",
+      "labelJa": "モバイルバッテリー 5000mAh USB",
       "shape": "box",
       "size": [
         0.065,
@@ -4236,7 +4236,7 @@
     {
       "id": "bat-bank10000",
       "type": "battery",
-      "labelJa": "モバイルバッテリー 10000mAh（USB）",
+      "labelJa": "モバイルバッテリー 10000mAh USB",
       "shape": "box",
       "size": [
         0.07,
@@ -4259,7 +4259,7 @@
     {
       "id": "bat-bank20000",
       "type": "battery",
-      "labelJa": "モバイルバッテリー 20000mAh（USB）",
+      "labelJa": "モバイルバッテリー 20000mAh USB",
       "shape": "box",
       "size": [
         0.075,
@@ -4420,7 +4420,7 @@
     {
       "id": "mot-dc130",
       "type": "motor",
-      "labelJa": "小型 DC モーター（130 サイズ）",
+      "labelJa": "小型 DC モーター 130 サイズ",
       "shape": "cylinder",
       "size": [
         0.02,
@@ -4444,7 +4444,7 @@
     {
       "id": "mot-dc280",
       "type": "motor",
-      "labelJa": "小型 DC モーター（280 サイズ）",
+      "labelJa": "小型 DC モーター 280 サイズ",
       "shape": "cylinder",
       "size": [
         0.024,
@@ -4468,7 +4468,7 @@
     {
       "id": "mot-dc380",
       "type": "motor",
-      "labelJa": "小型 DC モーター（380 サイズ）",
+      "labelJa": "小型 DC モーター 380 サイズ",
       "shape": "cylinder",
       "size": [
         0.028,
@@ -4492,7 +4492,7 @@
     {
       "id": "mot-dc540",
       "type": "motor",
-      "labelJa": "小型 DC モーター（540 サイズ）",
+      "labelJa": "小型 DC モーター 540 サイズ",
       "shape": "cylinder",
       "size": [
         0.036,
@@ -4516,7 +4516,7 @@
     {
       "id": "mot-dc775",
       "type": "motor",
-      "labelJa": "小型 DC モーター（775 サイズ）",
+      "labelJa": "小型 DC モーター 775 サイズ",
       "shape": "cylinder",
       "size": [
         0.042,
@@ -4540,7 +4540,7 @@
     {
       "id": "mot-gear-n20",
       "type": "motor",
-      "labelJa": "ギア付きモーター（n20）",
+      "labelJa": "ギア付きモーター n20",
       "shape": "cylinder",
       "size": [
         0.012,
@@ -4565,7 +4565,7 @@
     {
       "id": "mot-gear-tt",
       "type": "motor",
-      "labelJa": "ギア付きモーター（tt）",
+      "labelJa": "ギア付きモーター tt",
       "shape": "cylinder",
       "size": [
         0.022,
@@ -4590,7 +4590,7 @@
     {
       "id": "mot-gear-25mm",
       "type": "motor",
-      "labelJa": "ギア付きモーター（25mm）",
+      "labelJa": "ギア付きモーター 25mm",
       "shape": "cylinder",
       "size": [
         0.025,
@@ -4615,7 +4615,7 @@
     {
       "id": "mot-gear-37mm",
       "type": "motor",
-      "labelJa": "ギア付きモーター（37mm）",
+      "labelJa": "ギア付きモーター 37mm",
       "shape": "cylinder",
       "size": [
         0.037,
@@ -4640,7 +4640,7 @@
     {
       "id": "mot-gear-worm",
       "type": "motor",
-      "labelJa": "ギア付きモーター（worm）",
+      "labelJa": "ギア付きモーター worm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -4665,7 +4665,7 @@
     {
       "id": "mot-servo-micro",
       "type": "motor",
-      "labelJa": "サーボモーター（小型）",
+      "labelJa": "サーボモーター 小型",
       "shape": "box",
       "size": [
         0.023,
@@ -4690,7 +4690,7 @@
     {
       "id": "mot-servo-standard",
       "type": "motor",
-      "labelJa": "サーボモーター（標準）",
+      "labelJa": "サーボモーター 標準",
       "shape": "box",
       "size": [
         0.04,
@@ -4715,7 +4715,7 @@
     {
       "id": "mot-servo-high",
       "type": "motor",
-      "labelJa": "サーボモーター（高トルク）",
+      "labelJa": "サーボモーター 高トルク",
       "shape": "box",
       "size": [
         0.04,
@@ -4740,7 +4740,7 @@
     {
       "id": "mot-servo-waterproof",
       "type": "motor",
-      "labelJa": "サーボモーター（防水）",
+      "labelJa": "サーボモーター 防水",
       "shape": "box",
       "size": [
         0.04,
@@ -4765,7 +4765,7 @@
     {
       "id": "mot-servo-large",
       "type": "motor",
-      "labelJa": "サーボモーター（大型）",
+      "labelJa": "サーボモーター 大型",
       "shape": "box",
       "size": [
         0.065,
@@ -4790,7 +4790,7 @@
     {
       "id": "mot-step8",
       "type": "motor",
-      "labelJa": "ステッピングモーター（20 mm 角）",
+      "labelJa": "ステッピングモーター 20 mm 角",
       "shape": "box",
       "size": [
         0.02,
@@ -4814,7 +4814,7 @@
     {
       "id": "mot-step14",
       "type": "motor",
-      "labelJa": "ステッピングモーター（35 mm 角）",
+      "labelJa": "ステッピングモーター 35 mm 角",
       "shape": "box",
       "size": [
         0.035,
@@ -4838,7 +4838,7 @@
     {
       "id": "mot-step17",
       "type": "motor",
-      "labelJa": "ステッピングモーター（42 mm 角）",
+      "labelJa": "ステッピングモーター 42 mm 角",
       "shape": "box",
       "size": [
         0.042,
@@ -4862,7 +4862,7 @@
     {
       "id": "mot-step23",
       "type": "motor",
-      "labelJa": "ステッピングモーター（57 mm 角）",
+      "labelJa": "ステッピングモーター 57 mm 角",
       "shape": "box",
       "size": [
         0.057,
@@ -4886,7 +4886,7 @@
     {
       "id": "mot-linear50",
       "type": "motor",
-      "labelJa": "電動アクチュエーター（伸び 5 cm）",
+      "labelJa": "電動アクチュエーター 伸び 5 cm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -4911,7 +4911,7 @@
     {
       "id": "mot-linear100",
       "type": "motor",
-      "labelJa": "電動アクチュエーター（伸び 10 cm）",
+      "labelJa": "電動アクチュエーター 伸び 10 cm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -4936,7 +4936,7 @@
     {
       "id": "mot-linear300",
       "type": "motor",
-      "labelJa": "電動アクチュエーター（伸び 30 cm）",
+      "labelJa": "電動アクチュエーター 伸び 30 cm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -4961,7 +4961,7 @@
     {
       "id": "mot-linear500",
       "type": "motor",
-      "labelJa": "電動アクチュエーター（伸び 50 cm）",
+      "labelJa": "電動アクチュエーター 伸び 50 cm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -4986,7 +4986,7 @@
     {
       "id": "mot-hub6_5",
       "type": "motor",
-      "labelJa": "車輪一体のハブモーター（6.5 インチ）",
+      "labelJa": "車輪一体のハブモーター 6.5 インチ",
       "shape": "cylinder",
       "size": [
         0.1651,
@@ -5009,7 +5009,7 @@
     {
       "id": "mot-hub8",
       "type": "motor",
-      "labelJa": "車輪一体のハブモーター（8 インチ）",
+      "labelJa": "車輪一体のハブモーター 8 インチ",
       "shape": "cylinder",
       "size": [
         0.2032,
@@ -5032,7 +5032,7 @@
     {
       "id": "mot-hub10",
       "type": "motor",
-      "labelJa": "車輪一体のハブモーター（10 インチ）",
+      "labelJa": "車輪一体のハブモーター 10 インチ",
       "shape": "cylinder",
       "size": [
         0.254,
@@ -5055,7 +5055,7 @@
     {
       "id": "mot-bl2204",
       "type": "motor",
-      "labelJa": "ブラシレスモーター（2204）",
+      "labelJa": "ブラシレスモーター 2204",
       "shape": "cylinder",
       "size": [
         0.028,
@@ -5079,7 +5079,7 @@
     {
       "id": "mot-bl2306",
       "type": "motor",
-      "labelJa": "ブラシレスモーター（2306）",
+      "labelJa": "ブラシレスモーター 2306",
       "shape": "cylinder",
       "size": [
         0.03,
@@ -5103,7 +5103,7 @@
     {
       "id": "mot-bl5010",
       "type": "motor",
-      "labelJa": "ブラシレスモーター（5010）",
+      "labelJa": "ブラシレスモーター 5010",
       "shape": "cylinder",
       "size": [
         0.057,
@@ -5127,7 +5127,7 @@
     {
       "id": "mot-bl8318",
       "type": "motor",
-      "labelJa": "ブラシレスモーター（8318）",
+      "labelJa": "ブラシレスモーター 8318",
       "shape": "cylinder",
       "size": [
         0.09,
@@ -5433,7 +5433,7 @@
     {
       "id": "led-marker",
       "type": "light",
-      "labelJa": "小型マーカーライト（点滅）",
+      "labelJa": "小型マーカーライト 点滅",
       "shape": "cylinder",
       "size": [
         0.012,
@@ -5479,7 +5479,7 @@
     {
       "id": "led-uv",
       "type": "light",
-      "labelJa": "UV LED（365nm）",
+      "labelJa": "UV LED 365nm",
       "shape": "cylinder",
       "size": [
         0.015,
@@ -5574,7 +5574,7 @@
     {
       "id": "sen-cam-thermal",
       "type": "sensor",
-      "labelJa": "熱を見るカメラ（サーモ）",
+      "labelJa": "熱を見るカメラ サーモ",
       "shape": "box",
       "size": [
         0.03,
@@ -5599,7 +5599,7 @@
     {
       "id": "sen-cam-ai",
       "type": "sensor",
-      "labelJa": "物を見分けるカメラ（AI 処理つき）",
+      "labelJa": "物を見分けるカメラ AI 処理つき",
       "shape": "box",
       "size": [
         0.04,
@@ -5673,7 +5673,7 @@
     {
       "id": "sen-tof",
       "type": "sensor",
-      "labelJa": "ToF 距離センサー（短い距離）",
+      "labelJa": "ToF 距離センサー 短い距離",
       "shape": "box",
       "size": [
         0.013,
@@ -5697,7 +5697,7 @@
     {
       "id": "sen-tof-long",
       "type": "sensor",
-      "labelJa": "ToF 距離センサー（4 m）",
+      "labelJa": "ToF 距離センサー 4 m",
       "shape": "box",
       "size": [
         0.02,
@@ -5720,7 +5720,7 @@
     {
       "id": "sen-lidar2d",
       "type": "sensor",
-      "labelJa": "回転式レーザー距離計（LiDAR）",
+      "labelJa": "回転式レーザー距離計 LiDAR",
       "shape": "cylinder",
       "size": [
         0.07,
@@ -5745,7 +5745,7 @@
     {
       "id": "sen-pir",
       "type": "sensor",
-      "labelJa": "人感センサー（赤外線）",
+      "labelJa": "人感センサー 赤外線",
       "shape": "sphere",
       "size": [
         0.024,
@@ -5770,7 +5770,7 @@
     {
       "id": "sen-pir-ceiling",
       "type": "sensor",
-      "labelJa": "天井用の人感センサー（全方向）",
+      "labelJa": "天井用の人感センサー 全方向",
       "shape": "sphere",
       "size": [
         0.05,
@@ -5795,7 +5795,7 @@
     {
       "id": "sen-radar",
       "type": "sensor",
-      "labelJa": "電波式の人感センサー（ミリ波）",
+      "labelJa": "電波式の人感センサー ミリ波",
       "shape": "box",
       "size": [
         0.03,
@@ -5845,7 +5845,7 @@
     {
       "id": "sen-temp-probe",
       "type": "sensor",
-      "labelJa": "防水 温度センサー（棒）",
+      "labelJa": "防水 温度センサー 棒",
       "shape": "cylinder",
       "size": [
         0.006,
@@ -5868,7 +5868,7 @@
     {
       "id": "sen-rain",
       "type": "sensor",
-      "labelJa": "雨滴センサー（板）",
+      "labelJa": "雨滴センサー 板",
       "shape": "box",
       "size": [
         0.05,
@@ -5914,7 +5914,7 @@
     {
       "id": "sen-load5",
       "type": "sensor",
-      "labelJa": "重さセンサー（5 kg まで）",
+      "labelJa": "重さセンサー 5 kg まで",
       "shape": "box",
       "size": [
         0.08,
@@ -5938,7 +5938,7 @@
     {
       "id": "sen-load50",
       "type": "sensor",
-      "labelJa": "重さセンサー（50 kg まで）",
+      "labelJa": "重さセンサー 50 kg まで",
       "shape": "box",
       "size": [
         0.13,
@@ -5962,7 +5962,7 @@
     {
       "id": "sen-imu6",
       "type": "sensor",
-      "labelJa": "傾き・動きのセンサー（6 軸）",
+      "labelJa": "傾き・動きのセンサー 6 軸",
       "shape": "box",
       "size": [
         0.016,
@@ -5986,7 +5986,7 @@
     {
       "id": "sen-imu9",
       "type": "sensor",
-      "labelJa": "傾き・向きのセンサー（9 軸）",
+      "labelJa": "傾き・向きのセンサー 9 軸",
       "shape": "box",
       "size": [
         0.02,
@@ -6057,7 +6057,7 @@
     {
       "id": "sen-mic-array",
       "type": "sensor",
-      "labelJa": "向きが分かるマイク（4 個組）",
+      "labelJa": "向きが分かるマイク 4 個組",
       "shape": "box",
       "size": [
         0.065,
@@ -6128,7 +6128,7 @@
     {
       "id": "sen-heart",
       "type": "sensor",
-      "labelJa": "心拍センサー（腕・指）",
+      "labelJa": "心拍センサー 腕・指",
       "shape": "box",
       "size": [
         0.015,
@@ -6220,7 +6220,7 @@
     {
       "id": "spk-28mm",
       "type": "speaker",
-      "labelJa": "スピーカー（直径 28 mm）",
+      "labelJa": "スピーカー 直径 28 mm",
       "shape": "cylinder",
       "size": [
         0.028,
@@ -6243,7 +6243,7 @@
     {
       "id": "spk-40mm",
       "type": "speaker",
-      "labelJa": "スピーカー（直径 40 mm）",
+      "labelJa": "スピーカー 直径 40 mm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -6266,7 +6266,7 @@
     {
       "id": "spk-60mm",
       "type": "speaker",
-      "labelJa": "スピーカー（直径 60 mm）",
+      "labelJa": "スピーカー 直径 60 mm",
       "shape": "cylinder",
       "size": [
         0.06,
@@ -6597,7 +6597,7 @@
     {
       "id": "cool-peltier12",
       "type": "cooler",
-      "labelJa": "ペルチェ素子 12W（冷やす）",
+      "labelJa": "ペルチェ素子 12W 冷やす",
       "shape": "box",
       "size": [
         0.02,
@@ -6619,7 +6619,7 @@
     {
       "id": "cool-peltier36",
       "type": "cooler",
-      "labelJa": "ペルチェ素子 36W（冷やす）",
+      "labelJa": "ペルチェ素子 36W 冷やす",
       "shape": "box",
       "size": [
         0.04,
@@ -6641,7 +6641,7 @@
     {
       "id": "cool-peltier60",
       "type": "cooler",
-      "labelJa": "ペルチェ素子 60W（冷やす）",
+      "labelJa": "ペルチェ素子 60W 冷やす",
       "shape": "box",
       "size": [
         0.04,
@@ -6663,7 +6663,7 @@
     {
       "id": "cool-neck",
       "type": "cooler",
-      "labelJa": "首用の冷却プレート（ペルチェと放熱つき）",
+      "labelJa": "首用の冷却プレート ペルチェと放熱つき",
       "shape": "box",
       "size": [
         0.05,
@@ -6685,7 +6685,7 @@
     {
       "id": "whl-50",
       "type": "wheel",
-      "labelJa": "ゴム車輪（直径 5 cm）",
+      "labelJa": "ゴム車輪 直径 5 cm",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -6706,7 +6706,7 @@
     {
       "id": "whl-100",
       "type": "wheel",
-      "labelJa": "ゴム車輪（直径 10 cm）",
+      "labelJa": "ゴム車輪 直径 10 cm",
       "shape": "cylinder",
       "size": [
         0.1,
@@ -6727,7 +6727,7 @@
     {
       "id": "whl-150",
       "type": "wheel",
-      "labelJa": "ゴム車輪（直径 15 cm）",
+      "labelJa": "ゴム車輪 直径 15 cm",
       "shape": "cylinder",
       "size": [
         0.15,
@@ -6748,7 +6748,7 @@
     {
       "id": "whl-200",
       "type": "wheel",
-      "labelJa": "ゴム車輪（直径 20 cm）",
+      "labelJa": "ゴム車輪 直径 20 cm",
       "shape": "cylinder",
       "size": [
         0.2,
@@ -6769,7 +6769,7 @@
     {
       "id": "whl-air8",
       "type": "wheel",
-      "labelJa": "空気入りタイヤ（8 インチ）",
+      "labelJa": "空気入りタイヤ 8 インチ",
       "shape": "cylinder",
       "size": [
         0.2,
@@ -6791,7 +6791,7 @@
     {
       "id": "whl-omni",
       "type": "wheel",
-      "labelJa": "オムニホイール（横にも転がる）",
+      "labelJa": "オムニホイール 横にも転がる",
       "shape": "cylinder",
       "size": [
         0.1,
@@ -6813,7 +6813,7 @@
     {
       "id": "thr-prop5",
       "type": "thruster",
-      "labelJa": "プロペラ推進ユニット（5 インチ）",
+      "labelJa": "プロペラ推進ユニット 5 インチ",
       "shape": "cylinder",
       "size": [
         0.1397,
@@ -6835,7 +6835,7 @@
     {
       "id": "thr-prop7",
       "type": "thruster",
-      "labelJa": "プロペラ推進ユニット（7 インチ）",
+      "labelJa": "プロペラ推進ユニット 7 インチ",
       "shape": "cylinder",
       "size": [
         0.1956,
@@ -6857,7 +6857,7 @@
     {
       "id": "thr-prop10",
       "type": "thruster",
-      "labelJa": "プロペラ推進ユニット（10 インチ）",
+      "labelJa": "プロペラ推進ユニット 10 インチ",
       "shape": "cylinder",
       "size": [
         0.2794,
@@ -6879,7 +6879,7 @@
     {
       "id": "thr-prop15",
       "type": "thruster",
-      "labelJa": "プロペラ推進ユニット（15 インチ）",
+      "labelJa": "プロペラ推進ユニット 15 インチ",
       "shape": "cylinder",
       "size": [
         0.4191,
@@ -6901,7 +6901,7 @@
     {
       "id": "thr-edf50",
       "type": "thruster",
-      "labelJa": "ダクトファン（50 mm）",
+      "labelJa": "ダクトファン 50 mm",
       "shape": "cylinder",
       "size": [
         0.06,
@@ -6924,7 +6924,7 @@
     {
       "id": "thr-edf70",
       "type": "thruster",
-      "labelJa": "ダクトファン（70 mm）",
+      "labelJa": "ダクトファン 70 mm",
       "shape": "cylinder",
       "size": [
         0.08,
@@ -6947,7 +6947,7 @@
     {
       "id": "thr-edf90",
       "type": "thruster",
-      "labelJa": "ダクトファン（90 mm）",
+      "labelJa": "ダクトファン 90 mm",
       "shape": "cylinder",
       "size": [
         0.1,
@@ -6970,7 +6970,7 @@
     {
       "id": "hng-25",
       "type": "hinge",
-      "labelJa": "小型ちょうつがい（25 mm）",
+      "labelJa": "小型ちょうつがい 25 mm",
       "shape": "box",
       "size": [
         0.025,
@@ -6992,7 +6992,7 @@
     {
       "id": "hng-50",
       "type": "hinge",
-      "labelJa": "ちょうつがい（50 mm）",
+      "labelJa": "ちょうつがい 50 mm",
       "shape": "box",
       "size": [
         0.05,
@@ -7014,7 +7014,7 @@
     {
       "id": "hng-piano",
       "type": "hinge",
-      "labelJa": "長いちょうつがい（30 cm）",
+      "labelJa": "長いちょうつがい 30 cm",
       "shape": "box",
       "size": [
         0.3,
@@ -7035,7 +7035,7 @@
     {
       "id": "hng-torque",
       "type": "hinge",
-      "labelJa": "止まるちょうつがい（好きな角度で止まる）",
+      "labelJa": "止まるちょうつがい 好きな角度で止まる",
       "shape": "box",
       "size": [
         0.04,
@@ -7080,7 +7080,7 @@
     {
       "id": "rail-150",
       "type": "slide_rail",
-      "labelJa": "スライドレール（15 cm）",
+      "labelJa": "スライドレール 15 cm",
       "shape": "box",
       "size": [
         0.012,
@@ -7103,7 +7103,7 @@
     {
       "id": "rail-300",
       "type": "slide_rail",
-      "labelJa": "スライドレール（30 cm）",
+      "labelJa": "スライドレール 30 cm",
       "shape": "box",
       "size": [
         0.012,
@@ -7126,7 +7126,7 @@
     {
       "id": "rail-500",
       "type": "slide_rail",
-      "labelJa": "スライドレール（50 cm）",
+      "labelJa": "スライドレール 50 cm",
       "shape": "box",
       "size": [
         0.012,
@@ -7149,7 +7149,7 @@
     {
       "id": "rail-linear",
       "type": "slide_rail",
-      "labelJa": "直動ガイド（ミニ 10 cm）",
+      "labelJa": "直動ガイド ミニ 10 cm",
       "shape": "box",
       "size": [
         0.012,
@@ -7172,7 +7172,7 @@
     {
       "id": "pole-1m",
       "type": "telescopic",
-      "labelJa": "伸縮ポール（30〜100 cm）",
+      "labelJa": "伸縮ポール 30〜100 cm",
       "shape": "cylinder",
       "size": [
         0.025,
@@ -7195,7 +7195,7 @@
     {
       "id": "pole-2m",
       "type": "telescopic",
-      "labelJa": "伸縮ポール（50〜200 cm）",
+      "labelJa": "伸縮ポール 50〜200 cm",
       "shape": "cylinder",
       "size": [
         0.03,
@@ -7218,7 +7218,7 @@
     {
       "id": "pole-carbon",
       "type": "telescopic",
-      "labelJa": "カーボン伸縮ポール（軽い）",
+      "labelJa": "カーボン伸縮ポール 軽い",
       "shape": "cylinder",
       "size": [
         0.025,
@@ -7285,7 +7285,7 @@
     {
       "id": "spr-gas100",
       "type": "spring",
-      "labelJa": "ガススプリング（100 N）",
+      "labelJa": "ガススプリング 100 N",
       "shape": "cylinder",
       "size": [
         0.018,
@@ -7308,7 +7308,7 @@
     {
       "id": "spr-gas300",
       "type": "spring",
-      "labelJa": "ガススプリング（300 N）",
+      "labelJa": "ガススプリング 300 N",
       "shape": "cylinder",
       "size": [
         0.022,
@@ -7354,7 +7354,7 @@
     {
       "id": "gear-spur",
       "type": "gear",
-      "labelJa": "歯車の組（平歯車）",
+      "labelJa": "歯車の組 平歯車",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -7397,7 +7397,7 @@
     {
       "id": "gear-worm",
       "type": "gear",
-      "labelJa": "ウォームギア（逆に回らない）",
+      "labelJa": "ウォームギア 逆に回らない",
       "shape": "box",
       "size": [
         0.04,
@@ -7463,7 +7463,7 @@
     {
       "id": "lock-solenoid",
       "type": "latch",
-      "labelJa": "電気で開く錠（ソレノイド）",
+      "labelJa": "電気で開く錠 ソレノイド",
       "shape": "box",
       "size": [
         0.05,
@@ -7529,7 +7529,7 @@
     {
       "id": "crawl-30",
       "type": "crawler",
-      "labelJa": "クローラー（長さ 30 cm）",
+      "labelJa": "クローラー 長さ 30 cm",
       "shape": "box",
       "size": [
         0.065,
@@ -7552,7 +7552,7 @@
     {
       "id": "crawl-60",
       "type": "crawler",
-      "labelJa": "クローラー（長さ 60 cm）",
+      "labelJa": "クローラー 長さ 60 cm",
       "shape": "box",
       "size": [
         0.08,
@@ -7575,7 +7575,7 @@
     {
       "id": "crawl-100",
       "type": "crawler",
-      "labelJa": "クローラー（長さ 100 cm）",
+      "labelJa": "クローラー 長さ 100 cm",
       "shape": "box",
       "size": [
         0.1,
@@ -7598,7 +7598,7 @@
     {
       "id": "cast-ball25",
       "type": "caster",
-      "labelJa": "ボールキャスター（25 mm）",
+      "labelJa": "ボールキャスター 25 mm",
       "shape": "sphere",
       "size": [
         0.025,
@@ -7620,7 +7620,7 @@
     {
       "id": "cast-40",
       "type": "caster",
-      "labelJa": "自在キャスター（40 mm）",
+      "labelJa": "自在キャスター 40 mm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -7642,7 +7642,7 @@
     {
       "id": "cast-75b",
       "type": "caster",
-      "labelJa": "ストッパー付き自在キャスター（75 mm）",
+      "labelJa": "ストッパー付き自在キャスター 75 mm",
       "shape": "cylinder",
       "size": [
         0.075,
@@ -7664,7 +7664,7 @@
     {
       "id": "cast-100",
       "type": "caster",
-      "labelJa": "自在キャスター（100 mm）",
+      "labelJa": "自在キャスター 100 mm",
       "shape": "cylinder",
       "size": [
         0.1,
@@ -7729,7 +7729,7 @@
     {
       "id": "leg-robot",
       "type": "leg",
-      "labelJa": "歩くロボットの脚（関節つき）",
+      "labelJa": "歩くロボットの脚 関節つき",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -7752,7 +7752,7 @@
     {
       "id": "pump-mini",
       "type": "pump",
-      "labelJa": "小型水ポンプ（3V）",
+      "labelJa": "小型水ポンプ 3V",
       "shape": "cylinder",
       "size": [
         0.025,
@@ -7775,7 +7775,7 @@
     {
       "id": "pump-dia",
       "type": "pump",
-      "labelJa": "ダイヤフラムポンプ（12V）",
+      "labelJa": "ダイヤフラムポンプ 12V",
       "shape": "box",
       "size": [
         0.04,
@@ -7798,7 +7798,7 @@
     {
       "id": "pump-peri",
       "type": "pump",
-      "labelJa": "チューブポンプ（少しずつ送る）",
+      "labelJa": "チューブポンプ 少しずつ送る",
       "shape": "box",
       "size": [
         0.04,
@@ -7821,7 +7821,7 @@
     {
       "id": "pump-air",
       "type": "pump",
-      "labelJa": "エアーポンプ（空気を送る）",
+      "labelJa": "エアーポンプ 空気を送る",
       "shape": "box",
       "size": [
         0.03,
@@ -7844,7 +7844,7 @@
     {
       "id": "pump-sub",
       "type": "pump",
-      "labelJa": "水中ポンプ（12V）",
+      "labelJa": "水中ポンプ 12V",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -7866,7 +7866,7 @@
     {
       "id": "tank-0_1l",
       "type": "tank",
-      "labelJa": "タンク（0.1 L）",
+      "labelJa": "タンク 0.1 L",
       "shape": "cylinder",
       "size": [
         0.045,
@@ -7888,7 +7888,7 @@
     {
       "id": "tank-0_5l",
       "type": "tank",
-      "labelJa": "タンク（0.5 L）",
+      "labelJa": "タンク 0.5 L",
       "shape": "cylinder",
       "size": [
         0.075,
@@ -7910,7 +7910,7 @@
     {
       "id": "tank-2l",
       "type": "tank",
-      "labelJa": "タンク（2 L）",
+      "labelJa": "タンク 2 L",
       "shape": "cylinder",
       "size": [
         0.12,
@@ -7932,7 +7932,7 @@
     {
       "id": "tank-5l",
       "type": "tank",
-      "labelJa": "タンク（5 L）",
+      "labelJa": "タンク 5 L",
       "shape": "cylinder",
       "size": [
         0.17,
@@ -7954,7 +7954,7 @@
     {
       "id": "tank-10l",
       "type": "tank",
-      "labelJa": "タンク（10 L）",
+      "labelJa": "タンク 10 L",
       "shape": "cylinder",
       "size": [
         0.22,
@@ -8042,7 +8042,7 @@
     {
       "id": "valve-sol",
       "type": "valve",
-      "labelJa": "電磁弁（水・空気）",
+      "labelJa": "電磁弁 水・空気",
       "shape": "box",
       "size": [
         0.04,
@@ -8064,7 +8064,7 @@
     {
       "id": "valve-check",
       "type": "valve",
-      "labelJa": "逆止弁（逆に流れない）",
+      "labelJa": "逆止弁 逆に流れない",
       "shape": "cylinder",
       "size": [
         0.015,
@@ -8084,7 +8084,7 @@
     {
       "id": "valve-ball",
       "type": "valve",
-      "labelJa": "ボールバルブ（手で開け閉め）",
+      "labelJa": "ボールバルブ 手で開け閉め",
       "shape": "box",
       "size": [
         0.04,
@@ -8103,7 +8103,7 @@
     {
       "id": "hose-4",
       "type": "hose",
-      "labelJa": "シリコンチューブ（太さ 4 mm、1 m）",
+      "labelJa": "シリコンチューブ 太さ 4 mm、1 m",
       "shape": "cylinder",
       "size": [
         0.004,
@@ -8124,7 +8124,7 @@
     {
       "id": "hose-8",
       "type": "hose",
-      "labelJa": "シリコンチューブ（太さ 8 mm、1 m）",
+      "labelJa": "シリコンチューブ 太さ 8 mm、1 m",
       "shape": "cylinder",
       "size": [
         0.008,
@@ -8145,7 +8145,7 @@
     {
       "id": "hose-12",
       "type": "hose",
-      "labelJa": "シリコンチューブ（太さ 12 mm、1 m）",
+      "labelJa": "シリコンチューブ 太さ 12 mm、1 m",
       "shape": "cylinder",
       "size": [
         0.012,
@@ -8166,7 +8166,7 @@
     {
       "id": "fan-30",
       "type": "fan",
-      "labelJa": "ファン（30 mm）",
+      "labelJa": "ファン 30 mm",
       "shape": "box",
       "size": [
         0.03,
@@ -8190,7 +8190,7 @@
     {
       "id": "fan-40",
       "type": "fan",
-      "labelJa": "ファン（40 mm）",
+      "labelJa": "ファン 40 mm",
       "shape": "box",
       "size": [
         0.04,
@@ -8214,7 +8214,7 @@
     {
       "id": "fan-60",
       "type": "fan",
-      "labelJa": "ファン（60 mm）",
+      "labelJa": "ファン 60 mm",
       "shape": "box",
       "size": [
         0.06,
@@ -8238,7 +8238,7 @@
     {
       "id": "fan-80",
       "type": "fan",
-      "labelJa": "ファン（80 mm）",
+      "labelJa": "ファン 80 mm",
       "shape": "box",
       "size": [
         0.08,
@@ -8262,7 +8262,7 @@
     {
       "id": "fan-120",
       "type": "fan",
-      "labelJa": "ファン（120 mm）",
+      "labelJa": "ファン 120 mm",
       "shape": "box",
       "size": [
         0.12,
@@ -8286,7 +8286,7 @@
     {
       "id": "fan-blower",
       "type": "fan",
-      "labelJa": "ブロワー（50 mm、強い風）",
+      "labelJa": "ブロワー 50 mm、強い風",
       "shape": "box",
       "size": [
         0.05,
@@ -8310,7 +8310,7 @@
     {
       "id": "fan-wp",
       "type": "fan",
-      "labelJa": "防水ファン（80 mm）",
+      "labelJa": "防水ファン 80 mm",
       "shape": "box",
       "size": [
         0.08,
@@ -8358,7 +8358,7 @@
     {
       "id": "disp-0_96",
       "type": "display",
-      "labelJa": "画面（0.96 インチ）",
+      "labelJa": "画面 0.96 インチ",
       "shape": "box",
       "size": [
         0.027,
@@ -8381,7 +8381,7 @@
     {
       "id": "disp-1_3",
       "type": "display",
-      "labelJa": "画面（1.3 インチ）",
+      "labelJa": "画面 1.3 インチ",
       "shape": "box",
       "size": [
         0.035,
@@ -8404,7 +8404,7 @@
     {
       "id": "disp-2_4",
       "type": "display",
-      "labelJa": "画面（2.4 インチ）",
+      "labelJa": "画面 2.4 インチ",
       "shape": "box",
       "size": [
         0.06,
@@ -8427,7 +8427,7 @@
     {
       "id": "disp-3_5",
       "type": "display",
-      "labelJa": "画面（3.5 インチ）",
+      "labelJa": "画面 3.5 インチ",
       "shape": "box",
       "size": [
         0.085,
@@ -8450,7 +8450,7 @@
     {
       "id": "disp-7",
       "type": "display",
-      "labelJa": "画面（7 インチ）",
+      "labelJa": "画面 7 インチ",
       "shape": "box",
       "size": [
         0.17,
@@ -8473,7 +8473,7 @@
     {
       "id": "disp-epaper",
       "type": "display",
-      "labelJa": "電子ペーパー（2.9 インチ・省電力）",
+      "labelJa": "電子ペーパー 2.9 インチ・省電力",
       "shape": "box",
       "size": [
         0.08,
@@ -8496,7 +8496,7 @@
     {
       "id": "disp-matrix",
       "type": "display",
-      "labelJa": "LED ドット表示（8×8）",
+      "labelJa": "LED ドット表示 8×8",
       "shape": "box",
       "size": [
         0.032,
@@ -8543,7 +8543,7 @@
     {
       "id": "vib-erm",
       "type": "vibrator",
-      "labelJa": "振動モーター（10 mm）",
+      "labelJa": "振動モーター 10 mm",
       "shape": "cylinder",
       "size": [
         0.01,
@@ -8565,7 +8565,7 @@
     {
       "id": "vib-lra",
       "type": "vibrator",
-      "labelJa": "リニア振動子（くっきりした振動）",
+      "labelJa": "リニア振動子 くっきりした振動",
       "shape": "box",
       "size": [
         0.01,
@@ -8587,7 +8587,7 @@
     {
       "id": "ref-tape",
       "type": "reflector",
-      "labelJa": "反射テープ（2 cm × 30 cm）",
+      "labelJa": "反射テープ 2 cm × 30 cm",
       "shape": "box",
       "size": [
         0.3,
@@ -8608,7 +8608,7 @@
     {
       "id": "ref-disk",
       "type": "reflector",
-      "labelJa": "丸い反射板（直径 7 cm）",
+      "labelJa": "丸い反射板 直径 7 cm",
       "shape": "cylinder",
       "size": [
         0.07,
@@ -8628,7 +8628,7 @@
     {
       "id": "ref-panel",
       "type": "reflector",
-      "labelJa": "反射パネル（A5）",
+      "labelJa": "反射パネル A5",
       "shape": "box",
       "size": [
         0.21,
@@ -8649,7 +8649,7 @@
     {
       "id": "sw-tact",
       "type": "switch",
-      "labelJa": "押しボタン（小）",
+      "labelJa": "押しボタン 小",
       "shape": "box",
       "size": [
         0.012,
@@ -8728,7 +8728,7 @@
     {
       "id": "sw-dial",
       "type": "switch",
-      "labelJa": "回すつまみ（ダイヤル）",
+      "labelJa": "回すつまみ ダイヤル",
       "shape": "cylinder",
       "size": [
         0.025,
@@ -8813,7 +8813,7 @@
     {
       "id": "rf-lora",
       "type": "radio",
-      "labelJa": "LoRa 無線（遠くまで届く）",
+      "labelJa": "LoRa 無線 遠くまで届く",
       "shape": "box",
       "size": [
         0.03,
@@ -8836,7 +8836,7 @@
     {
       "id": "rf-lte",
       "type": "radio",
-      "labelJa": "携帯回線モジュール（LTE）",
+      "labelJa": "携帯回線モジュール LTE",
       "shape": "box",
       "size": [
         0.03,
@@ -8881,7 +8881,7 @@
     {
       "id": "chg-qi5",
       "type": "charger",
-      "labelJa": "ワイヤレス充電コイル（5W）",
+      "labelJa": "ワイヤレス充電コイル 5W",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -8902,7 +8902,7 @@
     {
       "id": "chg-qi15",
       "type": "charger",
-      "labelJa": "ワイヤレス充電コイル（15W）",
+      "labelJa": "ワイヤレス充電コイル 15W",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -8946,7 +8946,7 @@
     {
       "id": "cap-10f",
       "type": "capacitor",
-      "labelJa": "電気二重層キャパシタ（10F）",
+      "labelJa": "電気二重層キャパシタ 10F",
       "shape": "cylinder",
       "size": [
         0.01,
@@ -8969,7 +8969,7 @@
     {
       "id": "cap-100f",
       "type": "capacitor",
-      "labelJa": "電気二重層キャパシタ（100F）",
+      "labelJa": "電気二重層キャパシタ 100F",
       "shape": "cylinder",
       "size": [
         0.022,
@@ -8992,7 +8992,7 @@
     {
       "id": "cap-500f",
       "type": "capacitor",
-      "labelJa": "電気二重層キャパシタ（500F）",
+      "labelJa": "電気二重層キャパシタ 500F",
       "shape": "cylinder",
       "size": [
         0.035,
@@ -9015,7 +9015,7 @@
     {
       "id": "hs-20",
       "type": "heat_sink",
-      "labelJa": "放熱板（20 mm 角）",
+      "labelJa": "放熱板 20 mm 角",
       "shape": "box",
       "size": [
         0.02,
@@ -9034,7 +9034,7 @@
     {
       "id": "hs-40",
       "type": "heat_sink",
-      "labelJa": "放熱板（40 mm 角）",
+      "labelJa": "放熱板 40 mm 角",
       "shape": "box",
       "size": [
         0.04,
@@ -9053,7 +9053,7 @@
     {
       "id": "hs-100",
       "type": "heat_sink",
-      "labelJa": "放熱板（100 mm 角）",
+      "labelJa": "放熱板 100 mm 角",
       "shape": "box",
       "size": [
         0.1,
@@ -9091,7 +9091,7 @@
     {
       "id": "ins-foam5",
       "type": "insulation",
-      "labelJa": "断熱シート（発泡、5 mm）",
+      "labelJa": "断熱シート 発泡、5 mm",
       "shape": "box",
       "size": [
         0.3,
@@ -9111,7 +9111,7 @@
     {
       "id": "ins-foam10",
       "type": "insulation",
-      "labelJa": "断熱ボード（発泡、10 mm）",
+      "labelJa": "断熱ボード 発泡、10 mm",
       "shape": "box",
       "size": [
         0.3,
@@ -9131,7 +9131,7 @@
     {
       "id": "ins-aerogel",
       "type": "insulation",
-      "labelJa": "エアロゲル断熱シート（3 mm）",
+      "labelJa": "エアロゲル断熱シート 3 mm",
       "shape": "box",
       "size": [
         0.3,
@@ -9151,7 +9151,7 @@
     {
       "id": "ins-vacuum",
       "type": "insulation",
-      "labelJa": "真空断熱パネル（10 mm）",
+      "labelJa": "真空断熱パネル 10 mm",
       "shape": "box",
       "size": [
         0.3,
@@ -9235,7 +9235,7 @@
     {
       "id": "suc-30",
       "type": "suction_cup",
-      "labelJa": "吸盤（直径 3 cm）",
+      "labelJa": "吸盤 直径 3 cm",
       "shape": "cylinder",
       "size": [
         0.03,
@@ -9258,7 +9258,7 @@
     {
       "id": "suc-60",
       "type": "suction_cup",
-      "labelJa": "吸盤（直径 6 cm）",
+      "labelJa": "吸盤 直径 6 cm",
       "shape": "cylinder",
       "size": [
         0.06,
@@ -9281,7 +9281,7 @@
     {
       "id": "suc-120",
       "type": "suction_cup",
-      "labelJa": "吸盤（直径 12 cm、レバー式）",
+      "labelJa": "吸盤 直径 12 cm、レバー式",
       "shape": "cylinder",
       "size": [
         0.12,
@@ -9304,7 +9304,7 @@
     {
       "id": "mag-10",
       "type": "magnet",
-      "labelJa": "ネオジム磁石（直径 10 mm）",
+      "labelJa": "ネオジム磁石 直径 10 mm",
       "shape": "cylinder",
       "size": [
         0.01,
@@ -9326,7 +9326,7 @@
     {
       "id": "mag-20",
       "type": "magnet",
-      "labelJa": "ネオジム磁石（直径 20 mm）",
+      "labelJa": "ネオジム磁石 直径 20 mm",
       "shape": "cylinder",
       "size": [
         0.02,
@@ -9348,7 +9348,7 @@
     {
       "id": "mag-pot40",
       "type": "magnet",
-      "labelJa": "フック付き強力磁石（直径 40 mm）",
+      "labelJa": "フック付き強力磁石 直径 40 mm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -9434,7 +9434,7 @@
     {
       "id": "vel-small",
       "type": "velcro",
-      "labelJa": "面ファスナー（2 cm × 10 cm）",
+      "labelJa": "面ファスナー 2 cm × 10 cm",
       "shape": "box",
       "size": [
         0.1,
@@ -9456,7 +9456,7 @@
     {
       "id": "vel-large",
       "type": "velcro",
-      "labelJa": "面ファスナー（5 cm × 50 cm）",
+      "labelJa": "面ファスナー 5 cm × 50 cm",
       "shape": "box",
       "size": [
         0.5,
@@ -9498,7 +9498,7 @@
     {
       "id": "hdl-carry",
       "type": "handle",
-      "labelJa": "持ち手（グリップ）",
+      "labelJa": "持ち手 グリップ",
       "shape": "box",
       "size": [
         0.12,
@@ -9518,7 +9518,7 @@
     {
       "id": "hdl-trolley",
       "type": "handle",
-      "labelJa": "伸びる引き手（キャリー用）",
+      "labelJa": "伸びる引き手 キャリー用",
       "shape": "box",
       "size": [
         0.25,
@@ -9540,7 +9540,7 @@
     {
       "id": "gsk-o20",
       "type": "gasket",
-      "labelJa": "O リング（直径 20 mm）",
+      "labelJa": "O リング 直径 20 mm",
       "shape": "ring",
       "size": [
         0.02,
@@ -9560,7 +9560,7 @@
     {
       "id": "gsk-o50",
       "type": "gasket",
-      "labelJa": "O リング（直径 50 mm）",
+      "labelJa": "O リング 直径 50 mm",
       "shape": "ring",
       "size": [
         0.05,
@@ -9580,7 +9580,7 @@
     {
       "id": "gsk-strip",
       "type": "gasket",
-      "labelJa": "すき間テープ（ゴム、1 m）",
+      "labelJa": "すき間テープ ゴム、1 m",
       "shape": "box",
       "size": [
         1.0,
@@ -9601,7 +9601,7 @@
     {
       "id": "mesh-fine",
       "type": "mesh_cover",
-      "labelJa": "細かいメッシュ（防虫・防じん）",
+      "labelJa": "細かいメッシュ 防虫・防じん",
       "shape": "box",
       "size": [
         0.2,
@@ -9621,7 +9621,7 @@
     {
       "id": "mesh-grille",
       "type": "mesh_cover",
-      "labelJa": "金属グリル（ファン・スピーカー用）",
+      "labelJa": "金属グリル ファン・スピーカー用",
       "shape": "box",
       "size": [
         0.08,
@@ -9641,7 +9641,7 @@
     {
       "id": "mesh-net",
       "type": "mesh_cover",
-      "labelJa": "通気ネット（布）",
+      "labelJa": "通気ネット 布",
       "shape": "box",
       "size": [
         0.3,
@@ -9661,7 +9661,7 @@
     {
       "id": "win-acrylic",
       "type": "window",
-      "labelJa": "アクリル窓（2 mm）",
+      "labelJa": "アクリル窓 2 mm",
       "shape": "box",
       "size": [
         0.1,
@@ -9681,7 +9681,7 @@
     {
       "id": "win-pc",
       "type": "window",
-      "labelJa": "ポリカーボネート窓（割れにくい、3 mm）",
+      "labelJa": "ポリカーボネート窓 割れにくい、3 mm",
       "shape": "box",
       "size": [
         0.2,
@@ -9722,7 +9722,7 @@
     {
       "id": "sprinkler-rotary",
       "type": "sprinkler",
-      "labelJa": "回転式スプリンクラー（3 本腕）",
+      "labelJa": "回転式スプリンクラー 3 本腕",
       "shape": "cylinder",
       "size": [
         0.18,
@@ -9789,7 +9789,7 @@
     {
       "id": "duct-flex50",
       "type": "duct",
-      "labelJa": "じゃばらダクト（直径 50 mm・1 m）",
+      "labelJa": "じゃばらダクト 直径 50 mm・1 m",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -9809,7 +9809,7 @@
     {
       "id": "duct-flex100",
       "type": "duct",
-      "labelJa": "じゃばらダクト（直径 100 mm・1 m）",
+      "labelJa": "じゃばらダクト 直径 100 mm・1 m",
       "shape": "cylinder",
       "size": [
         0.1,
@@ -9829,7 +9829,7 @@
     {
       "id": "duct-pipe75",
       "type": "duct",
-      "labelJa": "送風管（直径 75 mm・0.5 m）",
+      "labelJa": "送風管 直径 75 mm・0.5 m",
       "shape": "cylinder",
       "size": [
         0.075,
@@ -9849,7 +9849,7 @@
     {
       "id": "inlet-floor",
       "type": "suction_inlet",
-      "labelJa": "床用の吸い込み口（幅 25 cm）",
+      "labelJa": "床用の吸い込み口 幅 25 cm",
       "shape": "box",
       "size": [
         0.25,
@@ -9869,7 +9869,7 @@
     {
       "id": "inlet-robot",
       "type": "suction_inlet",
-      "labelJa": "ロボット掃除機の吸い込み口（幅 17 cm）",
+      "labelJa": "ロボット掃除機の吸い込み口 幅 17 cm",
       "shape": "box",
       "size": [
         0.17,
@@ -9909,7 +9909,7 @@
     {
       "id": "flt-hepa",
       "type": "filter",
-      "labelJa": "HEPA フィルター（25 cm 角）",
+      "labelJa": "HEPA フィルター 25 cm 角",
       "shape": "box",
       "size": [
         0.25,
@@ -9932,7 +9932,7 @@
     {
       "id": "flt-carbon",
       "type": "filter",
-      "labelJa": "活性炭フィルター（におい取り）",
+      "labelJa": "活性炭フィルター におい取り",
       "shape": "box",
       "size": [
         0.25,
@@ -9954,7 +9954,7 @@
     {
       "id": "flt-pre",
       "type": "filter",
-      "labelJa": "プレフィルター（目の粗い網）",
+      "labelJa": "プレフィルター 目の粗い網",
       "shape": "box",
       "size": [
         0.25,
@@ -9977,7 +9977,7 @@
     {
       "id": "mist-disc",
       "type": "atomizer",
-      "labelJa": "超音波の霧化素子（直径 20 mm）",
+      "labelJa": "超音波の霧化素子 直径 20 mm",
       "shape": "cylinder",
       "size": [
         0.02,
@@ -10023,7 +10023,7 @@
     {
       "id": "mist-unit",
       "type": "atomizer",
-      "labelJa": "加湿用の霧化ユニット（300 mL/時）",
+      "labelJa": "加湿用の霧化ユニット 300 mL/時",
       "shape": "cylinder",
       "size": [
         0.08,
@@ -10046,7 +10046,7 @@
     {
       "id": "brs-floor",
       "type": "brush",
-      "labelJa": "床用のブラシ（幅 20 cm）",
+      "labelJa": "床用のブラシ 幅 20 cm",
       "shape": "box",
       "size": [
         0.2,
@@ -10066,7 +10066,7 @@
     {
       "id": "brs-rotary",
       "type": "brush",
-      "labelJa": "回転ブラシ（幅 20 cm）",
+      "labelJa": "回転ブラシ 幅 20 cm",
       "shape": "box",
       "size": [
         0.2,
@@ -10106,7 +10106,7 @@
     {
       "id": "wip-mop",
       "type": "wiper",
-      "labelJa": "フロアモップ（幅 30 cm）",
+      "labelJa": "フロアモップ 幅 30 cm",
       "shape": "box",
       "size": [
         0.3,
@@ -10126,7 +10126,7 @@
     {
       "id": "wip-squeegee",
       "type": "wiper",
-      "labelJa": "窓用のワイパー（幅 25 cm）",
+      "labelJa": "窓用のワイパー 幅 25 cm",
       "shape": "box",
       "size": [
         0.25,
@@ -10146,7 +10146,7 @@
     {
       "id": "wip-pad",
       "type": "wiper",
-      "labelJa": "拭き取りパッド（マイクロファイバー）",
+      "labelJa": "拭き取りパッド マイクロファイバー",
       "shape": "box",
       "size": [
         0.18,
@@ -10166,7 +10166,7 @@
     {
       "id": "rol-sticky",
       "type": "roller",
-      "labelJa": "粘着クリーナーのローラー（幅 16 cm）",
+      "labelJa": "粘着クリーナーのローラー 幅 16 cm",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -10186,7 +10186,7 @@
     {
       "id": "rol-sponge",
       "type": "roller",
-      "labelJa": "スポンジローラー（幅 20 cm）",
+      "labelJa": "スポンジローラー 幅 20 cm",
       "shape": "cylinder",
       "size": [
         0.06,
@@ -10206,7 +10206,7 @@
     {
       "id": "rol-rubber",
       "type": "roller",
-      "labelJa": "ゴムローラー（幅 10 cm）",
+      "labelJa": "ゴムローラー 幅 10 cm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -10271,7 +10271,7 @@
     {
       "id": "dsp-gate",
       "type": "dispenser",
-      "labelJa": "落とし込み式のディスペンサー（ふたの開け閉め）",
+      "labelJa": "落とし込み式のディスペンサー ふたの開け閉め",
       "shape": "box",
       "size": [
         0.08,
@@ -10294,7 +10294,7 @@
     {
       "id": "hop-1l",
       "type": "hopper",
-      "labelJa": "ホッパー（1 L）",
+      "labelJa": "ホッパー 1 L",
       "shape": "box",
       "size": [
         0.12,
@@ -10316,7 +10316,7 @@
     {
       "id": "hop-3l",
       "type": "hopper",
-      "labelJa": "ホッパー（3 L）",
+      "labelJa": "ホッパー 3 L",
       "shape": "box",
       "size": [
         0.18,
@@ -10338,7 +10338,7 @@
     {
       "id": "hop-6l",
       "type": "hopper",
-      "labelJa": "ホッパー（6 L）",
+      "labelJa": "ホッパー 6 L",
       "shape": "box",
       "size": [
         0.22,
@@ -10360,7 +10360,7 @@
     {
       "id": "drw-small",
       "type": "drawer",
-      "labelJa": "小物の引き出し（A5）",
+      "labelJa": "小物の引き出し A5",
       "shape": "box",
       "size": [
         0.16,
@@ -10382,7 +10382,7 @@
     {
       "id": "drw-a4",
       "type": "drawer",
-      "labelJa": "引き出し（A4）",
+      "labelJa": "引き出し A4",
       "shape": "box",
       "size": [
         0.24,
@@ -10425,7 +10425,7 @@
     {
       "id": "hld-phone",
       "type": "holder",
-      "labelJa": "スマホホルダー（はさむ）",
+      "labelJa": "スマホホルダー はさむ",
       "shape": "box",
       "size": [
         0.09,
@@ -10447,7 +10447,7 @@
     {
       "id": "hld-bottle",
       "type": "holder",
-      "labelJa": "ボトルホルダー（直径 7 cm まで）",
+      "labelJa": "ボトルホルダー 直径 7 cm まで",
       "shape": "box",
       "size": [
         0.08,
@@ -10491,7 +10491,7 @@
     {
       "id": "prj-pico",
       "type": "projector",
-      "labelJa": "ポケットサイズのプロジェクター（100 lm）",
+      "labelJa": "ポケットサイズのプロジェクター 100 lm",
       "shape": "box",
       "size": [
         0.07,
@@ -10514,7 +10514,7 @@
     {
       "id": "prj-mini",
       "type": "projector",
-      "labelJa": "小型プロジェクター（200 lm）",
+      "labelJa": "小型プロジェクター 200 lm",
       "shape": "box",
       "size": [
         0.1,
@@ -10537,7 +10537,7 @@
     {
       "id": "prj-home",
       "type": "projector",
-      "labelJa": "家庭用プロジェクター（1000 lm）",
+      "labelJa": "家庭用プロジェクター 1000 lm",
       "shape": "box",
       "size": [
         0.22,
@@ -10560,7 +10560,7 @@
     {
       "id": "seat-stool",
       "type": "seat",
-      "labelJa": "スツールの座面（樹脂、30 cm 角）",
+      "labelJa": "スツールの座面 樹脂、30 cm 角",
       "shape": "box",
       "size": [
         0.32,
@@ -10582,7 +10582,7 @@
     {
       "id": "seat-cushion",
       "type": "seat",
-      "labelJa": "板入りクッションの座面（40 cm 角）",
+      "labelJa": "板入りクッションの座面 40 cm 角",
       "shape": "box",
       "size": [
         0.4,
@@ -10604,7 +10604,7 @@
     {
       "id": "seat-mesh",
       "type": "seat",
-      "labelJa": "メッシュの座面（枠付き）",
+      "labelJa": "メッシュの座面 枠付き",
       "shape": "box",
       "size": [
         0.45,
@@ -10665,7 +10665,7 @@
     {
       "id": "back-lumbar",
       "type": "backrest",
-      "labelJa": "腰当て（ランバーサポート）",
+      "labelJa": "腰当て ランバーサポート",
       "shape": "box",
       "size": [
         0.3,
@@ -10685,7 +10685,7 @@
     {
       "id": "msg-ball30",
       "type": "massage_ball",
-      "labelJa": "もみ玉（直径 3 cm）",
+      "labelJa": "もみ玉 直径 3 cm",
       "shape": "sphere",
       "size": [
         0.03,
@@ -10705,7 +10705,7 @@
     {
       "id": "msg-ball40",
       "type": "massage_ball",
-      "labelJa": "もみ玉（直径 4 cm）",
+      "labelJa": "もみ玉 直径 4 cm",
       "shape": "sphere",
       "size": [
         0.04,
@@ -10725,7 +10725,7 @@
     {
       "id": "msg-ball60",
       "type": "massage_ball",
-      "labelJa": "もみ玉（直径 6 cm）",
+      "labelJa": "もみ玉 直径 6 cm",
       "shape": "sphere",
       "size": [
         0.06,
@@ -10745,7 +10745,7 @@
     {
       "id": "winch-mini",
       "type": "winch",
-      "labelJa": "小型電動ウインチ（12V・吊り 20 kg）",
+      "labelJa": "小型電動ウインチ 12V・吊り 20 kg",
       "shape": "box",
       "size": [
         0.16,
@@ -10771,7 +10771,7 @@
     {
       "id": "winch-hoist",
       "type": "winch",
-      "labelJa": "電動ホイスト（100V・吊り 60 kg）",
+      "labelJa": "電動ホイスト 100V・吊り 60 kg",
       "shape": "box",
       "size": [
         0.3,
@@ -10797,7 +10797,7 @@
     {
       "id": "winch-hand",
       "type": "winch",
-      "labelJa": "手巻きウインチ（吊り 80 kg）",
+      "labelJa": "手巻きウインチ 吊り 80 kg",
       "shape": "box",
       "size": [
         0.18,
@@ -10822,7 +10822,7 @@
     {
       "id": "rope-nylon6",
       "type": "rope",
-      "labelJa": "ナイロンロープ（太さ 6 mm・10 m）",
+      "labelJa": "ナイロンロープ 太さ 6 mm・10 m",
       "shape": "cylinder",
       "size": [
         0.006,
@@ -10844,7 +10844,7 @@
     {
       "id": "rope-wire3",
       "type": "rope",
-      "labelJa": "ステンレスワイヤー（太さ 3 mm・10 m）",
+      "labelJa": "ステンレスワイヤー 太さ 3 mm・10 m",
       "shape": "cylinder",
       "size": [
         0.003,
@@ -10866,7 +10866,7 @@
     {
       "id": "rope-cord2",
       "type": "rope",
-      "labelJa": "細いひも（太さ 2 mm・10 m）",
+      "labelJa": "細いひも 太さ 2 mm・10 m",
       "shape": "cylinder",
       "size": [
         0.002,
@@ -10888,7 +10888,7 @@
     {
       "id": "cnv-mini",
       "type": "conveyor",
-      "labelJa": "小型ベルトコンベア（長さ 60 cm）",
+      "labelJa": "小型ベルトコンベア 長さ 60 cm",
       "shape": "box",
       "size": [
         0.15,
@@ -10913,7 +10913,7 @@
     {
       "id": "cnv-100",
       "type": "conveyor",
-      "labelJa": "ベルトコンベア（長さ 1 m）",
+      "labelJa": "ベルトコンベア 長さ 1 m",
       "shape": "box",
       "size": [
         0.3,
@@ -10938,7 +10938,7 @@
     {
       "id": "cnv-roller",
       "type": "conveyor",
-      "labelJa": "動力つきローラーコンベア（長さ 1.5 m）",
+      "labelJa": "動力つきローラーコンベア 長さ 1.5 m",
       "shape": "box",
       "size": [
         0.4,
@@ -10963,7 +10963,7 @@
     {
       "id": "tt-display",
       "type": "turntable",
-      "labelJa": "展示用の電動回転台（直径 20 cm）",
+      "labelJa": "展示用の電動回転台 直径 20 cm",
       "shape": "cylinder",
       "size": [
         0.2,
@@ -10987,7 +10987,7 @@
     {
       "id": "tt-photo",
       "type": "turntable",
-      "labelJa": "撮影用の回転台（直径 40 cm・速さを変えられる）",
+      "labelJa": "撮影用の回転台 直径 40 cm・速さを変えられる",
       "shape": "cylinder",
       "size": [
         0.4,
@@ -11011,7 +11011,7 @@
     {
       "id": "tt-heavy",
       "type": "turntable",
-      "labelJa": "重い物用の回転台（直径 60 cm）",
+      "labelJa": "重い物用の回転台 直径 60 cm",
       "shape": "cylinder",
       "size": [
         0.6,
@@ -11035,7 +11035,7 @@
     {
       "id": "brk-caster",
       "type": "brake",
-      "labelJa": "キャスターのストッパー（足で踏む）",
+      "labelJa": "キャスターのストッパー 足で踏む",
       "shape": "box",
       "size": [
         0.03,
@@ -11057,7 +11057,7 @@
     {
       "id": "brk-disc",
       "type": "brake",
-      "labelJa": "ディスクブレーキ（自転車用・機械式）",
+      "labelJa": "ディスクブレーキ 自転車用・機械式",
       "shape": "box",
       "size": [
         0.03,
@@ -11079,7 +11079,7 @@
     {
       "id": "brk-em",
       "type": "brake",
-      "labelJa": "電磁ブレーキ（電気を切ると止まる）",
+      "labelJa": "電磁ブレーキ 電気を切ると止まる",
       "shape": "box",
       "size": [
         0.06,
@@ -11102,7 +11102,7 @@
     {
       "id": "sol-push",
       "type": "solenoid",
-      "labelJa": "押すソレノイド（ストローク 10 mm）",
+      "labelJa": "押すソレノイド ストローク 10 mm",
       "shape": "box",
       "size": [
         0.02,
@@ -11126,7 +11126,7 @@
     {
       "id": "sol-pull",
       "type": "solenoid",
-      "labelJa": "引くソレノイド（ストローク 20 mm・強い）",
+      "labelJa": "引くソレノイド ストローク 20 mm・強い",
       "shape": "box",
       "size": [
         0.03,
@@ -11150,7 +11150,7 @@
     {
       "id": "sol-mini",
       "type": "solenoid",
-      "labelJa": "小型ソレノイド（ボタンを押す）",
+      "labelJa": "小型ソレノイド ボタンを押す",
       "shape": "box",
       "size": [
         0.012,
@@ -11174,7 +11174,7 @@
     {
       "id": "scl-table",
       "type": "scissor_lift",
-      "labelJa": "電動のはさみ型リフト台（耐荷重 50 kg）",
+      "labelJa": "電動のはさみ型リフト台 耐荷重 50 kg",
       "shape": "box",
       "size": [
         0.5,
@@ -11198,7 +11198,7 @@
     {
       "id": "scl-mini",
       "type": "scissor_lift",
-      "labelJa": "小型の電動はさみ型リフト（耐荷重 10 kg）",
+      "labelJa": "小型の電動はさみ型リフト 耐荷重 10 kg",
       "shape": "box",
       "size": [
         0.2,
@@ -11222,7 +11222,7 @@
     {
       "id": "scl-heavy",
       "type": "scissor_lift",
-      "labelJa": "はさみ型リフト台（耐荷重 150 kg）",
+      "labelJa": "はさみ型リフト台 耐荷重 150 kg",
       "shape": "box",
       "size": [
         0.8,
@@ -11246,7 +11246,7 @@
     {
       "id": "wt-0_5kg",
       "type": "weight",
-      "labelJa": "鉄のおもり（0.5 kg）",
+      "labelJa": "鉄のおもり 0.5 kg",
       "shape": "box",
       "size": [
         0.06,
@@ -11266,7 +11266,7 @@
     {
       "id": "wt-1kg",
       "type": "weight",
-      "labelJa": "鉄のおもり（1 kg）",
+      "labelJa": "鉄のおもり 1 kg",
       "shape": "box",
       "size": [
         0.08,
@@ -11286,7 +11286,7 @@
     {
       "id": "wt-2kg",
       "type": "weight",
-      "labelJa": "鉄のおもり（2 kg）",
+      "labelJa": "鉄のおもり 2 kg",
       "shape": "box",
       "size": [
         0.1,
@@ -11306,7 +11306,7 @@
     {
       "id": "wt-5kg",
       "type": "weight",
-      "labelJa": "鉄のおもり（5 kg）",
+      "labelJa": "鉄のおもり 5 kg",
       "shape": "box",
       "size": [
         0.14,
@@ -11326,7 +11326,7 @@
     {
       "id": "bag-air20",
       "type": "airbag",
-      "labelJa": "空気でふくらむクッション（20 L）",
+      "labelJa": "空気でふくらむクッション 20 L",
       "shape": "box",
       "size": [
         0.4,
@@ -11348,7 +11348,7 @@
     {
       "id": "bag-gas",
       "type": "airbag",
-      "labelJa": "ガスでふくらむエアバッグ（落下保護・10 L）",
+      "labelJa": "ガスでふくらむエアバッグ 落下保護・10 L",
       "shape": "box",
       "size": [
         0.3,
@@ -11372,7 +11372,7 @@
     {
       "id": "bag-balloon",
       "type": "airbag",
-      "labelJa": "風船（直径 30 cm）",
+      "labelJa": "風船 直径 30 cm",
       "shape": "box",
       "size": [
         0.3,
@@ -11394,7 +11394,7 @@
     {
       "id": "tray-a4",
       "type": "tray",
-      "labelJa": "トレイ（A4）",
+      "labelJa": "トレイ A4",
       "shape": "box",
       "size": [
         0.32,
@@ -11416,7 +11416,7 @@
     {
       "id": "tray-shelf60",
       "type": "tray",
-      "labelJa": "棚板（60 cm）",
+      "labelJa": "棚板 60 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -11460,7 +11460,7 @@
     {
       "id": "pch-small",
       "type": "pouch",
-      "labelJa": "小さなポーチ（0.5 L）",
+      "labelJa": "小さなポーチ 0.5 L",
       "shape": "box",
       "size": [
         0.15,
@@ -11482,7 +11482,7 @@
     {
       "id": "pch-waist",
       "type": "pouch",
-      "labelJa": "ウエストポーチ（2 L）",
+      "labelJa": "ウエストポーチ 2 L",
       "shape": "box",
       "size": [
         0.25,
@@ -11504,7 +11504,7 @@
     {
       "id": "pch-dry",
       "type": "pouch",
-      "labelJa": "防水の袋（5 L）",
+      "labelJa": "防水の袋 5 L",
       "shape": "box",
       "size": [
         0.25,
@@ -11526,7 +11526,7 @@
     {
       "id": "gen-crank2",
       "type": "hand_generator",
-      "labelJa": "手回し発電機（小型・2 W）",
+      "labelJa": "手回し発電機 小型・2 W",
       "shape": "box",
       "size": [
         0.06,
@@ -11548,7 +11548,7 @@
     {
       "id": "gen-crank5",
       "type": "hand_generator",
-      "labelJa": "手回し発電機（5 W・USB 出力）",
+      "labelJa": "手回し発電機 5 W・USB 出力",
       "shape": "box",
       "size": [
         0.1,
@@ -11570,7 +11570,7 @@
     {
       "id": "gen-pedal",
       "type": "hand_generator",
-      "labelJa": "足踏み発電機（20 W）",
+      "labelJa": "足踏み発電機 20 W",
       "shape": "box",
       "size": [
         0.3,
@@ -11592,7 +11592,7 @@
     {
       "id": "pz-27",
       "type": "piezo",
-      "labelJa": "圧電素子（直径 27 mm）",
+      "labelJa": "圧電素子 直径 27 mm",
       "shape": "cylinder",
       "size": [
         0.027,
@@ -11614,7 +11614,7 @@
     {
       "id": "pz-35",
       "type": "piezo",
-      "labelJa": "圧電素子（直径 35 mm）",
+      "labelJa": "圧電素子 直径 35 mm",
       "shape": "cylinder",
       "size": [
         0.035,
@@ -11658,7 +11658,7 @@
     {
       "id": "plug-5v",
       "type": "power_plug",
-      "labelJa": "USB 電源アダプター（5V・10 W）",
+      "labelJa": "USB 電源アダプター 5V・10 W",
       "shape": "box",
       "size": [
         0.04,
@@ -11681,7 +11681,7 @@
     {
       "id": "plug-12v",
       "type": "power_plug",
-      "labelJa": "AC アダプター（12V・36 W）",
+      "labelJa": "AC アダプター 12V・36 W",
       "shape": "box",
       "size": [
         0.08,
@@ -11704,7 +11704,7 @@
     {
       "id": "plug-24v",
       "type": "power_plug",
-      "labelJa": "AC アダプター（24V・120 W）",
+      "labelJa": "AC アダプター 24V・120 W",
       "shape": "box",
       "size": [
         0.15,
@@ -11747,7 +11747,7 @@
     {
       "id": "hel-work",
       "type": "helmet_shell",
-      "labelJa": "作業用ヘルメット（保護帽）の殻",
+      "labelJa": "作業用ヘルメットの殻",
       "shape": "box",
       "size": [
         0.22,
@@ -11908,7 +11908,7 @@
     {
       "id": "shoe-sneaker",
       "type": "shoe",
-      "labelJa": "スニーカー（片足）",
+      "labelJa": "スニーカー 片足",
       "shape": "box",
       "size": [
         0.1,
@@ -11929,7 +11929,7 @@
     {
       "id": "shoe-boots",
       "type": "shoe",
-      "labelJa": "長靴（片足）",
+      "labelJa": "長靴 片足",
       "shape": "box",
       "size": [
         0.105,
@@ -11950,7 +11950,7 @@
     {
       "id": "shoe-safety",
       "type": "shoe",
-      "labelJa": "安全靴（先芯入り・片足）",
+      "labelJa": "安全靴 先芯入り・片足",
       "shape": "box",
       "size": [
         0.105,
@@ -11971,7 +11971,7 @@
     {
       "id": "shoe-sandal",
       "type": "shoe",
-      "labelJa": "サンダル（片足）",
+      "labelJa": "サンダル 片足",
       "shape": "box",
       "size": [
         0.1,
@@ -11992,7 +11992,7 @@
     {
       "id": "fab-quilt",
       "type": "garment",
-      "labelJa": "ベストの生地（キルト・50 cm 角）",
+      "labelJa": "ベストの生地 キルト・50 cm 角",
       "shape": "box",
       "size": [
         0.5,
@@ -12012,7 +12012,7 @@
     {
       "id": "fab-rain",
       "type": "garment",
-      "labelJa": "防水の生地（雨具用・50 cm 角）",
+      "labelJa": "防水の生地 雨具用・50 cm 角",
       "shape": "box",
       "size": [
         0.5,
@@ -12032,7 +12032,7 @@
     {
       "id": "fab-mesh",
       "type": "garment",
-      "labelJa": "メッシュの生地（涼しい・50 cm 角）",
+      "labelJa": "メッシュの生地 涼しい・50 cm 角",
       "shape": "box",
       "size": [
         0.5,
@@ -12052,7 +12052,7 @@
     {
       "id": "plt-65",
       "type": "planter",
-      "labelJa": "プランター（65 cm）",
+      "labelJa": "プランター 65 cm",
       "shape": "box",
       "size": [
         0.65,
@@ -12074,7 +12074,7 @@
     {
       "id": "plt-40",
       "type": "planter",
-      "labelJa": "プランター（40 cm）",
+      "labelJa": "プランター 40 cm",
       "shape": "box",
       "size": [
         0.4,
@@ -12118,7 +12118,7 @@
     {
       "id": "umb-long",
       "type": "umbrella_frame",
-      "labelJa": "長傘の骨（親骨 60 cm）",
+      "labelJa": "長傘の骨 親骨 60 cm",
       "shape": "cylinder",
       "size": [
         1.0,
@@ -12162,7 +12162,7 @@
     {
       "id": "umb-fold3a",
       "type": "umbrella_frame",
-      "labelJa": "3 段折りたたみ傘の骨（ボタンで開く）",
+      "labelJa": "3 段折りたたみ傘の骨 ボタンで開く",
       "shape": "cylinder",
       "size": [
         0.95,
@@ -12185,7 +12185,7 @@
     {
       "id": "cam-egg",
       "type": "cam",
-      "labelJa": "卵形のカム（直径 40 mm）",
+      "labelJa": "卵形のカム 直径 40 mm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -12207,7 +12207,7 @@
     {
       "id": "cam-snail",
       "type": "cam",
-      "labelJa": "渦巻きカム（ゆっくり上げて、すぐ落とす）",
+      "labelJa": "渦巻きカム ゆっくり上げて、すぐ落とす",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -12229,7 +12229,7 @@
     {
       "id": "cam-groove",
       "type": "cam",
-      "labelJa": "溝カム（直径 60 mm）",
+      "labelJa": "溝カム 直径 60 mm",
       "shape": "cylinder",
       "size": [
         0.06,
@@ -12251,7 +12251,7 @@
     {
       "id": "crk-hand",
       "type": "crank",
-      "labelJa": "手回しクランクハンドル（腕 80 mm）",
+      "labelJa": "手回しクランクハンドル 腕 80 mm",
       "shape": "box",
       "size": [
         0.1,
@@ -12273,7 +12273,7 @@
     {
       "id": "crk-shaft",
       "type": "crank",
-      "labelJa": "クランク軸（ストローク 40 mm）",
+      "labelJa": "クランク軸 ストローク 40 mm",
       "shape": "box",
       "size": [
         0.12,
@@ -12295,7 +12295,7 @@
     {
       "id": "crk-disc",
       "type": "crank",
-      "labelJa": "円盤クランク（直径 60 mm）",
+      "labelJa": "円盤クランク 直径 60 mm",
       "shape": "box",
       "size": [
         0.14,
@@ -12317,7 +12317,7 @@
     {
       "id": "lds-t8",
       "type": "lead_screw",
-      "labelJa": "台形ねじ（直径 8 mm・長さ 30 cm・ナット付き）",
+      "labelJa": "台形ねじ 直径 8 mm・長さ 30 cm・ナット付き",
       "shape": "cylinder",
       "size": [
         0.022,
@@ -12340,7 +12340,7 @@
     {
       "id": "lds-ball",
       "type": "lead_screw",
-      "labelJa": "ボールねじ（直径 12 mm・長さ 40 cm）",
+      "labelJa": "ボールねじ 直径 12 mm・長さ 40 cm",
       "shape": "cylinder",
       "size": [
         0.03,
@@ -12363,7 +12363,7 @@
     {
       "id": "lds-mini",
       "type": "lead_screw",
-      "labelJa": "細い送りねじ（直径 4 mm・長さ 10 cm）",
+      "labelJa": "細い送りねじ 直径 4 mm・長さ 10 cm",
       "shape": "cylinder",
       "size": [
         0.012,
@@ -12386,7 +12386,7 @@
     {
       "id": "rat-40",
       "type": "ratchet",
-      "labelJa": "ラチェット歯車（直径 40 mm・つめ付き）",
+      "labelJa": "ラチェット歯車 直径 40 mm・つめ付き",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -12408,7 +12408,7 @@
     {
       "id": "rat-strong",
       "type": "ratchet",
-      "labelJa": "強いラチェット（直径 80 mm）",
+      "labelJa": "強いラチェット 直径 80 mm",
       "shape": "cylinder",
       "size": [
         0.08,
@@ -12452,7 +12452,7 @@
     {
       "id": "clt-slip",
       "type": "clutch",
-      "labelJa": "すべって力を逃がすクラッチ（2 N·m）",
+      "labelJa": "すべって力を逃がすクラッチ 2 N·m",
       "shape": "cylinder",
       "size": [
         0.032,
@@ -12474,7 +12474,7 @@
     {
       "id": "clt-em",
       "type": "clutch",
-      "labelJa": "電磁クラッチ（24V・5 N·m）",
+      "labelJa": "電磁クラッチ 24V・5 N·m",
       "shape": "cylinder",
       "size": [
         0.063,
@@ -12497,7 +12497,7 @@
     {
       "id": "clt-mini",
       "type": "clutch",
-      "labelJa": "小さい電磁クラッチ（6V・0.4 N·m）",
+      "labelJa": "小さい電磁クラッチ 6V・0.4 N·m",
       "shape": "cylinder",
       "size": [
         0.028,
@@ -12521,7 +12521,7 @@
     {
       "id": "dmp-oil",
       "type": "damper",
-      "labelJa": "オイルダンパー（ストローク 100 mm）",
+      "labelJa": "オイルダンパー ストローク 100 mm",
       "shape": "cylinder",
       "size": [
         0.018,
@@ -12544,7 +12544,7 @@
     {
       "id": "dmp-rotary",
       "type": "damper",
-      "labelJa": "回転ダンパー（ふた用）",
+      "labelJa": "回転ダンパー ふた用",
       "shape": "cylinder",
       "size": [
         0.02,
@@ -12590,7 +12590,7 @@
     {
       "id": "fly-80",
       "type": "flywheel",
-      "labelJa": "はずみ車（直径 80 mm）",
+      "labelJa": "はずみ車 直径 80 mm",
       "shape": "cylinder",
       "size": [
         0.08,
@@ -12612,7 +12612,7 @@
     {
       "id": "fly-200",
       "type": "flywheel",
-      "labelJa": "大きいはずみ車（直径 200 mm）",
+      "labelJa": "大きいはずみ車 直径 200 mm",
       "shape": "cylinder",
       "size": [
         0.2,
@@ -12634,7 +12634,7 @@
     {
       "id": "fly-toy",
       "type": "flywheel",
-      "labelJa": "おもちゃのはずみ車（直径 30 mm）",
+      "labelJa": "おもちゃのはずみ車 直径 30 mm",
       "shape": "cylinder",
       "size": [
         0.03,
@@ -12656,7 +12656,7 @@
     {
       "id": "unj-8",
       "type": "universal_joint",
-      "labelJa": "自在継手（軸 8 mm）",
+      "labelJa": "自在継手 軸 8 mm",
       "shape": "cylinder",
       "size": [
         0.016,
@@ -12678,7 +12678,7 @@
     {
       "id": "unj-20",
       "type": "universal_joint",
-      "labelJa": "強い自在継手（軸 20 mm）",
+      "labelJa": "強い自在継手 軸 20 mm",
       "shape": "cylinder",
       "size": [
         0.04,
@@ -12700,7 +12700,7 @@
     {
       "id": "unj-flex",
       "type": "universal_joint",
-      "labelJa": "曲がる継手（ジャバラ・軸 6 mm）",
+      "labelJa": "曲がる継手 ジャバラ・軸 6 mm",
       "shape": "cylinder",
       "size": [
         0.019,
@@ -12722,7 +12722,7 @@
     {
       "id": "brg-608",
       "type": "bearing",
-      "labelJa": "玉軸受け（内径 8 mm・外径 22 mm）",
+      "labelJa": "玉軸受け 内径 8 mm・外径 22 mm",
       "shape": "ring",
       "size": [
         0.022,
@@ -12745,7 +12745,7 @@
     {
       "id": "brg-6204",
       "type": "bearing",
-      "labelJa": "玉軸受け（内径 20 mm・外径 47 mm）",
+      "labelJa": "玉軸受け 内径 20 mm・外径 47 mm",
       "shape": "ring",
       "size": [
         0.047,
@@ -12768,7 +12768,7 @@
     {
       "id": "brg-thrust",
       "type": "bearing",
-      "labelJa": "回転台用の平たい軸受け（外径 120 mm）",
+      "labelJa": "回転台用の平たい軸受け 外径 120 mm",
       "shape": "ring",
       "size": [
         0.12,
@@ -12837,7 +12837,7 @@
     {
       "id": "msp-power",
       "type": "mainspring",
-      "labelJa": "強いぜんまい（直径 90 mm）",
+      "labelJa": "強いぜんまい 直径 90 mm",
       "shape": "cylinder",
       "size": [
         0.09,
@@ -12860,7 +12860,7 @@
     {
       "id": "amu-20",
       "type": "air_muscle",
-      "labelJa": "空気の人工筋肉（太さ 20 mm・30 cm）",
+      "labelJa": "空気の人工筋肉 太さ 20 mm・30 cm",
       "shape": "cylinder",
       "size": [
         0.024,
@@ -12885,7 +12885,7 @@
     {
       "id": "amu-thin",
       "type": "air_muscle",
-      "labelJa": "細い人工筋肉の束（30 cm）",
+      "labelJa": "細い人工筋肉の束 30 cm",
       "shape": "cylinder",
       "size": [
         0.014,
@@ -12910,7 +12910,7 @@
     {
       "id": "amu-40",
       "type": "air_muscle",
-      "labelJa": "強い人工筋肉（太さ 40 mm・40 cm）",
+      "labelJa": "強い人工筋肉 太さ 40 mm・40 cm",
       "shape": "cylinder",
       "size": [
         0.046,
@@ -12934,7 +12934,7 @@
     {
       "id": "sma-0.5",
       "type": "sma_wire",
-      "labelJa": "形状記憶ワイヤー（太さ 0.5 mm・50 cm・巻いた形）",
+      "labelJa": "形状記憶ワイヤー 太さ 0.5 mm・50 cm・巻いた形",
       "shape": "cylinder",
       "size": [
         0.06,
@@ -12958,7 +12958,7 @@
     {
       "id": "sma-0.15",
       "type": "sma_wire",
-      "labelJa": "細い形状記憶ワイヤー（0.15 mm・30 cm・巻いた形）",
+      "labelJa": "細い形状記憶ワイヤー 0.15 mm・30 cm・巻いた形",
       "shape": "cylinder",
       "size": [
         0.036,
@@ -12982,7 +12982,7 @@
     {
       "id": "sma-coil",
       "type": "sma_wire",
-      "labelJa": "形状記憶のばね（直径 8 mm・10 cm）",
+      "labelJa": "形状記憶のばね 直径 8 mm・10 cm",
       "shape": "cylinder",
       "size": [
         0.008,
@@ -13006,7 +13006,7 @@
     {
       "id": "acy-16",
       "type": "air_cylinder",
-      "labelJa": "空気シリンダー（内径 16 mm・ストローク 100 mm）",
+      "labelJa": "空気シリンダー 内径 16 mm・ストローク 100 mm",
       "shape": "cylinder",
       "size": [
         0.024,
@@ -13030,7 +13030,7 @@
     {
       "id": "acy-40",
       "type": "air_cylinder",
-      "labelJa": "強い空気シリンダー（内径 40 mm・150 mm）",
+      "labelJa": "強い空気シリンダー 内径 40 mm・150 mm",
       "shape": "cylinder",
       "size": [
         0.052,
@@ -13054,7 +13054,7 @@
     {
       "id": "acy-gas",
       "type": "air_cylinder",
-      "labelJa": "いす用のガススプリング（100 mm）",
+      "labelJa": "いす用のガススプリング 100 mm",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -13077,7 +13077,7 @@
     {
       "id": "pwb-mid",
       "type": "power_band",
-      "labelJa": "幅広のゴムバンド（幅 4 cm・50 cm）",
+      "labelJa": "幅広のゴムバンド 幅 4 cm・50 cm",
       "shape": "box",
       "size": [
         0.04,
@@ -13100,7 +13100,7 @@
     {
       "id": "pwb-strong",
       "type": "power_band",
-      "labelJa": "強いゴムバンド（幅 6 cm・60 cm）",
+      "labelJa": "強いゴムバンド 幅 6 cm・60 cm",
       "shape": "box",
       "size": [
         0.06,
@@ -13124,7 +13124,7 @@
     {
       "id": "pwb-light",
       "type": "power_band",
-      "labelJa": "軽いゴムひも（太さ 8 mm・50 cm）",
+      "labelJa": "軽いゴムひも 太さ 8 mm・50 cm",
       "shape": "box",
       "size": [
         0.008,
@@ -13147,7 +13147,7 @@
     {
       "id": "jbr-knee",
       "type": "joint_brace",
-      "labelJa": "ひざのサポーター（支えの板入り）",
+      "labelJa": "ひざのサポーター 支えの板入り",
       "shape": "box",
       "size": [
         0.15,
@@ -13213,7 +13213,7 @@
     {
       "id": "exo-back",
       "type": "exo_frame",
-      "labelJa": "背中の骨組み（腰から肩）",
+      "labelJa": "背中の骨組み 腰から肩",
       "shape": "box",
       "size": [
         0.36,
@@ -13236,7 +13236,7 @@
     {
       "id": "exo-leg",
       "type": "exo_frame",
-      "labelJa": "脚の骨組み（片脚・ひざの関節付き）",
+      "labelJa": "脚の骨組み 片脚・ひざの関節付き",
       "shape": "box",
       "size": [
         0.12,
@@ -13259,7 +13259,7 @@
     {
       "id": "exo-arm",
       "type": "exo_frame",
-      "labelJa": "腕の骨組み（片腕）",
+      "labelJa": "腕の骨組み 片腕",
       "shape": "box",
       "size": [
         0.09,
@@ -13281,7 +13281,7 @@
     {
       "id": "lmb-std",
       "type": "lumbar_belt",
-      "labelJa": "腰ベルト（幅 16 cm）",
+      "labelJa": "腰ベルト 幅 16 cm",
       "shape": "box",
       "size": [
         0.34,
@@ -13326,7 +13326,7 @@
     {
       "id": "lmb-thin",
       "type": "lumbar_belt",
-      "labelJa": "薄い腰ベルト（服の下）",
+      "labelJa": "薄い腰ベルト 服の下",
       "shape": "box",
       "size": [
         0.32,
@@ -13348,7 +13348,7 @@
     {
       "id": "cnt-std",
       "type": "cane_tip",
-      "labelJa": "つえの先ゴム（内径 19 mm）",
+      "labelJa": "つえの先ゴム 内径 19 mm",
       "shape": "cylinder",
       "size": [
         0.042,
@@ -13478,7 +13478,7 @@
     {
       "id": "flt-pipe",
       "type": "float",
-      "labelJa": "筒の浮き（直径 10 cm・50 cm）",
+      "labelJa": "筒の浮き 直径 10 cm・50 cm",
       "shape": "cylinder",
       "size": [
         0.1,
@@ -13499,7 +13499,7 @@
     {
       "id": "flt-drum",
       "type": "float",
-      "labelJa": "大きい浮き（直径 30 cm・80 cm）",
+      "labelJa": "大きい浮き 直径 30 cm・80 cm",
       "shape": "cylinder",
       "size": [
         0.3,
@@ -13520,7 +13520,7 @@
     {
       "id": "flt-small",
       "type": "float",
-      "labelJa": "小さい浮き（直径 5 cm）",
+      "labelJa": "小さい浮き 直径 5 cm",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -13541,7 +13541,7 @@
     {
       "id": "scr-40",
       "type": "screw_prop",
-      "labelJa": "水中スクリュー（直径 40 mm・防水モーター付き）",
+      "labelJa": "水中スクリュー 直径 40 mm・防水モーター付き",
       "shape": "cylinder",
       "size": [
         0.052,
@@ -13564,7 +13564,7 @@
     {
       "id": "scr-90",
       "type": "screw_prop",
-      "labelJa": "強い水中スクリュー（直径 90 mm）",
+      "labelJa": "強い水中スクリュー 直径 90 mm",
       "shape": "cylinder",
       "size": [
         0.11,
@@ -13652,7 +13652,7 @@
     {
       "id": "rdr-keel",
       "type": "rudder_fin",
-      "labelJa": "船底のひれ（まっすぐ進む）",
+      "labelJa": "船底のひれ まっすぐ進む",
       "shape": "box",
       "size": [
         0.012,
@@ -13673,7 +13673,7 @@
     {
       "id": "anc-1",
       "type": "anchor",
-      "labelJa": "折りたたみいかり（1.5 kg）",
+      "labelJa": "折りたたみいかり 1.5 kg",
       "shape": "box",
       "size": [
         0.22,
@@ -13694,7 +13694,7 @@
     {
       "id": "anc-mini",
       "type": "anchor",
-      "labelJa": "小さいいかり（300 g）",
+      "labelJa": "小さいいかり 300 g",
       "shape": "box",
       "size": [
         0.1,
@@ -13715,7 +13715,7 @@
     {
       "id": "anc-3",
       "type": "anchor",
-      "labelJa": "重いいかり（4 kg）",
+      "labelJa": "重いいかり 4 kg",
       "shape": "box",
       "size": [
         0.3,
@@ -13736,7 +13736,7 @@
     {
       "id": "wtw-25",
       "type": "water_wheel",
-      "labelJa": "小さい水車（直径 25 cm）",
+      "labelJa": "小さい水車 直径 25 cm",
       "shape": "cylinder",
       "size": [
         0.25,
@@ -13758,7 +13758,7 @@
     {
       "id": "wtw-60",
       "type": "water_wheel",
-      "labelJa": "大きい水車（直径 60 cm）",
+      "labelJa": "大きい水車 直径 60 cm",
       "shape": "cylinder",
       "size": [
         0.6,
@@ -13802,7 +13802,7 @@
     {
       "id": "gtr-1m",
       "type": "rain_gutter",
-      "labelJa": "雨どい（1 m）",
+      "labelJa": "雨どい 1 m",
       "shape": "box",
       "size": [
         0.1,
@@ -13823,7 +13823,7 @@
     {
       "id": "gtr-half",
       "type": "rain_gutter",
-      "labelJa": "短い雨どい（50 cm）",
+      "labelJa": "短い雨どい 50 cm",
       "shape": "box",
       "size": [
         0.1,
@@ -13844,7 +13844,7 @@
     {
       "id": "gtr-mini",
       "type": "rain_gutter",
-      "labelJa": "細い水の道（30 cm）",
+      "labelJa": "細い水の道 30 cm",
       "shape": "box",
       "size": [
         0.04,
@@ -13912,7 +13912,7 @@
     {
       "id": "wfl-sand",
       "type": "water_filter",
-      "labelJa": "砂と綿のろ過筒（にごり用）",
+      "labelJa": "砂と綿のろ過筒 にごり用",
       "shape": "cylinder",
       "size": [
         0.11,
@@ -13935,7 +13935,7 @@
     {
       "id": "fct-std",
       "type": "faucet_adapter",
-      "labelJa": "蛇口のつなぎ口（内径 15 mm）",
+      "labelJa": "蛇口のつなぎ口 内径 15 mm",
       "shape": "cylinder",
       "size": [
         0.036,
@@ -14040,7 +14040,7 @@
     {
       "id": "shw-rain",
       "type": "shower_head",
-      "labelJa": "大きい雨の形のシャワー（直径 20 cm）",
+      "labelJa": "大きい雨の形のシャワー 直径 20 cm",
       "shape": "cylinder",
       "size": [
         0.2,
@@ -14061,7 +14061,7 @@
     {
       "id": "abm-bath",
       "type": "absorb_mat",
-      "labelJa": "珪藻土のマット（60 cm）",
+      "labelJa": "珪藻土のマット 60 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -14083,7 +14083,7 @@
     {
       "id": "abm-cloth",
       "type": "absorb_mat",
-      "labelJa": "吸水の布マット（50 cm）",
+      "labelJa": "吸水の布マット 50 cm",
       "shape": "box",
       "size": [
         0.5,
@@ -14105,7 +14105,7 @@
     {
       "id": "abm-sheet",
       "type": "absorb_mat",
-      "labelJa": "使い捨ての吸水シート（10 枚）",
+      "labelJa": "使い捨ての吸水シート 10 枚",
       "shape": "box",
       "size": [
         0.45,
@@ -14127,7 +14127,7 @@
     {
       "id": "wng-60",
       "type": "wing",
-      "labelJa": "軽い翼（翼幅 60 cm）",
+      "labelJa": "軽い翼 翼幅 60 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -14148,7 +14148,7 @@
     {
       "id": "wng-120",
       "type": "wing",
-      "labelJa": "大きい翼（翼幅 1.2 m）",
+      "labelJa": "大きい翼 翼幅 1.2 m",
       "shape": "box",
       "size": [
         1.2,
@@ -14169,7 +14169,7 @@
     {
       "id": "wng-toy",
       "type": "wing",
-      "labelJa": "模型の翼（翼幅 30 cm）",
+      "labelJa": "模型の翼 翼幅 30 cm",
       "shape": "box",
       "size": [
         0.3,
@@ -14190,7 +14190,7 @@
     {
       "id": "tlf-20",
       "type": "tail_fin",
-      "labelJa": "尾翼（幅 20 cm）",
+      "labelJa": "尾翼 幅 20 cm",
       "shape": "box",
       "size": [
         0.2,
@@ -14211,7 +14211,7 @@
     {
       "id": "tlf-40",
       "type": "tail_fin",
-      "labelJa": "大きい尾翼（幅 40 cm）",
+      "labelJa": "大きい尾翼 幅 40 cm",
       "shape": "box",
       "size": [
         0.4,
@@ -14253,7 +14253,7 @@
     {
       "id": "pcu-90",
       "type": "parachute",
-      "labelJa": "パラシュート（直径 90 cm・1 kg まで）",
+      "labelJa": "パラシュート 直径 90 cm・1 kg まで",
       "shape": "dome",
       "size": [
         0.9,
@@ -14275,7 +14275,7 @@
     {
       "id": "pcu-200",
       "type": "parachute",
-      "labelJa": "大きいパラシュート（直径 2 m・5 kg まで）",
+      "labelJa": "大きいパラシュート 直径 2 m・5 kg まで",
       "shape": "dome",
       "size": [
         2.0,
@@ -14297,7 +14297,7 @@
     {
       "id": "pcu-toy",
       "type": "parachute",
-      "labelJa": "おもちゃのパラシュート（直径 40 cm）",
+      "labelJa": "おもちゃのパラシュート 直径 40 cm",
       "shape": "dome",
       "size": [
         0.4,
@@ -14319,7 +14319,7 @@
     {
       "id": "sal-1",
       "type": "sail",
-      "labelJa": "小さい帆（高さ 80 cm）",
+      "labelJa": "小さい帆 高さ 80 cm",
       "shape": "box",
       "size": [
         0.5,
@@ -14340,7 +14340,7 @@
     {
       "id": "sal-2",
       "type": "sail",
-      "labelJa": "大きい帆（高さ 1.8 m）",
+      "labelJa": "大きい帆 高さ 1.8 m",
       "shape": "box",
       "size": [
         1.1,
@@ -14361,7 +14361,7 @@
     {
       "id": "sal-toy",
       "type": "sail",
-      "labelJa": "模型の帆（高さ 20 cm）",
+      "labelJa": "模型の帆 高さ 20 cm",
       "shape": "box",
       "size": [
         0.14,
@@ -14382,7 +14382,7 @@
     {
       "id": "wtb-60",
       "type": "wind_turbine",
-      "labelJa": "小さい風力発電機（直径 60 cm）",
+      "labelJa": "小さい風力発電機 直径 60 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -14405,7 +14405,7 @@
     {
       "id": "wtb-120",
       "type": "wind_turbine",
-      "labelJa": "風力発電機（直径 1.2 m）",
+      "labelJa": "風力発電機 直径 1.2 m",
       "shape": "box",
       "size": [
         1.2,
@@ -14428,7 +14428,7 @@
     {
       "id": "wtb-mini",
       "type": "wind_turbine",
-      "labelJa": "手のひらの風車発電機（直径 12 cm）",
+      "labelJa": "手のひらの風車発電機 直径 12 cm",
       "shape": "box",
       "size": [
         0.12,
@@ -14451,7 +14451,7 @@
     {
       "id": "pgd-18",
       "type": "prop_guard",
-      "labelJa": "プロペラガード（直径 18 cm）",
+      "labelJa": "プロペラガード 直径 18 cm",
       "shape": "ring",
       "size": [
         0.18,
@@ -14471,7 +14471,7 @@
     {
       "id": "pgd-35",
       "type": "prop_guard",
-      "labelJa": "大きいプロペラガード（直径 35 cm）",
+      "labelJa": "大きいプロペラガード 直径 35 cm",
       "shape": "ring",
       "size": [
         0.35,
@@ -14490,7 +14490,7 @@
     {
       "id": "pgd-8",
       "type": "prop_guard",
-      "labelJa": "小さいプロペラガード（直径 8 cm）",
+      "labelJa": "小さいプロペラガード 直径 8 cm",
       "shape": "ring",
       "size": [
         0.08,
@@ -14509,7 +14509,7 @@
     {
       "id": "lnd-drone",
       "type": "landing_leg",
-      "labelJa": "着陸脚（高さ 15 cm・左右 1 組）",
+      "labelJa": "着陸脚 高さ 15 cm・左右 1 組",
       "shape": "box",
       "size": [
         0.26,
@@ -14531,7 +14531,7 @@
     {
       "id": "lnd-big",
       "type": "landing_leg",
-      "labelJa": "ばね入りの着陸脚（高さ 30 cm）",
+      "labelJa": "ばね入りの着陸脚 高さ 30 cm",
       "shape": "box",
       "size": [
         0.45,
@@ -14617,7 +14617,7 @@
     {
       "id": "wvn-toy",
       "type": "wind_vane",
-      "labelJa": "飾りの風見（鳥の形）",
+      "labelJa": "飾りの風見 鳥の形",
       "shape": "box",
       "size": [
         0.2,
@@ -14659,7 +14659,7 @@
     {
       "id": "wsh-table",
       "type": "windshield",
-      "labelJa": "卓上の風よけ（3 面）",
+      "labelJa": "卓上の風よけ 3 面",
       "shape": "box",
       "size": [
         0.6,
@@ -14701,7 +14701,7 @@
     {
       "id": "hpl-18",
       "type": "hot_plate",
-      "labelJa": "電熱プレート（直径 18 cm・600W）",
+      "labelJa": "電熱プレート 直径 18 cm・600W",
       "shape": "cylinder",
       "size": [
         0.18,
@@ -14724,7 +14724,7 @@
     {
       "id": "hpl-26",
       "type": "hot_plate",
-      "labelJa": "広い電熱プレート（直径 26 cm・1000W）",
+      "labelJa": "広い電熱プレート 直径 26 cm・1000W",
       "shape": "cylinder",
       "size": [
         0.26,
@@ -14747,7 +14747,7 @@
     {
       "id": "hpl-usb",
       "type": "hot_plate",
-      "labelJa": "飲み物を温めるプレート（10W）",
+      "labelJa": "飲み物を温めるプレート 10W",
       "shape": "cylinder",
       "size": [
         0.1,
@@ -14770,7 +14770,7 @@
     {
       "id": "ihc-1400",
       "type": "induction_coil",
-      "labelJa": "IHコイル（1400W）",
+      "labelJa": "IHコイル 1400W",
       "shape": "cylinder",
       "size": [
         0.2,
@@ -14793,7 +14793,7 @@
     {
       "id": "ihc-700",
       "type": "induction_coil",
-      "labelJa": "一人用の IHコイル（700W）",
+      "labelJa": "一人用の IHコイル 700W",
       "shape": "cylinder",
       "size": [
         0.15,
@@ -14816,7 +14816,7 @@
     {
       "id": "ihc-mini",
       "type": "induction_coil",
-      "labelJa": "小さい IHコイル（24V・120W）",
+      "labelJa": "小さい IHコイル 24V・120W",
       "shape": "cylinder",
       "size": [
         0.09,
@@ -14839,7 +14839,7 @@
     {
       "id": "stm-500",
       "type": "steam_maker",
-      "labelJa": "蒸気発生器（500W）",
+      "labelJa": "蒸気発生器 500W",
       "shape": "box",
       "size": [
         0.12,
@@ -14863,7 +14863,7 @@
     {
       "id": "stm-1000",
       "type": "steam_maker",
-      "labelJa": "強い蒸気発生器（1000W）",
+      "labelJa": "強い蒸気発生器 1000W",
       "shape": "box",
       "size": [
         0.16,
@@ -14887,7 +14887,7 @@
     {
       "id": "stm-mini",
       "type": "steam_maker",
-      "labelJa": "手のひらの蒸気発生器（120W）",
+      "labelJa": "手のひらの蒸気発生器 120W",
       "shape": "box",
       "size": [
         0.06,
@@ -14911,7 +14911,7 @@
     {
       "id": "stq-arm",
       "type": "stirrer",
-      "labelJa": "鍋用のかき混ぜ羽根（3 本足・20 rpm）",
+      "labelJa": "鍋用のかき混ぜ羽根 3 本足・20 rpm",
       "shape": "cylinder",
       "size": [
         0.18,
@@ -14935,7 +14935,7 @@
     {
       "id": "stq-whisk",
       "type": "stirrer",
-      "labelJa": "泡立て棒（電動・600 rpm）",
+      "labelJa": "泡立て棒 電動・600 rpm",
       "shape": "cylinder",
       "size": [
         0.045,
@@ -14959,7 +14959,7 @@
     {
       "id": "stq-mag",
       "type": "stirrer",
-      "labelJa": "磁石で回すかき混ぜ器（300 rpm）",
+      "labelJa": "磁石で回すかき混ぜ器 300 rpm",
       "shape": "cylinder",
       "size": [
         0.11,
@@ -14983,7 +14983,7 @@
     {
       "id": "pot-18",
       "type": "pot",
-      "labelJa": "ステンレスの鍋（直径 18 cm・2 L）",
+      "labelJa": "ステンレスの鍋 直径 18 cm・2 L",
       "shape": "cylinder",
       "size": [
         0.19,
@@ -15004,7 +15004,7 @@
     {
       "id": "pot-24",
       "type": "pot",
-      "labelJa": "大きい鍋（直径 24 cm・5 L）",
+      "labelJa": "大きい鍋 直径 24 cm・5 L",
       "shape": "cylinder",
       "size": [
         0.25,
@@ -15025,7 +15025,7 @@
     {
       "id": "pot-inner",
       "type": "pot",
-      "labelJa": "内鍋（炊飯用・1 L）",
+      "labelJa": "内鍋 炊飯用・1 L",
       "shape": "cylinder",
       "size": [
         0.17,
@@ -15046,7 +15046,7 @@
     {
       "id": "tms-disc",
       "type": "thermostat",
-      "labelJa": "温度スイッチ（70℃で切れる）",
+      "labelJa": "温度スイッチ 70℃で切れる",
       "shape": "box",
       "size": [
         0.024,
@@ -15090,7 +15090,7 @@
     {
       "id": "tms-dial",
       "type": "thermostat",
-      "labelJa": "つまみ式のサーモスタット（50〜200℃）",
+      "labelJa": "つまみ式のサーモスタット 50〜200℃",
       "shape": "box",
       "size": [
         0.05,
@@ -15112,7 +15112,7 @@
     {
       "id": "hst-pcm",
       "type": "heat_store",
-      "labelJa": "蓄熱パック（54℃で固まる・500 g）",
+      "labelJa": "蓄熱パック 54℃で固まる・500 g",
       "shape": "box",
       "size": [
         0.16,
@@ -15134,7 +15134,7 @@
     {
       "id": "hst-brick",
       "type": "heat_store",
-      "labelJa": "蓄熱れんが（2 kg）",
+      "labelJa": "蓄熱れんが 2 kg",
       "shape": "box",
       "size": [
         0.2,
@@ -15156,7 +15156,7 @@
     {
       "id": "hst-28",
       "type": "heat_store",
-      "labelJa": "体に当てる蓄熱シート（28℃）",
+      "labelJa": "体に当てる蓄熱シート 28℃",
       "shape": "box",
       "size": [
         0.25,
@@ -15178,7 +15178,7 @@
     {
       "id": "icp-500",
       "type": "ice_pack",
-      "labelJa": "保冷剤（500 g）",
+      "labelJa": "保冷剤 500 g",
       "shape": "box",
       "size": [
         0.17,
@@ -15200,7 +15200,7 @@
     {
       "id": "icp-100",
       "type": "ice_pack",
-      "labelJa": "小さい保冷剤（100 g）",
+      "labelJa": "小さい保冷剤 100 g",
       "shape": "box",
       "size": [
         0.11,
@@ -15222,7 +15222,7 @@
     {
       "id": "icp-hard",
       "type": "ice_pack",
-      "labelJa": "強い保冷剤（マイナス 16℃・1 kg）",
+      "labelJa": "強い保冷剤 マイナス 16℃・1 kg",
       "shape": "box",
       "size": [
         0.26,
@@ -15244,7 +15244,7 @@
     {
       "id": "rhd-60",
       "type": "range_hood",
-      "labelJa": "換気フード（幅 60 cm）",
+      "labelJa": "換気フード 幅 60 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -15292,7 +15292,7 @@
     {
       "id": "rhd-cone",
       "type": "range_hood",
-      "labelJa": "ラッパ形の吸い込み口（幅 20 cm）",
+      "labelJa": "ラッパ形の吸い込み口 幅 20 cm",
       "shape": "box",
       "size": [
         0.2,
@@ -15313,7 +15313,7 @@
     {
       "id": "lns-75",
       "type": "lens",
-      "labelJa": "拡大鏡のレンズ（直径 75 mm・3 倍）",
+      "labelJa": "拡大鏡のレンズ 直径 75 mm・3 倍",
       "shape": "cylinder",
       "size": [
         0.075,
@@ -15334,7 +15334,7 @@
     {
       "id": "lns-110",
       "type": "lens",
-      "labelJa": "大きい拡大鏡のレンズ（直径 110 mm・2 倍）",
+      "labelJa": "大きい拡大鏡のレンズ 直径 110 mm・2 倍",
       "shape": "cylinder",
       "size": [
         0.11,
@@ -15355,7 +15355,7 @@
     {
       "id": "lns-10",
       "type": "lens",
-      "labelJa": "小さいルーペ（直径 25 mm・10 倍）",
+      "labelJa": "小さいルーペ 直径 25 mm・10 倍",
       "shape": "cylinder",
       "size": [
         0.025,
@@ -15376,7 +15376,7 @@
     {
       "id": "mir-a5",
       "type": "mirror",
-      "labelJa": "割れない鏡（A5）",
+      "labelJa": "割れない鏡 A5",
       "shape": "box",
       "size": [
         0.15,
@@ -15397,7 +15397,7 @@
     {
       "id": "mir-round",
       "type": "mirror",
-      "labelJa": "広く映る丸い鏡（直径 30 cm）",
+      "labelJa": "広く映る丸い鏡 直径 30 cm",
       "shape": "box",
       "size": [
         0.3,
@@ -15439,7 +15439,7 @@
     {
       "id": "dfs-a4",
       "type": "diffuser",
-      "labelJa": "乳白色の拡散板（A4）",
+      "labelJa": "乳白色の拡散板 A4",
       "shape": "box",
       "size": [
         0.297,
@@ -15460,7 +15460,7 @@
     {
       "id": "dfs-strip",
       "type": "diffuser",
-      "labelJa": "細長い拡散カバー（30 cm）",
+      "labelJa": "細長い拡散カバー 30 cm",
       "shape": "box",
       "size": [
         0.3,
@@ -15481,7 +15481,7 @@
     {
       "id": "dfs-film",
       "type": "diffuser",
-      "labelJa": "拡散フィルム（薄い）",
+      "labelJa": "拡散フィルム 薄い",
       "shape": "box",
       "size": [
         0.3,
@@ -15502,7 +15502,7 @@
     {
       "id": "cfl-amber",
       "type": "color_filter",
-      "labelJa": "アンバーのフィルター（夜用・青い光を切る）",
+      "labelJa": "アンバーのフィルター 夜用・青い光を切る",
       "shape": "cylinder",
       "size": [
         0.06,
@@ -15565,7 +15565,7 @@
     {
       "id": "ofb-3",
       "type": "optical_fiber",
-      "labelJa": "横も光るファイバー（太さ 3 mm・2 m）",
+      "labelJa": "横も光るファイバー 太さ 3 mm・2 m",
       "shape": "cylinder",
       "size": [
         0.09,
@@ -15607,7 +15607,7 @@
     {
       "id": "ofb-guide",
       "type": "optical_fiber",
-      "labelJa": "太い導光棒（10 mm・20 cm）",
+      "labelJa": "太い導光棒 10 mm・20 cm",
       "shape": "cylinder",
       "size": [
         0.01,
@@ -15628,7 +15628,7 @@
     {
       "id": "brl-8",
       "type": "braille_display",
-      "labelJa": "点字表示（8 マス）",
+      "labelJa": "点字表示 8 マス",
       "shape": "box",
       "size": [
         0.09,
@@ -15650,7 +15650,7 @@
     {
       "id": "brl-1",
       "type": "braille_display",
-      "labelJa": "点字 1 マス（学習用）",
+      "labelJa": "点字 1 マス 学習用",
       "shape": "box",
       "size": [
         0.024,
@@ -15672,7 +15672,7 @@
     {
       "id": "brl-20",
       "type": "braille_display",
-      "labelJa": "点字表示（20 マス）",
+      "labelJa": "点字表示 20 マス",
       "shape": "box",
       "size": [
         0.18,
@@ -15694,7 +15694,7 @@
     {
       "id": "dmf-a4",
       "type": "dimming_film",
-      "labelJa": "調光フィルム（A4）",
+      "labelJa": "調光フィルム A4",
       "shape": "box",
       "size": [
         0.297,
@@ -15717,7 +15717,7 @@
     {
       "id": "dmf-window",
       "type": "dimming_film",
-      "labelJa": "窓用の調光フィルム（60×90 cm）",
+      "labelJa": "窓用の調光フィルム 60×90 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -15763,7 +15763,7 @@
     {
       "id": "lsd-25",
       "type": "lampshade",
-      "labelJa": "布のランプシェード（直径 25 cm）",
+      "labelJa": "布のランプシェード 直径 25 cm",
       "shape": "cone",
       "size": [
         0.25,
@@ -15784,7 +15784,7 @@
     {
       "id": "lsd-metal",
       "type": "lampshade",
-      "labelJa": "金属のシェード（下だけ照らす）",
+      "labelJa": "金属のシェード 下だけ照らす",
       "shape": "cone",
       "size": [
         0.2,
@@ -15805,7 +15805,7 @@
     {
       "id": "lsd-paper",
       "type": "lampshade",
-      "labelJa": "紙のシェード（直径 30 cm）",
+      "labelJa": "紙のシェード 直径 30 cm",
       "shape": "cone",
       "size": [
         0.3,
@@ -15826,7 +15826,7 @@
     {
       "id": "sgn-a5",
       "type": "sign_plate",
-      "labelJa": "文字の表示プレート（A5）",
+      "labelJa": "文字の表示プレート A5",
       "shape": "box",
       "size": [
         0.21,
@@ -15889,7 +15889,7 @@
     {
       "id": "cbd-uno",
       "type": "control_board",
-      "labelJa": "制御基板（USB・5V）",
+      "labelJa": "制御基板 USB・5V",
       "shape": "box",
       "size": [
         0.069,
@@ -15959,7 +15959,7 @@
     {
       "id": "mdr-2a",
       "type": "motor_driver",
-      "labelJa": "モータードライバー（2A・2 個用）",
+      "labelJa": "モータードライバー 2A・2 個用",
       "shape": "box",
       "size": [
         0.043,
@@ -15981,7 +15981,7 @@
     {
       "id": "mdr-20a",
       "type": "motor_driver",
-      "labelJa": "強いモータードライバー（20A）",
+      "labelJa": "強いモータードライバー 20A",
       "shape": "box",
       "size": [
         0.07,
@@ -16003,7 +16003,7 @@
     {
       "id": "mdr-esc",
       "type": "motor_driver",
-      "labelJa": "ブラシレス用ドライバー（30A）",
+      "labelJa": "ブラシレス用ドライバー 30A",
       "shape": "box",
       "size": [
         0.055,
@@ -16025,7 +16025,7 @@
     {
       "id": "rly-10a",
       "type": "relay",
-      "labelJa": "リレー（10A・5V で動く）",
+      "labelJa": "リレー 10A・5V で動く",
       "shape": "box",
       "size": [
         0.05,
@@ -16048,7 +16048,7 @@
     {
       "id": "rly-ssr",
       "type": "relay",
-      "labelJa": "音のしないリレー（25A）",
+      "labelJa": "音のしないリレー 25A",
       "shape": "box",
       "size": [
         0.045,
@@ -16071,7 +16071,7 @@
     {
       "id": "rly-40a",
       "type": "relay",
-      "labelJa": "車用の強いリレー（40A・12V）",
+      "labelJa": "車用の強いリレー 40A・12V",
       "shape": "box",
       "size": [
         0.028,
@@ -16094,7 +16094,7 @@
     {
       "id": "fus-5a",
       "type": "fuse",
-      "labelJa": "ヒューズとホルダー（5A）",
+      "labelJa": "ヒューズとホルダー 5A",
       "shape": "box",
       "size": [
         0.04,
@@ -16116,7 +16116,7 @@
     {
       "id": "fus-20a",
       "type": "fuse",
-      "labelJa": "ヒューズとホルダー（20A）",
+      "labelJa": "ヒューズとホルダー 20A",
       "shape": "box",
       "size": [
         0.045,
@@ -16138,7 +16138,7 @@
     {
       "id": "fus-reset",
       "type": "fuse",
-      "labelJa": "自動で戻るヒューズ（2A）",
+      "labelJa": "自動で戻るヒューズ 2A",
       "shape": "box",
       "size": [
         0.012,
@@ -16160,7 +16160,7 @@
     {
       "id": "vcv-5v",
       "type": "voltage_converter",
-      "labelJa": "5V に下げる変換器（3A）",
+      "labelJa": "5V に下げる変換器 3A",
       "shape": "box",
       "size": [
         0.045,
@@ -16182,7 +16182,7 @@
     {
       "id": "vcv-24v",
       "type": "voltage_converter",
-      "labelJa": "24V に上げる変換器（4A）",
+      "labelJa": "24V に上げる変換器 4A",
       "shape": "box",
       "size": [
         0.065,
@@ -16204,7 +16204,7 @@
     {
       "id": "vcv-ac",
       "type": "voltage_converter",
-      "labelJa": "100V 用の電源（12V・5A）",
+      "labelJa": "100V 用の電源 12V・5A",
       "shape": "box",
       "size": [
         0.11,
@@ -16226,7 +16226,7 @@
     {
       "id": "chg-cell",
       "type": "charge_controller",
-      "labelJa": "USB の充電回路（1A）",
+      "labelJa": "USB の充電回路 1A",
       "shape": "box",
       "size": [
         0.028,
@@ -16248,7 +16248,7 @@
     {
       "id": "chg-solar",
       "type": "charge_controller",
-      "labelJa": "ソーラー用の充電回路（10A）",
+      "labelJa": "ソーラー用の充電回路 10A",
       "shape": "box",
       "size": [
         0.13,
@@ -16270,7 +16270,7 @@
     {
       "id": "chg-pad",
       "type": "charge_controller",
-      "labelJa": "置くだけで充電する回路（10W）",
+      "labelJa": "置くだけで充電する回路 10W",
       "shape": "box",
       "size": [
         0.1,
@@ -16292,7 +16292,7 @@
     {
       "id": "cbl-1m",
       "type": "cable",
-      "labelJa": "電源の配線（1 m・5A）",
+      "labelJa": "電源の配線 1 m・5A",
       "shape": "cylinder",
       "size": [
         0.09,
@@ -16314,7 +16314,7 @@
     {
       "id": "cbl-thick",
       "type": "cable",
-      "labelJa": "太い電源の配線（1 m・30A）",
+      "labelJa": "太い電源の配線 1 m・30A",
       "shape": "cylinder",
       "size": [
         0.12,
@@ -16336,7 +16336,7 @@
     {
       "id": "cbl-curl",
       "type": "cable",
-      "labelJa": "伸び縮みするカールコード（1.5 m まで）",
+      "labelJa": "伸び縮みするカールコード 1.5 m まで",
       "shape": "cylinder",
       "size": [
         0.03,
@@ -16358,7 +16358,7 @@
     {
       "id": "ant-stub",
       "type": "antenna",
-      "labelJa": "短いアンテナ（2.4 GHz）",
+      "labelJa": "短いアンテナ 2.4 GHz",
       "shape": "cylinder",
       "size": [
         0.013,
@@ -16380,7 +16380,7 @@
     {
       "id": "ant-long",
       "type": "antenna",
-      "labelJa": "長距離のアンテナ（920 MHz）",
+      "labelJa": "長距離のアンテナ 920 MHz",
       "shape": "cylinder",
       "size": [
         0.013,
@@ -16402,7 +16402,7 @@
     {
       "id": "ant-gps",
       "type": "antenna",
-      "labelJa": "GPS のアンテナ（平たい）",
+      "labelJa": "GPS のアンテナ 平たい",
       "shape": "cylinder",
       "size": [
         0.038,
@@ -16423,7 +16423,7 @@
     {
       "id": "est-40",
       "type": "emergency_stop",
-      "labelJa": "非常停止ボタン（直径 40 mm）",
+      "labelJa": "非常停止ボタン 直径 40 mm",
       "shape": "cylinder",
       "size": [
         0.068,
@@ -16445,7 +16445,7 @@
     {
       "id": "est-mini",
       "type": "emergency_stop",
-      "labelJa": "小さい停止ボタン（直径 22 mm）",
+      "labelJa": "小さい停止ボタン 直径 22 mm",
       "shape": "cylinder",
       "size": [
         0.03,
@@ -16489,7 +16489,7 @@
     {
       "id": "mem-32",
       "type": "memory_card",
-      "labelJa": "記録カード（32 GB・読み書きの基板付き）",
+      "labelJa": "記録カード 32 GB・読み書きの基板付き",
       "shape": "box",
       "size": [
         0.024,
@@ -16533,7 +16533,7 @@
     {
       "id": "mem-chip",
       "type": "memory_card",
-      "labelJa": "小さい記録チップ（1 MB）",
+      "labelJa": "小さい記録チップ 1 MB",
       "shape": "box",
       "size": [
         0.018,
@@ -16555,7 +16555,7 @@
     {
       "id": "lid-flap",
       "type": "lid",
-      "labelJa": "ちょうつがい付きのふた（20 cm）",
+      "labelJa": "ちょうつがい付きのふた 20 cm",
       "shape": "box",
       "size": [
         0.2,
@@ -16597,7 +16597,7 @@
     {
       "id": "lid-round",
       "type": "lid",
-      "labelJa": "ねじ込みの丸いふた（直径 9 cm）",
+      "labelJa": "ねじ込みの丸いふた 直径 9 cm",
       "shape": "box",
       "size": [
         0.09,
@@ -16618,7 +16618,7 @@
     {
       "id": "sld-30",
       "type": "sliding_door",
-      "labelJa": "小さい引き戸（30 cm・レール付き）",
+      "labelJa": "小さい引き戸 30 cm・レール付き",
       "shape": "box",
       "size": [
         0.3,
@@ -16639,7 +16639,7 @@
     {
       "id": "sld-80",
       "type": "sliding_door",
-      "labelJa": "軽い引き戸（幅 80 cm・高さ 180 cm）",
+      "labelJa": "軽い引き戸 幅 80 cm・高さ 180 cm",
       "shape": "box",
       "size": [
         0.8,
@@ -16660,7 +16660,7 @@
     {
       "id": "sld-mini",
       "type": "sliding_door",
-      "labelJa": "手のひらの引き戸（10 cm）",
+      "labelJa": "手のひらの引き戸 10 cm",
       "shape": "box",
       "size": [
         0.1,
@@ -16681,7 +16681,7 @@
     {
       "id": "shu-40",
       "type": "shutter",
-      "labelJa": "巻き上げ式の小さいシャッター（40 cm）",
+      "labelJa": "巻き上げ式の小さいシャッター 40 cm",
       "shape": "box",
       "size": [
         0.4,
@@ -16702,7 +16702,7 @@
     {
       "id": "shu-90",
       "type": "shutter",
-      "labelJa": "窓用のシャッター（90 cm）",
+      "labelJa": "窓用のシャッター 90 cm",
       "shape": "box",
       "size": [
         0.9,
@@ -16723,7 +16723,7 @@
     {
       "id": "shu-roll",
       "type": "shutter",
-      "labelJa": "ロールスクリーン（60 cm）",
+      "labelJa": "ロールスクリーン 60 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -16744,7 +16744,7 @@
     {
       "id": "zip-30",
       "type": "zipper",
-      "labelJa": "ファスナー（30 cm）",
+      "labelJa": "ファスナー 30 cm",
       "shape": "box",
       "size": [
         0.03,
@@ -16765,7 +16765,7 @@
     {
       "id": "zip-water",
       "type": "zipper",
-      "labelJa": "水を通しにくいファスナー（40 cm）",
+      "labelJa": "水を通しにくいファスナー 40 cm",
       "shape": "box",
       "size": [
         0.032,
@@ -16786,7 +16786,7 @@
     {
       "id": "zip-magnet",
       "type": "zipper",
-      "labelJa": "片手で閉じる磁石のファスナー（20 cm）",
+      "labelJa": "片手で閉じる磁石のファスナー 20 cm",
       "shape": "box",
       "size": [
         0.03,
@@ -16807,7 +16807,7 @@
     {
       "id": "dvd-4",
       "type": "divider",
-      "labelJa": "十字の仕切り（4 つに分ける）",
+      "labelJa": "十字の仕切り 4 つに分ける",
       "shape": "box",
       "size": [
         0.2,
@@ -16828,7 +16828,7 @@
     {
       "id": "dvd-6",
       "type": "divider",
-      "labelJa": "引き出しの仕切り（6 つに分ける）",
+      "labelJa": "引き出しの仕切り 6 つに分ける",
       "shape": "box",
       "size": [
         0.3,
@@ -16849,7 +16849,7 @@
     {
       "id": "dvd-12",
       "type": "divider",
-      "labelJa": "細かい仕切り（12 に分ける）",
+      "labelJa": "細かい仕切り 12 に分ける",
       "shape": "box",
       "size": [
         0.2,
@@ -16870,7 +16870,7 @@
     {
       "id": "pil-7",
       "type": "pill_case",
-      "labelJa": "1 週間の薬ケース（7 マス）",
+      "labelJa": "1 週間の薬ケース 7 マス",
       "shape": "box",
       "size": [
         0.18,
@@ -16892,7 +16892,7 @@
     {
       "id": "pil-28",
       "type": "pill_case",
-      "labelJa": "1 週間・1 日 4 回の薬ケース（28 マス）",
+      "labelJa": "1 週間・1 日 4 回の薬ケース 28 マス",
       "shape": "box",
       "size": [
         0.21,
@@ -16914,7 +16914,7 @@
     {
       "id": "pil-round",
       "type": "pill_case",
-      "labelJa": "回る薬ケース（14 マス）",
+      "labelJa": "回る薬ケース 14 マス",
       "shape": "box",
       "size": [
         0.19,
@@ -16936,7 +16936,7 @@
     {
       "id": "clk-key",
       "type": "code_lock",
-      "labelJa": "押しボタンの電気錠（4 桁）",
+      "labelJa": "押しボタンの電気錠 4 桁",
       "shape": "box",
       "size": [
         0.07,
@@ -16959,7 +16959,7 @@
     {
       "id": "clk-dial",
       "type": "code_lock",
-      "labelJa": "ダイヤル錠（3 桁）",
+      "labelJa": "ダイヤル錠 3 桁",
       "shape": "box",
       "size": [
         0.05,
@@ -16980,7 +16980,7 @@
     {
       "id": "clk-6",
       "type": "code_lock",
-      "labelJa": "強い電気錠（6 桁・記録付き）",
+      "labelJa": "強い電気錠 6 桁・記録付き",
       "shape": "box",
       "size": [
         0.075,
@@ -17003,7 +17003,7 @@
     {
       "id": "bsk-wire",
       "type": "basket",
-      "labelJa": "針金のかご（12 L）",
+      "labelJa": "針金のかご 12 L",
       "shape": "box",
       "size": [
         0.35,
@@ -17025,7 +17025,7 @@
     {
       "id": "bsk-small",
       "type": "basket",
-      "labelJa": "小さいかご（3 L）",
+      "labelJa": "小さいかご 3 L",
       "shape": "box",
       "size": [
         0.22,
@@ -17047,7 +17047,7 @@
     {
       "id": "bsk-bike",
       "type": "basket",
-      "labelJa": "自転車のかご（20 L）",
+      "labelJa": "自転車のかご 20 L",
       "shape": "box",
       "size": [
         0.4,
@@ -17111,7 +17111,7 @@
     {
       "id": "ict-uhf",
       "type": "ic_tag",
-      "labelJa": "遠くから読める IC タグ（5 m）",
+      "labelJa": "遠くから読める IC タグ 5 m",
       "shape": "box",
       "size": [
         0.095,
@@ -17132,7 +17132,7 @@
     {
       "id": "asl-bath",
       "type": "anti_slip_sheet",
-      "labelJa": "浴室用の滑り止めシート（40 cm）",
+      "labelJa": "浴室用の滑り止めシート 40 cm",
       "shape": "box",
       "size": [
         0.4,
@@ -17154,7 +17154,7 @@
     {
       "id": "asl-tape",
       "type": "anti_slip_sheet",
-      "labelJa": "滑り止めテープ（幅 5 cm・階段用）",
+      "labelJa": "滑り止めテープ 幅 5 cm・階段用",
       "shape": "box",
       "size": [
         0.6,
@@ -17176,7 +17176,7 @@
     {
       "id": "asl-net",
       "type": "anti_slip_sheet",
-      "labelJa": "網目の滑り止め（棚・引き出し用）",
+      "labelJa": "網目の滑り止め 棚・引き出し用",
       "shape": "box",
       "size": [
         0.3,
@@ -17198,7 +17198,7 @@
     {
       "id": "hrl-60",
       "type": "handrail",
-      "labelJa": "壁の手すり（60 cm）",
+      "labelJa": "壁の手すり 60 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -17220,7 +17220,7 @@
     {
       "id": "hrl-l",
       "type": "handrail",
-      "labelJa": "L 形の手すり（トイレ・浴室）",
+      "labelJa": "L 形の手すり トイレ・浴室",
       "shape": "box",
       "size": [
         0.6,
@@ -17242,7 +17242,7 @@
     {
       "id": "hrl-stand",
       "type": "handrail",
-      "labelJa": "置くだけの手すり（高さ 80 cm）",
+      "labelJa": "置くだけの手すり 高さ 80 cm",
       "shape": "box",
       "size": [
         0.65,
@@ -17264,7 +17264,7 @@
     {
       "id": "fnc-gate",
       "type": "fence",
-      "labelJa": "開け閉めできる柵（幅 80 cm）",
+      "labelJa": "開け閉めできる柵 幅 80 cm",
       "shape": "box",
       "size": [
         0.8,
@@ -17285,7 +17285,7 @@
     {
       "id": "fnc-pet",
       "type": "fence",
-      "labelJa": "ペットの柵（1 枚 60 cm）",
+      "labelJa": "ペットの柵 1 枚 60 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -17306,7 +17306,7 @@
     {
       "id": "fnc-bed",
       "type": "fence",
-      "labelJa": "ベッドの柵（95 cm）",
+      "labelJa": "ベッドの柵 95 cm",
       "shape": "box",
       "size": [
         0.95,
@@ -17327,7 +17327,7 @@
     {
       "id": "sbt-waist",
       "type": "safety_belt",
-      "labelJa": "腰の安全ベルト（バックル付き）",
+      "labelJa": "腰の安全ベルト バックル付き",
       "shape": "box",
       "size": [
         0.5,
@@ -17390,7 +17390,7 @@
     {
       "id": "jpd-knee",
       "type": "joint_pad",
-      "labelJa": "ひざ当て（硬い殻付き）",
+      "labelJa": "ひざ当て 硬い殻付き",
       "shape": "box",
       "size": [
         0.14,
@@ -17519,7 +17519,7 @@
     {
       "id": "emf-30",
       "type": "earmuff",
-      "labelJa": "イヤーマフ（30 dB 下げる）",
+      "labelJa": "イヤーマフ 30 dB 下げる",
       "shape": "box",
       "size": [
         0.17,
@@ -17540,7 +17540,7 @@
     {
       "id": "emf-kids",
       "type": "earmuff",
-      "labelJa": "子ども用イヤーマフ（22 dB）",
+      "labelJa": "子ども用イヤーマフ 22 dB",
       "shape": "box",
       "size": [
         0.14,
@@ -17561,7 +17561,7 @@
     {
       "id": "emf-plug",
       "type": "earmuff",
-      "labelJa": "耳栓（ひも付き・25 dB）",
+      "labelJa": "耳栓 ひも付き・25 dB",
       "shape": "box",
       "size": [
         0.06,
@@ -17582,7 +17582,7 @@
     {
       "id": "snd-foam",
       "type": "sound_panel",
-      "labelJa": "波形の吸音スポンジ（50 cm）",
+      "labelJa": "波形の吸音スポンジ 50 cm",
       "shape": "box",
       "size": [
         0.5,
@@ -17604,7 +17604,7 @@
     {
       "id": "snd-heavy",
       "type": "sound_panel",
-      "labelJa": "重い遮音シート（1 m）",
+      "labelJa": "重い遮音シート 1 m",
       "shape": "box",
       "size": [
         0.5,
@@ -17626,7 +17626,7 @@
     {
       "id": "snd-felt",
       "type": "sound_panel",
-      "labelJa": "固いフェルトの吸音板（60 cm）",
+      "labelJa": "固いフェルトの吸音板 60 cm",
       "shape": "box",
       "size": [
         0.6,
@@ -17648,7 +17648,7 @@
     {
       "id": "msk-n95",
       "type": "face_mask",
-      "labelJa": "細かいほこりを取るマスク（95%）",
+      "labelJa": "細かいほこりを取るマスク 95%",
       "shape": "box",
       "size": [
         0.13,
@@ -17690,7 +17690,7 @@
     {
       "id": "msk-cart",
       "type": "face_mask",
-      "labelJa": "交換フィルター付きのマスク（99%）",
+      "labelJa": "交換フィルター付きのマスク 99%",
       "shape": "box",
       "size": [
         0.16,
@@ -17711,7 +17711,7 @@
     {
       "id": "ebl-150",
       "type": "emergency_bell",
-      "labelJa": "非常ベル（直径 15 cm・95 dB）",
+      "labelJa": "非常ベル 直径 15 cm・95 dB",
       "shape": "cylinder",
       "size": [
         0.15,
@@ -17734,7 +17734,7 @@
     {
       "id": "ebl-siren",
       "type": "emergency_bell",
-      "labelJa": "光る非常サイレン（110 dB）",
+      "labelJa": "光る非常サイレン 110 dB",
       "shape": "cylinder",
       "size": [
         0.085,
@@ -17757,7 +17757,7 @@
     {
       "id": "ebl-hand",
       "type": "emergency_bell",
-      "labelJa": "ひもを引く防犯ブザー（90 dB）",
+      "labelJa": "ひもを引く防犯ブザー 90 dB",
       "shape": "cylinder",
       "size": [
         0.05,
@@ -17824,7 +17824,7 @@
     {
       "id": "spg-mop",
       "type": "sponge",
-      "labelJa": "床用のスポンジモップ（27 cm）",
+      "labelJa": "床用のスポンジモップ 27 cm",
       "shape": "box",
       "size": [
         0.27,
@@ -17846,7 +17846,7 @@
     {
       "id": "skr-16",
       "type": "sticky_roller",
-      "labelJa": "粘着ローラー（幅 16 cm）",
+      "labelJa": "粘着ローラー 幅 16 cm",
       "shape": "cylinder",
       "size": [
         0.055,
@@ -17867,7 +17867,7 @@
     {
       "id": "skr-wash",
       "type": "sticky_roller",
-      "labelJa": "洗って使える粘着ローラー（幅 10 cm）",
+      "labelJa": "洗って使える粘着ローラー 幅 10 cm",
       "shape": "cylinder",
       "size": [
         0.045,
@@ -17888,7 +17888,7 @@
     {
       "id": "skr-wide",
       "type": "sticky_roller",
-      "labelJa": "幅の広い粘着ローラー（30 cm）",
+      "labelJa": "幅の広い粘着ローラー 30 cm",
       "shape": "cylinder",
       "size": [
         0.06,
@@ -17951,7 +17951,7 @@
     {
       "id": "hng-pinch",
       "type": "hanger",
-      "labelJa": "洗濯ばさみ付きのハンガー（20 個）",
+      "labelJa": "洗濯ばさみ付きのハンガー 20 個",
       "shape": "box",
       "size": [
         0.55,
@@ -17972,7 +17972,7 @@
     {
       "id": "drd-2m",
       "type": "drying_rod",
-      "labelJa": "伸び縮みする物干しざお（縮めて 1.2 m）",
+      "labelJa": "伸び縮みする物干しざお 縮めて 1.2 m",
       "shape": "cylinder",
       "size": [
         0.032,
@@ -17993,7 +17993,7 @@
     {
       "id": "drd-short",
       "type": "drying_rod",
-      "labelJa": "短いさお（60 cm）",
+      "labelJa": "短いさお 60 cm",
       "shape": "cylinder",
       "size": [
         0.025,
@@ -18014,7 +18014,7 @@
     {
       "id": "drd-thick",
       "type": "drying_rod",
-      "labelJa": "太いさお（1.8 m・布団用）",
+      "labelJa": "太いさお 1.8 m・布団用",
       "shape": "cylinder",
       "size": [
         0.038,
@@ -18035,7 +18035,7 @@
     {
       "id": "rdm-3kg",
       "type": "rotary_drum",
-      "labelJa": "洗濯用のドラム（3 kg）",
+      "labelJa": "洗濯用のドラム 3 kg",
       "shape": "cylinder",
       "size": [
         0.38,
@@ -18057,7 +18057,7 @@
     {
       "id": "rdm-mini",
       "type": "rotary_drum",
-      "labelJa": "小物用のドラム（500 g）",
+      "labelJa": "小物用のドラム 500 g",
       "shape": "cylinder",
       "size": [
         0.2,
@@ -18079,7 +18079,7 @@
     {
       "id": "rdm-spin",
       "type": "rotary_drum",
-      "labelJa": "脱水ドラム（穴あき・1200 rpm）",
+      "labelJa": "脱水ドラム 穴あき・1200 rpm",
       "shape": "cylinder",
       "size": [
         0.24,
@@ -18101,7 +18101,7 @@
     {
       "id": "wrg-roll",
       "type": "wringer",
-      "labelJa": "ローラーのしぼり器（手回し）",
+      "labelJa": "ローラーのしぼり器 手回し",
       "shape": "box",
       "size": [
         0.38,
@@ -18143,7 +18143,7 @@
     {
       "id": "wrg-lever",
       "type": "wringer",
-      "labelJa": "てこのしぼり器（手の力が弱い人用）",
+      "labelJa": "てこのしぼり器 手の力が弱い人用",
       "shape": "box",
       "size": [
         0.3,
@@ -18164,7 +18164,7 @@
     {
       "id": "dsc-500",
       "type": "desiccant",
-      "labelJa": "くり返し使える乾燥剤（500 g）",
+      "labelJa": "くり返し使える乾燥剤 500 g",
       "shape": "box",
       "size": [
         0.18,
@@ -18185,7 +18185,7 @@
     {
       "id": "dsc-small",
       "type": "desiccant",
-      "labelJa": "小さい乾燥剤（10 g）",
+      "labelJa": "小さい乾燥剤 10 g",
       "shape": "box",
       "size": [
         0.07,
@@ -18206,7 +18206,7 @@
     {
       "id": "dsc-shoe",
       "type": "desiccant",
-      "labelJa": "靴の形の乾燥剤（片足）",
+      "labelJa": "靴の形の乾燥剤 片足",
       "shape": "box",
       "size": [
         0.09,
@@ -18227,7 +18227,7 @@
     {
       "id": "tbn-12",
       "type": "trash_bin",
-      "labelJa": "ごみ箱（12 L）",
+      "labelJa": "ごみ箱 12 L",
       "shape": "cylinder",
       "size": [
         0.25,
@@ -18248,7 +18248,7 @@
     {
       "id": "tbn-45",
       "type": "trash_bin",
-      "labelJa": "ふた付きの大きいごみ箱（45 L）",
+      "labelJa": "ふた付きの大きいごみ箱 45 L",
       "shape": "cylinder",
       "size": [
         0.34,
@@ -18269,7 +18269,7 @@
     {
       "id": "tbn-desk",
       "type": "trash_bin",
-      "labelJa": "卓上の小さいごみ箱（1.5 L）",
+      "labelJa": "卓上の小さいごみ箱 1.5 L",
       "shape": "cylinder",
       "size": [
         0.12,
@@ -18290,7 +18290,7 @@
     {
       "id": "stk-90",
       "type": "plant_stake",
-      "labelJa": "園芸の支柱（90 cm）",
+      "labelJa": "園芸の支柱 90 cm",
       "shape": "cylinder",
       "size": [
         0.011,
@@ -18311,7 +18311,7 @@
     {
       "id": "stk-ring",
       "type": "plant_stake",
-      "labelJa": "輪の付いた支柱（あさがお用）",
+      "labelJa": "輪の付いた支柱 あさがお用",
       "shape": "cylinder",
       "size": [
         0.24,
@@ -18332,7 +18332,7 @@
     {
       "id": "stk-mini",
       "type": "plant_stake",
-      "labelJa": "短い支柱（30 cm）",
+      "labelJa": "短い支柱 30 cm",
       "shape": "cylinder",
       "size": [
         0.006,
@@ -18353,7 +18353,7 @@
     {
       "id": "ghc-desk",
       "type": "greenhouse_cover",
-      "labelJa": "卓上の温室（40 cm）",
+      "labelJa": "卓上の温室 40 cm",
       "shape": "box",
       "size": [
         0.4,
@@ -18375,7 +18375,7 @@
     {
       "id": "ghc-shelf",
       "type": "greenhouse_cover",
-      "labelJa": "棚の形の温室（高さ 1.2 m）",
+      "labelJa": "棚の形の温室 高さ 1.2 m",
       "shape": "box",
       "size": [
         0.7,
@@ -18419,7 +18419,7 @@
     {
       "id": "sol-5",
       "type": "potting_soil",
-      "labelJa": "培養土（5 L）",
+      "labelJa": "培養土 5 L",
       "shape": "box",
       "size": [
         0.3,
@@ -18441,7 +18441,7 @@
     {
       "id": "sol-light",
       "type": "potting_soil",
-      "labelJa": "軽い土（2 L・ココナツの繊維）",
+      "labelJa": "軽い土 2 L・ココナツの繊維",
       "shape": "box",
       "size": [
         0.2,
@@ -18463,7 +18463,7 @@
     {
       "id": "sol-seed",
       "type": "potting_soil",
-      "labelJa": "種まき用の土（1 L）",
+      "labelJa": "種まき用の土 1 L",
       "shape": "box",
       "size": [
         0.15,
@@ -18506,7 +18506,7 @@
     {
       "id": "sdr-wheel",
       "type": "seeder",
-      "labelJa": "転がす種まき器（車輪付き）",
+      "labelJa": "転がす種まき器 車輪付き",
       "shape": "box",
       "size": [
         0.18,
@@ -18527,7 +18527,7 @@
     {
       "id": "sdr-tray",
       "type": "seeder",
-      "labelJa": "種まきトレー（50 穴）",
+      "labelJa": "種まきトレー 50 穴",
       "shape": "box",
       "size": [
         0.28,
@@ -18548,7 +18548,7 @@
     {
       "id": "hyd-6",
       "type": "hydro_tray",
-      "labelJa": "水耕トレー（6 株・2 L）",
+      "labelJa": "水耕トレー 6 株・2 L",
       "shape": "box",
       "size": [
         0.32,
@@ -18570,7 +18570,7 @@
     {
       "id": "hyd-12",
       "type": "hydro_tray",
-      "labelJa": "大きい水耕トレー（12 株・8 L）",
+      "labelJa": "大きい水耕トレー 12 株・8 L",
       "shape": "box",
       "size": [
         0.6,
@@ -18592,7 +18592,7 @@
     {
       "id": "hyd-1",
       "type": "hydro_tray",
-      "labelJa": "1 株用の水耕カップ（0.4 L）",
+      "labelJa": "1 株用の水耕カップ 0.4 L",
       "shape": "box",
       "size": [
         0.09,
@@ -18614,7 +18614,7 @@
     {
       "id": "pbw-m",
       "type": "pet_bowl",
-      "labelJa": "ペットの器（0.6 L）",
+      "labelJa": "ペットの器 0.6 L",
       "shape": "cylinder",
       "size": [
         0.17,
@@ -18656,7 +18656,7 @@
     {
       "id": "pbw-high",
       "type": "pet_bowl",
-      "labelJa": "高さのある器（首が楽）",
+      "labelJa": "高さのある器 首が楽",
       "shape": "cylinder",
       "size": [
         0.18,
@@ -18677,7 +18677,7 @@
     {
       "id": "pcl-dog",
       "type": "pet_collar",
-      "labelJa": "犬の首輪（首回り 40 cm）",
+      "labelJa": "犬の首輪 首回り 40 cm",
       "shape": "ring",
       "size": [
         0.13,
@@ -18719,7 +18719,7 @@
     {
       "id": "pcl-big",
       "type": "pet_collar",
-      "labelJa": "幅の広い首輪（大きい犬・首回り 55 cm）",
+      "labelJa": "幅の広い首輪 大きい犬・首回り 55 cm",
       "shape": "ring",
       "size": [
         0.175,
@@ -18740,7 +18740,7 @@
     {
       "id": "lsh-reel",
       "type": "pet_leash",
-      "labelJa": "伸びるリード（5 m まで）",
+      "labelJa": "伸びるリード 5 m まで",
       "shape": "box",
       "size": [
         0.16,
@@ -18762,7 +18762,7 @@
     {
       "id": "lsh-rope",
       "type": "pet_leash",
-      "labelJa": "ふつうのリード（1.2 m・巻いた形）",
+      "labelJa": "ふつうのリード 1.2 m・巻いた形",
       "shape": "box",
       "size": [
         0.18,
@@ -18806,7 +18806,7 @@
     {
       "id": "prc-30",
       "type": "perch",
-      "labelJa": "天然の木の止まり木（30 cm）",
+      "labelJa": "天然の木の止まり木 30 cm",
       "shape": "cylinder",
       "size": [
         0.024,
@@ -18827,7 +18827,7 @@
     {
       "id": "prc-thick",
       "type": "perch",
-      "labelJa": "太い止まり木（40 cm・大きい鳥）",
+      "labelJa": "太い止まり木 40 cm・大きい鳥",
       "shape": "cylinder",
       "size": [
         0.045,
@@ -18848,7 +18848,7 @@
     {
       "id": "prc-mini",
       "type": "perch",
-      "labelJa": "短い止まり木（15 cm）",
+      "labelJa": "短い止まり木 15 cm",
       "shape": "cylinder",
       "size": [
         0.014,
@@ -18869,7 +18869,7 @@
     {
       "id": "str-nylon",
       "type": "music_string",
-      "labelJa": "ナイロンの弦（ラ・110 Hz・巻いた形）",
+      "labelJa": "ナイロンの弦 ラ・110 Hz・巻いた形",
       "shape": "cylinder",
       "size": [
         0.11,
@@ -18891,7 +18891,7 @@
     {
       "id": "str-steel",
       "type": "music_string",
-      "labelJa": "細い鉄の弦（ミ・330 Hz・巻いた形）",
+      "labelJa": "細い鉄の弦 ミ・330 Hz・巻いた形",
       "shape": "cylinder",
       "size": [
         0.09,
@@ -18913,7 +18913,7 @@
     {
       "id": "str-bass",
       "type": "music_string",
-      "labelJa": "太い弦（低いミ・41 Hz・巻いた形）",
+      "labelJa": "太い弦 低いミ・41 Hz・巻いた形",
       "shape": "cylinder",
       "size": [
         0.14,
@@ -18935,7 +18935,7 @@
     {
       "id": "kbk-25",
       "type": "keyboard_keys",
-      "labelJa": "鍵盤（25 鍵・2 オクターブ）",
+      "labelJa": "鍵盤 25 鍵・2 オクターブ",
       "shape": "box",
       "size": [
         0.35,
@@ -18959,7 +18959,7 @@
     {
       "id": "kbk-8",
       "type": "keyboard_keys",
-      "labelJa": "大きい鍵盤（8 鍵・子ども用）",
+      "labelJa": "大きい鍵盤 8 鍵・子ども用",
       "shape": "box",
       "size": [
         0.24,
@@ -18983,7 +18983,7 @@
     {
       "id": "kbk-37",
       "type": "keyboard_keys",
-      "labelJa": "鍵盤（37 鍵・強弱が付く）",
+      "labelJa": "鍵盤 37 鍵・強弱が付く",
       "shape": "box",
       "size": [
         0.52,
@@ -19007,7 +19007,7 @@
     {
       "id": "drm-25",
       "type": "drum_skin",
-      "labelJa": "太鼓の皮（枠付き・直径 25 cm）",
+      "labelJa": "太鼓の皮 枠付き・直径 25 cm",
       "shape": "cylinder",
       "size": [
         0.25,
@@ -19075,7 +19075,7 @@
     {
       "id": "bel-25",
       "type": "bell",
-      "labelJa": "鈴（直径 25 mm）",
+      "labelJa": "鈴 直径 25 mm",
       "shape": "sphere",
       "size": [
         0.025,
@@ -19097,7 +19097,7 @@
     {
       "id": "bel-60",
       "type": "bell",
-      "labelJa": "大きい鈴（直径 60 mm）",
+      "labelJa": "大きい鈴 直径 60 mm",
       "shape": "sphere",
       "size": [
         0.06,
@@ -19119,7 +19119,7 @@
     {
       "id": "bel-10",
       "type": "bell",
-      "labelJa": "小さい鈴（直径 10 mm）",
+      "labelJa": "小さい鈴 直径 10 mm",
       "shape": "sphere",
       "size": [
         0.01,
@@ -19141,7 +19141,7 @@
     {
       "id": "tbk-wood",
       "type": "toy_block",
-      "labelJa": "木の積み木（4 cm）",
+      "labelJa": "木の積み木 4 cm",
       "shape": "box",
       "size": [
         0.04,
@@ -19160,7 +19160,7 @@
     {
       "id": "tbk-snap",
       "type": "toy_block",
-      "labelJa": "はめ込みブロック（8 ポッチ）",
+      "labelJa": "はめ込みブロック 8 ポッチ",
       "shape": "box",
       "size": [
         0.032,
@@ -19179,7 +19179,7 @@
     {
       "id": "tbk-big",
       "type": "toy_block",
-      "labelJa": "やわらかい大きい積み木（20 cm）",
+      "labelJa": "やわらかい大きい積み木 20 cm",
       "shape": "box",
       "size": [
         0.2,
@@ -19198,7 +19198,7 @@
     {
       "id": "bal-20",
       "type": "ball",
-      "labelJa": "ゴムのボール（直径 20 cm）",
+      "labelJa": "ゴムのボール 直径 20 cm",
       "shape": "sphere",
       "size": [
         0.2,
@@ -19219,7 +19219,7 @@
     {
       "id": "bal-6",
       "type": "ball",
-      "labelJa": "テニスボール（直径 6.7 cm）",
+      "labelJa": "テニスボール 直径 6.7 cm",
       "shape": "sphere",
       "size": [
         0.067,
@@ -19240,7 +19240,7 @@
     {
       "id": "bal-bell",
       "type": "ball",
-      "labelJa": "鈴入りのボール（音で分かる・直径 15 cm）",
+      "labelJa": "鈴入りのボール 音で分かる・直径 15 cm",
       "shape": "sphere",
       "size": [
         0.15,
@@ -19283,7 +19283,7 @@
     {
       "id": "swg-baby",
       "type": "swing_seat",
-      "labelJa": "背もたれと囲いのある座面（小さい子用）",
+      "labelJa": "背もたれと囲いのある座面 小さい子用",
       "shape": "box",
       "size": [
         0.33,
@@ -19304,7 +19304,7 @@
     {
       "id": "swg-wide",
       "type": "swing_seat",
-      "labelJa": "幅の広い座面（2 人用・90 cm）",
+      "labelJa": "幅の広い座面 2 人用・90 cm",
       "shape": "box",
       "size": [
         0.9,
@@ -19349,7 +19349,7 @@
     {
       "id": "joy-arcade",
       "type": "joystick",
-      "labelJa": "大きいジョイスティック（ゲーム機）",
+      "labelJa": "大きいジョイスティック ゲーム機",
       "shape": "box",
       "size": [
         0.1,
@@ -19963,7 +19963,7 @@
           },
           {
             "key": "nearM",
-            "labelJa": "いちばん近づく距離",
+            "labelJa": "近づく距離",
             "unit": "m",
             "min": 0.2,
             "max": 3.0,
@@ -20689,7 +20689,7 @@
         "params": [
           {
             "key": "wet",
-            "labelJa": "床がぬれている（1＝ぬれている）",
+            "labelJa": "床がぬれている",
             "unit": "",
             "min": 0.0,
             "max": 1.0,
@@ -20749,7 +20749,7 @@
         "params": [
           {
             "key": "clothKg",
-            "labelJa": "洗濯物の重さ（乾いたとき）",
+            "labelJa": "乾いた洗濯物の重さ",
             "unit": "kg",
             "min": 0.05,
             "max": 6.0,
@@ -20757,7 +20757,7 @@
           },
           {
             "key": "dirt",
-            "labelJa": "汚れの強さ（1〜5）",
+            "labelJa": "汚れの強さ",
             "unit": "",
             "min": 1.0,
             "max": 5.0,
@@ -21432,7 +21432,7 @@
           "op": "<=",
           "value": 300.0,
           "appliesTo": "helmet",
-          "sourceJa": "自転車用ヘルメットの規格（16 CFR 1203.12）の上限"
+          "sourceJa": "自転車用ヘルメットの規格 16 CFR 1203.12 の上限"
         }
       },
       {
@@ -22306,7 +22306,7 @@
       },
       {
         "key": "liftIndex",
-        "labelJa": "1 人で持ち上げる負担（持ち上げ指数）",
+        "labelJa": "1 人で持ち上げる負担",
         "unit": "",
         "lowerIsBetter": true,
         "realityOnly": false,

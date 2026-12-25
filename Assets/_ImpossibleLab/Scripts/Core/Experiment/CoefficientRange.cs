@@ -23,9 +23,9 @@ namespace ImpossibleLab.Core
         public string Line()
         {
             if (Level == Robust)
-                return Varied == 0 ? "係数の幅：係数の幅で結果が変わらず、合格" : $"係数の幅：悲観の値でも合格（結果を動かす係数 {Varied} 個）";
+                return "係数を悪い側にしても合格";
             if (Level == NominalOnly)
-                return $"係数の幅：悲観の値では不合格（{FailedMetric}：{PessimisticValue}）";
+                return $"係数を悪い側にすると不合格：{FailedMetric} {PessimisticValue}";
             return null;
         }
     }

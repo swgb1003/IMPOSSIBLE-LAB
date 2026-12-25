@@ -50,7 +50,7 @@ export function buildSchemas(c: Catalog) {
   });
   const plan = z.object({
     title: z.string().describe("Japanese, short name of the experiment"),
-    aim: z.string().describe("Japanese, one sentence: which need this experiment checks"),
+    aim: z.string().describe("Japanese, at most 20 characters, ending in か: the question this experiment answers"),
     scenario,
     mode: z.enum(["dream", "reality"]),
     durationSec: z.number(),

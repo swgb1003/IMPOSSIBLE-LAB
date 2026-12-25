@@ -283,7 +283,7 @@ namespace ImpossibleLab.Core
             {
                 string scene = PlanCandidates.ScenarioLabel(r.Plan.Scenario);
                 var main = r.Plan.Modules.Select(m => ExperimentCatalog.Module(m.Type)?.LabelJa).FirstOrDefault(x => !string.IsNullOrEmpty(x));
-                return main != null ? $"{scene}（{main}）" : scene;
+                return main != null ? $"{scene}・{main}" : scene;
             }
             return LabEnvironments.LabelJa(r.Environment);
         }

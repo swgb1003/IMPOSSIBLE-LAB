@@ -28,6 +28,12 @@ namespace ImpossibleLab
         public string OutputDir;
         /// <summary>記録した AI の設計の応答（/design の本文）。</summary>
         public string DesignJson;
+        /// <summary>
+        /// 記録した AI の改良の応答（/v1/revise の本文）を置いたフォルダ（revise1_response.json, revise2_response.json, …）。
+        /// 空なら改良はオフラインの改良ルールで作り、画面にも「見本の決まりの改良案」と出る。
+        /// 録画のときの依頼を出力フォルダの revise1_request.json に書き、記録したときの依頼（同じ名前のファイル）と違えば失敗にする。
+        /// </summary>
+        public string RevisionDir;
         public string RequestText = "傘をさすと両手がふさがるので、手を使わずに雨を防げる道具がほしい";
         /// <summary>編集の場面で、センサーに選ぶ品番（ライブラリーの動画で、この品番の今の価格を調べる）。</summary>
         public string EditModel = "sen-cam";
@@ -461,6 +467,75 @@ namespace ImpossibleLab
         /// <summary>空でなければ、実験場の場面を向きを変えて大きな静止画で書き出し、そこで終わる（-ilabRecordStills。動画は撮らない）。</summary>
         public string StillDir;
 
+        /// <summary>保存した発明（.json）の 3D を書き出す先の組。応募資料の「その他の発明品」を今の部品の形で作るため（-ilabRecordGlb 入力.json,出力.glb;…）。</summary>
+        public string GlbJobs;
+
+        void WriteGlbs()
+        {
+            foreach (var job in (GlbJobs ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var p = job.Split(',');
+                var o = JObject.Parse(File.ReadAllText(p[0]));
+                var report = DnaJson.Parse((o["current"] ?? o).ToString());
+                if (report.Dna == null) { Fail("glb: cannot read " + p[0] + " " + string.Join(" / ", report.Errors)); continue; }
+                var r = ProductExport.Export(report.Dna, _app.Assets);
+                if (r.Glb == null) { Fail("glb: " + report.Dna.Name + " " + string.Join(" / ", r.Warnings)); continue; }
+                File.WriteAllBytes(p[1], r.Glb);
+                Log($"GLB {report.Dna.Name} {r.Glb.Length / 1024} KB -> {p[1]}");
+            }
+        }
+
+        /// <summary>研究室の全景を、いくつかの向きから大きな静止画（2560×1440）にする（スライドの IMPOSSIBLE LAB のページの背景）。操作パネルは隠す。</summary>
+        void WriteRoomStills()
+        {
+            Directory.CreateDirectory(StillDir);
+            var c = _app.DisplayPoint.position; c.y = 0f;
+            var shots = new (string name, Vector3 eye, Vector3 at, float fov)[]
+            {
+                ("room_a", new Vector3(-3.4f, 1.55f, -6.6f), new Vector3(1.1f, 1.75f, 0f), 58f),
+                ("room_b", new Vector3(-2.2f, 1.5f, -5.6f), new Vector3(-1.6f, 1.7f, 0f), 62f),
+                ("room_c", new Vector3(-4.8f, 1.6f, -5.0f), new Vector3(-0.6f, 1.7f, 0.6f), 62f),
+                ("room_d", new Vector3(3.6f, 1.6f, -6.2f), new Vector3(-1.4f, 1.8f, 0f), 58f),
+                ("room_e", new Vector3(0f, 1.6f, -6.8f), new Vector3(-1.6f, 1.9f, 0f), 60f),
+                ("room_f", new Vector3(-5.6f, 3.6f, -5.6f), new Vector3(-0.8f, 1.0f, 0.4f), 58f),
+                // 発明台を右の 3 分の 1 に寄せた向き（左下に大きな文字を載せるため）
+                ("room_g", new Vector3(-2.2f, 1.5f, -6.4f), new Vector3(-2.6f, 1.75f, 0f), 60f),
+                ("room_h", new Vector3(-2.6f, 1.5f, -6.2f), new Vector3(-3.4f, 1.75f, 0f), 62f),
+                ("room_i", new Vector3(1.4f, 1.55f, -6.6f), new Vector3(-2.4f, 1.8f, 0f), 60f),
+                ("room_j", new Vector3(-0.6f, 1.55f, -7.0f), new Vector3(-2.6f, 1.8f, 0f), 58f),
+            };
+            float aspect = _cam.aspect, fov0 = _cam.fieldOfView;
+            bool consoleOn = _app.ConsoleRoot != null && _app.ConsoleRoot.gameObject.activeSelf;
+            if (consoleOn) _app.ConsoleRoot.gameObject.SetActive(false);
+            foreach (var s in shots)
+            {
+                var pose = Look(c + s.eye, c + s.at, s.fov);
+                SaveStill(s.name, pose, 2560, 1440);
+            }
+            if (consoleOn) _app.ConsoleRoot.gameObject.SetActive(true);
+            _cam.aspect = aspect; _cam.fieldOfView = fov0;
+        }
+
+        void SaveStill(string name, Pose pose, int w, int h)
+        {
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            _cam.aspect = (float)w / h;
+            _cam.transform.SetPositionAndRotation(pose.P, pose.R);
+            _cam.fieldOfView = pose.F;
+            _cam.targetTexture = rt;
+            _cam.Render();
+            _cam.targetTexture = null;
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            File.WriteAllBytes(Path.Combine(StillDir, name + ".png"), tex.EncodeToPNG());
+            Log($"STILL {name} eye={pose.P:F2} fov={pose.F:0}");
+            Destroy(rt); Destroy(tex);
+        }
+
         /// <summary>実験場の人と発明を、いくつかの向きから大きな静止画にする。head は人の頭のてっぺん。</summary>
         void WriteStills(Vector3 head, string prefix = "")
         {
@@ -474,6 +549,12 @@ namespace ImpossibleLab
                 ("p39", new Vector3(3.4f, 0.7f, 0f), new Vector3(0f, 1.443f, -0.03f), 39f, 2400, 2972),
                 ("p41", new Vector3(3.4f, 0.7f, 0f), new Vector3(0f, 1.443f, -0.03f), 41f, 2400, 2972),
                 ("p39r", new Vector3(3.4f, 0.7f, 0f), new Vector3(0f, 1.443f, -0.12f), 39f, 2400, 2972),
+                // 実験場の出口（空と木）を後ろに置く向き。人の前から見上げる
+                ("a39", new Vector3(-0.9f, 0.7f, -3.4f), new Vector3(0f, 1.443f, 0f), 39f, 2400, 2972),
+                ("b39", new Vector3(-0.3f, 0.6f, -3.4f), new Vector3(0f, 1.443f, 0f), 39f, 2400, 2972),
+                ("c39", new Vector3(0.4f, 0.6f, -3.4f), new Vector3(0f, 1.443f, 0f), 39f, 2400, 2972),
+                ("d39", new Vector3(1.2f, 0.65f, -3.2f), new Vector3(0f, 1.443f, 0f), 39f, 2400, 2972),
+                ("e39", new Vector3(2.1f, 0.7f, -2.7f), new Vector3(0f, 1.443f, 0f), 39f, 2400, 2972),
             };
             float aspect = _cam.aspect, fov0 = _cam.fieldOfView;
             var p0 = _cam.transform.position; var r0 = _cam.transform.rotation;
@@ -484,28 +565,14 @@ namespace ImpossibleLab
             var zoneLabel = _app.RainLab.MannequinHeadTop != null && _app.RainLab.MannequinHeadTop.parent != null ? _app.RainLab.MannequinHeadTop.parent.Find("ZoneLabel") : null;
             bool labelOn = zoneLabel != null && zoneLabel.gameObject.activeSelf;
             if (labelOn) zoneLabel.gameObject.SetActive(false);
-            foreach (var s in shots)
-            {
-                var rt = new RenderTexture(s.w, s.h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
-                var tex = new Texture2D(s.w, s.h, TextureFormat.RGB24, false);
-                _cam.aspect = (float)s.w / s.h;
-                var pose = Look(foot + s.eye, foot + s.at, s.fov);
-                _cam.transform.SetPositionAndRotation(pose.P, pose.R);
-                _cam.fieldOfView = pose.F;
-                _cam.targetTexture = rt;
-                _cam.Render();
-                _cam.targetTexture = null;
-                var prev = RenderTexture.active;
-                RenderTexture.active = rt;
-                tex.ReadPixels(new Rect(0, 0, s.w, s.h), 0, 0);
-                tex.Apply();
-                RenderTexture.active = prev;
-                File.WriteAllBytes(Path.Combine(StillDir, prefix + s.name + ".png"), tex.EncodeToPNG());
-                Log($"STILL {s.name} eye={pose.P:F2} fov={pose.F:0}");
-                Destroy(rt); Destroy(tex);
-            }
+            // 濡れを数える筒（うすい橙）も隠す
+            var zone = _app.RainLab.WetZone;
+            bool zoneOn = zone != null && zone.enabled;
+            if (zoneOn) zone.enabled = false;
+            foreach (var s in shots) SaveStill(prefix + s.name, Look(foot + s.eye, foot + s.at, s.fov), s.w, s.h);
             if (consoleOn) _app.ConsoleRoot.gameObject.SetActive(true);
             if (labelOn) zoneLabel.gameObject.SetActive(true);
+            if (zoneOn) zone.enabled = true;
             _cam.aspect = aspect; _cam.fieldOfView = fov0;
             _cam.transform.SetPositionAndRotation(p0, r0);
         }
@@ -531,6 +598,9 @@ namespace ImpossibleLab
 
             Log("echo: " + LabUI.BreakJaLong(RequestText).Replace('\n', '/'));
             Log($"head eye={HeadPos:F2} fwd={_app.Origin.Camera.transform.forward:F2}");
+
+            WriteGlbs();
+            if (!string.IsNullOrEmpty(StillDir)) WriteRoomStills();
 
             // ========== 1 話しかけて頼む ==========
             Shot(t => PanelWhole(), 0f);
@@ -632,8 +702,16 @@ namespace ImpossibleLab
                 float ahead = Mathf.Max(0.55f, Vector3.Dot(flat, bench));
                 return Look(HeadPos - bench * 0.04f, new Vector3(HeadPos.x, c.y, HeadPos.z) + bench * ahead, 64f);
             };
+            // まず目の前に出る（アプリと同じ）。目の位置から試作品の全体を眺めて、パネルへ目を移し「頭の上で使う」を押す
+            Shot(t => Look(HeadPos, Vector3.Lerp(ViewCenter(), Panel.position, 0.16f), 56f), 1.2f);
+            yield return Wait(3.0f);
+            Shot(t => PanelWhole(), 1.1f);
+            yield return Wait(0.8f);
+            Log($"trial front center={ViewCenter():F2} head={HeadPos:F2} panel={Panel.position:F2}");
+            yield return Click("頭の上で使う");
+            HidePointer();
             Shot(lookUp, 1.2f);
-            yield return Wait(4.2f);
+            yield return Wait(3.6f);
             Log($"trial overhead center={ViewCenter():F2} head={HeadPos:F2}");
             // 光線で覆いの下を指して、つかむ（アプリでは、指してグリップでつかむ）
             var vt = _app.View.transform;
@@ -690,6 +768,8 @@ namespace ImpossibleLab
             HidePointer();
             yield return UntilState(LabState.ConfiguringTest, 20f);
             var (steps, rounds) = PickConditions();
+            if (!string.IsNullOrEmpty(RevisionDir)) { rounds = Mathf.Max(1, RecordedRevisions); Log($"rounds={rounds} (recorded AI answers)"); }
+            if (!string.IsNullOrEmpty(StillDir)) steps.Insert(0, ("intensity", 8)); // 表紙の静止画は、雨粒が見えるよう雨量を上げる（60 mm/h）
             yield return Wait(1.0f);
             // 右の「環境」で、雨と風を強くする
             Shot(t => PanelRegion(800f, 60f, 800f, 560f, 0f, 1.25f), 1.2f);
@@ -728,7 +808,7 @@ namespace ImpossibleLab
                 // 応募資料の表紙用：実験の途中で、向きを変えた大きな静止画を書き出して終わる
                 // 雨粒の位置と人の動きが違う瞬間をいくつか撮って、選べるようにする
                 float last = 0f;
-                foreach (float at in new[] { 1.2f, 1.4f, 1.6f, 1.8f, 2.0f, 2.2f, 2.4f })
+                foreach (float at in new[] { 1.4f, 1.8f, 2.2f })
                 {
                     yield return Wait(at - last);
                     last = at;
@@ -948,11 +1028,23 @@ namespace ImpossibleLab
             return (list, best.rounds);
         }
 
-        /// <summary>記録した AI の応答を、段階ごとに少し待ちながら返す（AI は呼ばない）。改良はオフラインの改良ルール。</summary>
+        /// <summary>記録した AI の改良の応答の数（頼む回数）。記録を使わないときは 0。</summary>
+        int RecordedRevisions
+        {
+            get
+            {
+                int n = 0;
+                if (!string.IsNullOrEmpty(RevisionDir)) while (File.Exists(Path.Combine(RevisionDir, $"revise{n + 1}_response.json"))) n++;
+                return n;
+            }
+        }
+
+        /// <summary>記録した AI の応答を、段階ごとに少し待ちながら返す（AI は呼ばない）。改良は、記録があればそれ、なければオフラインの改良ルール。</summary>
         sealed class ReplayDesignService : IInventionDesignService
         {
             readonly string _json;
             readonly DemoRecorder _rec;
+            int _revisions;
             public ReplayDesignService(string json, DemoRecorder rec) { _json = json; _rec = rec; }
             public string DisplayName => "AI（Claude）";
             public async Task<DesignOutcome> GenerateAsync(string requestText, IProgress<DesignStage> progress, CancellationToken ct)
@@ -970,6 +1062,18 @@ namespace ImpossibleLab
             public async Task<RevisionOutcome> ReviseAsync(InventionDna current, RainExperimentResult lastExperiment, string requestText, CancellationToken ct)
             {
                 await _rec.GameDelay(1.2f);
+                if (!string.IsNullOrEmpty(_rec.RevisionDir))
+                {
+                    _revisions++;
+                    string request = ProxyProtocol.ReviseRequestJson(current, lastExperiment, requestText);
+                    File.WriteAllText(Path.Combine(_rec.OutputDir, $"revise{_revisions}_request.json"), request, new UTF8Encoding(false));
+                    string answer = Path.Combine(_rec.RevisionDir, $"revise{_revisions}_response.json"), asked = Path.Combine(_rec.RevisionDir, $"revise{_revisions}_request.json");
+                    if (!File.Exists(answer)) { _rec.Fail($"no recorded AI answer for revision {_revisions}"); return new RevisionOutcome { Status = DesignStatus.Unsupported, Message = "記録した応答がありません" }; }
+                    if (!File.Exists(asked) || File.ReadAllText(asked) != request) _rec.Fail($"revision {_revisions}: the request differs from the recorded one");
+                    var recorded = ProxyProtocol.ParseRevision(200, File.ReadAllText(answer), null);
+                    _rec.Log($"AI REVISION {_revisions}: {recorded.Status} {recorded.Message} / " + (recorded.Proposal == null ? "" : string.Join(" / ", recorded.Proposal.Notes)));
+                    return recorded;
+                }
                 var proposal = OfflineRevisionRules.Propose(current, requestText ?? "");
                 return proposal.Operations.Count == 0
                     ? new RevisionOutcome { Status = DesignStatus.Unsupported, Proposal = proposal, Message = "対応できません" }

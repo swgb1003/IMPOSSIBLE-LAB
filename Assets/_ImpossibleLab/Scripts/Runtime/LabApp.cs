@@ -301,7 +301,7 @@ namespace ImpossibleLab
             SpeechOn = !SpeechOn;
             try { PlayerPrefs.SetInt("ilab_speech", SpeechOn ? 1 : 0); PlayerPrefs.Save(); } catch (Exception) { }
             if (!SpeechOn) Speech?.Stop();
-            ShowToast(SpeechOn ? "読み上げをオンにしました。オンラインのときに読み上げます" : "読み上げをオフにしました");
+            ShowToast(SpeechOn ? "読み上げをオンにしました" : "読み上げをオフにしました");
             Notify();
         }
 
@@ -720,8 +720,7 @@ namespace ImpossibleLab
                 catch (Exception e2) { Debug.LogException(e2); ClearView(); }
             }
             var tips = new List<string>();
-            if (HasPendingDesign && Current == null) tips.Add("設計は消えていません。「指示に戻る」を押し、指示の画面の「設計の確認に戻る」から、もう一度組み立てられます。");
-            tips.Add("右の見本から選ぶこともできます。");
+            if (HasPendingDesign && Current == null) tips.Add("設計は残っています。指示に戻ると、もう一度組み立てられます");
             ShowError(message, tips, inBuild: true);
         }
 
@@ -738,7 +737,7 @@ namespace ImpossibleLab
             if (result.View == null)
             {
                 Stages[DesignStage.Assembly] = StageStatus.Failed;
-                ShowError("組み立てに失敗しました：" + string.Join(" / ", result.Warnings.Take(2)), new List<string> { "右の見本から選んでください" }, inBuild: true);
+                ShowError("組み立てに失敗しました：" + string.Join(" / ", result.Warnings.Take(2)), new List<string>(), inBuild: true);
                 yield break;
             }
             View = result.View;
@@ -1022,11 +1021,7 @@ namespace ImpossibleLab
             // 動きの手順がある発明は、座ったままでも試せるよう人型モデルを 3m 先に立たせる（近づける／遠ざけるで動かす）
             if (on && program != null) { TrialPersonDistance = TrialPersonMax; _trialPersonDir = Vector3.zero; PlaceTrialPerson(); CountMeWhenCloser(program); }
             if (!on) { ClearTrialPerson(); ClearTrialStand(); }
-            string next = View.Get<FollowHeadBehavior>() != null ? "「頭の上で使う」で頭上へ動きます"
-                : View.Get<FollowUserBehavior>() != null ? "「ついてこさせる」で後ろをついてきます"
-                : program != null ? "「人を近づける」か、歩いて近づくと動きます"
-                : View.Get<HoverBehavior>() != null ? "目の前で浮き上がります" : null;
-            ShowToast(!on ? "停止して発明台に戻しました" : next == null ? $"試用を始めました：{_trialWhere}に出しました" : $"{_trialWhere}に出しました。{next}");
+            ShowToast(!on ? "発明台に戻しました" : $"{_trialWhere}に出しました");
         }
 
         // ---- 頭上へ追う・ついてくる発明：眺めてから、ボタンで動きを始める ----
@@ -1049,7 +1044,7 @@ namespace ImpossibleLab
                 View.Get<HoverBehavior>()?.Activate(); // 浮き上がる元の高さを、置き直した所にする
                 if (View.Get<ProgramRunner>() is ProgramRunner p) { TrialPersonDistance = TrialPersonMax; _trialPersonDir = Vector3.zero; PlaceTrialPerson(); CountMeWhenCloser(p); }
             }
-            ShowToast(!TrialMoving ? $"{_trialWhere}に戻しました" : head ? "頭上に追従します" : "床に降りて、あなたの後ろをついてきます");
+            ShowToast(!TrialMoving ? $"{_trialWhere}に戻しました" : head ? "頭上に追従します" : "後ろをついてきます");
             Notify();
         }
 
@@ -1273,8 +1268,8 @@ namespace ImpossibleLab
             if (View == null || Sm.State != LabState.Editing) return;
             var runner = View.Get<ProgramRunner>();
             if (runner == null) return;
-            if (View.Active) { ShowToast("「動かしてみる」は、試用を停止してから使えます"); return; }
-            if (runner.Preview(ruleId)) ShowToast("動かしてみる：条件に関係なく、この手順を1回動かします");
+            if (View.Active) { ShowToast("試用を停止してから使えます"); return; }
+            if (runner.Preview(ruleId)) ShowToast("この手順を1回動かします");
         }
 
         /// <summary>試用中に動作プログラムのルールが動いたら知らせる。</summary>
@@ -1329,7 +1324,7 @@ namespace ImpossibleLab
             if (Current != inv || Current?.Current != baseDna)
             {
                 // 待っている間に別の発明を開いたか、設計を変えた。前の発明の案を今の発明に当てない
-                RevisionMessage = Current == inv ? "改良案を作っている間に設計が変わったので、この案は使いません。もう一度頼んでください" : null;
+                RevisionMessage = Current == inv ? "設計が変わりました。もう一度頼んでください" : null;
                 Notify();
                 return;
             }
@@ -1372,7 +1367,7 @@ namespace ImpossibleLab
             if (Current == null || Current != _pendingRevisionFor || Current.Current != _pendingRevisionBase)
             {
                 DropRevision();
-                RevisionMessage = "案を作ったあとに設計が変わったので、この改良案は使えません。もう一度頼んでください";
+                RevisionMessage = "設計が変わりました。もう一度頼んでください";
                 Notify();
                 return;
             }
@@ -1387,7 +1382,7 @@ namespace ImpossibleLab
             bool saved = false;
             try { SaveCurrent(); saved = true; }
             catch (Exception e) { Debug.LogWarning("[ImpossibleLab] save after revision failed: " + e.Message); }
-            ShowToast("Rev." + res.NewDna.Revision + " に改良しました：" + proposal?.Summary + (saved ? "" : "（保存できませんでした）"));
+            ShowToast("Rev." + res.NewDna.Revision + " に改良しました：" + proposal?.Summary + (saved ? "" : "。保存できませんでした"));
         }
 
         public void RejectRevision() { PendingRevision = null; PendingProposal = null; _pendingRevisionRequest = null; RevisionMessage = "改良案をやめました"; Notify(); }
@@ -1416,7 +1411,7 @@ namespace ImpossibleLab
             var next = list[((i < 0 ? 0 : i) + dir + list.Length) % list.Length];
             Current.Current.Appearance = next.Id;
             RebuildView(Current.Current);
-            ShowToast($"外観：{next.LabelJa}。性能は変わりません");
+            ShowToast($"外観：{next.LabelJa}");
         }
 
         // ---- 部品の形・素材の切り替え（S03 の左パネル）。素材は REALITY の総質量を変えるので、改良の版（Rev.）として記録する ----
@@ -1576,7 +1571,7 @@ namespace ImpossibleLab
             if (res == null) { ShowToast("この版に戻すことができません：" + error); return; }
             Commit(res, new RevisionProposal { Source = "manual", Summary = $"Rev.{revision} の中身に戻した" }, null);
             VersionsOpen = false;
-            ShowToast($"Rev.{revision} の中身で Rev.{res.NewDna.Revision} を作りました。後の版も残っています");
+            ShowToast($"Rev.{revision} の中身で Rev.{res.NewDna.Revision} を作りました");
         }
 
         // ================= 名前を変える（2026-12-09、D-97） =================
@@ -1629,9 +1624,7 @@ namespace ImpossibleLab
             if (name == Current.Current.Name) { Notify(); return; }
             Current.Rename(name);
             Debug.Log($"[ILAB] renamed {Current.Current.Id} chars={name.Length}");
-            ShowToast(MineFor(Current.Current.Id) != null
-                ? "名前を変えました。保存して、保存の画面の「公開を更新する」で公開中のページも変わります"
-                : "名前を変えました。保存すると残ります");
+            ShowToast("名前を変えました");
             Notify();
         }
 
@@ -1655,7 +1648,7 @@ namespace ImpossibleLab
 
         /// <summary>測れなくなった合格条件の知らせ（実験の画面と、実行を止めたときの表示）。</summary>
         public static string LostCriteriaText(List<string> lost) =>
-            $"目安「{lost[0]}」が今の条件では測れません。外した条件を戻してください";
+            $"「{lost[0]}」が測れません。外した条件を戻してください";
 
         /// <summary>
         /// 実行する計画（モード・シード込み）。既存の実験場は TestConfig から作る。組み立て式は、今のモード・発明で測れない計測項目と合格条件を外す
@@ -1692,7 +1685,7 @@ namespace ImpossibleLab
         {
             if (Current == null) return;
             EnsurePlanOptions();
-            if (PlanOptions.Count == 0) { ShowToast("この発明の機能で測れる実験が、この版にはまだありません"); return; }
+            if (PlanOptions.Count == 0) { ShowToast("この発明を測れる実験がまだありません"); return; }
             if (DeviceRunning) ToggleDevice();
             CoefficientPage = -1;
             Sm.Transition(LabState.ConfiguringTest);
@@ -2159,9 +2152,9 @@ namespace ImpossibleLab
             var dnaNow = Current?.Current;
             var radiusInfo = LabCatalog.Behavior("rain_shield")?.Param("radius");
             if (dnaNow != null && HeadForm.Worn(dnaNow) && radiusInfo?.RealityMax != null && dnaNow.GetParameter("rain_shield", "radius", 0f) < radiusInfo.RealityMax.Value - 0.01f && !r.Success)
-                hints.Add("頭に付ける形は流されないので、広げると効きます →「防ぐ範囲を広げて」");
+                hints.Add("覆いが小さめです →「防ぐ範囲を広げて」");
             if (r.Limits.Count > 0) hints.Add("重さや電力の制約で、性能が下がっています");
-            if (hints.Count == 0) hints.Add("大きな問題は見つかりませんでした。風速や雨量を上げて試してください");
+            if (hints.Count == 0) hints.Add("風や雨を強くして試せます");
             return hints;
         }
 
@@ -2173,7 +2166,7 @@ namespace ImpossibleLab
             // 承認待ちの改良案があるまま保存すると、改良が反映されていないことに気づきにくい（実機で発生）
             if (PendingRevision != null)
             {
-                ShowToast("未適用の改良案があります。使うかやめるかを選んでから保存してください");
+                ShowToast("未適用の改良案があります。先に、使うかやめるかを選んでください");
                 Notify();
                 return;
             }
@@ -2251,7 +2244,7 @@ namespace ImpossibleLab
             if (inv == null) { ShowToast("複製できません：" + err); return; }
             var copy = inv.Current.Clone();
             copy.Id = Repo.NewCopyId(inv.Current.Id, UsedForPublication);
-            copy.Name = (inv.Current.Name.Length > 34 ? inv.Current.Name.Substring(0, 34) : inv.Current.Name) + "（複製）";
+            copy.Name = (inv.Current.Name.Length > 34 ? inv.Current.Name.Substring(0, 34) : inv.Current.Name) + " の複製";
             Repo.Save(new SavedInvention { Current = copy, RequestText = inv.RequestText, DesignSource = inv.DesignSource, AiPlans = inv.AiPlans });
             RefreshGallery();
             ShowToast("複製しました");
@@ -2341,8 +2334,8 @@ namespace ImpossibleLab
             if (PendingDeleteId == null || DeleteBusy) return;
             string id = PendingDeleteId;
             string pub = PublicationToWithdraw(id, out _);
-            if (pub == null) { DeleteNow(id, $"ごみ箱に移しました。{InventionRepository.TrashDays} 日のうちは戻せます"); return; }
-            if (ProxyOnline != true || _library == null) { ShowToast("公開をやめるには PC とのつながりが要ります。つながってから削除してください"); return; }
+            if (pub == null) { DeleteNow(id, "ごみ箱に移しました"); return; }
+            if (ProxyOnline != true || _library == null) { ShowToast("PC とつながってから削除してください"); return; }
             WithdrawThenDelete(id, pub);
         }
 
@@ -2383,7 +2376,7 @@ namespace ImpossibleLab
             // 404：サーバーにこの公開が無い（ページが無いので、公開をやめなくてよい）
             if (err != null || (code != 200 && code != 404))
             {
-                ShowToast("公開をやめられなかったので、削除していません：" + (err ?? LibraryProtocol.ErrorMessage(code, null)));
+                ShowToast("公開をやめられず、削除していません：" + (err ?? LibraryProtocol.ErrorMessage(code, null)));
                 Notify();
                 return;
             }
@@ -2392,7 +2385,7 @@ namespace ImpossibleLab
             RefreshMine();
             // 待つ間に一覧を離れたときは、削除まではしない
             if (Sm.State != LabState.Gallery || PendingDeleteId != id) { ShowToast("公開をやめました。削除はしていません"); Notify(); return; }
-            DeleteNow(id, $"公開をやめて、ごみ箱に移しました。{InventionRepository.TrashDays} 日のうちは戻せます");
+            DeleteNow(id, "公開をやめて、ごみ箱に移しました");
         }
 
         // ---------------- ごみ箱（2026-12-14、SERVICE_READINESS 131） ----------------
@@ -2425,7 +2418,7 @@ namespace ImpossibleLab
             bool ok = Repo.Restore(id, out var err);
             RefreshTrash();
             RefreshGallery();
-            ShowToast(ok ? "戻しました。保存した発明の一覧にあります" : "戻せませんでした：" + err);
+            ShowToast(ok ? "保存した発明に戻しました" : "戻せませんでした：" + err);
         }
 
         public void CloseGallery()
@@ -2731,7 +2724,7 @@ namespace ImpossibleLab
             if (!IsAutoRun) { try { PlayerPrefs.SetInt(SeatedPrefKey, Seated ? 1 : 0); PlayerPrefs.Save(); } catch (Exception) { } }
             ApplySeatedLift();
             RecenterConsole(CurrentPlayerSpot);
-            ShowToast(Seated ? "座って使う：視点を 40 cm 上げました" : "立って使う：視点を元の高さに戻しました");
+            ShowToast(Seated ? "視点を 40 cm 上げました" : "視点を元の高さに戻しました");
         }
 
         /// <summary>座って使うときに視点を上げる高さ（m）。</summary>

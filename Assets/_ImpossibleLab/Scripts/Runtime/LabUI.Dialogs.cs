@@ -14,11 +14,10 @@ namespace ImpossibleLab
             var dna = App.Current?.Current;
             const float x = 470f, y = 180f, w = 660f, h = 420f;
             c.Plate(x, y, w, h, "保存していない変更があります");
-            string name = dna != null ? $"{dna.Name} Rev.{dna.Revision} " : "今の発明";
             ConParas(x + 28f, y + 66f, w - 56f, y + 262f, new[]
             {
-                ($"{name}を、まだ保存していません。", LabTheme.ConInk),
-                ($"保存せずに{App.LeavePrompt}と、この設計と改良の記録は消え、元に戻せません。", LabTheme.ConMut),
+                (dna != null ? $"{dna.Name} Rev.{dna.Revision}" : null, LabTheme.ConInk),
+                ("保存せずに進むと、この設計は元に戻せません", LabTheme.ConMut),
             }, 20f);
             // 3つまで・間を 20 mm 以上あける。消える操作は赤い枠
             const float bw = 188f, gap = 22f, by = y + h - 104f;
@@ -45,35 +44,31 @@ namespace ImpossibleLab
             const float x = 400f, y = 84f, w = 800f, h = 668f, lx = x + 32f, bx0 = x + 300f, bw = 150f, bh = 56f, gap = 20f;
             c.Plate(x, y, w, h, "設定");
             float ry = y + 76f;
-            void Label(string text, string sub)
-            {
-                c.T(lx, ry + 36f, text, 20f, bold: true);
-                if (sub != null) c.T(lx, ry + 60f, sub, 16f, LabTheme.ConMut);
-            }
+            void Label(string text) => c.T(lx, ry + 36f, text, 20f, bold: true);
             void Choice(int i, string label, bool on, UnityEngine.Events.UnityAction act) =>
                 c.Button(bx0 + i * (bw + gap), ry, bw, bh, label, act, on ? ConKind.On : ConKind.Normal, 19f);
 
-            Label("表示の大きさ", "文字も図も大きくなる");
+            Label("表示の大きさ");
             for (int i = 0; i < LabApp.PanelScaleNames.Length; i++) { int k = i; Choice(i, LabApp.PanelScaleNames[i], App.PanelScaleIndex == i, () => App.SetPanelScale(k)); }
             ry += 96f;
-            Label("パネルの位置", "右手の A・B でも変えられる");
+            Label("パネルの位置");
             c.Button(bx0, ry, bw, bh, "下げる", () => App.NudgeConsoleHeight(-1), ConKind.Normal, 19f);
             c.Button(bx0 + bw + gap, ry, bw, bh, "上げる", () => App.NudgeConsoleHeight(+1), ConKind.Normal, 19f);
             c.Button(bx0 + (bw + gap) * 2f, ry, bw, bh, "位置を戻す", App.RecenterToHead, ConKind.Normal, 18f);
             ry += 96f;
-            Label("姿勢", "座ると視点を 40 cm 上げる");
+            Label("姿勢");
             Choice(0, "立って使う", !App.Seated, () => { if (App.Seated) App.ToggleSeated(); });
             Choice(1, "座って使う", App.Seated, () => { if (!App.Seated) App.ToggleSeated(); });
             ry += 96f;
-            Label("効果音", null);
+            Label("効果音");
             Choice(0, "鳴らす", App.SoundOn, () => { if (!App.SoundOn) App.ToggleSound(); });
             Choice(1, "鳴らさない", !App.SoundOn, () => { if (App.SoundOn) App.ToggleSound(); });
             ry += 96f;
-            Label("読み上げ", "設計・結果・保存を声で知らせる");
+            Label("読み上げ");
             Choice(0, "読み上げる", App.SpeechOn, () => { if (!App.SpeechOn) App.ToggleSpeech(); });
             Choice(1, "読み上げない", !App.SpeechOn, () => { if (App.SpeechOn) App.ToggleSpeech(); });
             ry += 96f;
-            Label("明滅", "改良案などの点滅");
+            Label("点滅");
             Choice(0, "点滅させる", !App.ReduceMotion, () => { if (App.ReduceMotion) App.ToggleReduceMotion(); });
             Choice(1, "止める", App.ReduceMotion, () => { if (!App.ReduceMotion) App.ToggleReduceMotion(); });
             ConFrame(new List<ConBtn>(), new ConBtn("閉じる", ToggleSettings, ConKind.Primary, 240f),
@@ -103,7 +98,7 @@ namespace ImpossibleLab
         {
             var c = _con;
             var inv = App.Current;
-            const float x = 470f, y = 180f, w = 660f, h = 460f; // 知らせと注意 2 つが並んでも収まる高さ
+            const float x = 470f, y = 180f, w = 660f, h = 410f; // 知らせと注意が並んでも収まる高さ
             c.Plate(x, y, w, h, "名前を変える");
             _renameInput = c.Input(x + 28f, y + 76f, w - 56f, 64f, $"{LabCatalog.MaxNameLength} 字までの名前", LabCatalog.MaxNameLength, App.SetRenameDraft, strong: true);
             _renameInput.SetTextWithoutNotify(App.RenameDraft);
@@ -118,10 +113,8 @@ namespace ImpossibleLab
 
             var items = new List<(string, Color)>();
             if (App.RenameWarning != null) items.Add((App.RenameWarning, LabTheme.ConRed));
-            else if (rec) items.Add(($"録音中：{VoiceInput.MaxSeconds} 秒まで。話し終えたら止めるを押す", LabTheme.ConCy));
+            else if (rec) items.Add(($"録音中　{VoiceInput.MaxSeconds} 秒まで", LabTheme.ConCy));
             else if (conv) items.Add(("声を文字にしています", LabTheme.ConCy));
-            items.Add(("版の番号は変わりません。前の版にも同じ名前が付きます", LabTheme.ConMut));
-            if (inv != null && App.MineFor(inv.Current.Id) != null) items.Add(("公開中のページは「公開を更新する」まで前の名前のままです", LabTheme.ConMut));
             ConParasJa(x + 28f, y + 222f, w - 56f, y + h - 112f, items, 17f);
 
             const float bw = 220f, gap = 22f, by = y + h - 100f;
@@ -140,8 +133,7 @@ namespace ImpossibleLab
         }
 
         void AskRegenerate() => App.AskConfirm("作り直しますか",
-            App.ProxyOnline == true ? "今の設計は消え、AI にもう一度設計を頼みます。30〜50 秒ほどかかり、AI の利用料もかかります。"
-                                    : "今の設計は消え、もう一度設計します。",
+            "今の設計は消えます" + (App.ProxyOnline == true ? "。AI の利用料がかかります" : ""),
             "作り直す", App.Regenerate);
 
         /// <summary>
@@ -152,8 +144,7 @@ namespace ImpossibleLab
         {
             if (!App.HasPendingDesign || RequestRules.Check(App.RequestText) != null) { App.SubmitRequest(); return; }
             App.AskConfirm("新しく設計しますか",
-                $"承認を待っている設計「{App.Preview.Name}」は消えます。"
-                + (App.ProxyOnline == true ? "AI の設計には 30〜50 秒ほどかかり、AI の利用料もかかります。" : ""),
+                $"承認を待っている設計「{App.Preview.Name}」は消えます" + (App.ProxyOnline == true ? "。AI の利用料がかかります" : ""),
                 "設計する", App.SubmitRequest);
         }
 
@@ -175,19 +166,19 @@ namespace ImpossibleLab
                 {
                     case 0:
                         title = "ようこそ";
-                        body = "言葉で頼むと AI が道具を設計し、実験で確かめて直せます。雨具を例に、2〜3 分で一通り試しましょう。";
+                        body = "手を使わない雨具を作りましょう。";
                         buttons.Add(new ConBtn("始める", App.GuideNext, ConKind.Primary, 150f, size: 19f));
                         break;
                     case 1:
-                        body = "コントローラーのトリガーを引くと、レイの先のボタンを押せます。練習に「押してみる」を押してください。";
+                        body = "トリガーを引くと、レイの先のボタンを押せます。";
                         buttons.Add(new ConBtn("押してみる", App.GuideNext, ConKind.Primary, 150f, size: 19f));
                         break;
                     case 2:
-                        body = "右の「例から選ぶ」で、いちばん上の雨具を選んでください。";
+                        body = "右のいちばん上の雨具を選んでください。";
                         target = new Rect(ConsoleLayer.RX + 4f, 120f, ConsoleLayer.PW - 8f, 72f);
                         break;
                     default:
-                        body = "下の真ん中のボタンを押すと、設計が始まります。";
+                        body = "下のボタンで設計を始めます。";
                         target = _primaryRect;
                         break;
                 }
@@ -196,16 +187,15 @@ namespace ImpossibleLab
             {
                 switch (st)
                 {
-                    case LabState.GeneratingDesign: case LabState.Building: body = "設計を待っています。AI はふつう 30〜50 秒かかります。"; break;
-                    case LabState.AwaitingApproval: body = "設計ができました。中身を確かめたら「承認して組み立てる」を押してください。"; target = _primaryRect; break;
-                    case LabState.Editing: body = "発明台に試作品ができました。左の値を変えて直すこともできます。「実験へ進む」で確かめましょう。"; target = _primaryRect; break;
-                    case LabState.ConfiguringTest: body = "実験の条件を確かめて「実験を始める」を押してください。"; target = _primaryRect; break;
-                    case LabState.RunningTest: body = "実験中です。正面の実験場を見てください。"; break;
+                    case LabState.AwaitingApproval: body = "設計ができました。下のボタンで組み立てます。"; target = _primaryRect; break;
+                    case LabState.Editing: body = "試作品ができました。下のボタンで実験へ進みます。"; target = _primaryRect; break;
+                    case LabState.ConfiguringTest: body = "下のボタンで実験を始めます。"; target = _primaryRect; break;
+                    case LabState.RunningTest: body = "正面の実験場を見てください。"; break;
                     case LabState.ReviewingResult:
-                        body = "結果は ✓ 合格 か × 不合格 で示します。届かなければ「編集して改良する」で直して、もう一度確かめます。";
+                        body = "「編集して改良する」で直して、もう一度確かめられます。";
                         buttons.Add(new ConBtn("案内を終える", App.EndGuide, ConKind.Primary, 170f, size: 18f));
                         break;
-                    case LabState.Error: body = "うまくいかないときは、右の見本から選んでも続けられます。"; break;
+                    case LabState.Error: body = "右の見本から選んで続けられます。"; break;
                 }
             }
             if (body == null) return;

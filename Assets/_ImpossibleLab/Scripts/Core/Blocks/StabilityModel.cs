@@ -34,6 +34,8 @@ namespace ImpossibleLab.Core
         }
 
         /// <summary>地面を走る・置く発明か（重心と転倒を計算する対象）。</summary>
+        /// <summary>坂を上る道具か（走る・ついてくる機能がある）。置いて使う道具の角度は「上れる坂」と呼ばない。</summary>
+        public static bool Moves(InventionDna dna) => dna?.FindBehavior("drive") != null || dna?.FindBehavior("follow_user") != null;
         public static bool Applies(InventionDna dna) => dna?.Parts != null && dna.Parts.Count > 0 && dna.Mount == "ground";
 
         /// <summary>

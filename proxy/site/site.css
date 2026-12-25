@@ -308,7 +308,7 @@ li[hidden] { display: none; }
 .seg button[aria-pressed="true"] { background: var(--or); color: var(--on-or); font-weight: 700; }
 .shelf { padding: 0 var(--edge); margin-top: var(--gap); }
 .rows { display: grid; gap: var(--gap); }
-.row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3fr); column-gap: 28px; padding: 0; transition: background 160ms; }
+.row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 6.5fr) minmax(0, 2.5fr); column-gap: 28px; padding: 0; transition: background 160ms; }
 .row:hover { background: var(--plate-2); }
 .thumb { aspect-ratio: 4 / 3; background: var(--plate-2); overflow: hidden; position: relative; }
 .thumb .spin { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -319,11 +319,11 @@ li[hidden] { display: none; }
 .row-name { font: 700 var(--s3)/1.35 var(--jp); }
 .row-name a { text-decoration: none; }
 .row-name a:hover { color: var(--cy); }
-.row-sum { font-size: var(--s2); color: var(--mut); max-width: 36em; }
+.row-sum { font-size: var(--s2); color: var(--mut); max-width: 40em; }
 .row .meta { margin-top: auto; }
 .st.adopted { color: var(--or); }
 .st.considering, .st.open { color: var(--ink); }
-/* 一覧の結果：数値（前の版 → いまの版）→ すぐ下に目安を満たしたか・目安の1行 → 何の計測か → どの実験のどの版か */
+/* 一覧の結果：数値（前の版 → いまの版）→ 何の計測か → 目安を満たしたか → どの実験のどの版か */
 .result { padding: var(--pad) var(--pad) var(--pad) 0; display: flex; flex-direction: column; gap: 8px; }
 .res-l { font-size: var(--s1); color: var(--ink); }
 .res-v { font: 600 var(--s4)/1 var(--nu); color: var(--cy); display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
@@ -331,7 +331,6 @@ li[hidden] { display: none; }
 .res-v .res-now { font-size: var(--s4); color: var(--cy); }
 .res-v small { font-size: var(--s2); }
 .res-s { font-size: var(--s1); font-weight: 500; }
-/* 目安は1つずつまとめて次の行へ送る。1つで行より長いもの（例：装着部位の重さの目安に対する割合）だけ中で折る */
 .res-s .nw { display: inline-block; max-width: 100%; white-space: normal; }
 .res-n { font-size: var(--s1); color: var(--mut); }
 .empty { margin-top: var(--gap); }
@@ -375,7 +374,7 @@ li[hidden] { display: none; }
   .row .thumb { grid-row: span 2; aspect-ratio: auto; min-height: 100%; }
   .row .result { grid-column: 2; padding-top: 0; }
   .row .body { padding-right: var(--pad); }
-  .index .name, .index .controls { grid-column: span 2; grid-template-columns: minmax(0, 1fr); }
+  .index .name, .index .controls { grid-column: span 2; grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
   .index .controls { row-gap: 14px; }
   .ctl { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .ctl-l { padding-top: 0; }
@@ -792,7 +791,6 @@ button.th-item:hover { background: var(--plate-2); }
     background: var(--plate-3); border: 0; color: var(--ink); font: inherit; font-size: var(--s1); text-align: left; cursor: pointer;
   }
   .filter-btn b { font-weight: 500; }
-  .filter-btn span { color: var(--mut); white-space: nowrap; }
 }
 
 /* 一覧の行：写真を先に出し、3D が描けたら写真を隠す。読み込み中の行の形は、入る動きを待たずに出す */

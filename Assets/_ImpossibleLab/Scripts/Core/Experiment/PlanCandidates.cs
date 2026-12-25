@@ -49,7 +49,7 @@ namespace ImpossibleLab.Core
                 if (errors.Count > 0) { rejected?.Add($"{Short(ai.Title, 20)}：{errors[0]}"); continue; }
                 var plan = PlanEditor.Clone(ai.Plan);
                 FitPayload(plan, dna);
-                list.Add(new PlanCandidate { Title = string.IsNullOrWhiteSpace(ai.Title) ? ScenarioLabel(ai.Plan.Scenario) : Short(ai.Title, 24), Aim = Short(ai.Aim, 80), FromAi = true, Plan = plan });
+                list.Add(new PlanCandidate { Title = string.IsNullOrWhiteSpace(ai.Title) ? ScenarioLabel(ai.Plan.Scenario) : Short(ai.Title, 24), Aim = Short(ProductExplain.Aim(ai.Aim), 80), FromAi = true, Plan = plan });
             }
             foreach (var c in Standard(dna))
             {
@@ -100,26 +100,26 @@ namespace ImpossibleLab.Core
                 yield return C("目標まで飛ぶ", "横風の中で、揺れずに目標へ着地できるか", ExperimentCatalog.FlyToTarget,
                     M("target", ("distanceM", 7f)), M("wind", ("speed", 4f), ("directionDeg", 0f)));
             if (Has("illuminate"))
-                yield return C("暗い道で足元を照らす", "約 2 lx の夜道で、足元が見える明るさになるか", ExperimentCatalog.Stand, M("darkness", ("lux", 2f)));
+                yield return C("暗い道で足元を照らす", "夜道で足元が見える明るさか", ExperimentCatalog.Stand, M("darkness", ("lux", 2f)));
             else if (Has("alert"))
-                yield return C("夜道で知らせる", "暗い中で、周りの人に気づいてもらえる距離", ExperimentCatalog.Stand, M("darkness", ("lux", 2f)));
+                yield return C("夜道で知らせる", "暗い中で気づいてもらえる距離", ExperimentCatalog.Stand, M("darkness", ("lux", 2f)));
             if (Has("sun_shade"))
                 yield return C("日差しの下に立つ", "体のどれだけを日陰にできるか", ExperimentCatalog.Stand,
                     M("sunlight", ("elevationDeg", 60f), ("azimuthDeg", 180f), ("irradiance", 800f)));
             if (Has("detect"))
-                yield return C("周りの物に気づく", "周りに置いた対象のうち、いくつに気づけるか", ExperimentCatalog.Stand,
+                yield return C("周りの物に気づく", "周りの対象にいくつ気づけるか", ExperimentCatalog.Stand,
                     M("targets", ("count", 6f)), M("obstacles", ("count", 2f)));
             if (Has("heat"))
-                yield return C("寒い場所で座って過ごす", "気温 5 °C で、15 分以内に 5 °C 温められるか", ExperimentCatalog.SitStill,
+                yield return C("寒い場所で座って過ごす", "15 分以内に 5 °C 温められるか", ExperimentCatalog.SitStill,
                     M("temperature", ("ambientC", 5f), ("targetDeltaC", 5f), ("minutes", 15f)));
             else if (Has("cool"))
-                yield return C("暑い場所で座って過ごす", "気温 35 °C で、15 分以内に 5 °C 冷やせるか", ExperimentCatalog.SitStill,
+                yield return C("暑い場所で座って過ごす", "15 分以内に 5 °C 冷やせるか", ExperimentCatalog.SitStill,
                     M("temperature", ("ambientC", 35f), ("targetDeltaC", 5f), ("minutes", 15f)));
             if (Has("inflate"))
-                yield return C("落ちる前にふくらむ", "1 m から落としても、床に当たる前にふくらんで衝撃を抑えられるか", ExperimentCatalog.DropTest,
+                yield return C("落ちる前にふくらむ", "床に当たる前にふくらむか", ExperimentCatalog.DropTest,
                     M("drop", ("heightM", 1f), ("massKg", 0.5f)));
             else if (Has("impact_cushion"))
-                yield return C("落としたときの衝撃", "1 m から落としても、中身が壊れにくい衝撃に収まるか", ExperimentCatalog.DropTest,
+                yield return C("落としたときの衝撃", "中身が壊れにくい衝撃に収まるか", ExperimentCatalog.DropTest,
                     M("drop", ("heightM", 1f), ("massKg", 0.5f)));
             if (Has("drive"))
             {
@@ -128,81 +128,81 @@ namespace ImpossibleLab.Core
                 var mods = new List<PlanModule> { M("slope", ("angleDeg", ramp), ("lengthM", 5f)) };
                 // 荷物の大きさは格納部に入る大きさにする（入らない箱を上に載せて上るのは、運ぶ道具の使い方と違う）
                 if (Has("carry_load")) mods.Add(M("payload", ("kg", 5f), ("sizeM", StabilityModel.FitPayloadSize(dna, 0.3f))));
-                yield return C("スロープを上る", Has("carry_load") ? "車いす用スロープの上限、約 4.8° の坂を 5 kg の荷物を載せて上れるか" : "車いす用スロープの上限、約 4.8° の坂を上れるか",
+                yield return C("スロープを上る", Has("carry_load") ? "車いす用の坂を、荷物を載せて上れるか" : "車いす用の坂を上れるか",
                     ExperimentCatalog.ClimbSlope, mods.ToArray());
             }
             else if (Has("brake_stop"))
-                yield return C("坂で手を離す", "車いす用スロープの上限、約 4.8° の坂で手を離しても止まっていられるか", ExperimentCatalog.ClimbSlope,
+                yield return C("坂で手を離す", "坂で手を離しても止まっていられるか", ExperimentCatalog.ClimbSlope,
                     M("slope", ("angleDeg", BlockCoefficients.V("rampMaxSlopeDeg")), ("lengthM", 5f)));
             if (Has("hoist"))
             {
                 // ウインチは 1 分に 5〜10 m 巻くのがふつうなので、持ち上げの「10 秒以内」ではなく 30 秒を目安にする
-                var c = C("ロープで吊り上げる", "10 kg の荷物を、高さ 1.5 m まで安全に吊り上げられるか", ExperimentCatalog.LiftTask,
+                var c = C("ロープで吊り上げる", "荷物を安全に吊り上げられるか", ExperimentCatalog.LiftTask,
                     M("payload", ("kg", 10f), ("sizeM", 0.3f)), M("shelf", ("heightM", 1.5f)));
                 c.Plan.Criteria.Add(new PlanCriterion { Metric = "ropeSafetyRatio", Op = ">=", Value = 1f, Reason = "吊るすロープの安全率 5 を満たす" });
                 c.Plan.Criteria.Add(new PlanCriterion { Metric = "dropCount", Op = "<=", Value = 0f, Reason = "落とさない" });
-                c.Plan.Criteria.Add(new PlanCriterion { Metric = "liftTime", Op = "<=", Value = 30f, Reason = "30 秒以内に吊り上げる（目安）" });
+                c.Plan.Criteria.Add(new PlanCriterion { Metric = "liftTime", Op = "<=", Value = 30f, Reason = "30 秒以内に吊り上げる" });
                 yield return c;
             }
             else if (Has("grip") || Has("lift_load"))
-                yield return C("荷物を棚へ上げる", "5 kg の荷物を落とさずに、高さ 0.8 m の棚へ上げられるか", ExperimentCatalog.LiftTask,
+                yield return C("荷物を棚へ上げる", "荷物を落とさずに棚へ上げられるか", ExperimentCatalog.LiftTask,
                     M("payload", ("kg", 5f), ("sizeM", 0.3f)), M("shelf", ("heightM", 0.8f)));
             // 2026-12-01：機能 第1弾の追加
             if (Has("spray_water"))
-                yield return C("花壇に水をまく", "3 m 先の 1 m 四方の花壇に、水がかかるか", ExperimentCatalog.Stand,
+                yield return C("花壇に水をまく", "3 m 先の花壇に水がかかるか", ExperimentCatalog.Stand,
                     M("garden", ("distanceM", 3f), ("widthM", 1f), ("depthM", 1f)));
             if (Has("blow_air"))
-                yield return C("風を当てる", "1.5 m 先の人に、風を感じる速さの風が届くか", ExperimentCatalog.Stand, M("breeze", ("distanceM", 1.5f)));
+                yield return C("風を当てる", "1.5 m 先の人に風が届くか", ExperimentCatalog.Stand, M("breeze", ("distanceM", 1.5f)));
             if (Has("show_display"))
                 yield return dna.FindPart(dna.FindBehavior("show_display").TargetPart ?? "")?.Type == "projector"
-                    ? C("映した文字を読む", "明かりを落とした部屋（100 lx）で、3 m 先から映した文字が読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 100f)))
-                    : C("画面を読む", "明るい屋外で、3 m 先から文字が読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 10000f)));
+                    ? C("映した文字を読む", "3 m 先から、映した文字が読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 100f)))
+                    : C("画面を読む", "明るい屋外で 3 m 先から読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 10000f)));
             if (Has("open_close") && !(Features.MotionProgram && dna.Program != null))
-                yield return C("近づくと開く", "人が近づいたとき、着くまでに開き切るか", ExperimentCatalog.ApproachDevice,
+                yield return C("近づくと開く", "人が着くまでに開き切るか", ExperimentCatalog.ApproachDevice,
                     M("approach", ("count", 3f), ("speed", 1f), ("nearM", 0.5f), ("farM", 3f), ("dwellSec", 2f)));
             if (Has("notify_phone"))
-                yield return C("スマホに知らせる", "壁 1 枚をはさんだ 10 m 先のスマホまで、電波が届くか", ExperimentCatalog.Stand, M("phone", ("distanceM", 10f), ("walls", 1f)));
+                yield return C("スマホに知らせる", "壁をはさんだスマホまで電波が届くか", ExperimentCatalog.Stand, M("phone", ("distanceM", 10f), ("walls", 1f)));
             if (Has("navigate"))
-                yield return C("案内で歩く", "曲がり角が 4 か所ある道で、知らせを受けて曲がれるか", ExperimentCatalog.GuidedWalk, M("route", ("turns", 4f), ("speedMps", 1.3f)));
+                yield return C("案内で歩く", "知らせを受けて曲がり角を曲がれるか", ExperimentCatalog.GuidedWalk, M("route", ("turns", 4f), ("speedMps", 1.3f)));
             // 2026-12-01：機能 第2弾
             if (Has("vacuum"))
                 yield return dna.Mount == "hand"
-                    ? C("机や床の一部を吸う", "手で持って、1 m² の 1 mm のゴミを 2 分で 8 割以上取れるか", ExperimentCatalog.Stand,
+                    ? C("机や床の一部を吸う", "2 分でゴミを 8 割以上取れるか", ExperimentCatalog.Stand,
                         M("floor", ("areaM2", 1f), ("minutes", 2f), ("grainMm", 1f), ("stainLevel", 2f)))
-                    : C("床のゴミを吸う", "4 m² の床の 1 mm のゴミを、5 分で 8 割以上取れるか", ExperimentCatalog.Stand,
+                    : C("床のゴミを吸う", "5 分でゴミを 8 割以上取れるか", ExperimentCatalog.Stand,
                         M("floor", ("areaM2", 4f), ("minutes", 5f), ("grainMm", 1f), ("stainLevel", 2f)));
             else if (Has("scrub"))
-                yield return C("床を拭く", "4 m² の床の、落ちにくさ 2 段階の汚れを 5 分で 8 割以上落とせるか", ExperimentCatalog.Stand,
+                yield return C("床を拭く", "5 分で汚れを 8 割以上落とせるか", ExperimentCatalog.Stand,
                     M("floor", ("areaM2", 4f), ("minutes", 5f), ("grainMm", 1f), ("stainLevel", 2f)));
             if (Has("purify_air"))
-                yield return C("部屋の空気をきれいにする", "10 m²（約 6 畳）の部屋の空気が、1 時間に 4 回以上入れ替わるか", ExperimentCatalog.Stand,
+                yield return C("部屋の空気をきれいにする", "空気が 1 時間に 4 回以上入れ替わるか", ExperimentCatalog.Stand,
                     M("room", ("areaM2", 10f), ("heightM", 2.4f), ("startRH", 30f)));
             else if (Has("humidify"))
-                yield return C("部屋を加湿する", "湿度 30% の 10 m²（約 6 畳）の部屋が、1 時間で 40% 以上になるか", ExperimentCatalog.Stand,
+                yield return C("部屋を加湿する", "1 時間で湿度 40% 以上になるか", ExperimentCatalog.Stand,
                     M("room", ("areaM2", 10f), ("heightM", 2.4f), ("startRH", 30f)));
             if (Has("dispense"))
-                yield return C("決まった量を出す", "10 回続けて出して、量のばらつきが 1 割以内か", ExperimentCatalog.Stand, M("dispense", ("count", 10f)));
+                yield return C("決まった量を出す", "量のばらつきが 1 割以内か", ExperimentCatalog.Stand, M("dispense", ("count", 10f)));
             if (Has("massage"))
-                yield return C("座ってもむ", "痛くなく、ほぐれる強さで、1 回 15 分までか", ExperimentCatalog.SitStill,
+                yield return C("座ってもむ", "痛くなく、ほぐれる強さか", ExperimentCatalog.SitStill,
                     M("temperature", ("ambientC", 20f), ("targetDeltaC", 5f), ("minutes", 15f)));
             // 2026-12-01：機能 第3弾
             if (Has("convey"))
-                yield return C("物を流して運ぶ", "0.5 kg・長さ 15 cm の物を、1 分に 20 個運べるか", ExperimentCatalog.Stand,
+                yield return C("物を流して運ぶ", "1 分に 20 個運べるか", ExperimentCatalog.Stand,
                     M("items", ("perMin", 20f), ("kg", 0.5f), ("lengthM", 0.15f)));
             if (Has("rotate_table"))
-                yield return C("載せて回す", "1 kg・幅 15 cm の物を載せて、滑らせずに回せるか", ExperimentCatalog.Stand,
+                yield return C("載せて回す", "載せた物を滑らせずに回せるか", ExperimentCatalog.Stand,
                     M("payload", ("kg", 1f), ("sizeM", 0.15f)));
             if (Has("fold"))
-                yield return C("たたんでかばんにしまう", "たたむと長さ 35 cm のかばんに入り、5 秒以内に広げられるか", ExperimentCatalog.Stand,
+                yield return C("たたんでかばんにしまう", "かばんに入り、5 秒以内に広げられるか", ExperimentCatalog.Stand,
                     M("bag", ("lengthM", 0.35f)));
             // 2026-12-25：分野の実験 15 種類
             foreach (var c in FieldCandidates(dna)) yield return c;
             // 電気を使う発明は、1日の使い方で電池がもつかを見る。発電する発明は、作る電気でまかなえるかを見る
             if (Has("generate_power") && EnergyModel.UsesPower(dna))
-                yield return C("作った電気で使う", "1日 1 時間使う分を、作る電気でまかなえるか", ExperimentCatalog.DailyUse,
+                yield return C("作った電気で使う", "使う分を、作る電気でまかなえるか", ExperimentCatalog.DailyUse,
                     M("usage", ("hoursPerDay", 1f), ("activePercent", 50f), ("sunHours", 2f)));
             else if (EnergyModel.UsesPower(dna))
-                yield return C("1日使う", "1日 4 時間使って、毎日の充電でもつか", ExperimentCatalog.DailyUse,
+                yield return C("1日使う", "毎日の充電でもつか", ExperimentCatalog.DailyUse,
                     M("usage", ("hoursPerDay", 4f), ("activePercent", 20f), ("sunHours", 2f)));
             foreach (var c in CheckCandidates(dna)) yield return c;
         }
@@ -214,37 +214,37 @@ namespace ImpossibleLab.Core
             bool Part(string t) => dna.Parts.Any(p => p.Type == t);
             bool worn = CheckModels.WornOnBody(dna), ground = dna.Mount == "ground";
             if (worn)
-                yield return C("身に付けて歩く", dna.Mount == "head" ? "歩くときの重さ、首にかかる力、前が見えるか" : "歩くときの重さが、付ける場所の目安に収まるか", ExperimentCatalog.WearWalk);
+                yield return C("身に付けて歩く", dna.Mount == "head" ? "重さ、首にかかる力、前が見えるか" : "付ける場所に合う重さか", ExperimentCatalog.WearWalk);
             if (dna.Parts.Any(p => CheckModels.IsElectric(dna, p)) && dna.Mount != "fixed")
-                yield return C("雨と寒さの中で使う", "雨・3 cm の水たまり・0 °C で、電気部品が濡れないか、電池が弱らないか", ExperimentCatalog.OutdoorWeather,
+                yield return C("雨と寒さの中で使う", "電気部品が濡れないか、電池が弱らないか", ExperimentCatalog.OutdoorWeather,
                     M("outdoor", ("puddleM", 0.03f), ("ambientC", 0f)));
             if (Has("support_body"))
-                yield return C("座って確かめる", $"{dna.GetParameter("support_body", "userKg", 70f):0} kg の人が座っても壊れないか、もたれても倒れないか", ExperimentCatalog.SafetyCheck);
+                yield return C("座って確かめる", "座って壊れないか、もたれて倒れないか", ExperimentCatalog.SafetyCheck);
             else if (dna.Parts.Any(p => p.Joint != null) || Part("heater") || ground || CheckModels.WhyNot("flying", dna) == null)
-                yield return C("安全を確かめる", "はさみ込み・やけど・倒れにくさ・落ちたとき", ExperimentCatalog.SafetyCheck);
+                yield return C("安全を確かめる", "はさみ込み・やけど・転倒・落下", ExperimentCatalog.SafetyCheck);
             if (Part("container") && (Part("insulation") || Has("heat") || Has("cool") || dna.Parts.Any(p => p.MaterialOrDefault == "foam")))
                 yield return Has("cool")
-                    ? C("中身を冷たく保つ", "気温 30 °C で、4 °C の中身を 3 時間 10 °C 以下に保てるか", ExperimentCatalog.KeepTemp,
+                    ? C("中身を冷たく保つ", "3 時間 10 °C 以下に保てるか", ExperimentCatalog.KeepTemp,
                         M("keep", ("startC", 4f), ("limitC", 10f), ("ambientC", 30f), ("hours", 3f)))
-                    : C("中身を温かく保つ", "気温 10 °C で、70 °C の中身を 3 時間 55 °C 以上に保てるか", ExperimentCatalog.KeepTemp,
+                    : C("中身を温かく保つ", "3 時間 55 °C 以上に保てるか", ExperimentCatalog.KeepTemp,
                         M("keep", ("startC", 70f), ("limitC", 55f), ("ambientC", 10f), ("hours", 3f)));
             if (CheckModels.WhyNot("attacher", dna) == null || Has("grip"))
                 yield return Has("grip")
-                    ? C("取り付けと風", "風速 8 m/s に耐えるか、50 N でつぶれる物をつぶさずにつかめるか", ExperimentCatalog.StrengthCheck,
+                    ? C("取り付けと風", "風に耐えるか、つぶさずにつかめるか", ExperimentCatalog.StrengthCheck,
                         M("wind", ("speed", 8f), ("directionDeg", 90f)), M("fragile", ("crushN", 50f)))
-                    : C("取り付けと風", "揺れても外れないか、風速 8 m/s で飛ばされないか", ExperimentCatalog.StrengthCheck,
+                    : C("取り付けと風", "揺れて外れないか、風で飛ばされないか", ExperimentCatalog.StrengthCheck,
                         M("wind", ("speed", 8f), ("directionDeg", 90f)));
             // 取り付け具のない、床に置く・据え付ける発明でも、風で飛ばされないかの要望があれば風だけを確かめる（2026-12-07。評価で候補が無かった要望）
             else if ((ground || dna.Mount == "fixed") && dna.FunctionMap.Any(n => n.Status != "unverifiable" && n.Metrics.Any(k => k == "windRatio" || k == "blowAwayMs")))
                 yield return C("風で飛ばされないか", "風速 8 m/s で飛ばされないか", ExperimentCatalog.StrengthCheck,
                     M("wind", ("speed", 8f), ("directionDeg", 90f)));
             if ((Part("light") || Part("reflector") || Has("illuminate") || Has("alert")) && (worn || ground))
-                yield return C("夜道で車から見えるか", "時速 40 km の車が止まれる距離より先から見えるか", ExperimentCatalog.NightRoad, M("car", ("speedKmh", 40f)));
+                yield return C("夜道で車から見えるか", "車が止まれる距離より先から見えるか", ExperimentCatalog.NightRoad, M("car", ("speedKmh", 40f)));
             if (CheckModels.WhyNot("noisy", dna) == null || CheckModels.WhyNot("speaker", dna) == null)
-                yield return C("音を確かめる", Has("play_audio") ? "55 dB の騒音の中で、声が聞き取れる距離" : "動く音の大きさと、55 dB の騒音の中で知らせる音が聞こえる距離",
+                yield return C("音を確かめる", Has("play_audio") ? "騒音の中で声が聞き取れる距離" : "動く音の大きさ、知らせが聞こえる距離",
                     ExperimentCatalog.NoiseCheck, M("noise", ("ambientDb", 55f)));
             if (ground && (Part("wheel") || Part("caster") || Part("crawler") || Part("leg")))
-                yield return C("段差を越える", "歩道の 5 cm の段差に乗り上がれるか", ExperimentCatalog.StepOver, M("step", ("heightM", 0.05f)));
+                yield return C("段差を越える", "5 cm の段差に乗り上がれるか", ExperimentCatalog.StepOver, M("step", ("heightM", 0.05f)));
         }
 
         static PlanCandidate C(string title, string aim, string scenario, params PlanModule[] modules)
@@ -555,10 +555,14 @@ namespace ImpossibleLab.Core
     /// <summary>実験計画の表示用の文字列。</summary>
     public static class PlanText
     {
+        /// <summary>はい・いいえで答える条件（0 か 1）。</summary>
+        public static bool IsFlag(ModuleParam p) => p.Integer && p.Min == 0f && p.Max == 1f;
+
         public static string FormatParam(ModuleParam p, float v)
         {
             var ci = CultureInfo.InvariantCulture;
             string fmt;
+            if (IsFlag(p)) return v >= 0.5f ? "はい" : "いいえ";
             if (p.Integer) fmt = "0";
             else if (p.Levels != null) fmt = v < 1f ? "0.0#" : "0";
             else
@@ -586,9 +590,8 @@ namespace ImpossibleLab.Core
             {
                 var info = ExperimentCatalog.Module(m.Type);
                 if (info == null) continue;
-                parts.Add(info.LabelJa + " " + string.Join("・", info.Params.Where(x => m.Params.ContainsKey(x.Key)).Select(x => FormatParam(x, m.Params[x.Key]))));
+                parts.Add(info.LabelJa + " " + string.Join("・", info.Params.Where(x => m.Params.ContainsKey(x.Key)).Select(x => IsFlag(x) ? (m.Params[x.Key] >= 0.5f ? x.LabelJa : "") : FormatParam(x, m.Params[x.Key])).Where(x => x.Length > 0)));
             }
-            parts.Add("条件の番号 " + p.Seed);
             return string.Join(" ／ ", parts);
         }
     }

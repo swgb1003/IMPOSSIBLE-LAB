@@ -180,7 +180,7 @@ namespace ImpossibleLab.Core
             res.Assumptions.Add(_manual
                 ? $"開け閉め：{BlockText.Name(dna, target?.Id)}を、着いてから手で {BlockText.F(angle, "0")}° 開ける。開き切るまで {BlockText.F(_openSec, "0.0")} 秒"
                 : $"開け閉め：{BlockText.F(_trigger, "0.0")} m まで近づくと{BlockText.Name(dna, target?.Id)}が開き始め、{BlockText.F(_openSec, "0.0")} 秒で {BlockText.F(angle, "0")}° 開く。{BlockText.F(speed, "0.0")} m/s で歩くと、着くまで {BlockText.F((_trigger - near) / speed, "0.0")} 秒");
-            if (_trigger > 0f && _trigger < near) res.Limits.Add($"近づくと開く距離 {BlockText.F(_trigger, "0.0")} m が、いちばん近づく距離 {BlockText.F(near, "0.0")} m より短く、自動では開かない");
+            if (_trigger > 0f && _trigger < near) res.Limits.Add($"近づくと開く距離 {BlockText.F(_trigger, "0.0")} m が、近づく距離 {BlockText.F(near, "0.0")} m より短く、自動では開かない");
             res.Limits.Add("開け閉めの力が足りるか、はさまれる力は扱わない（はさまれる力は「安全を確かめる」で見る）");
             ctx.Aux = 0f;
         }
