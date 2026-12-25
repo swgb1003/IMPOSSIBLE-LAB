@@ -27,10 +27,14 @@ namespace ImpossibleLab
         public Renderer RingLight;
         public GameObject Hologram;
         public Transform GateDoorLeft, GateDoorRight;
+        public float GateClosed = 0.6f, GateSlide = 0.9f; // 扉の閉じた位置（中央から左右へ）と、開くときに動く長さ
+        public PhotoLab Photo;                            // 写真のような研究所の切り替え（無ければ従来の部屋）
         [Header("Test Zone")] public RainLabController RainLab;
         /// <summary>ObstacleCourse / FlightDeck（RainLab と同じ実験場に実行時に組み立てる）。</summary>
         [NonSerialized] public CourseLabController Course;
         [NonSerialized] public LabFx Fx;
+        /// <summary>組み立ての演出（アームの振り下ろし・稲妻・火花。BuildShow.cs）。</summary>
+        [NonSerialized] public BuildShow Show;
         public bool ExperimentRunning => (RainLab != null && RainLab.Running) || (Course != null && Course.Running);
         [Header("XR")] public XROrigin Origin;
         public ScreenFader Fader;
@@ -99,7 +103,6 @@ namespace ImpossibleLab
             {
                 string s = t.text ?? "";
                 if (s.Contains("INVENTION GALLERY")) t.text = "発明品展示室";
-                else if (s.StartsWith("IMPOSSIBLE LAB") && s.Contains("INVENT /")) t.text = "IMPOSSIBLE LAB";
                 else if (s.StartsWith("TEST ZONE ｜ ")) t.text = s.Contains("RainLab") ? "雨と風の実験場" : s.Substring("TEST ZONE ｜ ".Length);
                 else if (s.StartsWith("AI INVENTOR")) t.text = "<size=60%>どんな発明をしますか？</size>";
             }
@@ -121,7 +124,11 @@ namespace ImpossibleLab
                          ("vacuum", "desk_vacuum"), ("scrub", "mop_robot"), ("purify", "air_purifier"), ("humidify", "aroma_humidifier"),
                          ("dispense", "pet_feeder"), ("massage", "shoulder_massager"), ("seat", "kitchen_stool"), ("projector", "ceiling_clock"),
                          ("hoist", "ceiling_bike_hoist"), ("conveyor", "kitchen_conveyor"), ("turntable", "photo_turntable"), ("airbag", "airbag_phone_case"),
-                         ("generator", "crank_lantern"), ("folding", "folding_head_shade"), ("brake", "brake_cart") })
+                         ("generator", "crank_lantern"), ("folding", "folding_head_shade"), ("brake", "brake_cart"),
+                         // 分野の実験 15 種類（2026-12-25）
+                         ("wind_up", "windup_box"), ("body_assist", "back_assist"), ("boat", "pond_boat"), ("water_filter", "water_cleaner"), ("parachute", "cargo_chute"),
+                         ("windmill", "camp_windmill"), ("cooking", "porridge_pot"), ("magnifier", "reading_lens"), ("circuit", "safe_motor_bench"), ("medicine", "pill_box"),
+                         ("handrail", "bath_rail"), ("quiet", "quiet_ears"), ("laundry", "camp_laundry"), ("away", "veranda_garden"), ("music", "big_key_piano") })
             {
                 var ta = Resources.Load<TextAsset>("ImpossibleLabSamples/" + file);
                 if (ta != null) samples[cat] = ta.text; else Debug.LogWarning("[ILAB] sample missing: " + file);
@@ -164,6 +171,8 @@ namespace ImpossibleLab
             if (GetComponent<PerfMonitor>() == null) gameObject.AddComponent<PerfMonitor>();
             Fx = gameObject.AddComponent<LabFx>();
             Fx.Init(this);
+            Show = gameObject.AddComponent<BuildShow>();
+            Show.Init(this);
             InitSettings();
             if (Course != null) Course.Collided += Fx.Bump;
             if (HandMenuEnabled) gameObject.AddComponent<HandMenu>().Init(this);
@@ -178,6 +187,7 @@ namespace ImpossibleLab
         void Start()
         {
             if (RainLab != null) RainLab.SetupHuman(Assets); // 判定用マネキンの見た目を、実験に出る人に（2026-12-01）
+            PartKitLibrary.Keys(Assets); // 部品の形の一覧を先に作っておく（初めて設計ができた瞬間に止まらないように。2026-12-24）
             if (Origin != null && Origin.CameraFloorOffsetObject != null) _offsetBaseFallback = Origin.CameraFloorOffsetObject.transform.localPosition.y;
             // 座って使う設定は次の起動でも使う（134）。自動の確認では使わない
             if (!IsAutoRun) { try { Seated = PlayerPrefs.GetInt(SeatedPrefKey, 0) == 1; } catch (Exception) { Seated = false; } }
@@ -688,6 +698,7 @@ namespace ImpossibleLab
         void OnBuildFailed(InventionDna dna, SavedInvention before, Exception e)
         {
             Debug.LogException(e);
+            if (Show != null) Show.End(); // 演出の途中で止まっても、アームと稲妻を残さない
             if (Sm.State != LabState.Building) return; // 組み立ては終わっていた
             FailBuild(dna, before, "組み立ての途中でエラーが起きました");
         }
@@ -734,19 +745,47 @@ namespace ImpossibleLab
             SetupGrab(View);
             if (animate)
             {
-                View.SetVisiblePartCount(0);
                 _ringPulse = 1f;
                 var parts = View.Parts.Values.ToList();
-                Fx.BuildScan(DisplayPoint, 0.45f * parts.Count + 0.3f, Assets != null ? Assets.Canopy : null);
+                // 派手な演出（アーム・稲妻・火花）。設定の「明滅：止める」のときは、前の控えめな組み立てにする
+                bool show = Show != null && Show.Ready && !ReduceMotion;
+                // 派手な演出では試作品を最後まで隠し、仕上げの光と同時に出す。現れる範囲は隠す前に測る
+                if (show) Show.Measure(View.transform);
+                View.SetVisiblePartCount(0);
+                if (show) Show.Conceal(View.transform);
+                _skipBuildShow = false;
+                Fx.BuildScan(DisplayPoint, 0.45f * parts.Count + (show ? 1.0f : 0.3f), Assets != null ? Assets.Canopy : null);
+                if (show) yield return Show.Charge(1.0f, BuildShowSkipped);
                 for (int i = 1; i <= parts.Count; i++)
                 {
-                    yield return new WaitForSeconds(0.45f);
+                    if (show)
+                    {
+                        Show.WindUp(i);
+                        yield return ShowWait(0.12f);
+                    }
+                    else yield return new WaitForSeconds(0.45f);
                     if (FailNextBuildForVerify && i == 2) { FailNextBuildForVerify = false; throw new InvalidOperationException("verify: build failure"); }
-                    View.SetVisiblePartCount(i);
-                    Fx.PartPlaced(parts[i - 1]);
-                    PulseArms(i);
+                    if (show)
+                    {
+                        if (!_skipBuildShow) Show.Strike(i, parts.Count);
+                        yield return ShowWait(0.33f);
+                    }
+                    else
+                    {
+                        View.SetVisiblePartCount(i);
+                        Fx.PartPlaced(parts[i - 1]);
+                        PulseArms(i);
+                    }
                 }
-                yield return new WaitForSeconds(0.3f);
+                if (show)
+                {
+                    // 飛ばしたときは光らせずに、すぐ出す
+                    if (!_skipBuildShow) yield return Show.Finale(View.transform, BuildShowSkipped, () => View.SetVisiblePartCount(int.MaxValue));
+                    Show.End();
+                    View.SetVisiblePartCount(int.MaxValue);
+                    View.transform.rotation = DisplayRotation;
+                }
+                else yield return new WaitForSeconds(0.3f);
             }
             View.SetVisiblePartCount(int.MaxValue);
             Stages[DesignStage.Assembly] = StageStatus.Done;
@@ -804,20 +843,40 @@ namespace ImpossibleLab
                 Prim(PrimitiveType.Sphere, new Vector3(0, 1.52f, 0), Vector3.one * 0.2f);
                 Prim(PrimitiveType.Capsule, new Vector3(0, 0.42f, 0), new Vector3(0.28f, 0.4f, 0.18f));
             }
-            // 試作品からあなたの方へ向かう線の上（少し横にずらし、あなたの視界をふさがない）に、試作品の方を向いて立たせる
+            // 目の前の試作品の、左奥（あなたから見て。塞がっていれば空いている方）から近づく。試作品の方を向き、足元は床
             var dev = View.transform.position;
-            var cam = Origin != null && Origin.Camera != null ? Origin.Camera.transform.position : dev + DisplayPoint.forward * 3f;
-            var dir = new Vector3(cam.x - dev.x, 0f, cam.z - dev.z);
-            dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : -DisplayPoint.forward;
-            var side = Vector3.Cross(Vector3.up, dir) * 0.35f;
-            // 足元は試作品のいちばん下の高さ（発明台の上）。研究室の床に立たせると台の中に隠れてしまうため
-            float floor = float.MaxValue;
-            foreach (var r in View.GetComponentsInChildren<Renderer>()) if (r.enabled) floor = Mathf.Min(floor, r.bounds.min.y);
-            if (floor == float.MaxValue) floor = DisplayPoint.position.y;
-            var pos = new Vector3(dev.x, floor, dev.z) + dir * TrialPersonDistance + side;
-            _trialPerson.SetPositionAndRotation(pos, Quaternion.LookRotation(-dir));
+            if (_trialPersonDir.sqrMagnitude < 0.5f) _trialPersonDir = TrialPersonLine(dev);
+            var pos = new Vector3(dev.x, TrialFloorY, dev.z) + _trialPersonDir * TrialPersonDistance;
+            _trialPerson.SetPositionAndRotation(pos, Quaternion.LookRotation(-_trialPersonDir));
             var runner = View.Get<ProgramRunner>();
             if (runner != null) runner.ExtraTarget = _trialPerson;
+        }
+
+        Vector3 _trialPersonDir;
+
+        /// <summary>人型モデルが歩いてくる線の向き（試作品から見た水平の向き）。3 m 先まで壁・発明台に当たらず、あなたの視界に入り、パネルに隠れない向きを選ぶ。</summary>
+        Vector3 TrialPersonLine(Vector3 dev)
+        {
+            var eye = Origin != null && Origin.Camera != null ? Origin.Camera.transform.position : dev - DisplayPoint.forward * 1.2f;
+            eye.y = dev.y;
+            var away = Flat(dev - eye);
+            var bench = DisplayPoint.position; bench.y = dev.y;
+            var panel = ConsoleRoot != null ? ConsoleRoot.position : eye; panel.y = dev.y;
+            float best = float.MaxValue; var line = away;
+            foreach (float turn in new[] { -65f, -50f, -80f, -95f, 65f, 50f, 80f, 95f, -35f, 35f, -120f, 120f })
+            {
+                var dir = Quaternion.Euler(0f, turn, 0f) * away;
+                float cost = 0.2f * Mathf.Abs(turn + 65f) + 60f * Mathf.Max(0f, TrialPersonMax + 0.3f - FreeDistance(dev, dir, TrialPersonMax + 0.3f));
+                for (float d = 0.5f; d <= TrialPersonMax; d += 0.5f)
+                {
+                    var at = dev + dir * d;
+                    cost += 20f * Mathf.Max(0f, BenchRadius + 0.2f - (at - bench).magnitude) + 20f * Mathf.Max(0f, 0.8f - (at - eye).magnitude)
+                        + 0.3f * Mathf.Max(0f, Vector3.Angle(at - eye, away) - 45f)
+                        + 0.3f * Mathf.Max(0f, 35f - Vector3.Angle(at - eye, panel - eye));
+                }
+                if (cost < best - 1e-3f) { best = cost; line = dir; }
+            }
+            return line;
         }
 
         void ClearTrialPerson()
@@ -840,8 +899,12 @@ namespace ImpossibleLab
             var dev = View.transform.position;
             var cam = Origin != null && Origin.Camera != null ? Origin.Camera.transform.position : dev;
             float you = new Vector2(cam.x - dev.x, cam.z - dev.z).magnitude;
-            string person = TrialPersonDistance >= 0f ? $"人型 {TrialPersonDistance:0.0}m ／ " : "";
-            return $"試用中：{need} ｜ {person}あなた {you:0.0}m";
+            // いまの場所のあなたを数えないとき（CountMeWhenCloser）は、あなたの距離は出さない
+            var parts = new List<string>();
+            if (TrialPersonDistance >= 0f) parts.Add($"人型 {TrialPersonDistance:0.0}m");
+            var runner = View.Get<ProgramRunner>();
+            if (runner == null || you < runner.CameraCountsWithin) parts.Add($"あなた {you:0.0}m");
+            return $"試用中：{need}" + (parts.Count > 0 ? " ｜ " + string.Join(" ／ ", parts) : "");
         }
 
         // ================= PC（AI プロキシ）とのつながり =================
@@ -918,7 +981,7 @@ namespace ImpossibleLab
 
         void RebuildView(InventionDna dna)
         {
-            bool wasRunning = DeviceRunning;
+            bool wasRunning = DeviceRunning, wasMoving = TrialMoving;
             Vector3 pos = View != null ? View.transform.position : DisplayPoint.position;
             ClearView();
             var r = _builder.Build(dna, DisplayPoint);
@@ -927,12 +990,13 @@ namespace ImpossibleLab
             View.transform.position = pos;
             if (!wasRunning) View.transform.rotation = DisplayRotation;
             SetupGrab(View);
-            if (wasRunning) ToggleDevice();
+            if (wasRunning) { ToggleDevice(); if (wasMoving && TrialCanMove) ToggleTrialMove(); }
         }
 
         void ClearView()
         {
             if (View != null) { View.SetActive(false); _builder.Clear(View); View = null; }
+            TrialMoving = false;
             ClearTrialStand();
         }
 
@@ -941,72 +1005,204 @@ namespace ImpossibleLab
         {
             if (View == null || InRainLab) return;
             bool on = !View.Active;
-            var follow = View.Get<FollowHeadBehavior>();
-            if (follow != null) { follow.Target = on ? Origin.Camera.transform : null; follow.TargetHeadTop = 0.1f; }
-            var followUser = View.Get<FollowUserBehavior>();
-            if (followUser != null) { followUser.Target = on ? Origin.Camera.transform : null; followUser.FloorY = WorkshopPlayerSpot != null ? WorkshopPlayerSpot.position.y : 0f; }
             var program = View.Get<ProgramRunner>();
             if (program != null) { program.Fired -= OnProgramFired; if (on) program.Fired += OnProgramFired; }
-            // 頭上・あなたについてくる発明と、動きの手順がある発明（人型モデルで試す）のほかは、発明台から下ろしてあなたの前に置く
-            // （2026-12-01 実機の指摘：水まき機・扇風機などは発明台の上で止まったままで、試用しても目の前に出なかった）
-            bool inFront = on && follow == null && followUser == null && program == null && PlaceTrialInFront();
+            if (!on) SetTrialMoves(false);
+            // どの発明も、まずあなたの前に出して眺められるようにする（2026-12-25 利用者の決定、D-115。
+            // 前は、動きの手順がある発明が発明台に残り、頭上へ追う・ついてくる発明は見る前に動き出していた）
+            if (on)
+            {
+                _trialStartedAt = Time.time;
+                _frameOffFor = SelectedPart?.Id;
+                if (_partHighlight != null) _partHighlight.gameObject.SetActive(false); // 大きさを測る前に外す（すぐ後の Notify で消える）
+                PlaceTrialInFront();
+            }
             View.SetActive(on); // 浮かぶ発明は、置いた場所から浮き上がる
             if (!on) View.transform.SetPositionAndRotation(DisplayPoint.position, DisplayRotation);
             // 動きの手順がある発明は、座ったままでも試せるよう人型モデルを 3m 先に立たせる（近づける／遠ざけるで動かす）
-            if (on && program != null) { TrialPersonDistance = TrialPersonMax; PlaceTrialPerson(); }
+            if (on && program != null) { TrialPersonDistance = TrialPersonMax; _trialPersonDir = Vector3.zero; PlaceTrialPerson(); CountMeWhenCloser(program); }
             if (!on) { ClearTrialPerson(); ClearTrialStand(); }
-            bool hover = View.Get<HoverBehavior>() != null;
-            string what = follow != null ? "頭上に追従します" : followUser != null ? "床に降りて、あなたの後ろをついてきます"
-                : inFront ? (hover ? "あなたの前で浮き上がります" : "あなたの前に置きました")
-                : hover ? "その場で浮き上がります"
-                : program != null ? "「人を近づける」か、歩いて近づくと動きます" : "動作します";
-            ShowToast(on ? $"試用を始めました：{what}" : "停止して発明台に戻しました");
+            string next = View.Get<FollowHeadBehavior>() != null ? "「頭の上で使う」で頭上へ動きます"
+                : View.Get<FollowUserBehavior>() != null ? "「ついてこさせる」で後ろをついてきます"
+                : program != null ? "「人を近づける」か、歩いて近づくと動きます"
+                : View.Get<HoverBehavior>() != null ? "目の前で浮き上がります" : null;
+            ShowToast(!on ? "停止して発明台に戻しました" : next == null ? $"試用を始めました：{_trialWhere}に出しました" : $"{_trialWhere}に出しました。{next}");
         }
 
-        /// <summary>
-        /// 試用：発明を、あなたと発明台のあいだ（右前のパネルを避けた正面）に実物の大きさで置き、前（+Z）をあなたに向ける。
-        /// 床に置く・足に付ける・浮かぶ発明はいちばん下を床に、部品を実際の高さに置いた設置する発明（玄関の板など）は原点を床に、
-        /// 天井から吊る発明（巻き上げる）は上の端を 2.4 m に、ほかの設置する発明（卓上の扇風機・郵便受けなど）と
-        /// 手に持つ・体に付ける発明は机の高さ 0.75 m に置く（下に机を出す。PlaceTrialStand）。置けなければ false（発明台のまま）。
-        /// </summary>
-        bool PlaceTrialInFront()
+        // ---- 頭上へ追う・ついてくる発明：眺めてから、ボタンで動きを始める ----
+        /// <summary>頭上へ追う・あなたについてくる動きを始めているか（始める前は目の前に置いてある）。</summary>
+        [NonSerialized] public bool TrialMoving;
+        /// <summary>試用中で、目の前と「頭の上で使う／ついてこさせる」を切り替えられる発明か。</summary>
+        public bool TrialCanMove => DeviceRunning && (View.Get<FollowHeadBehavior>() != null || View.Get<FollowUserBehavior>() != null);
+        /// <summary>切り替えのボタンの文字。</summary>
+        public string TrialMoveLabel => TrialMoving ? "前に出す" : View != null && View.Get<FollowHeadBehavior>() != null ? "頭の上で使う" : "ついてこさせる";
+
+        public void ToggleTrialMove()
         {
+            if (!TrialCanMove) return;
+            bool head = View.Get<FollowHeadBehavior>() != null;
+            SetTrialMoves(!TrialMoving);
+            if (TrialMoving) { ClearTrialStand(); ClearTrialPerson(); }
+            else
+            {
+                PlaceTrialInFront();
+                View.Get<HoverBehavior>()?.Activate(); // 浮き上がる元の高さを、置き直した所にする
+                if (View.Get<ProgramRunner>() is ProgramRunner p) { TrialPersonDistance = TrialPersonMax; _trialPersonDir = Vector3.zero; PlaceTrialPerson(); CountMeWhenCloser(p); }
+            }
+            ShowToast(!TrialMoving ? $"{_trialWhere}に戻しました" : head ? "頭上に追従します" : "床に降りて、あなたの後ろをついてきます");
+            Notify();
+        }
+
+        void SetTrialMoves(bool on)
+        {
+            TrialMoving = on;
+            var follow = View.Get<FollowHeadBehavior>();
+            if (follow != null) { follow.Target = on ? Origin.Camera.transform : null; follow.TargetHeadTop = 0.1f; }
+            var followUser = View.Get<FollowUserBehavior>();
+            if (followUser != null) { followUser.Target = on ? Origin.Camera.transform : null; followUser.FloorY = TrialFloorY; }
+        }
+
+        float TrialFloorY => WorkshopPlayerSpot != null ? WorkshopPlayerSpot.position.y : 0f;
+
+        /// <summary>
+        /// 試用：発明を、あなたの前に実物の大きさで置き、前（+Z）をあなたに向ける。場所は、ふだんは発明台との間（右前のパネルを避けた正面）で、
+        /// 発明台・壁・パネルに当たるとき、あなたが別の方を向いているときは空いている方へずらす（TrialSpot）。必ずどこかに置く。
+        /// 床に置く・足に付ける・浮かぶ・ついてくる発明はいちばん下を床に（背の低いものは足もとでは眺めにくいので机の上に。TrialLowOnDesk）、部品を実際の高さに置いた設置する発明（玄関の板など）は原点を床に、
+        /// 天井から吊る発明（巻き上げる）は上の端を 2.4 m に、頭上に浮かぶ発明は目の高さの少し下に浮かべ、ほかの設置する発明（卓上の扇風機・郵便受けなど）と
+        /// 手に持つ・体に付ける発明は机の高さ 0.75 m に置く（下に机を出す。PlaceTrialStand）。
+        /// </summary>
+        string _trialWhere = "目の前";
+        float _trialStartedAt = -10f;
+
+        void PlaceTrialInFront()
+        {
+            ClearTrialStand();
             var cam = Origin != null && Origin.Camera != null ? Origin.Camera.transform : null;
-            if (cam == null || View == null || DisplayPoint == null) return false;
-            Vector3 eye = cam.position, flat = DisplayPoint.position - eye;
-            flat.y = 0f;
-            float toBench = flat.magnitude;
-            var dir = toBench > 0.3f ? flat / toBench : Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
-            if (dir.sqrMagnitude < 0.5f) return false;
-            // 向きを決めてから大きさを測る（原点を目の位置に仮に置き、そこからの差で置き場所を決める）
-            View.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(-dir));
+            float floorY = TrialFloorY;
+            Vector3 eye = cam != null ? cam.position : (WorkshopPlayerSpot != null ? WorkshopPlayerSpot.position : DisplayPoint.position - DisplayPoint.forward * 3f) + Vector3.up * 1.4f;
+            Vector3 look = Flat(cam != null ? cam.forward : DisplayPoint.position - eye);
+            // 大きさは、向きをそろえて測る（原点を目の位置に仮に置き、そこからの差で置き場所を決める）
+            View.transform.SetPositionAndRotation(eye, Quaternion.identity);
             var bounds = RendererBounds(View);
-            if (!bounds.HasValue) return false;
-            var b = bounds.Value;
+            var b = bounds ?? new Bounds(eye, Vector3.one * 0.2f);
             float reach = Mathf.Max(b.extents.x, b.extents.z);
-            string mount = View.Dna.Mount ?? "fixed";
-            bool overhead = TrialHangsFromCeiling(View.Dna);
-            bool real = !overhead && mount == "fixed" && CourseLabController.PartsAtRealHeight(View.Dna);
-            bool floor = real || mount == "ground" || mount == "foot" || mount == "air";
-            bool desk = mount == "fixed" && !real && !overhead;
-            bool carried = !floor && !overhead && !desk && !real; // 手に持つ・体に付ける発明も、浮かせずに机の上に置く（2026-12-07）
-            float near = overhead ? 1.2f : floor ? 1.0f : desk ? 0.7f : 0.6f;
-            float far = Mathf.Max(near, toBench - 0.9f - reach); // 発明台（半径 約 0.8 m）の手前まで
-            float d = Mathf.Clamp((floor || overhead ? 0.75f : 0.45f) + reach, near, desk || floor || overhead ? far : Mathf.Min(far, 1.2f));
-            float floorY = WorkshopPlayerSpot != null ? WorkshopPlayerSpot.position.y : 0f;
-            Vector3 c = b.center - eye, at = eye + dir * d;
+            string mount = View.Dna.Mount ?? "";
+            var follow = View.Get<FollowHeadBehavior>();
+            bool floats = follow != null && !follow.Worn; // 頭上に浮かぶ発明は、浮いたまま見せる
+            bool overhead = !floats && TrialHangsFromCeiling(View.Dna);
+            bool moves = View.Get<FollowUserBehavior>() != null || mount == "" && View.Get<HoverBehavior>() != null;
+            bool real = !floats && !overhead && !moves && (mount == "fixed" || mount == "") && CourseLabController.PartsAtRealHeight(View.Dna);
+            bool lowItem = !floats && !overhead && !real && TrialLowOnDesk(View.Dna, b.size);
+            bool floor = !floats && !lowItem && (real || moves || mount == "ground" || mount == "foot" || mount == "air");
+            bool desk = !floats && !floor && !overhead && !lowItem && (mount == "fixed" || mount == "");
+            bool carried = !floats && !floor && !overhead && !desk; // 手に持つ・体に付ける発明（2026-12-07）と、背の低い発明も、机の上に置く
+            float near = overhead ? 1.2f : floor || floats ? 1.0f : desk ? 0.7f : 0.6f;
+            float want = Mathf.Max(near, (floor || overhead || floats ? 0.75f : 0.45f) + reach);
+            // 近づくと動く発明は、反応する距離の少し外に置けるなら外に置く（置いたとたんに動きっぱなしにならないように）。遠くなりすぎるときは近いまま
+            float trigger = TriggerDistance();
+            if (trigger >= want && trigger + 0.15f <= want + 0.3f) want = trigger + 0.15f;
+            // 下に机を出す発明は机、天井から吊る発明は左右の柱の大きさで場所を選ぶ（パネルを机や柱で隠さない。大きさは PlaceTrialStand と同じ）
+            var room = overhead ? new Vector3(FrameWidth(b.size.x) * 0.5f + 0.09f, b.extents.y, 0.25f) : desk || carried ? new Vector3(DeskWidth(b.size.x) * 0.5f, b.extents.y, DeskDepth(b.size.z) * 0.5f) : b.extents;
+            var at = TrialSpot(eye, look, reach, room, near, want);
+            var dir = Flat(at - eye);
+            float turn = Vector3.SignedAngle(look, dir, Vector3.up);
+            _trialWhere = Mathf.Abs(turn) < 80f ? "目の前" : Mathf.Abs(turn) > 135f ? "後ろ" : turn < 0f ? "左側" : "右側"; // 発明台のすぐ前などで、正面が空いていないとき
+            View.transform.rotation = Quaternion.LookRotation(-dir);
+            b = RendererBounds(View) ?? b;
+            Vector3 c = b.center - eye;
             float low = b.min.y - eye.y, top = b.max.y - eye.y; // 原点から、いちばん下・いちばん上の見た目まで
             float y = overhead ? floorY + BodyGeometry.MountHeight("fixed") - top // 天井から吊る：上の端を設置の高さ 2.4 m に
+                : floats ? Mathf.Max(floorY + 0.5f - low, Mathf.Clamp(eye.y - 0.2f, floorY + 1.0f, floorY + 1.5f) - c.y) // 頭上に浮かぶ：真ん中を目の少し下に
                 : real ? Mathf.Max(floorY, floorY - low) // 原点を床に（部品はその高さ）。床より下にはみ出す分だけ上げる
                 : floor ? floorY - low
                 : floorY + TrialDeskHeight - low; // 机の高さ（設置する発明・手に持つ発明）
             View.transform.position = new Vector3(at.x - c.x, y, at.z - c.z);
             PlaceTrialStand(desk, carried, real, overhead); // 机・壁の板・天井の枠（使う場所を見せる）
-            return true;
+        }
+
+        /// <summary>発明台の半径（m。写真のような研究所の発明台。LabPhotoBuilder.Colliders と同じ）。</summary>
+        const float BenchRadius = 1.58f;
+
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward; }
+
+        /// <summary>動きの手順の「○ m 以内に近づくと」のうち、いちばん遠い距離（無ければ 0）。</summary>
+        float TriggerDistance()
+        {
+            var p = View != null && View.Dna != null ? View.Dna.Program : null;
+            if (p == null) return 0f;
+            return p.Rules.Where(r => r.Enabled).SelectMany(r => r.When).Where(w => w.Sensor == "target_distance" && (w.Op == "<" || w.Op == "<="))
+                .Select(w => w.Value).DefaultIfEmpty(0f).Max();
+        }
+
+        /// <summary>
+        /// あなたの立つ所が、もう反応する距離の中なら、いまの場所のあなたは数えず、0.25 m より近づいたら数える
+        /// （人型モデルを近づける・遠ざけるで、動く前と後を見比べられるように）。
+        /// </summary>
+        void CountMeWhenCloser(ProgramRunner runner)
+        {
+            runner.CameraCountsWithin = float.MaxValue;
+            float you = runner.CameraDistance();
+            if (you < TriggerDistance() + 0.05f) runner.CameraCountsWithin = Mathf.Max(0.3f, you - 0.25f);
+        }
+
+        /// <summary>発明を置く場所（目の高さの水平の位置）。向き 10° ごとと距離の候補から、いちばん無理のない所を選ぶ。</summary>
+        Vector3 TrialSpot(Vector3 eye, Vector3 look, float reach, Vector3 half, float near, float want)
+        {
+            Vector3 bench = DisplayPoint.position; bench.y = eye.y;
+            Vector3 toBench = bench - eye;
+            var ahead = toBench.magnitude > 0.3f ? Flat(toBench) : look;
+            bool panelOn = ConsoleRoot != null && ConsoleRoot.gameObject.activeInHierarchy;
+            Vector3 toPanel = panelOn ? ConsoleRoot.position - eye : Vector3.zero; toPanel.y = 0f;
+            float panelHalf = Mathf.Atan2(0.8f * PanelScale, Mathf.Max(toPanel.magnitude, 0.3f)) * Mathf.Rad2Deg;
+            float best = float.MaxValue; var spot = eye + ahead * want;
+            for (int k = 0; k < 36; k++)
+            {
+                float turn = (k + 1) / 2 * 10f * (k % 2 == 1 ? -1f : 1f); // 0・−10・+10・−20…（左を先に。右前にはパネルがある）
+                var dir = Quaternion.Euler(0f, turn, 0f) * ahead;
+                var side = Vector3.Cross(Vector3.up, dir);
+                float wall = FreeDistance(eye, dir, want + reach + 0.3f);
+                for (float d = want; d > near - 0.05f; d -= 0.1f)
+                {
+                    var at = eye + dir * d;
+                    // 発明の置く形（奥行き・幅の長方形）のうち、発明台の真ん中にいちばん近い点
+                    var to = bench - at;
+                    var edge = at + dir * Mathf.Clamp(Vector3.Dot(to, dir), -half.z, half.z) + side * Mathf.Clamp(Vector3.Dot(to, side), -half.x, half.x);
+                    float cost = 0.3f * Mathf.Abs(turn) + 8f * (want - d)
+                        + 150f * Mathf.Max(0f, reach + 0.4f - d)                                   // 体に重なる
+                        + 200f * Mathf.Max(0f, BenchRadius + 0.05f - (edge - bench).magnitude)     // 発明台に重なる
+                        + 300f * Mathf.Max(0f, d + reach + 0.05f - wall)                           // 壁に当たる
+                        + 1.5f * Mathf.Max(0f, Vector3.Angle(dir, look) - 50f);                    // 見ている方から外れる
+                    if (panelOn && toPanel.sqrMagnitude > 0.01f)                                   // パネルと重なる（ボタンを隠す・パネルの後ろに隠れる）
+                        cost += 2.5f * Mathf.Max(0f, panelHalf + Mathf.Atan2(half.x, Mathf.Max(d - half.z, 0.1f)) * Mathf.Rad2Deg - Vector3.Angle(dir, toPanel)); // 手前の角までの幅で見る
+                    if (cost < best - 1e-3f) { best = cost; spot = at; }
+                }
+            }
+            return spot;
+        }
+
+        /// <summary>from から dir へ、床から 1 m の高さで、壁や設備に当たるまでの距離（発明・パネル・あなた自身は数えない）。</summary>
+        float FreeDistance(Vector3 from, Vector3 dir, float max)
+        {
+            float free = max;
+            foreach (var h in Physics.RaycastAll(new Vector3(from.x, TrialFloorY + 1.0f, from.z), dir, max, ~0, QueryTriggerInteraction.Ignore))
+            {
+                var t = h.collider.transform;
+                if (View != null && t.IsChildOf(View.transform) || ConsoleRoot != null && t.IsChildOf(ConsoleRoot) || Origin != null && t.IsChildOf(Origin.transform)) continue;
+                free = Mathf.Min(free, h.distance);
+            }
+            return free;
         }
 
         /// <summary>試用で、設置する発明を置く机の高さ（m）。</summary>
         public const float TrialDeskHeight = 0.75f;
+
+        /// <summary>
+        /// 床に置く・足に付ける発明のうち、背が低くて足もとでは眺めにくく、机の上に出すものか（高さ 0.45 m まで・幅 1 m まで。2026-12-25）。
+        /// 床の上を走る・床をふく・水をまく発明は、使う場所の床に置いたままにする。
+        /// </summary>
+        public static bool TrialLowOnDesk(InventionDna dna, Vector3 size) =>
+            dna != null && (dna.Mount == "ground" || dna.Mount == "foot") && size.y <= 0.45f && Mathf.Max(size.x, size.z) <= 1.0f
+            && !new[] { "follow_user", "drive", "scrub", "spray_water", "brake_stop" }.Any(t => dna.FindBehavior(t) != null);
 
         /// <summary>試用で天井から吊って見せる発明か（設置する、巻き上げる機能のある発明。実験場の天井のウインチと同じ見分け方）。</summary>
         public static bool TrialHangsFromCeiling(InventionDna dna) => dna != null && dna.Mount == "fixed" && dna.FindBehavior("hoist") != null;
@@ -1084,6 +1280,8 @@ namespace ImpossibleLab
         /// <summary>試用中に動作プログラムのルールが動いたら知らせる。</summary>
         void OnProgramFired(ProgramEvent e)
         {
+            // 試用を始めた直後の「最初は消しておく」などの手順は知らせない（目の前に出したという案内が、すぐ消えてしまうため）
+            if (e.Kind != "stopped" && Time.time - _trialStartedAt < 0.4f) return;
             if (e.Kind == "stopped") { ShowToast("動作プログラムを止めました：" + e.Detail); return; }
             var rule = Current?.Current.Program?.Rules.Find(r => r.Id == e.RuleId);
             ShowToast("動きの手順：" + (rule != null && !string.IsNullOrEmpty(rule.Label) ? rule.Label : e.RuleId));
@@ -1290,12 +1488,14 @@ namespace ImpossibleLab
 
         // 選んでいる部品を橙の枠で示す（S03 のときだけ。枠は View の子なので組み直しで消える）
         Transform _partHighlight;
-        string _partHighlightKey;
+        string _partHighlightKey, _frameOffFor;
         public bool PartHighlightVisible => _partHighlight != null;
 
         void SyncPartHighlight()
         {
             var part = Sm != null && Sm.State == LabState.Editing && View != null ? SelectedPart : null;
+            // 試用を始めたら枠を消して、発明そのものを見せる。試用中に部品を選び直したら、また枠を出す
+            if (part != null && View.Active && part.Id == _frameOffFor) part = null; else _frameOffFor = null;
             Transform target = null;
             if (part != null) View.Parts.TryGetValue(part.Id, out target);
             string key = target == null ? null : View.GetInstanceID() + "/" + part.Id;
@@ -2315,6 +2515,7 @@ namespace ImpossibleLab
             if (!toRainLab) ResetDeviceInRainLab(); // 実験で動かした試作品を止め、流れによるずれ・頭について行く先を外す（139）
             if (!toRainLab && View != null) View.transform.SetPositionAndRotation(DisplayPoint.position, DisplayRotation);
             InRainLab = toRainLab;
+            if (Photo != null) Photo.Enter(toRainLab);
             RecenterConsole(toRainLab ? RainLab.PlayerSpot : WorkshopPlayerSpot);
             then?.Invoke();
             if (Fader != null) yield return Fader.FadeTo(0f);
@@ -2328,7 +2529,8 @@ namespace ImpossibleLab
             if (GateDoorLeft == null || GateDoorRight == null) yield break;
             float t = 0f;
             var l0 = GateDoorLeft.localPosition; var r0 = GateDoorRight.localPosition;
-            var l1 = new Vector3(-0.6f - 0.9f * open, l0.y, l0.z); var r1 = new Vector3(0.6f + 0.9f * open, r0.y, r0.z);
+            float x = GateClosed + GateSlide * open;
+            var l1 = new Vector3(-x, l0.y, l0.z); var r1 = new Vector3(x, r0.y, r0.z);
             while (t < 0.6f)
             {
                 t += Time.deltaTime;
@@ -2570,6 +2772,30 @@ namespace ImpossibleLab
             if (t != null) t.text = text ?? "<size=60%>どんな発明をしますか？</size>";
         }
 
+        // ---- 組み立ての演出を飛ばす（どちらかの手のトリガー） ----
+        bool _skipBuildShow;
+        UnityEngine.InputSystem.InputAction _skipBuildAction;
+
+        bool BuildShowSkipped()
+        {
+            if (_skipBuildAction == null)
+            {
+                _skipBuildAction = new UnityEngine.InputSystem.InputAction("SkipBuildShow", UnityEngine.InputSystem.InputActionType.Button);
+                _skipBuildAction.AddBinding("<XRController>{RightHand}/{TriggerButton}");
+                _skipBuildAction.AddBinding("<XRController>{LeftHand}/{TriggerButton}");
+                _skipBuildAction.Enable();
+            }
+            if (_skipBuildAction.WasPressedThisFrame()) _skipBuildShow = true;
+            return _skipBuildShow;
+        }
+
+        /// <summary>演出の間を待つ。飛ばしたら、残りの部品は待たずに付ける。</summary>
+        IEnumerator ShowWait(float seconds)
+        {
+            float end = Time.time + seconds;
+            while (Time.time < end && !BuildShowSkipped()) yield return null;
+        }
+
         void PulseArms(int i)
         {
             if (RobotArmJoints == null) return;
@@ -2591,7 +2817,8 @@ namespace ImpossibleLab
             // 円環照明はイベント時（生成・組み立て・実験）だけ明るくする
             bool evt = Sm.State == LabState.GeneratingDesign || Sm.State == LabState.Building;
             _ringPulse = Mathf.MoveTowards(_ringPulse, evt ? 1f : 0f, Time.deltaTime * 1.5f);
-            if (RingLight != null && RingLight.sharedMaterial != null)
+            if (Photo != null) Photo.Glow(_ringPulse, View == null || Hologram != null && Hologram.activeSelf);
+            else if (RingLight != null && RingLight.sharedMaterial != null)
             {
                 if (_ringMpb == null) _ringMpb = new MaterialPropertyBlock();
                 _ringMpb.SetColor("_EmissionColor", LabTheme.AccentPrimary * Mathf.Lerp(0.25f, 2.2f, _ringPulse));

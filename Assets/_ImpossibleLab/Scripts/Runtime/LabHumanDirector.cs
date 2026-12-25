@@ -14,9 +14,9 @@ namespace ImpossibleLab
     /// 計算の値・発明の動き（記録の再生と LabMotion）は変えない。人の動きと、身に付ける・持つ発明の見せる位置だけを決める。
     /// 位置は実験場（space）の座標で考え、人にはワールドで渡す。
     /// </summary>
-    public sealed class LabHumanDirector
+    public sealed partial class LabHumanDirector
     {
-        enum Role { Idle, Wear, Hold, Operate, Sit, Drop, Push, Approach, Lead, Pilot, Guide, Sweep, Fold }
+        enum Role { Idle, Wear, Hold, Operate, Sit, Drop, Push, Approach, Lead, Pilot, Guide, Sweep, Fold, Field }
 
         readonly Transform _space, _props;
         readonly LabAssets _assets;
@@ -73,10 +73,10 @@ namespace ImpossibleLab
         }
 
         /// <summary>実験の初めに作る。人がいなければ null。発明はもう最初の位置に置かれていること。</summary>
-        public static LabHumanDirector Begin(Transform space, Transform props, LabAssets assets, LabHuman human, InventionView view, CourseRun run, string mount)
+        public static LabHumanDirector Begin(Transform space, Transform props, LabAssets assets, LabHuman human, InventionView view, CourseRun run, string mount, FieldStage.Spot spot = default, Vector3 size = default)
         {
             if (human == null || run == null) return null;
-            var d = new LabHumanDirector(space, props, assets, human, view, run, mount);
+            var d = new LabHumanDirector(space, props, assets, human, view, run, mount) { Spot = spot, _size = size };
             human.gameObject.SetActive(true);
             human.BeginDrive();
             try { d.Setup(); }
@@ -91,7 +91,8 @@ namespace ImpossibleLab
             _made.Clear();
             foreach (var g in _hidden) if (g != null) g.SetActive(true);
             _hidden.Clear();
-            if (_h != null) _h.EndDrive();
+            TakeOffShoes();
+            if (_h != null) { _h.Barefoot(false, false); _h.TuckPants(false, false); _h.EndDrive(); }
         }
 
         // ================= 準備 =================
@@ -118,7 +119,8 @@ namespace ImpossibleLab
                 case ExperimentCatalog.SafetyCheck:
                     _role = Has("support_body") ? Role.Sit : Worn ? Role.Wear : Held ? Role.Hold : Role.Operate; break;
                 default:
-                    if (_sc == ExperimentCatalog.Stand && Has("fold") && _plan != null && _plan.Has("bag")) _role = Role.Fold;
+                    if (Spot.On) _role = FieldRole();
+                    else if (_sc == ExperimentCatalog.Stand && Has("fold") && _plan != null && _plan.Has("bag")) _role = Role.Fold;
                     else if (_sc == ExperimentCatalog.Stand && Held && (Has("vacuum") || Has("scrub")) && _plan != null && _plan.Has("floor")) _role = Role.Sweep;
                     else _role = Worn ? Role.Wear : Held ? Role.Hold : Role.Operate;
                     break;
@@ -136,9 +138,11 @@ namespace ImpossibleLab
                 case Role.Guide: SetupWear(); break;
                 case Role.Sweep: SetupSweep(); break;
                 case Role.Fold: SetupWear(); break;
+                case Role.Field: break;
             }
+            if (Spot.On) SetupField();
             // スイッチを押す：置く・持つ発明で、押せる高さにあれば（高すぎればスマホのアプリで動かす）
-            bool pressFirst = _hasPress && (_role == Role.Operate || _role == Role.Hold || _role == Role.Sweep || _role == Role.Push)
+            bool pressFirst = _hasPress && (_role == Role.Operate || _role == Role.Hold || _role == Role.Sweep || _role == Role.Push || (_role == Role.Field && FieldPresses))
                 && _sc != ExperimentCatalog.DailyUse;
             PreRoll = pressFirst ? PressSec : _role == Role.Drop ? 1.0f : 0f;
             if (_hasPress && !_pressByPhone && _role == Role.Operate && _sc == ExperimentCatalog.DailyUse) { _pos = _pressSpot; _yaw = YawTo(_pressSpot, _press); }
@@ -234,10 +238,14 @@ namespace ImpossibleLab
                         v.position = p;
                         BindTo(head, false);
                     }
-                    else BindTo(head, _mount == "head");
+                    else
+                    {
+                        if (_mount == "head" && (Spot.On || FacePart() != null)) FitHead(v);
+                        BindTo(head, _mount == "head");
+                    }
                     break;
                 }
-                case "back": BindTo(_h.Bone(HumanBodyBones.Chest) ?? _h.Bone(HumanBodyBones.Spine), true); break;
+                case "back": if (Spot.On || Spec(p => p.Type == "shoulder_pad" || p.Type == "exo_frame" || p.Type == "lumbar_belt") != null) FitBack(v); BindTo(_h.Bone(HumanBodyBones.Chest) ?? _h.Bone(HumanBodyBones.Spine), true); break;
                 case "foot":
                 {
                     // 足に付ける発明（空飛ぶ靴など）：足の下に置き、人はその上に立つ
@@ -246,11 +254,20 @@ namespace ImpossibleLab
                     var want = new Vector3(root.position.x, root.position.y + b.extents.y, root.position.z);
                     v.position += want - b.center;
                     _standOn = Mathf.Max(0f, b.size.y - 0.04f);
+                    // 靴の部品がある発明は、上に立つのではなく、はく（2026-12-25）
+                    var shoe = PartT(Spec(p => p.Type == "shoe"));
+                    if (shoe != null)
+                    {
+                        v.rotation = root.rotation;          // つま先を人の前へ
+                        b = WB(v); want.y = root.position.y + b.extents.y;
+                        v.position += want - b.center;
+                        _standOn = Mathf.Max(0f, WB(shoe).min.y - WB(v).min.y);
+                    }
                     _pos.y = _standOn;
                     NeutralPose();
-                    v.position += new Vector3(0f, 0f, 0f);
                     BindTo(_h.transform, true);
                     _relPos = Quaternion.Inverse(_h.transform.rotation) * (v.position - _h.transform.position);
+                    if (shoe != null) WearShoes(v);
                     break;
                 }
                 case "waist":
@@ -290,12 +307,84 @@ namespace ImpossibleLab
             if (!rotate) _relPos = v.position - bone.position;
         }
 
+        // ---- 靴をはく ----
+        struct ShoePart { public Transform Part, Foot; public Vector3 Pos, LocalPos0; public Quaternion Rot, LocalRot0; }
+        readonly List<ShoePart> _shoeParts = new List<ShoePart>();
+
+        /// <summary>
+        /// 靴の部品を足に合わせる：1 つなら左足、2 つなら左右の足に。靴のまわりの部品（ライト・センサーなど）は、近いほうの靴と一緒に動く。
+        /// 人は、はく側の自分の靴を脱ぐ。見た目だけで、発明の設計図と実験の計算は変えない。
+        /// </summary>
+        void WearShoes(Transform v)
+        {
+            _shoeParts.Clear();
+            var root = _h.transform;
+            var shoes = new List<Transform>();
+            foreach (var p in _dna.Parts) if (p.Type == "shoe") { var t = PartT(p); if (t != null) shoes.Add(t); }
+            shoes.Sort((x, y) => root.InverseTransformPoint(WB(x).center).x.CompareTo(root.InverseTransformPoint(WB(y).center).x)); // 左足が先
+            if (shoes.Count > 2) shoes.RemoveRange(2, shoes.Count - 2);
+            var feet = new[] { (_h.Bone(HumanBodyBones.LeftFoot), _h.Bone(HumanBodyBones.LeftToes)), (_h.Bone(HumanBodyBones.RightFoot), _h.Bone(HumanBodyBones.RightToes)) };
+            var from = new Vector3[shoes.Count]; var to = new Vector3[shoes.Count]; var turn = new Quaternion[shoes.Count];
+            for (int i = 0; i < shoes.Count; i++)
+            {
+                var (foot, toes) = feet[i];
+                if (foot == null) return;
+                var dir = toes != null ? toes.position - foot.position : root.forward;
+                dir.y = 0f; dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : root.forward;
+                from[i] = WB(shoes[i]).center;
+                turn[i] = Quaternion.LookRotation(dir) * Quaternion.Inverse(Quaternion.LookRotation(root.forward));
+                to[i] = foot.position + dir * 0.074f;        // 靴の真ん中は、くるぶしより前（人の靴と同じ位置）
+                to[i].y = from[i].y;
+            }
+            foreach (var p in _dna.Parts)
+            {
+                var t = PartT(p);
+                if (t == null) continue;
+                var c = WB(t).center;
+                int i = shoes.Count > 1 && (c - from[1]).sqrMagnitude < (c - from[0]).sqrMagnitude ? 1 : 0;
+                var foot = feet[i].Item1; var inv = Quaternion.Inverse(foot.rotation);
+                _shoeParts.Add(new ShoePart
+                {
+                    Part = t, Foot = foot, LocalPos0 = t.localPosition, LocalRot0 = t.localRotation,
+                    Pos = inv * (to[i] + turn[i] * (t.position - from[i]) - foot.position), Rot = inv * (turn[i] * t.rotation),
+                });
+            }
+            _h.Barefoot(true, shoes.Count > 1);
+            // 長ぐつは、ズボンのすそを中に入れる
+            bool Tall(int i) => shoes.Count > i && WB(shoes[i]).size.y > 0.2f;
+            _h.TuckPants(Tall(0), Tall(1));
+        }
+
+        /// <summary>はいた靴の真ん中と、足（くるぶしの少し前）の水平のずれのうち、いちばん大きいもの（m、確認用）。</summary>
+        public float ShoeGap
+        {
+            get
+            {
+                float gap = -1f;
+                foreach (var s in _shoeParts)
+                {
+                    if (s.Part == null || s.Foot == null || !_dna.Parts.Exists(p => p.Type == "shoe" && PartT(p) == s.Part)) continue;
+                    var d = WB(s.Part).center - s.Foot.position; d.y = 0f;
+                    gap = Mathf.Max(gap, Mathf.Abs(d.magnitude - 0.074f));
+                }
+                return gap;
+            }
+        }
+
+        void TakeOffShoes()
+        {
+            foreach (var s in _shoeParts) if (s.Part != null) { s.Part.localPosition = s.LocalPos0; s.Part.localRotation = s.LocalRot0; }
+            _shoeParts.Clear();
+            if (_worn != null) { _worn.localScale = _wornScale; _worn = null; }
+        }
+
         void FollowBone()
         {
             if (_attachBone == null || _view == null) return;
             var v = _view.transform;
             if (_attachRotate) v.SetPositionAndRotation(_attachBone.position + _attachBone.rotation * _relPos, _attachBone.rotation * _relRot);
             else v.position = _attachBone.position + _relPos;
+            foreach (var s in _shoeParts) if (s.Part != null && s.Foot != null) s.Part.SetPositionAndRotation(s.Foot.position + s.Foot.rotation * s.Pos, s.Foot.rotation * s.Rot);
         }
 
         void NeutralPose()
@@ -446,11 +535,20 @@ namespace ImpossibleLab
             chair.SetParent(_props, false);
             chair.localRotation = rot;
             _made.Add(chair.gameObject);
-            Box(chair, "Seat", new Vector3(0f, 0.43f, -0.02f), new Vector3(0.44f, 0.04f, 0.42f), white);
-            foreach (var (x, z) in new[] { (-0.19f, -0.19f), (0.19f, -0.19f), (-0.19f, 0.16f), (0.19f, 0.16f) })
-                Box(chair, "Leg", new Vector3(x, 0.205f, z), new Vector3(0.035f, 0.41f, 0.035f), dark);
             bool massager = Has("massage");
-            bool backDevice = _mount == "back";
+            bool backDevice = _mount == "back" && !massager;
+            float deviceHalf = 0f, forward = 0f; // もむ発明の厚みの半分と、その分だけ前へ伸ばす座面（人が座面から落ちないように）
+            if (massager && _view != null)
+            {
+                // 厚みは、まっすぐ前を向けて測る（斜めに向けたまま囲む箱で測ると、実際より厚くなって浮く）
+                _view.transform.rotation = _space.rotation;
+                deviceHalf = WB(_view.transform).extents.z;
+                _view.transform.rotation = _space.rotation * rot;
+                forward = Mathf.Max(0f, -0.2f + 2f * deviceHalf + 0.1f - 0.02f);
+            }
+            Box(chair, "Seat", new Vector3(0f, 0.43f, -0.02f + forward * 0.5f), new Vector3(0.44f, 0.04f, 0.42f + forward), white);
+            foreach (var (x, z) in new[] { (-0.19f, -0.19f), (0.19f, -0.19f), (-0.19f, 0.16f + forward), (0.19f, 0.16f + forward) })
+                Box(chair, "Leg", new Vector3(x, 0.205f, z), new Vector3(0.035f, 0.41f, 0.035f), dark);
             // 背もたれ：背中に付ける発明（ヒーター）は背もたれの低い椅子、もむ発明は背もたれに取り付ける
             float backH = backDevice ? 0.18f : 0.48f;
             Box(chair, "Back", new Vector3(0f, 0.45f + backH * 0.5f, -0.215f), new Vector3(0.42f, backH, 0.03f), white);
@@ -460,10 +558,10 @@ namespace ImpossibleLab
             {
                 // もむ発明は椅子の背もたれに付ける：前を人の背中へ向け、背もたれの前に
                 var v = _view.transform;
-                v.rotation = _space.rotation * rot;
                 var b = WB(v);
-                float half = Vector3.Dot(b.extents, new Vector3(Mathf.Abs(v.forward.x), Mathf.Abs(v.forward.y), Mathf.Abs(v.forward.z)));
-                var want = Wd(rot * new Vector3(0f, 0.45f + 0.34f, -0.2f + half));
+                float half = deviceHalf;
+                // 背もたれ（高さ 0.48 m）の上寄りに、裏がぴったり付く位置
+                var want = Wd(rot * new Vector3(0f, 0.45f + Mathf.Max(0.30f, 0.46f - b.extents.y), -0.2f + half));
                 v.position += want - b.center;
                 _fixedDevice = true; _fixedPos = v.position; _fixedRot = v.rotation;
                 // 人は背当ての前に座る（背中の面が背当ての前の面に当たる位置）
@@ -501,6 +599,7 @@ namespace ImpossibleLab
             go.transform.SetParent(parent, false);
             go.transform.localPosition = pos; go.transform.localScale = size;
             if (m != null) go.GetComponent<Renderer>().sharedMaterial = m;
+            LabProps.Dress(go, _assets);
             if (name == "Seat") _chairSeat = go.transform;
         }
 
@@ -536,6 +635,7 @@ namespace ImpossibleLab
                 go.transform.SetParent(_props, false);
                 go.transform.localScale = Vector3.one * 0.07f;
                 if (_assets != null && _assets.RobotWhite != null) go.GetComponent<Renderer>().sharedMaterial = _assets.RobotWhite;
+                LabProps.Dress(go, _assets);
                 _trash = go.transform; _made.Add(go);
             }
         }
@@ -576,6 +676,7 @@ namespace ImpossibleLab
                 case Role.Guide: TickGuide(t, ref want, ref wantYaw, ref moving); break;
                 case Role.Sweep: TickSweep(t, ref want, ref wantYaw, ref moving); break;
                 case Role.Fold: TickFold(t); break;
+                case Role.Field: TickField(t, dt, ref want, ref wantYaw, ref moving); break;
             }
             // 歩く：位置の変化から足の運びを決める
             var step = want - _pos; step.y = 0f;
@@ -598,6 +699,7 @@ namespace ImpossibleLab
             if (_fixedDevice && _view != null) _view.transform.SetPositionAndRotation(_fixedPos, _fixedRot);
             if (_role == Role.Hold || (_role == Role.Drop && t < 0f)) HoldDevicePost(t);
             if (_trash != null) TrashPost(t);
+            if (Spot.On) FieldPost(t);
         }
 
         // ---- スイッチを押す動き（t は押し始めからの時間） ----
@@ -646,9 +748,10 @@ namespace ImpossibleLab
             if (walk)
             {
                 WalkBackAndForth(t); want = _walkTarget + Vector3.up * _standOn; wantYaw = _walkYaw; moving = _walkMoving;
-                if (_mount == "foot") { moving = 0f; D.ArmsOut = 0.45f; D.Body = LabHuman.Body.Crouch; D.Crouch = 0.12f; D.Lean = 0.08f; } // 足の発明で滑るように進む
+                if (_mount == "foot" && _shoeParts.Count == 0) { moving = 0f; D.ArmsOut = 0.45f; D.Body = LabHuman.Body.Crouch; D.Crouch = 0.12f; D.Lean = 0.08f; } // 足の発明で滑るように進む
                 return;
             }
+            if (Spot.On) { FieldWear(t, ref want, ref wantYaw, ref moving); return; }
             // 頭の上の発明（雨よけ・日よけ）：両手がふさがっていても使える（左手でスマホ・右手に紙袋）
             if ((_mount == "head" || _mount == "air") && (Has("sun_shade") || Has("rain_shield") || Has("follow_head")))
             {
@@ -724,6 +827,7 @@ namespace ImpossibleLab
             }
             if (crank && _sc == ExperimentCatalog.DailyUse) CrankHand(t);
             if (Has("illuminate")) { D.Look = _h.transform.position + _h.transform.forward * 2f; D.LookW = Mathf.Max(D.LookW, 0.4f); }
+            if (Spot.On && t >= 0f) FieldHold(t);
         }
 
         /// <summary>手回しの発電：クランクを回す時間だけ、右手でつまみを回す。</summary>
@@ -765,7 +869,7 @@ namespace ImpossibleLab
         {
             if (_view == null) return;
             var root = _h.transform;
-            bool crank = Has("generate_power");
+            bool crank = Has("generate_power") && !Spot.On;
             bool left = crank; // 手回しのときは左手で持つ
             Vector3 side = left ? -root.right : root.right;
             Vector3 grip;
@@ -777,6 +881,7 @@ namespace ImpossibleLab
             }
             bool light = Has("illuminate");
             grip = root.position + Vector3.up * (light ? 1.05f : 0.98f) + root.forward * (light ? 0.36f : 0.3f) + side * 0.17f;
+            if (Spot.On) grip = FieldGrip(grip);
             PlaceHeld(grip, Quaternion.LookRotation(root.forward, Vector3.up));
             // 手を持つ点へ（姿勢のあとに手だけ合わせる）
             var g = new LabHuman.HandGoal { W = 1f, Pos = grip, Grip = LabHuman.Grip.Hold };

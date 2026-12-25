@@ -20,7 +20,9 @@ namespace ImpossibleLab.EditorTools
         /// <summary>-ilabGalleryHero &lt;見本の名前&gt;：サイトの入口に載せる1枚を大きく撮る（Logs/verify/samples/hero-&lt;名前&gt;.png）。</summary>
         static string HeroArg { get { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-ilabGalleryHero"); return i >= 0 && i + 1 < a.Length ? a[i + 1] : SessionState.GetString("ilabGalleryHero", ""); } }
         static string DirArg { get { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-ilabGalleryDir"); return i >= 0 && i + 1 < a.Length ? a[i + 1] : SessionState.GetString("ilabGalleryDir", ""); } }
-        static string OutDir => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "verify", !SamplesRequested ? "parts" : DirArg.Length > 0 ? "designs" : "samples"));
+        /// <summary>-ilabGalleryKits &lt;名前の一部,…｜all&gt;：部品キットの形を大きく撮る（Logs/verify/kits/kits-N.png）。</summary>
+        static string KitsArg { get { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "-ilabGalleryKits"); return i >= 0 && i + 1 < a.Length ? a[i + 1] : SessionState.GetString("ilabGalleryKits", ""); } }
+        static string OutDir => KitsArg.Length > 0 ? Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "verify", "kits")) : Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "verify", !SamplesRequested ? "parts" : DirArg.Length > 0 ? "designs" : "samples"));
         static double _deadline;
 
         static PartGalleryRunner()
@@ -36,6 +38,7 @@ namespace ImpossibleLab.EditorTools
             SessionState.SetBool("ilabGallerySamples", Array.IndexOf(Environment.GetCommandLineArgs(), "-ilabGallerySamples") >= 0);
             SessionState.SetString("ilabGalleryDir", DirArg);
             SessionState.SetString("ilabGalleryHero", HeroArg);
+            SessionState.SetString("ilabGalleryKits", KitsArg);
             Start();
         }
 
@@ -65,6 +68,7 @@ namespace ImpossibleLab.EditorTools
             g.OutputDir = OutDir;
             g.Samples = SamplesRequested;
             g.SamplesDir = DirArg.Length > 0 ? Path.GetFullPath(DirArg) : null;
+            g.Kits = KitsArg.Length == 0 ? null : KitsArg == "all" ? "" : KitsArg;
             g.HeroName = HeroArg.Length > 0 ? HeroArg : null;
         }
 

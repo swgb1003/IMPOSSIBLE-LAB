@@ -27,6 +27,17 @@ namespace ImpossibleLab
         /// <summary>座ったまま試用するための人型モデル。あればカメラ（あなた）と近い方を対象にする。</summary>
         public Transform ExtraTarget;
 
+        /// <summary>あなた（カメラ）を対象として数える距離（m）。試用で目の前に置いたとき、もう反応する距離の中にいるなら、そこからさらに近づくまで数えない。</summary>
+        [System.NonSerialized] public float CameraCountsWithin = float.MaxValue;
+
+        /// <summary>試作品からあなた（カメラ）までの水平距離。カメラが無ければ float.MaxValue。</summary>
+        public float CameraDistance()
+        {
+            var cam = Camera.main != null ? Camera.main.transform : null;
+            var from = _view != null ? _view.transform.position : transform.position;
+            return cam == null ? float.MaxValue : new Vector2(cam.position.x - from.x, cam.position.z - from.z).magnitude;
+        }
+
         /// <summary>試作品から対象（あなた・人型モデルの近い方）までの水平距離。対象がなければ null。</summary>
         public float? TargetDistance()
         {
@@ -34,7 +45,12 @@ namespace ImpossibleLab
             float best = float.MaxValue;
             var cam = TargetOverride != null ? TargetOverride : (Camera.main != null ? Camera.main.transform : null);
             foreach (var t in new[] { cam, ExtraTarget })
-                if (t != null) best = Mathf.Min(best, new Vector2(t.position.x - from.x, t.position.z - from.z).magnitude);
+            {
+                if (t == null) continue;
+                float d = new Vector2(t.position.x - from.x, t.position.z - from.z).magnitude;
+                if (t == cam && TargetOverride == null && d >= CameraCountsWithin) continue;
+                best = Mathf.Min(best, d);
+            }
             return best == float.MaxValue ? (float?)null : best;
         }
 

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-water-cleaner",
+  "name": "二段ろ過の水きれいスタンド",
+  "purpose": "にごった水を上から入れると、砂と細かい糸のフィルターを通ってきれいになる。",
+  "overview": "バケツのにごった水を上のタンクに入れると、2 つのろ過筒を通って下のタンクにたまる。電気を使わない。",
+  "tags": ["daily", "outdoor"],
+  "scenes": ["outdoor", "life"],
+  "users": "庭やキャンプで、くんだ水を使いたい人",
+  "mount": "ground",
+  "appearance": "field_green",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "panel", "shape": "box", "material": "aluminum", "position": [0, -0.45, 0], "scale": [0.36, 0.02, 0.32], "role": "全体を倒れにくくする土台"},
+    {"id": "clean-tank", "type": "tank", "shape": "cylinder", "material": "plastic", "position": [0, -0.28, 0], "scale": [0.22, 0.32, 0.22], "role": "きれいになった水をためる", "model": "tank-10l"},
+    {"id": "hose", "type": "hose", "shape": "cylinder", "material": "rubber", "position": [0, -0.055, 0], "scale": [0.02, 0.15, 0.02], "role": "ろ過した水を下のタンクへ落とす"},
+    {"id": "fine", "type": "water_filter", "shape": "cylinder", "material": "plastic", "position": [0, 0.09, 0], "scale": [0.05, 0.15, 0.05], "role": "細かい糸の膜で、小さなにごりを取る", "model": "wfl-hollow"},
+    {"id": "coarse", "type": "water_filter", "shape": "cylinder", "material": "plastic", "position": [0, 0.315, 0], "scale": [0.11, 0.3, 0.11], "role": "砂と綿で、大きなごみを先に取る", "model": "wfl-sand"},
+    {"id": "shelf", "type": "panel", "shape": "box", "material": "aluminum", "position": [0, 0.4725, 0], "scale": [0.32, 0.015, 0.28], "role": "上のタンクをのせる棚"},
+    {"id": "dirty-tank", "type": "tank", "shape": "cylinder", "material": "plastic", "position": [0, 0.64, 0], "scale": [0.22, 0.32, 0.22], "role": "にごった水を入れる", "model": "tank-10l"},
+    {"id": "post-l", "type": "frame", "shape": "box", "material": "aluminum", "position": [-0.14, 0.012, 0], "scale": [0.024, 0.906, 0.024], "role": "棚と土台をつなぐ左の柱"},
+    {"id": "post-r", "type": "frame", "shape": "box", "material": "aluminum", "position": [0.14, 0.012, 0], "scale": [0.024, 0.906, 0.024], "role": "棚と土台をつなぐ右の柱"},
+    {"id": "tap", "type": "faucet_adapter", "shape": "cylinder", "material": "steel", "position": [0, -0.4, 0.13], "scale": [0.036, 0.036, 0.05], "role": "きれいな水をくみ出す口", "model": "fct-std"}
+  ],
+  "behaviors": [
+    {"type": "purify_water", "targetPart": "fine", "parameters": {"flowLpm": 1}}
+  ],
+  "functionMap": [
+    {"need": "にごりを取る", "blocks": ["purify_water"], "status": "simulated", "how": "流れをゆっくりにして、細かい糸の膜でにごりを取る。"},
+    {"need": "30 分以内に 10 L を通す", "blocks": ["purify_water"], "metrics": ["cleanMinutes"], "status": "simulated", "how": "水の量を 1 分に流れる量で割って、かかる時間を出す。"},
+    {"need": "倒れない", "blocks": [], "metrics": ["standTipDeg"], "status": "simplified", "note": "水が入ったときの重さの変わり方は、この計算に入れていない。", "how": "重い水をのせたときではなく、空のときの倒れにくさを見る。"},
+    {"need": "飲める水になる", "blocks": [], "status": "unverifiable", "note": "細菌や薬品は計算できないので、飲めるかどうかは確かめられない。", "how": "庭の水やりや洗い物に使う。飲まないでほしい。"}
+  ]
+}

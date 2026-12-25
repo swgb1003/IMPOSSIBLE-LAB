@@ -1,0 +1,10 @@
+partdown 2
+part "端子ピン" {
+  material "360 brass"
+  color "#d8b35a"
+  made by stamp
+  or made by machine
+  sketch pin_plan on xz(16.7) { pins = repeat(rect(0.7, 0.7), at: row(from: [-5, -15.7], to: [5, -15.7], count: 6)) }
+  pins = extrude(pin_plan, 5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

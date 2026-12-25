@@ -1,0 +1,13 @@
+partdown 2
+part "サーボの銘板の文字" {
+  material "PETG"
+  color "#2c3138"
+  made by print
+  sketch words on xz(10.25) {
+    line_a = text("SERVO", height: 4, font: bold, at: [0, -4.2], align: center)
+    line_b = text("PWM CONTROL", height: 1.7, font: bold, at: [0, -7.2], align: center)
+    bar = rect(25, 0.7, center: [0, -9.2])
+  }
+  letters = extrude(words, 0.1)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

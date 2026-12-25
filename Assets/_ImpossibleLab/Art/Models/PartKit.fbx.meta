@@ -12,6 +12,26 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MAT_Brass
+    second: {fileID: 2100000, guid: e1f9d7693021d704daf9663e36f3f8b8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Carton
+    second: {fileID: 2100000, guid: c617960e5e191f048b96f7e427a47867, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Cloth
+    second: {fileID: 2100000, guid: fdb157b4db2b7974cb3559032db31793, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Copper
+    second: {fileID: 2100000, guid: b8a726dc0ff227f4497189e1369db6e6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MAT_Dark
     second: {fileID: 2100000, guid: c5216e5854c5db0428f837958773fbd6, type: 2}
   - first:
@@ -22,8 +42,23 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MAT_Foam
+    second: {fileID: 2100000, guid: 5d401a8c40473de4eb8b7a1fed958d63, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MAT_Glass
     second: {fileID: 2100000, guid: 5e3e43e6ceae3184a9423dc23690eae4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Gray
+    second: {fileID: 2100000, guid: 1da7efe9ba721cf43873dda0806368a0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Leaf
+    second: {fileID: 2100000, guid: d806448bb3c34a14bbd2e5c9edec613d, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -42,6 +77,21 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MAT_Paper
+    second: {fileID: 2100000, guid: 3af959fd3c52b424f812d1f315c31131, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_PartClear
+    second: {fileID: 2100000, guid: 171309aaaf4a0fa43809e0fd76387382, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Pcb
+    second: {fileID: 2100000, guid: 010289b587560744f8fd0f2e62492d43, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MAT_PlantLeaves
     second: {fileID: 2100000, guid: 9bca8b4556ae98941958bac50a9bed03, type: 2}
   - first:
@@ -57,13 +107,53 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MAT_Soil
+    second: {fileID: 2100000, guid: a261a6b339b156244b862241ffe6490f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_SolarCell
+    second: {fileID: 2100000, guid: 0fbb8d9341925d247888734c5dfc2388, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Stain
+    second: {fileID: 2100000, guid: a2210581cb5483149b80d802ee3699d9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Tape
+    second: {fileID: 2100000, guid: bd030b12d36c4c947a8ef7fc8c50ffac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MAT_Wall
     second: {fileID: 2100000, guid: 1a5f455908c80cc469cdc470becdc24e, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MAT_Water
+    second: {fileID: 2100000, guid: 177a4941e8c16284da767787883eb0ab, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: MAT_White
     second: {fileID: 2100000, guid: ddacfcbf5901c3f4c83704974816b039, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_WireRed
+    second: {fileID: 2100000, guid: fcbbd9cf57824cf459f0ba551fb7e5e3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Wood
+    second: {fileID: 2100000, guid: 485d82b2e859e574282f340b00873ffa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_Yellow
+    second: {fileID: 2100000, guid: 52008bc5cb77c7b4f9bc3230be1de70b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -467,7 +467,8 @@ async function storyStage(item, inv) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = createScene(renderer);
-  const root = await loadModel(item.model, item.key);
+  // 部品の名前の入った 3D（紹介の見本）が読めないときは、だれでも取れる 3D で立てる（部品の名前が無いので、組み上げと分解は無し）
+  const root = await loadModel(item.model, item.key).catch((e) => (item.plainModel ? loadModel(item.plainModel, null) : Promise.reject(e)));
 
   const m = measure(root);
   const c = m.center, H = m.size.y;
@@ -875,8 +876,11 @@ const feat = pickFeature(got?.items, page);
 if (feat) {
   const shown = page && page.id === feat.id ? page : null; // 立てる試作品と紹介の記録は同じ発明に限る
   fillStory(feat, shown);
+  // だれでも取れる 3D からは部品の名前と種類を外している（D-92）。組み上げと分解は部品の名前で動かすので、
+  // 紹介の見本は、運営が作った見本の 3D（部品の名前入り。部品の名前は紹介の文にも出している）で立てる
+  const item = shown ? { ...feat, model: `/site/sample/models/${enc(shown.id)}.glb`, key: shown.id, plainModel: feat.model } : feat;
   try {
-    await storyStage(feat, shown?.invention);
+    await storyStage(item, shown?.invention);
   } catch {
     story.classList.add("no3d");
   }

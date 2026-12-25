@@ -39,6 +39,9 @@ namespace ImpossibleLab.Core
         {
             "pinchForceN", "peakImpactG", "surfaceTempC", "operatingNoiseDb", "neckMomentNm", "walkLoadRatio", "mountLoadRatio",
             "viewBlockedRatio", "painRatio", "standTipDeg", "ropeSafetyRatio", "seatLoadRatio", "backTipRatio", "slopeHoldRatio", "liftIndex", "burnMarginC", "handleOffMm", "bodyWeightRatio",
+            // 2026-12-25：分野の実験
+            "slamSpeedMps", "lowBackLoadRatio", "shoulderKPa", "buoyancyRatio", "tiltMarginDeg", "landingSpeedMps", "landingG", "openBladeCount", "scorchMarginC",
+            "currentMargin", "fuseSec", "emergencyStopSec", "slipMargin", "leanMargin", "fallForceKN", "insideDb", "petHoldRatio", "swingLoadRatio",
         };
 
         /// <summary>頭を守るヘルメットか（ヘルメットの殻の部品がある、または頭に付けて衝撃を和らげる機能がある）。</summary>

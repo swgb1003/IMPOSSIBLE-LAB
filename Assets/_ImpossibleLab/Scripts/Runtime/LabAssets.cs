@@ -22,6 +22,8 @@ namespace ImpossibleLab
         public Material MannequinHit;
         public Material WetZone;       // 判定用シルエット
         public Material RainParticle;
+        /// <summary>写真のような実験場の雨粒と、はねた水（Art/Shaders/RainDrop.shader）。</summary>
+        public Material RainDrop;
         public Material Fader;
         public Material Ground;
         public TextAsset RainSample;
@@ -49,6 +51,7 @@ namespace ImpossibleLab
         public GameObject PartKit;       // 部品キット（ArtSource/blender/part_kit.py、DECISIONS D-26）
         public GameObject LabHuman;      // 実験に出る人（男性、MPFB で作成。ArtSource/blender/lab_human.py、人型の骨）
         public GameObject LabHumanProps; // その人が持つ小物（スマホ・紙の手提げ袋。ArtSource/blender/lab_human_props.py）
+        public PhotoEnvAsset HubEnv;     // 研究所の光（部品の撮影台で使う。実行中の切り替えは PhotoLab）
         public Material PartCanopy;
         public Material LensGlow;        // センサーのレンズの光のにじみ（加算の半透明・円形のぼかし）      // 部品のキャノピー（水色の半透明。Canopy より見えやすい）
         public Material PlantLeaves;     // 葉（切り抜き・両面）             // 窓の外の空（Poly Haven kloofendal_43d_clear、CC0）

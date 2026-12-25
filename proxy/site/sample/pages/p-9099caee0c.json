@@ -4,7 +4,7 @@
  "sample": true,
  "detail": false,
  "publishedAt": "2026-11-25T11:14:25.751Z",
- "updatedAt": "2026-11-30T03:21:53.924Z",
+ "updatedAt": "2026-12-22T11:49:08.980Z",
  "consentVersion": "2026-11-26",
  "creator": {
   "name": "見本の発案者",
@@ -19,7 +19,7 @@
  "images": [
   {
    "kind": "stage",
-   "caption": "IMPOSSIBLE LAB の発明台に置いた Rev.2",
+   "caption": "IMPOSSIBLE LAB で組み立てた Rev.2 の試作品",
    "revision": 2,
    "url": "/site/sample/images/p-9099caee0c-0.jpg"
   },
@@ -90,13 +90,19 @@
      {
       "key": "footIlluminance",
       "label": "足元の照度",
-      "value": 44.1189,
+      "value": 42.1189,
       "unit": "lx",
-      "display": "44.1",
+      "display": "42.1",
       "lowerIsBetter": false,
       "primary": true
      }
-    ]
+    ],
+    "coefRange": {
+     "level": "robust",
+     "varied": 0,
+     "failedMetric": "",
+     "pessimistic": ""
+    }
    },
    {
     "revision": 2,
@@ -109,13 +115,19 @@
      {
       "key": "footIlluminance",
       "label": "足元の照度",
-      "value": 65.1783,
+      "value": 63.1783,
       "unit": "lx",
-      "display": "65.2",
+      "display": "63.2",
       "lowerIsBetter": false,
       "primary": true
      }
-    ]
+    ],
+    "coefRange": {
+     "level": "robust",
+     "varied": 0,
+     "failedMetric": "",
+     "pessimistic": ""
+    }
    }
   ]
  }

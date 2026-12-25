@@ -44,6 +44,8 @@ namespace ImpossibleLab
         public bool InPreRoll => _director != null && _pre < _director.PreRoll;
         /// <summary>人の今の細かい動き（確認用）。</summary>
         public string HumanMoment => _director != null ? _director.Moment : "";
+        /// <summary>靴の部品をはいているとき、靴と足のずれ（m、確認用）。はいていなければ −1。</summary>
+        public float ShoeGap => _director != null ? _director.ShoeGap : -1f;
         /// <summary>スイッチを押し始めてからの時間（確認用）。</summary>
         public float PreElapsed => _pre;
 
@@ -54,7 +56,7 @@ namespace ImpossibleLab
             if (_actor == null) _actor = LabHuman.Create(_assets, transform);
             if (_actor == null) return;
             _pre = 0f;
-            _director = LabHumanDirector.Begin(transform, _props, _assets, _actor, _view, _run, mount);
+            _director = LabHumanDirector.Begin(transform, _props, _assets, _actor, _view, _run, mount, _spot, _deviceSize);
         }
 
         bool HasActorModel => _assets != null && _assets.LabHuman != null;
@@ -158,6 +160,7 @@ namespace ImpossibleLab
                 if (mount == "ground") _restY = 0f;
                 else if (mount == "fixed" && FixedFromFloor(sdna)) _restY = 0f;
             }
+            BeginFieldStage(scenario, mount, plan, sdna);
             // 持ち上げ：発明は床に置いたまま（記録の Device.y は持ち上げた高さで、発明の位置ではない）
             var L = run.Layout;
             if (L != null)
@@ -178,6 +181,14 @@ namespace ImpossibleLab
                 float a = plan.Get("slope", "angleDeg"), len = plan.Get("slope", "lengthM"), th = a * Mathf.Deg2Rad;
                 var ramp = Prim(PrimitiveType.Cube, "Slope", new Vector3(0f, 0.5f * len * Mathf.Sin(th) - 0.02f, ClimbSlopeScenario.LaneZ), new Vector3(len, 0.04f, 1.0f), _assets != null ? _assets.DarkMetal : null);
                 ramp.transform.localRotation = Quaternion.Euler(0f, 0f, a);
+                // 板を支える脚（見た目だけ）：高い端と真ん中の両わき。低い所には置かない
+                foreach (float k in new[] { 0.44f, 0f })
+                {
+                    float top = (0.5f + k) * len * Mathf.Sin(th) - 0.045f;
+                    if (top < 0.12f) continue;
+                    foreach (float sz in new[] { -0.44f, 0.44f })
+                        Prim(PrimitiveType.Cylinder, "SlopeLeg", new Vector3(k * len * Mathf.Cos(th), top * 0.5f, ClimbSlopeScenario.LaneZ + sz), new Vector3(0.06f, top * 0.5f, 0.06f), _assets != null ? _assets.DarkMetal : null);
+                }
                 if (plan.Has("payload"))
                 {
                     float size = plan.Get("payload", "sizeM");
@@ -200,12 +211,54 @@ namespace ImpossibleLab
             if (plan != null) BeginEverydayProps(plan, scenario);
             if (_view != null) { _view.SetActive(false); _view.ExtraOffset = Vector3.zero; }
             // 実験中の動き（水・風・霧・掃除・回る部品など。2026-12-01）
-            if (_view != null && plan != null) { _motion = new LabMotion(_props, _assets, _mountOffset); _motion.Begin(run, _view); }
+            if (_view != null && plan != null) { _motion = new LabMotion(_props, _assets, _mountOffset) { Spot = _spot, DeviceSize = _deviceSize }; _motion.Begin(run, _view); }
             Apply(run.Frames.Count > 0 ? run.Frames[0] : default);
             StartDirector(mount);
         }
 
         LabMotion _motion;
+
+        // ---- 分野の実験 15 種類（2026-12-25）：舞台は FieldStage、動きは LabMotionField、人は LabHumanField ----
+        FieldStage.Spot _spot;
+        Vector3 _deviceSize;
+
+        /// <summary>発明の置き場所を舞台に合わせる：台・床・棚・水槽・空。身に付ける・手に持つ発明は、これまでどおり取り付け位置に置く。</summary>
+        void BeginFieldStage(string scenario, string mount, ExperimentPlan plan, InventionDna dna)
+        {
+            _spot = default; _deviceSize = Vector3.zero;
+            if (!FieldCatalog.Is(scenario) || _view == null) return;
+            var v = _view.transform;
+            var rot = v.rotation;
+            v.rotation = Quaternion.identity;
+            bool any = false; var b = new Bounds(v.position, Vector3.zero);
+            foreach (var r in _view.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (any) b.Encapsulate(r.bounds); else { b = r.bounds; any = true; }
+            }
+            float lift = v.position.y - b.min.y;     // 発明の原点から、いちばん下まで（原点が下の端より低ければ負）
+            v.rotation = rot;
+            _deviceSize = b.size;
+            // 部品を床からの実際の高さに置いた設計（壁の手すりなど）は、原点を床に合わせて台に載せない
+            bool real = mount == "fixed" && PartsAtRealHeight(dna);
+            _spot = FieldStage.Of(scenario, mount, real ? Vector3.one * 2f : b.size, plan);
+            if (real) { _spot.BaseY = 0f; lift = 0f; }
+            if (_spot.Placed) { _mountOffset = _spot.At; _restY = _spot.BaseY; _floorLift = lift; }
+            else if (scenario == FieldCatalog.WaterSurface) { _mountOffset = _spot.At; _floorLift = 0f; }
+            else if (scenario == FieldCatalog.AirDescent) _floorLift = lift;
+            else _mountOffset = mount == "back" ? new Vector3(0f, 0f, -0.22f) : mount == "head" || mount == "air" ? Vector3.zero : new Vector3(0f, 0f, 0.28f);
+        }
+
+        /// <summary>留守の実験：看板に何日目かを出す。</summary>
+        void ShowDay(float t)
+        {
+            if (_sign == null || _run.Result.Scenario != FieldCatalog.AwayCare || _run.Result.Plan == null) return;
+            int days = Mathf.Max(1, Mathf.RoundToInt(_run.Result.Plan.Get("away", "days")));
+            int day = Mathf.Clamp(1 + Mathf.FloorToInt(days * Mathf.InverseLerp(FieldStage.LeaveAt, FieldStage.BackAt, t)), 1, days);
+            if (day == _day) return;
+            _day = day; _sign.text = $"{PlanCandidates.ScenarioLabel(FieldCatalog.AwayCare)}　{day} 日目";
+        }
+        int _day;
 
         Transform _payload;
         float? _restY;
@@ -570,6 +623,7 @@ namespace ImpossibleLab
             if (_actor != null) _actor.gameObject.SetActive(false);
             _motion?.End();
             _motion = null;
+            _spot = default; _deviceSize = Vector3.zero; _day = 0;
             _ropeA = _ropeB = _winch = null;
             RestoreLift();
             _run = null;
@@ -631,7 +685,7 @@ namespace ImpossibleLab
                 // 坂は +x へ上るので、前（+Z：車輪の転がる向き）を坂の上へ向け、坂の傾きに合わせる
                 var face = slope ? tilt * Quaternion.Euler(0f, 90f, 0f)
                     : _run.Result.Scenario == ExperimentCatalog.LiftTask ? LiftFace
-                    : Quaternion.Euler(0f, f.YawDeg, 0f); // 確かめる実験は回して全体を見せる
+                    : Quaternion.Euler(0f, f.YawDeg + (_spot.On ? _spot.Yaw * (_spot.Placed || _run.Result.Scenario == FieldCatalog.WaterSurface ? 1f : 0f) : 0f), 0f); // 確かめる実験は回して全体を見せる
                 var device = _run.Result.Scenario == ExperimentCatalog.LiftTask ? Vector3.zero : f.Device; // 持ち上げの Device.y は荷物の高さ
                 if (_restY.HasValue) device.y = _restY.Value;
                 var origin = device + _mountOffset + tilt * Vector3.up * _floorLift; // 発明の原点
@@ -663,6 +717,7 @@ namespace ImpossibleLab
                 if (_view != null && f.Joints != null)
                     for (int i = 0; i < f.Joints.Length && i < _run.Result.JointIds.Count; i++) _view.SetJoint(_run.Result.JointIds[i], f.Joints[i]);
                 _motion?.Tick(f.Time);
+                if (_spot.On) ShowDay(f.Time);
                 if (!InPreRoll) _director?.Tick(f.Time, f);
                 return;
             }
@@ -696,10 +751,13 @@ namespace ImpossibleLab
                 _rain.MannequinHeadTop.parent.gameObject.SetActive(on);
         }
 
+        MaterialPropertyBlock _hitTint;
+
         void Flash(bool on)
         {
-            if (_assets == null) return;
-            foreach (var r in _obstacleRenderers) if (r != null) r.sharedMaterial = on ? _assets.MannequinHit : _assets.AccentOrange;
+            // ぶつかった障害物の本体を、短い間だけ赤くする
+            if (on && _hitTint == null) { _hitTint = new MaterialPropertyBlock(); _hitTint.SetColor("_BaseColor", new Color(0.80f, 0.06f, 0.04f)); }
+            foreach (var r in _obstacleRenderers) if (r != null) r.SetPropertyBlock(on ? _hitTint : null);
         }
 
         void Pad(string name, Vector2 p, Material m) =>
@@ -727,6 +785,7 @@ namespace ImpossibleLab
             var r = go.GetComponent<Renderer>();
             if (m != null) r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            LabProps.Dress(go, _assets);
             return go;
         }
     }

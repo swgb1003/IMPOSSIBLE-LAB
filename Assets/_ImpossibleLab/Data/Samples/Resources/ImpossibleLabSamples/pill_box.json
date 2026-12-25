@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-pill-box",
+  "name": "まちがえない薬の引き出し",
+  "purpose": "1 週間分の薬を飲む時間ごとに分け、時間になると音で知らせる、鍵付きの引き出し。",
+  "overview": "薬を曜日と時間で 28 に分けてしまえる箱。時間になると音で知らせ、番号を入れると開く。",
+  "tags": ["daily", "safety"],
+  "scenes": ["life", "health"],
+  "users": "1 日に何回も薬を飲む人と、その家族",
+  "mount": "ground",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "case", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0.045, 0], "scale": [0.27, 0.05, 0.2], "role": "回路と電池を収め、引き出しを支える箱"},
+    {"id": "drawer", "type": "drawer", "shape": "box", "material": "plastic", "position": [0, -0.0145, 0.01], "scale": [0.24, 0.07, 0.18], "role": "薬ケースを出し入れする引き出し"},
+    {"id": "pills", "type": "pill_case", "shape": "box", "material": "plastic", "position": [0, -0.0145, 0.01], "scale": [0.21, 0.04, 0.13], "role": "薬を曜日と時間で 28 に分ける", "model": "pil-28"},
+    {"id": "lock", "type": "code_lock", "shape": "box", "material": "plastic", "position": [0.149, 0.01, 0.02], "scale": [0.028, 0.13, 0.07], "role": "4 桁の番号で開け、子どもの誤飲を防ぐ", "model": "clk-key"},
+    {"id": "buzzer", "type": "speaker", "shape": "cylinder", "material": "plastic", "position": [-0.09, 0.0775, 0.05], "scale": [0.03, 0.015, 0.03], "role": "飲む時間を音で知らせる", "model": "spk-buzzer-loud"},
+    {"id": "board", "type": "control_board", "shape": "box", "material": "plastic", "position": [0.02, 0.045, -0.05], "scale": [0.04, 0.01, 0.02], "role": "時間を数えて、音と鍵を動かす", "model": "cbd-low"},
+    {"id": "pack", "type": "battery", "shape": "box", "material": "plastic", "position": [-0.07, 0.045, -0.05], "scale": [0.06, 0.016, 0.058], "role": "停電のときも動かす電池", "model": "bat-aa4"}
+  ],
+  "behaviors": [
+    {"type": "store_sort", "targetPart": "pills", "parameters": {"slots": 28}},
+    {"type": "lock_access", "targetPart": "lock", "parameters": {"digits": 4}},
+    {"type": "alert", "targetPart": "buzzer", "parameters": {"loudnessDb": 80, "lightLumens": 0, "flashHz": 0}}
+  ],
+  "functionMap": [
+    {"need": "まちがえずに取り出せる", "blocks": ["store_sort"], "status": "simulated", "how": "1 マスに 1 回分だけ入れ、探す時間を短くする。"},
+    {"need": "子どもが勝手に開けられない", "blocks": ["lock_access"], "status": "simulated", "how": "4 桁の番号を 3 回試して当たる割合を計算する。"},
+    {"need": "飲む時間に気づける", "blocks": ["alert"], "status": "simulated", "how": "知らせる音が、離れた所まで聞こえるかを計算する。"},
+    {"need": "薬の飲み方を決める", "blocks": [], "status": "unverifiable", "note": "薬の量や組み合わせは、この研究所では決められない。", "how": "飲み方は、医師か薬剤師に聞いてほしい。"}
+  ]
+}

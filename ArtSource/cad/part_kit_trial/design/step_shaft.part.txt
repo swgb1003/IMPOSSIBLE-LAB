@@ -1,0 +1,19 @@
+partdown 2
+part "出力軸" {
+  material "304 stainless"
+  color "#d5d9dd"
+  made by turn then grind
+  or made by machine, material "1018 steel"
+  param d: length = 5 "軸の太さ"
+  param top: length = 38.4 "軸の先の高さ"
+  // 軸受けの内輪
+  sketch race_plan on xy(24.6) { race = circle(d: 8.4) }
+  race = extrude(race_plan, 0.8)
+  sketch rod_plan on xy(24.6) { rod = circle(d: d) }
+  rod = extrude(rod_plan, top - 24.6)
+  tip = chamfer(edges(rod.end, rod.sides), 0.5)
+  // 空回りを防ぐ平らな面（Dカット）
+  sketch flat_plan on xy(top) { flat = rect(6, 2, center: [0, -d / 2 - 0.5]) }
+  d_cut = cut(flat_plan, depth: 10)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

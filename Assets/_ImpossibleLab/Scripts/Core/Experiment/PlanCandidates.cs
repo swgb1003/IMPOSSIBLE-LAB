@@ -20,7 +20,7 @@ namespace ImpossibleLab.Core
     /// 実験計画の候補づくり（6週目 S04）。AI がなくても、発明にある機能ブロックから標準の計画を作る。
     /// どの候補も ExperimentPlanJson.Validate を発明つきで通ったものだけ。
     /// </summary>
-    public static class PlanCandidates
+    public static partial class PlanCandidates
     {
         /// <summary>候補の数の上限（実験の画面では 3 件ずつページを送る）。</summary>
         public const int MaxCandidates = 12;
@@ -71,7 +71,18 @@ namespace ImpossibleLab.Core
         }
 
         /// <summary>機能ブロックから決まる標準の計画。既存3カテゴリの実験場は、機能が欠けていても（結果に理由を出すため）用意する。</summary>
+        /// <remarks>
+        /// 主な機能（最初の機能）が分野の機能なら、その機能を測る実験を最初に、ほかの分野の実験を次に並べる（2026-12-25）。
+        /// 耳当てに雨の実験、拡大鏡に夜道の実験が最初に選ばれるのを防ぐ。それ以外の発明の順は変えない。
+        /// </remarks>
         public static IEnumerable<PlanCandidate> Standard(InventionDna dna)
+        {
+            string main = FieldCatalog.MainScenario(dna.Behaviors.FirstOrDefault()?.Type);
+            var all = InOrder(dna).ToList();
+            return !all.Any(c => c.Plan.Scenario == main) ? all : (IEnumerable<PlanCandidate>)all.OrderBy(c => c.Plan.Scenario == main ? 0 : FieldCatalog.IsField(c.Plan.Scenario) ? 1 : 2);
+        }
+
+        static IEnumerable<PlanCandidate> InOrder(InventionDna dna)
         {
             bool Has(string b) => dna.FindBehavior(b) != null;
             string cat = dna.Category;
@@ -85,7 +96,7 @@ namespace ImpossibleLab.Core
             if (Has("follow_user") || cat == "carrier")
                 yield return C("障害物コースを歩く", "ぶつからずに、遅れずについて来られるか", ExperimentCatalog.WalkRoute,
                     M("obstacles", ("count", 4f)), M("payload", ("kg", 5f)));
-            if (Has("hover") || cat == "mobility")
+            if (Has("hover") || cat == "mobility" && !Has("glide_down")) // 降りるだけの発明（パラシュート）は飛んで行けない
                 yield return C("目標まで飛ぶ", "横風の中で、揺れずに目標へ着地できるか", ExperimentCatalog.FlyToTarget,
                     M("target", ("distanceM", 7f)), M("wind", ("speed", 4f), ("directionDeg", 0f)));
             if (Has("illuminate"))
@@ -184,6 +195,8 @@ namespace ImpossibleLab.Core
             if (Has("fold"))
                 yield return C("たたんでかばんにしまう", "たたむと長さ 35 cm のかばんに入り、5 秒以内に広げられるか", ExperimentCatalog.Stand,
                     M("bag", ("lengthM", 0.35f)));
+            // 2026-12-25：分野の実験 15 種類
+            foreach (var c in FieldCandidates(dna)) yield return c;
             // 電気を使う発明は、1日の使い方で電池がもつかを見る。発電する発明は、作る電気でまかなえるかを見る
             if (Has("generate_power") && EnergyModel.UsesPower(dna))
                 yield return C("作った電気で使う", "1日 1 時間使う分を、作る電気でまかなえるか", ExperimentCatalog.DailyUse,

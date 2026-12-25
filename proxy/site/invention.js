@@ -192,6 +192,20 @@ function demand(page, me, live) {
   b.append(heart(), el("span", null, page.wanted ? "ほしいを押しました" : "ほしい"));
   b.type = "button";
   b.disabled = Boolean(page.wanted);
+  // 押したあとは取り消せる（2026-12-14）
+  const undo = el("button", "txt", "取り消す");
+  undo.type = "button";
+  undo.setAttribute("aria-label", "ほしいを取り消す");
+  undo.addEventListener("click", async () => {
+    undo.disabled = true; note.textContent = "";
+    try {
+      const r = await api(`/api/library/${enc(page.id)}/want/cancel`, { method: "POST", body: {} });
+      Object.assign(page, { wants: r.wants, wanted: false });
+      demand(page, me, live);
+      phraseBreaks($("wants"));
+      $("wants").querySelector("button.want")?.focus();
+    } catch (x) { note.textContent = x.message; undo.disabled = false; }
+  });
   b.addEventListener("click", async () => {
     b.disabled = true; note.textContent = "";
     b.classList.add("on");
@@ -208,7 +222,9 @@ function demand(page, me, live) {
       setTimeout(redraw, 800);
     } catch (x) { note.textContent = x.message; b.classList.remove("on"); b.disabled = false; }
   });
-  act.append(b, note);
+  act.append(b);
+  if (page.wanted) act.append(undo);
+  act.append(note);
 }
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -284,13 +300,34 @@ function actions(page, me, live) {
     return;
   }
   if (page.mine?.adopted) {
-    text.textContent = `${me.name}として採用しました。発案者とのやりとりが始まっています。`;
+    text.textContent = `${me.name}として採用しました。発案者とのやりとりが始まっています。採用の取り消しと終えるのは、やりとりの画面からできます。`;
     const a = el("a", "btn", "やりとりを開く");
     a.href = page.mine.threadId ? `/messages/${page.mine.threadId}` : "/messages";
     acts.append(a);
     return;
   }
+  // 発案者に断られたら、もう採用も質問もできない（2026-12-14）
+  const ended = page.mine?.lastEnd;
+  if (page.mine?.declined) {
+    text.textContent = "発案者が、この発明の採用を断りました。この発明は、もう採用も質問もできません。";
+    if (ended?.threadId) { const a = el("a", "txt", "終わったやりとりを開く"); a.href = `/messages/${ended.threadId}`; acts.append(a); }
+    return;
+  }
+  if (ended) {
+    const by = ended.by === "creator" ? "発案者が" : "";
+    text.textContent = `${ended.at ? date(ended.at) + "に" : ""}${by}${ended.end === "cancelled" ? "採用を取り消しました" : "採用を終えました"}。もう一度採用できます。`;
+  }
   adopt.addEventListener("click", () => adoptDialog(page, me));
+  // 採用の前の質問：開いていれば、そのやりとりへ。無ければ質問を書く
+  let ask;
+  if (page.mine?.questionThreadId) {
+    ask = el("a", "txt", "質問のやりとりを開く");
+    ask.href = `/messages/${page.mine.questionThreadId}`;
+  } else {
+    ask = el("button", "txt", "採用の前に質問する");
+    ask.type = "button";
+    ask.addEventListener("click", () => askDialog(page, me, live));
+  }
   const considering = Boolean(page.mine?.considering);
   const c = el("button", "txt", considering ? "検討中を取り消す" : "検討中にする");
   c.type = "button";
@@ -303,10 +340,64 @@ function actions(page, me, live) {
       page.mine = { ...(page.mine ?? {}), considering: r.considering };
       actions(page, me, live);
       phraseBreaks($("act"));
-      $("act").querySelector("button.txt")?.focus();
+      $("act").querySelector("button[aria-pressed]")?.focus();
     } catch (x) { note.textContent = x.message; c.disabled = false; }
   });
-  acts.append(adopt, c);
+  acts.append(adopt, ask, c);
+}
+
+const MAX_ASK = 500;
+
+/** 採用の前に発案者へ質問する（名前と紹介が伝わる。採用の数には入らない。2026-12-14）。 */
+function askDialog(page, me, live) {
+  const dlg = el("dialog", "dlg");
+  dlg.setAttribute("aria-labelledby", "dlg-h");
+  const form = el("form", "form");
+  form.noValidate = true;
+  const h = el("h2", null, "採用の前に質問する");
+  h.id = "dlg-h";
+  const lead = el("p", "dlg-lead", `${page.invention.name}の発案者に、採用する前に聞きたいことを送れます。採用ではないので、採用の数には入りません。`);
+  const who = el("p", "note", `${me.name}として送ります。名前・所属・専門・紹介が発案者に伝わり、2人だけのやりとりになります。採用すると、同じやりとりのまま続けられます。`);
+  const label = el("label", "field");
+  const s = el("span", null, "聞きたいこと");
+  s.append(el("small", "req", "必須"), el("small", null, `${MAX_ASK} 字まで`));
+  const ta = el("textarea");
+  ta.rows = 5; ta.maxLength = MAX_ASK; ta.required = true;
+  ta.setAttribute("aria-required", "true");
+  label.append(s, ta);
+  const err = el("p", "err");
+  err.setAttribute("role", "alert");
+  idOf(err, "err");
+  const ok = el("button", "btn p sm", "送る");
+  ok.type = "submit";
+  const no = el("button", "btn s sm", "やめる");
+  no.type = "button";
+  no.addEventListener("click", () => dlg.close());
+  const acts = el("div", "acts");
+  acts.append(ok, no);
+  form.append(h, lead, who, label, err, acts);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = ta.value.trim();
+    if (!text) { err.textContent = "聞きたいことを書いてください。"; markInvalid(ta, err); ta.focus(); return; }
+    ok.disabled = true; err.textContent = "";
+    try {
+      const r = await api(`/api/library/${enc(page.id)}/ask`, { method: "POST", body: { text } });
+      dlg.close();
+      page.mine = { ...(page.mine ?? {}), questionThreadId: r.threadId };
+      actions(page, me, live);
+      $("act-note").textContent = "質問を送りました。発案者の返事は、やりとりの画面に届きます。";
+      phraseBreaks($("act"));
+      $("act").querySelector("a.txt")?.focus();
+    } catch (x) { err.textContent = x.message; ok.disabled = false; }
+  });
+  dlg.append(form);
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  phraseBreaks(dlg);
+  ta.focus();
+  idOf(ta, "ask");
 }
 
 const MIN_REASON = 30, MAX_REASON = 200;
@@ -664,7 +755,7 @@ function details(inv) {
       box.append(el("span", "line", g.model));
       // 出典のある品番だけ、品番の下に出典を出す（出典の無い品番は表の下にまとめて 1 文。2026-12-07）
       if (p.modelBasis?.startsWith("出典：")) box.append(el("span", "line src", p.modelBasis));
-      const pb = el("button", "txt", "今の価格を見る");
+      const pb = el("button", "txt price-tg", "今の価格を見る");
       pb.type = "button";
       pb.setAttribute("aria-expanded", "false");
       const row = priceRow();

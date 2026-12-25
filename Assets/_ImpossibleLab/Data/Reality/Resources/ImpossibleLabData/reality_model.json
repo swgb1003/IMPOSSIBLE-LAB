@@ -42,10 +42,12 @@
     { "id": "maxTiltDeg", "labelJa": "姿勢を保てる最大傾き", "unit": "°", "value": 35, "min": 25, "max": 42, "better": "high",
       "status": "literature", "source": "DJI Phantom 4 Pro V2.0 公式仕様：最大傾き P 25°・A 35°・S 42°" },
 
-    { "id": "holdStiffnessNPerM", "labelJa": "位置保持の強さ（安定化0のとき）", "unit": "N/m", "value": 8, "min": 8, "max": 8, "better": "high",
-      "status": "tuning", "source": "調整用の仮定値。制御器の性能に依存し、物理的根拠はない" },
-    { "id": "stiffnessGainPerStab", "labelJa": "安定化1.0による位置保持の倍率増加", "unit": "", "value": 3, "min": 3, "max": 3, "better": "high",
-      "status": "tuning", "source": "調整用の仮定値。安定化の強さ s で位置保持の強さが (1 + 3s) 倍になると仮定" },
+    { "id": "holdStiffnessNPerM", "labelJa": "位置保持の強さ（安定化0のとき）", "unit": "N/m", "value": 8, "min": 4, "max": 16, "better": "high",
+      "status": "tuning", "source": "調整用の仮定値。制御器の性能に依存し、物理的根拠はない。根拠が無いので、幅は真ん中の値の 1/2〜2 倍とした（仮定。2026-12-14）" },
+    { "id": "stiffnessGainPerStab", "labelJa": "安定化1.0による位置保持の倍率増加", "unit": "", "value": 3, "min": 1.5, "max": 6, "better": "high",
+      "status": "tuning", "source": "調整用の仮定値。安定化の強さ s で位置保持の強さが (1 + 3s) 倍になると仮定。幅は真ん中の値の 1/2〜2 倍（仮定。2026-12-14）" },
+    { "id": "stabilizationPowerFraction", "labelJa": "安定化1.0で増える飛ぶ電力の割合", "unit": "", "value": 0.1, "min": 0.05, "max": 0.2, "better": "low",
+      "status": "tuning", "source": "調整用の仮定値。位置を強く保つほど推力を細かく変えるので、飛ぶ電力が (1 + 割合 × 安定化の強さ s) 倍になると仮定。数値の根拠は無く、幅は真ん中の値の 1/2〜2 倍（仮定。2026-12-14）。安定化の強さは制御の設定なので重さは変えない（姿勢安定ユニットの重さは部品表に入っている）" },
     { "id": "maxDriftM", "labelJa": "表示上のずれ上限", "unit": "m", "value": 1.2, "min": 1.2, "max": 1.2, "better": "low",
       "status": "tuning", "source": "可視化用の上限。これを超える場合は「位置を保てない」と表示" }
   ]

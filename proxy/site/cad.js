@@ -29,7 +29,10 @@ function edgesOf(root) {
   root.traverse((o) => {
     if (!o.isMesh || !o.visible) return;
     const g0 = new THREE.BufferGeometry();
-    g0.setAttribute("position", o.geometry.getAttribute("position").clone());
+    // 頂点を小さい整数で持つ GLB（KHR_mesh_quantization）もあるので、小数に直してから拡大する
+    const p0 = o.geometry.getAttribute("position"), f = new Float32Array(p0.count * 3);
+    for (let i = 0; i < p0.count; i++) { f[i * 3] = p0.getX(i); f[i * 3 + 1] = p0.getY(i); f[i * 3 + 2] = p0.getZ(i); }
+    g0.setAttribute("position", new THREE.BufferAttribute(f, 3));
     if (o.geometry.index) g0.setIndex(o.geometry.index.clone());
     const g = mergeVertices(g0, 1e-5);
     g.applyMatrix4(new THREE.Matrix4().makeScale(MM, MM, MM).multiply(o.matrixWorld));

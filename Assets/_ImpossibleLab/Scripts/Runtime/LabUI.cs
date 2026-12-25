@@ -81,15 +81,19 @@ namespace ImpossibleLab
               .Append('|').Append(App.PendingRevision != null).Append(App.RevisionBusy).Append(App.RevisionMessage)
               .Append('|').Append(App.TestConfig.Describe()).Append(App.TestConfig.Seed).Append(App.TestConfig.Mode).Append('|').Append(App.PendingDeleteId).Append('|').Append(App.GalleryEntries.Count)
               .Append('|').Append(App.DeviceRunning).Append(App.InRainLab).Append(App.Seated).Append('|').Append(App.LastResult?.ExperimentId)
-              .Append('|').Append(string.Join(",", App.Stages.Values)).Append('|').Append(App.Current?.History.Count).Append('|').Append(App.CoefficientPage).Append('|').Append(_paramPage).Append('|').Append(App.PlanSignature).Append(_modulePage).Append('|').Append(_needPage).Append('|').Append(_galleryPage).Append('|').Append(App.SelectedPartIndex).Append(_galleryTag).Append(_s03Program).Append(_programPage).Append('|').Append(App.Voice).Append(App.SpeechOn).Append(App.VoiceTarget).Append(App.ProxyOnline).Append(App.TrialPersonDistance).Append('|').Append(_selParam).Append(_tabL).Append(_tabR).Append(_planPage).Append(_galleryPick)
+              .Append('|').Append(string.Join(",", App.Stages.Values)).Append('|').Append(App.Current?.History.Count).Append('|').Append(App.CoefficientPage).Append('|').Append(_paramPage).Append('|').Append(App.PlanSignature).Append(_modulePage).Append('|').Append(_needPage).Append('|').Append(_galleryPage).Append('|').Append(App.SelectedPartIndex).Append(_galleryTag).Append(_s03Program).Append(_programPage).Append('|').Append(App.Voice).Append(App.SpeechOn).Append(App.VoiceTarget).Append(App.ProxyOnline).Append(App.TrialPersonDistance).Append(App.TrialMoving).Append('|').Append(_selParam).Append(_tabL).Append(_tabR).Append(_planPage).Append(_galleryPick)
               .Append('|').Append(_explain).Append(_explainPart).Append(_explainNeedPage).Append(_zoom)
               .Append('|').Append(App.LibrarySignature).Append('|').Append(App.SweepSignature).Append('|').Append(App.StreamingDna?.Parts.Count).Append('|').Append(App.LeavePrompt).Append(App.ConfirmTitle).Append(App.GuideStep).Append(_settings).Append(App.PanelScale).Append(App.SoundOn).Append(App.ReduceMotion).Append(App.CanOpenGallery)
               .Append('|').Append(App.HasPendingDesign).Append(App.AiPlansComing).Append(App.CanAskAiPlans)
               .Append('|').Append(App.Current?.Current.Name).Append(App.RenameOpen).Append(App.RenameWarning).Append(App.CanRename)
               .Append('|').Append(App.GalleryTrash).Append(App.TrashEntries.Count).Append(App.DeleteBusy).Append(_trashPage).Append(_trashPick)
-              .Append('|').Append(App.VersionsOpen).Append(App.VersionPick).Append(App.VersionBase).Append(App.CanOpenVersions).Append(_verPage).Append(_diffPage);
+              .Append('|').Append(App.VersionsOpen).Append(App.VersionPick).Append(App.VersionBase).Append(App.CanOpenVersions).Append(_verPage).Append(_diffPage)
+              .Append('|').Append(_pageNonce); // 段落の頁送りなど、ここに並べていない頁を変えたとき
             return sb.ToString();
         }
+
+        /// <summary>段落の頁送りなど、作り直しの判定の文字列に並べていない頁を変えたときに増やす（2026-12-20）。</summary>
+        int _pageNonce;
 
         void Refresh()
         {
@@ -305,6 +309,8 @@ namespace ImpossibleLab
         const int ExplainNeedsPerPage = 3, ExplainPartWindow = 4;
         /// <summary>製品の説明のページを出しているか（設計の確認の前のページ）。</summary>
         public bool ExplainPage => _explain;
+        /// <summary>検証用：メインのコンソール（通し検証が文字の切れと重なりを調べるため）。</summary>
+        public ConsoleLayer ConsoleForVerify => _con;
         public int ExplainPart => _explainPart;
         public void ShowExplain(bool on) { _explain = on; Refresh(); }
         public void SelectExplainPart(int index) { _explainPart = Mathf.Max(0, index); _zoom = true; Refresh(); }
@@ -474,12 +480,16 @@ namespace ImpossibleLab
         public const int GalleryPerPage = 6;
         int _galleryPage, _galleryShownFor = -1;
         public int GalleryPage => _galleryPage;
-        static int GalleryPages(int count) => Mathf.Max(1, (count + GalleryPerPage - 1) / GalleryPerPage);
+        // 頁の数は、名前の行数で変わる行の高さから決める（最後に一覧を描いたときの数。2026-12-20）
+        int _galleryPageCount = 1;
         public void StepGalleryPage(int dir)
         {
-            _galleryPage = Mathf.Clamp(_galleryPage + dir, 0, GalleryPages(GalleryFilter.Apply(App.GalleryEntries, _galleryTag).Count) - 1);
+            _galleryPage = Mathf.Clamp(_galleryPage + dir, 0, Mathf.Max(1, _galleryPageCount) - 1);
             Refresh();
         }
+
+        /// <summary>保存した発明の一覧の行の下の段（動きつき・分類・実験済みか・公開の状態）。</summary>
+        string GallerySub(GalleryEntry e) => $"{(e.HasProgram ? "動きつき・" : "")}{e.TagsJa}・{(e.Tested ? "実験済み" : "未実験")}{GalleryPublishState(e.Id)}";
 
         // ---- タグ絞り込み（null＝すべて）。ギャラリーを開き直すと「すべて」に戻る ----
         string _galleryTag;

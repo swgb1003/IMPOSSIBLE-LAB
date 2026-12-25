@@ -46,7 +46,7 @@ namespace ImpossibleLab.Core
             ctx.AddMetric("waterReachM", r.ReachM);
             ctx.AddMetric("waterRateMmH", r.RateMmH);
             if (bed.HasValue) ctx.AddMetric("gardenCoverRatio", r.CoverRatio);
-            ctx.BlockPowerW += r.PowerW;
+            if (!EnergyModel.TapWater(dna, b)) ctx.BlockPowerW += r.PowerW;
             res.Assumptions.Add($"水を出す：高さ {BlockText.F(h, "0.00")} m から、圧力 {BlockText.F(kpa, "0")} kPa → 水の速さ {BlockText.F(r.ExitSpeed, "0.0")} m/s。上向き {BlockText.F(aim, "0")}°・広がり {BlockText.F(spray, "0")}° で、前の {BlockText.F(r.NearM, "0.0")}〜{BlockText.F(r.ReachM, "0.0")} m に降る");
             res.Assumptions.Add($"届く距離は、空気抵抗のない放物線の距離 × {BlockText.F(SprayModel.ReachFactor(spray), "0.00")}（空気抵抗と水の粒の分かれ。広がるほど減る）。流量 {BlockText.F(flow, "0.0#")} L/分 が{(rotating ? "スプリンクラーが回って、まわり 360° の輪" : "扇形")}に一様に降る");
             if (bed.HasValue)

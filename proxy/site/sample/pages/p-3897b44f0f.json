@@ -4,7 +4,7 @@
  "sample": true,
  "detail": false,
  "publishedAt": "2026-11-25T11:14:25.792Z",
- "updatedAt": "2026-11-30T03:21:53.961Z",
+ "updatedAt": "2026-12-22T11:49:09.022Z",
  "consentVersion": "2026-11-26",
  "creator": {
   "name": "見本の発案者",
@@ -19,7 +19,7 @@
  "images": [
   {
    "kind": "stage",
-   "caption": "IMPOSSIBLE LAB の発明台に置いた Rev.3",
+   "caption": "IMPOSSIBLE LAB で組み立てた Rev.3 の試作品",
    "revision": 3,
    "url": "/site/sample/images/p-3897b44f0f-0.jpg"
   },
@@ -88,7 +88,21 @@
       "lowerIsBetter": false,
       "primary": true
      }
-    ]
+    ],
+    "sweep": {
+     "runs": 20,
+     "passed": 0,
+     "metric": "防護率",
+     "unit": "%",
+     "min": 29.331,
+     "max": 36.111
+    },
+    "coefRange": {
+     "level": "fail",
+     "varied": 0,
+     "failedMetric": "",
+     "pessimistic": ""
+    }
    },
    {
     "revision": 3,
@@ -107,7 +121,21 @@
       "lowerIsBetter": false,
       "primary": true
      }
-    ]
+    ],
+    "sweep": {
+     "runs": 20,
+     "passed": 8,
+     "metric": "防護率",
+     "unit": "%",
+     "min": 75.589,
+     "max": 81.967
+    },
+    "coefRange": {
+     "level": "nominal",
+     "varied": 15,
+     "failedMetric": "雨を防いだ割合",
+     "pessimistic": "60.3 %"
+    }
    },
    {
     "revision": 3,
@@ -126,7 +154,21 @@
       "lowerIsBetter": false,
       "primary": true
      }
-    ]
+    ],
+    "sweep": {
+     "runs": 20,
+     "passed": 8,
+     "metric": "防護率",
+     "unit": "%",
+     "min": 75.589,
+     "max": 81.967
+    },
+    "coefRange": {
+     "level": "nominal",
+     "varied": 15,
+     "failedMetric": "雨を防いだ割合",
+     "pessimistic": "60.3 %"
+    }
    }
   ]
  }

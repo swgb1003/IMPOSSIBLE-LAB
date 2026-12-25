@@ -8,7 +8,8 @@ import { buildSchemas, designPoints, sanitizeId, toDna, toPlans, toProposal } fr
 import { checkRequestText, pickExperiment, RateLimiter, HttpError, isWav } from "../src/http-util.ts";
 import { designSystemPrompt, planSystemPrompt, reviseSystemPrompt } from "../src/prompts.ts";
 import { estimateCostUsd } from "../src/cost.ts";
-import { modelsTextFor } from "../src/models.ts";
+import { modelsTextFor, requestModelsText } from "../src/models.ts";
+import { FIELD_WORDS, MAX_FIELDS, isFieldType, pickFields } from "../src/fields.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const catalog = loadCatalog(path.join(here, "..", "catalog.json"));
@@ -370,13 +371,35 @@ test("cost estimate uses Opus 5.5 prices", () => {
   assert.equal(estimateCostUsd({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 1_000_000 }), 8);
 });
 
-test("design prompt lists every part model (not only the ones matching the request's words)", () => {
+test("design prompt lists every model of the basic part types (not only the ones matching the request's words)", () => {
   const d = designSystemPrompt(catalog);
   const models = catalog.partModels ?? [];
   assert.ok(models.length > 250);
-  assert.ok(models.every((m) => d.includes(`- ${m.id} | ${m.type} | `)), "全部の品番が 1 行ずつある");
+  assert.ok(models.filter((m) => !isFieldType(catalog, m.type)).every((m) => d.includes(`- ${m.id} | ${m.type} | `)), "基本の部品の品番が 1 行ずつある");
+  assert.ok(models.filter((m) => isFieldType(catalog, m.type)).every((m) => !d.includes(`- ${m.id} | ${m.type} | `)), "分野の部品の品番は、指示文に入れず依頼の文に添える");
   assert.match(d, /Part models: a part may name a concrete model \(part\.model\) from the Part models list/);
-  assert.ok(!planSystemPrompt(catalog).includes("## Part models (all"), "実験計画の指示文には入れない");
+  assert.ok(!planSystemPrompt(catalog).includes("## Part models ("), "実験計画の指示文には入れない");
+});
+
+test("field part models are added to the request only for the related fields (2026-12-25)", () => {
+  const groups = (catalog.partGroups ?? []).map((g) => g.id);
+  for (const id of Object.keys(FIELD_WORDS)) assert.ok(groups.includes(id), id);
+  const cases: [string, string][] = [
+    ["池に浮かべて物を運ぶ小さな船", "water"], ["電池なしで動くからくりの箱", "mechanism"], ["中腰で荷物を持ち上げるときに腰を助ける道具", "assist"],
+    ["高い所から荷物をゆっくり降ろすもの", "air"], ["おかゆを焦がさずに温める鍋", "cooking"], ["祖母が新聞の小さい文字を読みやすくする道具", "optics"],
+    ["モーターの工作でショートしても安全な台", "control"], ["薬の飲み忘れをなくす箱", "opening"], ["お風呂で滑らないようにする手すり", "guard"],
+    ["キャンプで洗濯して乾かせる道具", "laundry"], ["留守の間もベランダの野菜に水をやる鉢", "garden"], ["体の大きな動きで弾けるピアノ", "play"],
+  ];
+  for (const [text, field] of cases) {
+    const picked = pickFields(catalog, text);
+    assert.ok(picked.includes(field), `${text} → ${picked.join(",")}`);
+    assert.ok(picked.length <= MAX_FIELDS, text);
+    const lines = requestModelsText(catalog, text).split("\n").slice(1);
+    assert.ok(lines.length > 0 && lines.every((l) => isFieldType(catalog, l.split(" | ")[1])), text);
+  }
+  // 関係する分野が無い依頼には、何も添えない
+  assert.deepEqual(pickFields(catalog, "荷物を載せて後ろをついてくる台車"), []);
+  assert.equal(requestModelsText(catalog, "荷物を載せて後ろをついてくる台車"), "");
 });
 
 test("system prompts include the whole catalog, the experiment rules and the injection rule", () => {
@@ -392,6 +415,9 @@ test("system prompts include the whole catalog, the experiment rules and the inj
   assert.ok(rv.includes("add_behavior") && rv.includes("remove_behavior"));
   for (const op of ["add_rule", "remove_rule", "update_rule", "add_joint", "update_joint"]) assert.ok(rv.includes(op), op);
   for (const s of catalog.program.sensors) assert.ok(d.includes(s.id), s.id);
+  // 分野の計測は、要る部品の名前で書く（2026-12-25）
+  assert.match(d, /- fuseSec .*needs a part of type fuse/);
+  assert.ok(!/needs parts:/.test(d) && !/needs handle\b/.test(d));
   assert.ok(d.includes("move_joint") && d.includes("approach_device") && d.includes("demonstrated"));
   assert.ok(!d.includes("${"), "テンプレートの埋め込み漏れがない");
   // 部品の配置の決まり（浮かせない・めり込みは半分まで・4倍まで・左右対称）

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ImpossibleLab
 {
     /// <summary>
-    /// 実験に出る人（男性。Blender の MPFB で作成、Art/Characters/LabHuman）。2026-12-01、白い人型の模型の置き換え。
+    /// 実験に出る人（男性。MPFB で作成、Art/Characters/LabHuman）。2026-12-01 に白い人型の模型を置き換えた。3D Builds で作り直した人（D-109）は、利用者の決定で 2026-12-25 にこの人へ戻した（D-114）。
     /// 姿勢は人型（Humanoid）の筋肉の値で作り（HumanPoseHandler。決まった動きのファイルを持たない）、
     /// 道具を持つ手は、道具の位置へ 2 本の骨の IK で合わせる（発明の形が毎回違っても手が届くように）。
     /// 計算（雨の当たり方など）は判定用の円筒で行い、この人の形は見た目だけ。足の裏が原点、前は +Z、頭のてっぺんは 1.75 m。
@@ -43,6 +43,8 @@ namespace ImpossibleLab
             public float Walked, Moving;
             /// <summary>しゃがむ深さ（0〜1）・前かがみ（-1〜1）・座面の高さ（ワールドの y）・腕を広げて釣り合いを取る（0〜1）。</summary>
             public float Crouch, Lean, SeatY, ArmsOut;
+            /// <summary>腰から前へ曲げる（0〜1、床の物を拾う・机にかがむ）。</summary>
+            public float Bend;
             /// <summary>座ったときに背をもたれる（0〜1）。</summary>
             public float Recline;
             public HandGoal L, R;
@@ -56,7 +58,7 @@ namespace ImpossibleLab
             public float PhoneAimW;
             public void Clear()
             {
-                Body = Body.Stand; Walked = 0f; Moving = 0f; Crouch = 0f; Lean = 0f; SeatY = 0f; ArmsOut = 0f; Recline = 0f;
+                Body = Body.Stand; Walked = 0f; Moving = 0f; Crouch = 0f; Lean = 0f; SeatY = 0f; ArmsOut = 0f; Recline = 0f; Bend = 0f;
                 L = default; R = default; LookW = 0f; PhoneW = 0f; Bag = false; PhoneAimW = 0f;
             }
         }
@@ -90,6 +92,8 @@ namespace ImpossibleLab
         {
             public Transform Upper, Lower, Hand, Index, Middle, Little, IndexMid, IndexTip;
             public bool IsLeft;
+            /// <summary>休みの姿勢（T ポーズ）での、前腕から見た手の向き。</summary>
+            public Quaternion RestHand = Quaternion.identity;
         }
 
         /// <summary>LabAssets.LabHuman があれば、parent の下に作る（足の裏を parent の原点に、前を parent の +Z に）。無ければ null。</summary>
@@ -110,12 +114,49 @@ namespace ImpossibleLab
                 b.Expand(1.2f);
                 r.localBounds = b;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                // 通し検証の画像は、フレームの途中で撮る。その時点の姿勢で描く（そうしないと、身に付けた物だけが 1 フレーム先へ進んで写る）
+                if (Application.isBatchMode) r.forceMatrixRecalculationPerRender = true;
             }
+            ShowFeet(renderers, false, false);
             var h = go.AddComponent<LabHuman>();
             if (h == null) { Debug.LogWarning("[ILAB] human: AddComponent failed"); return null; }
             h._renderers = renderers;
+            h.TuckPants(false, false); // 取り込んだモデルの変形の初めの値に頼らない
             h.Init(a);
             return h;
+        }
+
+        /// <summary>靴を脱いで素足にする（靴の部品をはく発明のとき。左右別に）。戻すと自分の靴に戻る。素足の無いモデルでは、靴だけを隠す。</summary>
+        public void Barefoot(bool left, bool right)
+        {
+            ShowFeet(_renderers, left, right);
+        }
+
+        /// <summary>ズボンのすそを長ぐつの中に入れる（服のメッシュの変形 TuckL・TuckR）。変形の無いモデルでは何もしない。</summary>
+        public void TuckPants(bool left, bool right)
+        {
+            foreach (var r in _renderers)
+            {
+                if (r == null || r.sharedMesh == null) continue;
+                for (int i = 0; i < r.sharedMesh.blendShapeCount; i++)
+                {
+                    string n = r.sharedMesh.GetBlendShapeName(i);
+                    if (n.EndsWith("TuckL")) r.SetBlendShapeWeight(i, left ? 100f : 0f);
+                    else if (n.EndsWith("TuckR")) r.SetBlendShapeWeight(i, right ? 100f : 0f);
+                }
+            }
+        }
+
+        /// <summary>靴と素足のメッシュの名前は、shoes05_l・_r と LabHuman_feet_l・_r。</summary>
+        static void ShowFeet(SkinnedMeshRenderer[] renderers, bool left, bool right)
+        {
+            foreach (var r in renderers)
+            {
+                if (r == null) continue;
+                bool bare = r.name.EndsWith("_l") ? left : r.name.EndsWith("_r") ? right : left || right;
+                if (r.name.IndexOf("shoes", System.StringComparison.OrdinalIgnoreCase) >= 0) r.gameObject.SetActive(!bare);
+                else if (r.name.IndexOf("feet", System.StringComparison.OrdinalIgnoreCase) >= 0) r.gameObject.SetActive(bare);
+            }
         }
 
         void Init(LabAssets a)
@@ -140,6 +181,8 @@ namespace ImpossibleLab
             _right.Upper = B(HumanBodyBones.RightUpperArm); _right.Lower = B(HumanBodyBones.RightLowerArm); _right.Hand = B(HumanBodyBones.RightHand);
             _right.Index = B(HumanBodyBones.RightIndexProximal); _right.Middle = B(HumanBodyBones.RightMiddleProximal); _right.Little = B(HumanBodyBones.RightLittleProximal);
             _right.IndexMid = B(HumanBodyBones.RightIndexIntermediate); _right.IndexTip = B(HumanBodyBones.RightIndexDistal);
+            foreach (var arm in new[] { _left, _right })
+                if (arm.Lower != null && arm.Hand != null) arm.RestHand = Quaternion.Inverse(arm.Lower.rotation) * arm.Hand.rotation;
             // 休みの姿勢（T ポーズ）：顔の前は体の前、足首の高さ
             if (_head != null) _faceLocal = Quaternion.Inverse(_head.rotation) * transform.forward;
             if (_lFoot != null && _rFoot != null) _ankleH = Mathf.Max(0.03f, Mathf.Min(_lFoot.position.y, _rFoot.position.y) - transform.position.y);
@@ -474,7 +517,7 @@ namespace ImpossibleLab
             L("Left Forearm Stretch", -0.2f);
             if (_tmp == null || _tmp.Length != m.Length) _tmp = new float[m.Length];
             System.Array.Copy(m, _tmp, m.Length);
-            Fingers(_tmp, "Left", 0.55f, 0.35f);
+            PhoneFingers(_tmp);
             for (int i = 0; i < m.Length; i++)
             {
                 var n = HumanTrait.MuscleName[i];
@@ -483,6 +526,41 @@ namespace ImpossibleLab
         }
 
         static float[] _tmp;
+
+        /// <summary>
+        /// 左手でスマホを持つ形（2026-12-25）。手のひらはスマホの裏の左下に当て、4 本の指は裏を斜めに通って右の縁に掛け、親指は左の縁に沿わせる。
+        /// 値は LabHumanPhoneGrip（手の皮とスマホの箱の距離を計算する道具）で求めた。
+        /// 0〜15：人差し指・中指・薬指・小指の、T ポーズからの曲げ角（付け根・第 2・第 3 関節、度）と開き。16〜19：親指（付け根・開き・第 2・第 3 関節の筋肉の値）。
+        /// 20〜23：スマホの中心から手のひらの中心まで（裏・下・左、m）と、スマホの長い辺から手を傾ける角度（度）。
+        /// </summary>
+        public static readonly float[] PhoneGrip =
+        {
+            -10.23f, 36f, 42.87f, -1f,
+            -11.32f, 80.13f, 55.71f, -0.53f,
+            -8.81f, 86.02f, 56.44f, -0.78f,
+            0.63f, 76.55f, 48.94f, -0.63f,
+            -0.2868f, -0.1481f, -0.2f, 0.6344f,
+            0.0299f, 0.055f, 0.0248f, 52f,
+        };
+
+        static readonly string[] PhoneFingerNames = { "Index", "Middle", "Ring", "Little" };
+
+        static void PhoneFingers(float[] m)
+        {
+            var g = PhoneGrip;
+            for (int f = 0; f < 4; f++)
+            {
+                // まっすぐ伸ばした指は、1 番目 0.67・2〜3 番目 0.81。曲げは 1 番目が 1＝50°、2〜3 番目が 1＝45°
+                Set(m, Mi("Left", PhoneFingerNames[f], "1 Stretched"), 0.67f - g[f * 4] / 50f);
+                Set(m, Mi("Left", PhoneFingerNames[f], "2 Stretched"), 0.81f - g[f * 4 + 1] / 45f);
+                Set(m, Mi("Left", PhoneFingerNames[f], "3 Stretched"), 0.81f - g[f * 4 + 2] / 45f);
+                Set(m, Mi("Left", PhoneFingerNames[f], "Spread"), g[f * 4 + 3]);
+            }
+            Set(m, Mi("Left", "Thumb 1 Stretched"), g[16]);
+            Set(m, Mi("Left", "Thumb Spread"), g[17]);
+            Set(m, Mi("Left", "Thumb 2 Stretched"), g[18]);
+            Set(m, Mi("Left", "Thumb 3 Stretched"), g[19]);
+        }
 
         static void BagMuscles(float[] m)
         {
@@ -555,6 +633,7 @@ namespace ImpossibleLab
             _pose.bodyRotation = _bodyRot0;
             _poser.SetHumanPose(ref _pose);
             Ground(d);
+            if (d.Bend > 0.001f && d.Body != Body.Sit) BendOver(Mathf.Clamp01(d.Bend));
             if (d.PhoneW > 0f) HoldPhone(t, Mathf.Clamp01(d.PhoneW), 0f);
             if (d.Bag) HoldBag(t);
             if (d.L.W > 0f) Reach(_left, d.L);
@@ -599,6 +678,20 @@ namespace ImpossibleLab
                 LegIK(_rThigh, _rCalf, _rFoot, rp, root.forward + root.right * 0.25f);
                 _lFoot.rotation = lr; _rFoot.rotation = rr;
             }
+        }
+
+        /// <summary>腰から前へ曲げる：足を床に置いたまま、腰の骨を前へ 55° まで倒し、釣り合うように腰を後ろへ引く。</summary>
+        void BendOver(float b)
+        {
+            if (_hips == null || _lFoot == null || _rFoot == null) return;
+            var root = transform;
+            Vector3 lp = _lFoot.position, rp = _rFoot.position;
+            Quaternion lr = _lFoot.rotation, rr = _rFoot.rotation;
+            _hips.rotation = Quaternion.AngleAxis(55f * b, root.right) * _hips.rotation;
+            _hips.position -= root.forward * (0.14f * b) + Vector3.up * (0.03f * b);
+            LegIK(_lThigh, _lCalf, _lFoot, lp, root.forward - root.right * 0.15f);
+            LegIK(_rThigh, _rCalf, _rFoot, rp, root.forward + root.right * 0.15f);
+            _lFoot.rotation = lr; _rFoot.rotation = rr;
         }
 
         /// <summary>脚の IK：太もも→すね→足首を target へ。膝は kneeDir の側へ曲げる。</summary>
@@ -671,16 +764,37 @@ namespace ImpossibleLab
             Vector3 longUp = Vector3.ProjectOnPlane(up, toEye).normalized;
             var targetRot = Quaternion.LookRotation(toEye, longUp) * Quaternion.Inverse(Quaternion.LookRotation(_phoneScreen, _phoneLong));
             _phone.SetPositionAndRotation(Vector3.Lerp(_left.Hand.position, p, w), targetRot);
-            // 左手：手のひらをスマホの裏に当て、指先を上へ（手首は下）
+            // 左手：手のひらをスマホの裏の左下に当て、指は裏を右上へ斜めに通す（手首は左下。ひじは体のわき）
+            float s = root.lossyScale.y;
             Vector3 phoneUp = _phone.rotation * _phoneLong, screenN = _phone.rotation * _phoneScreen;
-            Vector3 palmAt = _phone.position - screenN * 0.03f - phoneUp * 0.035f;
-            Vector3 pole = _left.Upper.position - up * 0.6f + left * 0.35f - fwd * 0.1f;
-            for (int k = 0; k < 2; k++)
+            Vector3 phoneRight = Vector3.Cross(phoneUp, screenN).normalized; // 本人から見て右
+            if (Vector3.Dot(phoneRight, root.right) < 0f) phoneRight = -phoneRight;
+            var g = PhoneGrip;
+            float slant = g[23] * Mathf.Deg2Rad;
+            Vector3 handDir = (phoneUp * Mathf.Cos(slant) + phoneRight * Mathf.Sin(slant)).normalized;
+            Vector3 palmAt = _phone.position + (-screenN * g[20] - phoneUp * g[21] - phoneRight * g[22]) * s;
+            Vector3 pole = _left.Upper.position - up * 0.6f + left * 0.12f - fwd * 0.05f;
+            for (int k = 0; k < 3; k++)
             {
                 Vector3 handOff = PalmCenter(_left.Hand, _left.Middle) - _left.Hand.position;
                 TwoBoneIK(_left.Upper, _left.Lower, _left.Hand, palmAt - handOff, pole);
-                AlignHand(_left.Hand, _left.Index, _left.Middle, _left.Little, left: true, wantDir: phoneUp, wantPalm: screenN);
+                AlignHand(_left.Hand, _left.Index, _left.Middle, _left.Little, left: true, wantDir: handDir, wantPalm: screenN);
             }
+            ShareTwist(_left, 0.6f);
+        }
+
+        /// <summary>手首のねじれを前腕に分ける（手の向きは変えない）。手だけを回すと、手首の皮が雑巾のように絞れて見える（2026-12-25）。</summary>
+        static void ShareTwist(Arm a, float share)
+        {
+            Vector3 axis = (a.Hand.position - a.Lower.position).normalized;
+            if (axis.sqrMagnitude < 0.5f) return;
+            var hand = a.Hand.rotation;
+            var delta = hand * Quaternion.Inverse(a.Lower.rotation * a.RestHand); // 休みの姿勢の手からの回り
+            var v = new Vector3(delta.x, delta.y, delta.z);
+            float ang = 2f * Mathf.Atan2(Vector3.Dot(v, axis), delta.w) * Mathf.Rad2Deg;
+            ang = Mathf.DeltaAngle(0f, ang);
+            a.Lower.rotation = Quaternion.AngleAxis(ang * share, axis) * a.Lower.rotation;
+            a.Hand.rotation = hand;
         }
 
         void HoldBag(float t)

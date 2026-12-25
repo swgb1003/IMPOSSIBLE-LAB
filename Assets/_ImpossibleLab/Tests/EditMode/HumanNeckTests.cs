@@ -67,7 +67,7 @@ namespace ImpossibleLab.Tests
             Assert.IsNotNull(h);
             try
             {
-                Assert.Less(h.HeightScale, 1f, "姿勢を当てると伸びるモデルなので縮めている");
+                Assert.That(h.HeightScale, Is.InRange(0.85f, 1.05f), "姿勢を当てたときの伸び縮みを直す倍率（今の人は約 0.92、3D Builds の人はほぼ 1）");
                 Assert.AreEqual(BodyGeometry.Height, h.HeadTopY - h.transform.position.y, 0.03f, "立った背");
                 var neck = h.Bone(HumanBodyBones.Neck);
                 Assert.AreEqual(BodyGeometry.Height + CheckModels.NeckBaseFromHeadTop.y, neck.position.y - h.transform.position.y, 0.03f, "首の付け根の高さも計算と 3 cm 以内");

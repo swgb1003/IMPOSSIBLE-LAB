@@ -130,6 +130,7 @@ namespace ImpossibleLab
         RawImage _winImg;
         ConsoleDrag _winDrag;
         bool _winUsed;
+        bool _dirsShown; // 前後左右の文字を、この作り直しで置いたか
 
         /// <summary>設計図の座標の四角に画像を置く。押したまま動かすと、動いた量（px・右と上が正）を drag に渡す。</summary>
         public void Window(Texture tex, float x, float y, float w, float h, System.Action<Vector2> drag)
@@ -152,7 +153,8 @@ namespace ImpossibleLab
         /// <summary>作り直しを始める。部品は消さずに、前から順に使い直す。</summary>
         public void Clear()
         {
-            _winUsed = false;
+            _winUsed = false; _dirsShown = false;
+            Plates.Clear(); Hidden.Clear(); Heads.Clear(); Overfull.Clear(); Paged.Clear();
             G.BeginShapes(); Ghost.BeginShapes();
             _textPool.Begin(); _btnPool.Begin(); _triPool.Begin(); _hitPool.Begin(); _inputPool.Begin(); _fxPool.Begin();
             // 押したボタンが選ばれたまま別の場所で使い直されると色が残るので、選択を外す（入力中の欄はそのまま）
@@ -223,31 +225,240 @@ namespace ImpossibleLab
             return t;
         }
 
-        /// <summary>1行の文字（左寄せ）。幅 w を超えた分は … にする。</summary>
-        public TextMeshProUGUI TLine(float x, float y, float w, string text, float size = 17f, Color? fill = null, bool bold = false)
-        {
-            var t = T(x, y, text, size, fill, bold);
-            t.overflowMode = TextOverflowModes.Ellipsis;
-            // 高さは行の高さより十分に大きくする（Noto Sans JP は行が高く、低い枠だと … の処理で全文が消える）
-            t.rectTransform.sizeDelta = new Vector2(w, t.fontSize * 3.2f);
-            return t;
-        }
+        /// <summary>1行の文字（左寄せ）。名前と同じく切らない：幅 w に入らなければ字を少し小さくし、2 行まで折り返す（<see cref="Name"/>）。</summary>
+        public TextMeshProUGUI TLine(float x, float y, float w, string text, float size = 17f, Color? fill = null, bool bold = false) =>
+            Name(x, y, w, text, size, fill, bold);
 
-        /// <summary>折り返す文字（枠の左上から）。</summary>
+        /// <summary>折り返す文字（枠の左上から）。… で切らない：入りきらない分は枠の下へはみ出す（通し検証が重なりとして見つける）。</summary>
         public TextMeshProUGUI TBox(float x, float y, float w, float h, string text, float size = 17f, Color? fill = null, bool bold = false)
         {
             size = Mathf.Max(size, LabTheme.ConMinFont);
-            // 語の途中で折り返さないよう、語の切れ目に改行を入れる（TextMeshPro は漢字・かなのどこでも折り返すため）
-            text = ImpossibleLab.Core.JaWrap.Wrap(text, w / size - 0.6f);
+            // 語の途中で折り返さないよう、語の切れ目に改行を入れる（実際の幅で測って折り返す。TextMeshPro は漢字・かなのどこでも折り返すため）
+            text = string.Join("\n", Lines(text, w, size, bold));
             var t = NewText(text, size, fill ?? LabTheme.ConInk, bold, TextAlignmentOptions.TopLeft, false);
             t.textWrappingMode = TextWrappingModes.Normal;
-            t.overflowMode = TextOverflowModes.Ellipsis;
+            t.overflowMode = TextOverflowModes.Overflow;
             Place(t.rectTransform, x, y, w, h);
             return t;
         }
 
-        /// <summary>長い語を1行に収める（末尾を … にする）。</summary>
-        public static string Fit(string s, int max) => string.IsNullOrEmpty(s) || s.Length <= max ? s ?? "" : s.Substring(0, max - 1) + "…";
+        // ---------------- 切らない文字（2026-12-20） ----------------
+        // 名前・理由・説明は … で切らない。入らないときは字を少し小さくし、語の切れ目で折り返す。
+
+        /// <summary>行の間隔（字の大きさに掛ける）。</summary>
+        public const float Lead = 1.3f;
+
+        /// <summary>最後に <see cref="Name"/>・<see cref="Para"/> で置いた文字の行数・字の大きさ・最後の行の基線。</summary>
+        public int LastLines { get; private set; }
+        public float LastSize { get; private set; }
+        public float LastBaseline { get; private set; }
+
+        // 測るだけの文字（画面には出さない）。測った幅は覚えておく（Quest で画面を作り直すたびに測り直さない）
+        TextMeshProUGUI _meter;
+        readonly Dictionary<(string, float, bool), float> _widths = new Dictionary<(string, float, bool), float>();
+
+        TextMeshProUGUI Meter(float size, bool bold)
+        {
+            if (_meter == null)
+            {
+                _meter = UiKit.Text(Root, "", LabTheme.ConMinFont, LabTheme.ConInk, name: "Meter");
+                _meter.textWrappingMode = TextWrappingModes.NoWrap;
+                _meter.overflowMode = TextOverflowModes.Overflow;
+                _meter.alignment = TextAlignmentOptions.TopLeft;
+                _meter.raycastTarget = false;
+                _meter.enabled = false;
+            }
+            var font = bold && LabTheme.FontBold != null ? LabTheme.FontBold : LabTheme.Font;
+            if (font != null && _meter.font != font) _meter.font = font;
+            _meter.fontSize = size;
+            _meter.fontStyle = FontStyles.Normal;
+            _meter.characterSpacing = 0f;
+            _meter.lineSpacing = 0f;
+            return _meter;
+        }
+
+        /// <summary>1行に並べたときの幅（設計図の px）。置かずに測る。</summary>
+        public float Width(string text, float size, bool bold = false)
+        {
+            if (string.IsNullOrEmpty(text)) return 0f;
+            var key = (text, size, bold);
+            if (_widths.TryGetValue(key, out float w)) return w;
+            w = Meter(size, bold).GetPreferredValues(text).x;
+            if (_widths.Count > 4000) _widths.Clear();
+            _widths[key] = w;
+            return w;
+        }
+
+        /// <summary>改行を入れた文を <see cref="TBox"/> で置いたときの高さ（設計図の px）。置かずに測る。</summary>
+        public float BoxHeight(string wrapped, float size, bool bold = false)
+        {
+            if (string.IsNullOrEmpty(wrapped)) return 0f;
+            var key = ("\u0001" + wrapped, size, bold);
+            if (_widths.TryGetValue(key, out float h)) return h;
+            h = Meter(size, bold).GetPreferredValues(wrapped).y;
+            if (_widths.Count > 4000) _widths.Clear();
+            _widths[key] = h;
+            return h;
+        }
+
+        /// <summary>
+        /// 幅 w の中で折り返した行（実際の幅で測る）。各行は、幅に入るいちばん後ろの語の切れ目で終える。
+        /// 切れ目が行の minFill より前にしかなければ（短すぎる行になるとき）、語の途中で切る。any なら初めから語の途中でも切る。
+        /// 行の頭に置かない字（句読点・閉じかっこなど）は、前の行の終わりにぶら下げる。書式（&lt;…&gt;）の中では切らない（2026-12-20）。
+        /// </summary>
+        public List<string> Lines(string text, float w, float size, bool bold = false, bool any = false, float minFill = 0.4f)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrEmpty(text)) return result;
+            foreach (var para in text.Split('\n'))
+            {
+                if (para.Length == 0) { result.Add(""); continue; }
+                var word = ImpossibleLab.Core.JaWrap.LineStarts(para, false);
+                var anyStart = ImpossibleLab.Core.JaWrap.LineStarts(para, true);
+                // 行の終わりにしてよい位置（書式の中ではない所）
+                var ends = new List<int>();
+                for (int i = 0; i < para.Length; i++)
+                {
+                    if (para[i] == '<') { int e = para.IndexOf('>', i); if (e > i) { i = e; ends.Add(e + 1); continue; } }
+                    ends.Add(i + 1);
+                }
+                int start = 0;
+                while (start < para.Length)
+                {
+                    string rest = para.Substring(start);
+                    if (Width(rest, size, bold) <= w) { result.Add(rest); break; }
+                    // 幅に入るいちばん長い所を二分探索で探す（幅は字を足すほど広がる）
+                    int lo = ends.FindIndex(e => e > start), hi = ends.Count - 1, fit = -1;
+                    while (lo <= hi)
+                    {
+                        int mid = (lo + hi) / 2;
+                        if (Width(para.Substring(start, ends[mid] - start), size, bold) <= w) { fit = ends[mid]; lo = mid + 1; }
+                        else hi = mid - 1;
+                    }
+                    if (fit < 0) fit = ends.Find(e => e > start); // 1 字も入らない幅：1 字ずつ置く
+                    int cut = -1;
+                    if (!any)
+                        for (int e = fit; e > start; e--)
+                            if (word[e]) { cut = e; break; }
+                    if (cut < 0 || (cut - start) < (fit - start) * minFill)
+                    {
+                        cut = -1;
+                        for (int e = fit; e > start; e--)
+                            if (anyStart[e]) { cut = e; break; }
+                        if (cut < 0) cut = fit;
+                    }
+                    // 行の頭に置かない字は、前の行にぶら下げる
+                    while (cut < para.Length && ImpossibleLab.Core.JaWrap.NoStart(para[cut])) cut++;
+                    result.Add(para.Substring(start, cut - start).TrimEnd(' '));
+                    start = cut;
+                    while (start < para.Length && para[start] == ' ') start++;
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 名前など、切ってはいけない短い文字（発明・部品・実験・機能・係数の名前）。y は1行目の基線。
+        /// 幅 w に1行で入らなければ字を 3 px まで小さくし、それでも入らなければ語の切れ目で maxLines 行まで折り返す
+        /// （字は元の大きさから最小 16 まで小さくして試す）。それでも入らなければ最小の字で行を増やす（切らない）。
+        /// grow：+1 は y から下へ行を足す、0 は行のまとまりの真ん中を y に合わせる、-1 は最後の行の基線を y に合わせる（上へ伸ばす）。
+        /// 置いた行数は <see cref="LastLines"/>。
+        /// </summary>
+        public TextMeshProUGUI Name(float x, float y, float w, string text, float size = 18f, Color? fill = null, bool bold = false,
+            int maxLines = 2, int anchor = -1, bool halo = false, int grow = 1)
+        {
+            var lines = NameLayout(text, w, size, bold, maxLines, out float s);
+            if (grow <= 0) y -= (lines.Count - 1) * s * Lead * (grow == 0 ? 0.5f : 1f);
+            return PutLines(x, y, lines, s, fill, bold, anchor, halo);
+        }
+
+        /// <summary><see cref="Name"/> と同じ決め方で、行と字の大きさを決める（置かない）。行を送る高さの計算に使う。</summary>
+        public List<string> NameLayout(string text, float w, float size, bool bold, int maxLines, out float s)
+        {
+            size = Mathf.Max(size, LabTheme.ConMinFont);
+            text = text ?? "";
+            s = size;
+            float floor1 = Mathf.Max(LabTheme.ConMinFont, size - 3f);
+            for (float k = size; k >= floor1; k -= 1f)
+                if (Width(text, k, bold) <= w) { s = k; return new List<string> { text }; }
+            // 語の切れ目で折り返す（短い行になってもよい）。入らなければ字を小さくし、最後は語の途中でも切って行数に収める
+            for (int n = 2; n <= maxLines; n++)
+                for (float k = size; k >= LabTheme.ConMinFont; k -= 1f)
+                {
+                    var ls = Lines(text, w, k, bold, false, 0f);
+                    if (ls.Count <= n) { s = k; return ls; }
+                }
+            for (float k = size; k >= LabTheme.ConMinFont; k -= 1f)
+            {
+                var ls = Lines(text, w, k, bold, true);
+                if (ls.Count <= maxLines) { s = k; return ls; }
+            }
+            s = LabTheme.ConMinFont;
+            if (Overfull.Count < 200) Overfull.Add(text);
+            return Lines(text, w, s, bold);
+        }
+
+        /// <summary><see cref="Name"/> で置いたときに、1行目の基線から最後の行の基線までの高さ。</summary>
+        public float NameHeight(string text, float w, float size, bool bold = false, int maxLines = 2)
+        {
+            var lines = NameLayout(text, w, size, bold, maxLines, out float s);
+            return (lines.Count - 1) * s * Lead;
+        }
+
+        /// <summary>長い文（理由・作り方・依頼の文・説明）。語の切れ目で折り返して全文を置く（… で切らない）。y は1行目の基線。</summary>
+        public TextMeshProUGUI Para(float x, float y, float w, string text, float size = 17f, Color? fill = null, bool bold = false) =>
+            PutLines(x, y, Lines(text ?? "", w, Mathf.Max(size, LabTheme.ConMinFont), bold), Mathf.Max(size, LabTheme.ConMinFont), fill, bold, -1, false);
+
+        /// <summary>折り返した行を、基線 y から Lead の間隔で置く。</summary>
+        public TextMeshProUGUI PutLines(float x, float y, IList<string> lines, float s, Color? fill, bool bold, int anchor = -1, bool halo = false)
+        {
+            TextMeshProUGUI first = null;
+            int n = Mathf.Max(1, lines.Count);
+            // 行をまたぐ書式（色・大きさ）は、次の行の頭で開き直す（行ごとに別の文字の部品にするため）
+            var open = new List<string>();
+            for (int i = 0; i < n; i++)
+            {
+                string line = i < lines.Count ? lines[i] : "";
+                var t = T(x, y + i * s * Lead, string.Concat(open) + line, s, fill, bold, anchor, halo);
+                if (i == 0) first = t;
+                for (int k = line.IndexOf('<'); k >= 0; k = line.IndexOf('<', k + 1))
+                {
+                    int e = line.IndexOf('>', k);
+                    if (e < 0) break;
+                    string tag = line.Substring(k, e - k + 1);
+                    if (tag.StartsWith("</")) { string nm = tag.Substring(2, tag.Length - 3); int at = open.FindLastIndex(o => o.StartsWith("<" + nm)); if (at >= 0) open.RemoveAt(at); }
+                    else if (!tag.EndsWith("/>")) open.Add(tag);
+                }
+            }
+            LastLines = n; LastSize = s; LastBaseline = y + (n - 1) * s * Lead;
+            return first;
+        }
+
+        /// <summary>文が占める高さ（1行目の基線から最後の行の基線まで）。行を送る計算に使う。</summary>
+        public float ParaHeight(string text, float w, float size, bool bold = false) =>
+            (Mathf.Max(1, Lines(text ?? "", w, Mathf.Max(size, LabTheme.ConMinFont), bold).Count) - 1) * Mathf.Max(size, LabTheme.ConMinFont) * Lead;
+
+        /// <summary>検証用：字数で切った文字（表示した文字 → 元の文字）。通し検証が切れた文字を見つけるために使う（2026-12-19）。</summary>
+        public static readonly Dictionary<string, string> FitCuts = new Dictionary<string, string>();
+
+        /// <summary>検証用：今の画面の板の四角（設計図の座標）。通し検証が、板からはみ出した文字を見つけるために使う（2026-12-19）。</summary>
+        public readonly List<Rect> Plates = new List<Rect>();
+
+        /// <summary>検証用：場所が足りずに出さなかった文（通し検証が、入りきらずに隠れた文を見つけるために使う。2026-12-19）。</summary>
+        public readonly List<string> Hidden = new List<string>();
+
+        /// <summary>検証用：決めた行数に入らず、最小の字で行を増やした文（通し検証が、配置で直すべき所として見つける。2026-12-20）。</summary>
+        public readonly List<string> Overfull = new List<string>();
+
+        /// <summary>頁に分けた文のうち、今の頁に出ていない文（行をつないだもの）。確認で「◀ ▶ で見られる」ことを確かめるのに使う。</summary>
+        public readonly List<string> Paged = new List<string>();
+
+        /// <summary>板の見出し：見出しの文字（切り替えを含む）の右の端、右の文字、頁送りを置いたか。段落の頁送りを見出しに置けるかを決めるのに使う。</summary>
+        public sealed class PlateHead { public Rect R; public float TitleRight; public TextMeshProUGUI Right; public bool Pager; }
+        public readonly List<PlateHead> Heads = new List<PlateHead>();
+
+        /// <summary>(x, y) が左上の板の見出し（なければ null）。</summary>
+        public PlateHead HeadOf(float x, float y) => Heads.Find(h => Mathf.Abs(h.R.x - x) < 1f && Mathf.Abs(h.R.y - y) < 1f);
 
         // 計器の線の上でも読めるよう、文字の後ろに暗いにじみを付ける材質（フォントごとに1つを使い回す）
         static readonly Dictionary<TMP_FontAsset, Material> HaloMaterials = new Dictionary<TMP_FontAsset, Material>();
@@ -302,8 +513,19 @@ namespace ImpossibleLab
             if (onClick != null) btn.onClick.AddListener(onClick);
             Color ink = kind == ConKind.Primary || kind == ConKind.Warm ? LabTheme.ConOnCy : kind == ConKind.Quiet ? LabTheme.ConMut : LabTheme.ConInk;
             var t = slot.Label;
-            t.text = label ?? "";
-            t.fontSize = Mathf.Max(size, LabTheme.ConMinFont);
+            // 入らない言葉は字を 3 px まで小さくし、それでも入らなければ 2 行に折り返す（AI の頼み方の例など、変わる言葉。切らない）
+            string shown = label ?? "";
+            float fs = Mathf.Max(size, LabTheme.ConMinFont), room = w - 24f; // 文字の枠（左右 12 px の余白の内側）
+            if (Width(shown, fs, true) > room)
+            {
+                float k = fs, floor = Mathf.Max(LabTheme.ConMinFont, fs - 3f);
+                while (k > floor && Width(shown, k, true) > room) k -= 1f;
+                if (Width(shown, k, true) > room) { k = Mathf.Max(LabTheme.ConMinFont, fs - 2f); shown = string.Join("\n", Lines(shown, room, k, true)); }
+                fs = k;
+            }
+            t.text = shown;
+            t.fontSize = fs;
+            t.lineSpacing = shown.IndexOf('\n') >= 0 ? -18f : 0f;
             t.color = ink;
             if (!enabled) t.alpha = 0.45f;
             return btn;
@@ -370,23 +592,50 @@ namespace ImpossibleLab
         // ---------------- 板と行 ----------------
         public void Plate(float x, float y, float w, float h, string title = null, string right = null)
         {
+            Plates.Add(new Rect(x, y, w, h));
             G.RectV(x, y, w, h, LabTheme.ConMetalTop, LabTheme.ConMetalBottom);
             G.PolyLine(1f, LabTheme.ConEdge, true, new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h));
             G.Line(new Vector2(x + 4f, y + 0.5f), new Vector2(x + w - 4f, y + 0.5f), 1f, LabTheme.ConEdgeHi);
-            if (!string.IsNullOrEmpty(title)) T(x + 20f, y + 34f, title, 20f, bold: true);
-            if (!string.IsNullOrEmpty(right)) T(x + w - 20f, y + 34f, right, 17f, LabTheme.ConMut, anchor: 1);
+            var head = new PlateHead { R = new Rect(x, y, w, h), TitleRight = x + 20f };
+            if (!string.IsNullOrEmpty(title)) { T(x + 20f, y + 34f, title, 20f, bold: true); head.TitleRight = x + 20f + Width(title, 20f, true); }
+            if (!string.IsNullOrEmpty(right)) head.Right = T(x + w - 20f, y + 34f, right, 17f, LabTheme.ConMut, anchor: 1);
+            Heads.Add(head);
         }
 
-        /// <summary>板の中の1行。sel はオレンジの枠（選んでいる行）。</summary>
+        /// <summary>
+        /// 板の中の1行。sel はオレンジの枠（選んでいる行）。名前（title）と下の行（sub）は切らない：
+        /// 入らなければ字を少し小さくし、2 行まで折り返す。そのときは行が高くなるので、高さは <see cref="RowHeight"/> で決める。
+        /// </summary>
         public void Row(float x, float y, float w, float h, string title, string sub = null, string right = null, Color? rightFill = null,
             bool sel = false, UnityAction onClick = null, float size = 19f, float ty = -1f, string name = "Row")
         {
+            var (tl, ts, sl, ss) = RowLayout(w, title, sub, right, size);
+            float extraT = (tl.Count - 1) * ts * Lead, extraS = sl == null ? 0f : (sl.Count - 1) * ss * Lead;
+            h += extraT + extraS;
             if (sel) SelBox(x + 8f, y, w - 16f, h);
             if (onClick != null) Hit(x + 8f, y, w - 16f, h, onClick, name);
-            bool two = !string.IsNullOrEmpty(sub);
-            T(x + 24f, y + (ty > 0f ? ty : two ? 27f : h * 0.5f + 7f), title, size, sel ? LabTheme.ConOr : LabTheme.ConInk, bold: sel);
-            if (two) T(x + 24f, y + 50f, sub, 16f, LabTheme.ConMut);
-            if (!string.IsNullOrEmpty(right)) T(x + w - 24f, y + (two ? 27f : h * 0.5f + 7f), right, 16f, rightFill ?? LabTheme.ConMut, anchor: 1);
+            bool two = sl != null;
+            // 名前の折り返しは太字で決める（選んで太字になっても、行の切れ目が変わらないように）
+            float ty0 = ty > 0f ? ty : two ? 27f : h * 0.5f + 7f - extraT * 0.5f;
+            PutLines(x + 24f, y + ty0, tl, ts, sel ? LabTheme.ConOr : LabTheme.ConInk, sel);
+            if (two) PutLines(x + 24f, y + 50f + extraT, sl, ss, LabTheme.ConMut, false);
+            if (!string.IsNullOrEmpty(right)) T(x + w - 24f, y + (two ? 27f : ty0), right, 16f, rightFill ?? LabTheme.ConMut, anchor: 1);
+        }
+
+        /// <summary><see cref="Row"/> を置いたときの高さ（名前・下の行が 2 行になると高くなる）。</summary>
+        public float RowHeight(float w, float h, string title, string sub = null, string right = null, float size = 19f)
+        {
+            var (tl, ts, sl, ss) = RowLayout(w, title, sub, right, size);
+            return h + (tl.Count - 1) * ts * Lead + (sl == null ? 0f : (sl.Count - 1) * ss * Lead);
+        }
+
+        (List<string> tl, float ts, List<string> sl, float ss) RowLayout(float w, string title, string sub, string right, float size)
+        {
+            float rightW = string.IsNullOrEmpty(right) ? 0f : Width(right, 16f) + 16f;
+            var tl = NameLayout(title, w - 48f - rightW, size, true, 2, out float ts);
+            List<string> sl = null; float ss = 16f;
+            if (!string.IsNullOrEmpty(sub)) sl = NameLayout(sub, w - 48f, 16f, false, 2, out ss);
+            return (tl, ts, sl, ss);
         }
 
         /// <summary>選んでいることを示すオレンジの枠。</summary>
@@ -415,8 +664,8 @@ namespace ImpossibleLab
         }
 
         // ---------------- 計器 ----------------
-        /// <summary>発明台を上から見た輪。rings＝距離の輪、dirs＝前後左右、orbit＝回せることを示す点線の輪。</summary>
-        public void Dial(bool rings = true, bool dirs = true, bool orbit = true)
+        /// <summary>発明台を上から見た輪。rings＝距離の輪、orbit＝回せることを示す点線の輪。前後左右の文字は <see cref="Dirs"/> で置く。</summary>
+        public void Dial(bool rings = true, bool orbit = true)
         {
             G.Circle(C, 304f, 10f, new Color(0.043f, 0.063f, 0.075f, 1f));
             G.Circle(C, 309f, 1f, LabTheme.ConEdgeHi);
@@ -437,12 +686,21 @@ namespace ImpossibleLab
             }
             // 試作品を回せることを示す点線の輪（回転はさせない：キャンバスの中を毎フレーム動かすと、全体のまとめ直しが毎フレーム起きる）
             if (orbit) G.DashedCircle(C, 236f, 2f, LabTheme.ConCyDim, 0.6f, 2.4f);
-            if (dirs)
-                foreach (var (a, name) in new[] { (270f, "前"), (0f, "右"), (90f, "後"), (180f, "左") })
-                {
-                    var p = Pol(247f, a);
-                    T(p.x, p.y + 6f, name, 15f, LabTheme.ConMut, anchor: 0);
-                }
+        }
+
+        /// <summary>
+        /// 輪の前後左右の文字。向きを読む意味があるとき（風の矢印を描いた・上から見た形が左右か前後で違う）だけ置く。
+        /// 何度呼んでも、1回の作り直しで置くのは1度だけ。前はいつも置いていたが、向きのない図では読んでも分かることがなかった（2026-12-20）。
+        /// </summary>
+        public void Dirs()
+        {
+            if (_dirsShown) return;
+            _dirsShown = true;
+            foreach (var (a, name) in new[] { (270f, "前"), (0f, "右"), (90f, "後"), (180f, "左") })
+            {
+                var p = Pol(247f, a);
+                T(p.x, p.y + 6f, name, 15f, LabTheme.ConMut, anchor: 0);
+            }
         }
 
         public static float Ang(float f) => 150f + 240f * Mathf.Clamp01(f);
@@ -496,6 +754,21 @@ namespace ImpossibleLab
         public void BigWord(string text, string label, Color? fill = null)
         {
             T(C.x, 690f, text, 34f, fill ?? LabTheme.ConMut, bold: true, anchor: 0, halo: true);
+            if (!string.IsNullOrEmpty(label)) T(C.x, 716f, label, 16f, LabTheme.ConMut, anchor: 0);
+        }
+
+        /// <summary>
+        /// ゲージの下の切れ目に置く名前（製品の説明の画面）。切らない：1行に入らなければ字を 3 px まで小さくし、
+        /// それでも入らなければ 24 px から小さくして 2 行にし、上へ伸ばす。
+        /// </summary>
+        public void BigName(string text, string label, Color? fill = null)
+        {
+            const float Room = 600f;
+            text = text ?? "";
+            float k = 34f;
+            while (k > 31f && Width(text, k, true) > Room) k -= 1f;
+            if (Width(text, k, true) <= Room) T(C.x, 690f, text, k, fill ?? LabTheme.ConMut, bold: true, anchor: 0, halo: true);
+            else Name(C.x, 690f, Room, text, 24f, fill ?? LabTheme.ConMut, bold: true, anchor: 0, halo: true, grow: -1);
             if (!string.IsNullOrEmpty(label)) T(C.x, 716f, label, 16f, LabTheme.ConMut, anchor: 0);
         }
 

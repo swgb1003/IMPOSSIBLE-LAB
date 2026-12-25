@@ -130,6 +130,22 @@ namespace ImpossibleLab.Core
         /// 持ち上げは「荷物」を含むことがあるので運搬より先に見る。画面は「画面が割れない」（衝撃吸収）に当たらないよう「画面に」「画面で」だけを見る。</summary>
         public static readonly (string Key, string[] Words)[] Kinds =
         {
+            // 分野の実験 15 種類（2026-12-25）。言葉が短い前からの見本（「雨」「傘」「水やり」「えさ」など）に当たらないよう先に判定する
+            ("wind_up", new[] { "ぜんまい", "オルゴール" }),
+            ("body_assist", new[] { "腰の負担", "腰を助け", "腰が楽", "腰を楽" }),
+            ("boat", new[] { "ボート", "水に浮", "池に浮" }),
+            ("water_filter", new[] { "にごった水", "水をきれい", "ろ過", "浄水" }),
+            ("parachute", new[] { "パラシュート", "落下傘" }),
+            ("windmill", new[] { "風車", "風力", "水車" }),
+            ("cooking", new[] { "鍋", "おかゆ", "煮込" }),
+            ("magnifier", new[] { "拡大鏡", "虫めがね", "ルーペ", "老眼" }),
+            ("circuit", new[] { "ショート", "非常停止", "ヒューズ" }),
+            ("medicine", new[] { "薬" }),
+            ("handrail", new[] { "手すり", "すべり止め", "滑り止め" }),
+            ("quiet", new[] { "耳当て", "イヤーマフ", "耳栓", "防音" }),
+            ("laundry", new[] { "洗濯", "洗って乾か" }),
+            ("away", new[] { "枯れ", "水耕" }),
+            ("music", new[] { "楽器", "鍵盤", "演奏" }),
             ("protection", RainWords),
             ("motion_bin", new[] { "ゴミ箱", "ごみ箱", "フタ", "ふた" }), // 動作プログラムの見本（「近づ」で検知の見本に当たらないよう先に判定）
             ("motion_light", new[] { "点く", "点灯", "センサーライト", "人感" }), // 動作プログラムの見本2（照明の見本より先に判定）
@@ -323,6 +339,35 @@ namespace ImpossibleLab.Core
             new Rule { Words = new[] { "小さく", "コンパクト", "入らな" }, Behavior = "fold", Parameter = "sections", Delta = 1f, Text = "たたむ段数を増やして小さくする" },
             new Rule { Words = new[] { "すぐ広", "早く広", "早く開" }, Behavior = "fold", Parameter = "openSec", Delta = -1f, Text = "広げる時間を短くする" },
             new Rule { Words = new[] { "止ま", "転が", "ブレーキ" }, Behavior = "brake_stop", Parameter = "brakeForceN", Delta = 100f, Text = "ブレーキの力を強くする" },
+            // 2026-12-25：分野の機能 22
+            new Rule { Words = new[] { "長く動", "長い時間", "たくさん巻" }, Behavior = "spring_drive", Parameter = "turns", Delta = 5f, Text = "ぜんまいを多く巻いて長く動かす" },
+            new Rule { Words = new[] { "ゆっくり閉", "静かに閉", "バタン" }, Behavior = "soft_stop", Parameter = "closeSec", Delta = 2f, Text = "もっとゆっくり閉める" },
+            new Rule { Words = new[] { "腰", "楽に", "助けて", "強く助け" }, Behavior = "assist_motion", Parameter = "assistForceN", Delta = 60f, Text = "助ける力を強くする" },
+            new Rule { Words = new[] { "沈ま", "浮", "たくさん載せ" }, Behavior = "float_on_water", Parameter = "floatVolumeL", Delta = 4f, Text = "浮きの体積を増やす" },
+            new Rule { Words = new[] { "速く進", "流れに負け", "早く渡" }, Behavior = "propel_water", Parameter = "thrustN", Delta = 4f, Text = "押す力を強くする" },
+            new Rule { Words = new[] { "速く進", "早く渡" }, Behavior = "propel_water", Parameter = "speedLimit", Delta = 0.5f, Text = "速さの上限を上げる" },
+            new Rule { Words = new[] { "にごり", "きれいに", "澄" }, Unless = new[] { "早く", "速く" }, Behavior = "purify_water", Parameter = "flowLpm", Delta = -0.5f, Text = "ゆっくり流して、にごりをよく取る" },
+            new Rule { Words = new[] { "早くろ過", "早く通", "速く通" }, Behavior = "purify_water", Parameter = "flowLpm", Delta = 0.5f, Text = "水を速く流して、早く終わらせる" },
+            new Rule { Words = new[] { "ゆっくり降", "そっと", "着地" }, Behavior = "glide_down", Parameter = "areaM2", Delta = 0.3f, Text = "風を受ける面積を広げて、ゆっくり降ろす" },
+            new Rule { Words = new[] { "早く温", "早く煮", "早く沸", "早く調理" }, Behavior = "heat_cook", Parameter = "powerW", Delta = 200f, Text = "加熱の電力を上げる" },
+            new Rule { Words = new[] { "焦げ", "こげ" }, Behavior = "heat_cook", Parameter = "powerW", Delta = -150f, Text = "弱火にして、底の温度を下げる" },
+            new Rule { Words = new[] { "焦げ", "こげ", "むら", "混ぜ" }, Behavior = "stir", Parameter = "rpm", Delta = 20f, Text = "速く混ぜて、温めむらを減らす" },
+            new Rule { Words = new[] { "大きく見", "拡大", "読みやす" }, Behavior = "magnify", Parameter = "magnify", Delta = 1f, Text = "倍率を上げて大きく見せる" },
+            new Rule { Words = new[] { "まぶし", "やわらか" }, Behavior = "soften_light", Parameter = "transmission", Delta = -0.2f, Text = "光を通す割合を下げて、まぶしさをおさえる" },
+            new Rule { Words = new[] { "早く止", "すぐ止" }, Behavior = "protect_circuit", Parameter = "stopSec", Delta = -0.1f, Text = "危ないときに早く止める" },
+            new Rule { Words = new[] { "電流", "熱くな" }, Behavior = "protect_circuit", Parameter = "ratingA", Delta = 5f, Text = "流せる電流を大きくする" },
+            new Rule { Words = new[] { "分けて", "見つけ", "取り出し", "探" }, Behavior = "store_sort", Parameter = "slots", Delta = 2f, Text = "分ける数を増やして、見つけやすくする" },
+            new Rule { Words = new[] { "当てられ", "番号", "桁" }, Behavior = "lock_access", Parameter = "digits", Delta = 2f, Text = "番号の桁数を増やして、当てられにくくする" },
+            new Rule { Words = new[] { "すべ", "滑" }, Behavior = "prevent_slip", Parameter = "friction", Delta = 0.15f, Text = "まさつの大きい物にして、すべりにくくする" },
+            new Rule { Words = new[] { "寄りかか", "支え", "しっかり", "丈夫" }, Behavior = "support_lean", Parameter = "ratedLoadN", Delta = 500f, Text = "支えられる力を大きくする" },
+            new Rule { Words = new[] { "静か", "うるさ", "音を" }, Behavior = "block_sound", Parameter = "coverPct", Delta = 5f, Text = "すき間を減らして、音をさえぎる" },
+            new Rule { Words = new[] { "汚れ", "落ち", "しっかり洗" }, Behavior = "wash", Parameter = "washMin", Delta = 10f, Text = "長く洗って、汚れを落とす" },
+            new Rule { Words = new[] { "早く乾", "乾か" }, Behavior = "dry", Parameter = "airSpeed", Delta = 1f, Text = "布に当たる風を強くして、早く乾かす" },
+            new Rule { Words = new[] { "水やり", "水がもつ", "留守", "枯れ" }, Behavior = "grow", Parameter = "waterStoreL", Delta = 1.5f, Text = "ためる水を増やす" },
+            new Rule { Words = new[] { "高い音" }, Behavior = "play_tone", Parameter = "pitchHz", Delta = 100f, Text = "音を高くする" },
+            new Rule { Words = new[] { "低い音" }, Behavior = "play_tone", Parameter = "pitchHz", Delta = -100f, Text = "音を低くする" },
+            new Rule { Words = new[] { "大きな音", "大きい音", "聞こえ" }, Behavior = "play_tone", Parameter = "strikeN", Delta = 3f, Text = "強く鳴らして、音を大きくする" },
+            new Rule { Words = new[] { "遅れ", "すぐ反応", "反応を" }, Behavior = "play_control", Parameter = "delayMs", Delta = -10f, Text = "動くまでの遅れを短くする" },
         };
 
         /// <summary>
@@ -342,6 +387,29 @@ namespace ImpossibleLab.Core
             ("hoist", "もっと重い物も吊り上げて"), ("convey", "もっとたくさん流して運んで"), ("rotate_table", "載せた物が滑らないようにゆっくり回して"),
             ("inflate", "もっと早くふくらませて"), ("generate_power", "もっと発電して"), ("fold", "もっと小さくたためるようにして"),
             ("brake_stop", "坂でしっかり止まるようにして"),
+            // 2026-12-25：分野の機能 22
+            ("spring_drive", "もっと長く動くようにして"),
+            ("soft_stop", "もっとゆっくり閉まるようにして"),
+            ("assist_motion", "もっと腰が楽になるように助けて"),
+            ("float_on_water", "もっと沈まないようにして"),
+            ("propel_water", "流れに負けずに速く進んで"),
+            ("purify_water", "水のにごりをもっと取って"),
+            ("glide_down", "もっとゆっくり降りるようにして"),
+            ("heat_cook", "もっと早く温めて"),
+            ("stir", "温めむらをなくして"),
+            ("magnify", "もっと大きく見えるようにして"),
+            ("soften_light", "まぶしくないようにして"),
+            ("protect_circuit", "危ないときに早く止めて"),
+            ("store_sort", "もっと分けて見つけやすくして"),
+            ("lock_access", "番号を当てられにくくして"),
+            ("prevent_slip", "ぬれてもすべらないようにして"),
+            ("support_lean", "寄りかかってもしっかり支えて"),
+            ("block_sound", "もっと静かにして"),
+            ("wash", "汚れをもっと落として"),
+            ("dry", "もっと早く乾かして"),
+            ("grow", "留守のあいだも枯れないようにして"),
+            ("play_tone", "聞こえるように大きな音で鳴らして"),
+            ("play_control", "遅れなくすぐ反応して"),
         };
 
         /// <summary>計測項目 → その値を良くする依頼文（どの機能を変えるか）。</summary>
@@ -357,6 +425,13 @@ namespace ImpossibleLab.Core
             ("humidityPct", "humidify"), ("massageKPa", "massage"),
             ("conveyRatio", "convey"), ("conveyPerMin", "convey"), ("slideMargin", "rotate_table"), ("inflateMarginSec", "inflate"),
             ("selfPowerRatio", "generate_power"), ("generatedWh", "generate_power"), ("bagFitRatio", "fold"), ("foldedM", "fold"), ("slopeHoldRatio", "brake_stop"),
+            // 2026-12-25：分野の実験
+            ("springRunSec", "spring_drive"), ("slamSpeedMps", "soft_stop"), ("lowBackLoadRatio", "assist_motion"), ("assistShare", "assist_motion"), ("buoyancyRatio", "float_on_water"),
+            ("waterCourseSec", "propel_water"), ("waterSpeedMps", "propel_water"), ("clearTurbidity", "purify_water"), ("landingSpeedMps", "glide_down"), ("landingG", "glide_down"),
+            ("cookMinutes", "heat_cook"), ("unevenC", "stir"), ("readRatio", "magnify"), ("glareRatio", "soften_light"), ("pageLux", "illuminate"),
+            ("emergencyStopSec", "protect_circuit"), ("takeSec", "store_sort"), ("guessPct", "lock_access"), ("slipMargin", "prevent_slip"), ("leanMargin", "support_lean"),
+            ("insideDb", "block_sound"), ("dirtRemovedPct", "wash"), ("dryHours", "dry"), ("waterDaysRatio", "grow"), ("toneDb", "play_tone"),
+            ("responseMs", "play_control"),
         };
 
         /// <summary>機能ごとの依頼文とは別の言い方が必要な計測項目（同じ機能でも、変える値が違う）。</summary>
@@ -366,6 +441,9 @@ namespace ImpossibleLab.Core
             ("painRatio", "massage", "痛くないように弱くして"),
             ("liftTime", "hoist", "もっと速く巻き上げて"),
             ("deploySec", "fold", "すぐ広げられるようにして"),
+            ("cleanMinutes", "purify_water", "もっと早く通して"),
+            ("scorchMarginC", "heat_cook", "焦げないようにして"),
+            ("unevenC", "heat_cook", "焦げないようにして"),
         };
 
         /// <summary>この計測項目を良くするための依頼文（発明にその機能がなければ null）。加温・冷却は発明にある方を選ぶ。</summary>

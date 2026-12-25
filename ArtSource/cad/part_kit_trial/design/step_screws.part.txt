@@ -1,0 +1,12 @@
+partdown 2
+part "通しねじの頭" {
+  material "304 stainless"
+  color "#70757c"
+  bought
+  let spots = grid(center: [0, 0], count: [2, 2], step: [31, 31])
+  sketch head_plan on xy(-23.6) { heads = repeat(circle(d: 5.4), at: spots) }
+  heads = extrude(head_plan, 2.6)
+  sketch hex_plan on xy(-22.2) { hexes = repeat(ngon(6, across: 2.5), at: spots) }
+  hexes = cut(hex_plan, depth: 1.4)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

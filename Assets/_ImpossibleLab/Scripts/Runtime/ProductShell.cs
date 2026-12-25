@@ -18,6 +18,13 @@ namespace ImpossibleLab
 
         static readonly Dictionary<string, Mesh> _cache = new Dictionary<string, Mesh>();
         const int CacheLimit = 32;
+        static readonly int SeamId = Shader.PropertyToID("_IlabSeam");
+
+        /// <summary>殻の面とほぼ重なり、切れ切れに見える飾り（ふた・合わせ目のパッキン）。殻には自前の合わせ目を引く。</summary>
+        static bool Coincides(string extra) => extra == "LID" || extra == "SEAM";
+
+        /// <summary>合わせ目の高さ（本体の部品の座標）：本体の上の縁から少し下。</summary>
+        public static float SeamHeight(float height) => height * 0.5f - Mathf.Clamp(height * 0.24f, 0.006f, 0.05f);
 
         /// <summary>殻にした部品の ID（確かめ用）。殻を作らなければ空。</summary>
         public static List<string> Apply(InventionView view, InventionDna dna, string lowerShell)
@@ -73,7 +80,11 @@ namespace ImpossibleLab
 
             // 合わせる部品の形の表示を止める（飾りの子・Transform・選び方はそのまま）
             foreach (var p in parts)
-                if (view.Parts.TryGetValue(p.Id, out var t) && t.GetComponent<MeshRenderer>() is MeshRenderer r) { r.enabled = false; ids.Add(p.Id); }
+                if (view.Parts.TryGetValue(p.Id, out var t) && t.GetComponent<MeshRenderer>() is MeshRenderer r)
+                {
+                    r.enabled = false; ids.Add(p.Id);
+                    foreach (Transform c in t) if (Coincides(c.name) && c.GetComponent<MeshRenderer>() is MeshRenderer x) x.enabled = false;
+                }
 
             var go = new GameObject(ShellName);
             go.transform.SetParent(bodyT, false);
@@ -83,7 +94,9 @@ namespace ImpossibleLab
             shell.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             var mpb = new MaterialPropertyBlock();
             source.GetPropertyBlock(mpb);
-            if (!mpb.isEmpty) shell.SetPropertyBlock(mpb);
+            float tall = Mathf.Abs(body.Scale.y);
+            mpb.SetVector(SeamId, new Vector4(SeamHeight(tall) / Mathf.Max(1e-5f, Mathf.Abs(bodyT.localScale.y)), Mathf.Clamp(tall * 0.004f, 0.0004f, 0.001f), 1f, 0f));
+            shell.SetPropertyBlock(mpb);
             return ids;
         }
     }

@@ -35,6 +35,10 @@ namespace ImpossibleLab.Core
     {
         public float MassKg, WeightN, WindForceN, ThrustN, TiltDeg;
         public float IdealPowerW, PowerW, BatteryWh, RuntimeMinutes, DriftM;
+        /// <summary>位置を強く保つために増える飛ぶ電力（PowerW に入っている）。</summary>
+        public float StabilizationPowerW;
+        /// <summary>位置保持の強さ（N/m。安定化の強さを入れたもの）。</summary>
+        public float HoldStiffnessNPerM;
         public bool CanHoldPosition;
     }
 
@@ -43,6 +47,8 @@ namespace ImpossibleLab.Core
     /// ホバー電力：運動量理論 P_ideal = T^1.5 / √(2ρA)、電気入力 = P_ideal ÷ (FM × 駆動効率) + 制御電力。
     /// 風荷重：F = ½ ρ Cd A_side v²。推力 T = √(W² + F²)、傾き = atan(F/W)。
     /// 位置ずれ：F ÷ 位置保持の強さ（調整用仮定）。
+    /// 安定化の強さ s：位置保持の強さを (1 + k s) 倍にし、そのぶん飛ぶ電力を (1 + f s) 倍にする（調整用仮定。2026-12-14、SERVICE_READINESS 129。
+    /// 前は強めても電力が増えず、係数 2 つの幅も 0 で、悲観の値でも流される距離が真ん中の値と同じだった）。
     /// </summary>
     public sealed class RealityModel
     {
@@ -54,6 +60,7 @@ namespace ImpossibleLab.Core
             "airDensity", "figureOfMerit", "driveEfficiency", "rotorDiscArea", "baseMassKg", "canopyArealDensity",
             "skirtArealDensity", "batteryMassKg", "batteryEnergyDensity", "usableFraction", "avionicsPowerW",
             "dragCoefficient", "canopyProfileHeightRatio", "maxTiltDeg", "holdStiffnessNPerM", "stiffnessGainPerStab", "maxDriftM",
+            "stabilizationPowerFraction",
         };
 
         public string Model = "", Summary = "";
@@ -165,11 +172,13 @@ namespace ImpossibleLab.Core
 
             // 運動量理論の理想ホバー電力（風中の前進飛行による誘導電力の低下は無視＝保守側）
             e.IdealPowerW = Mathf.Pow(e.ThrustN, 1.5f) / Mathf.Sqrt(2f * rho * V("rotorDiscArea", c));
-            e.PowerW = e.IdealPowerW / (V("figureOfMerit", c) * V("driveEfficiency", c)) + V("avionicsPowerW", c);
+            e.StabilizationPowerW = e.IdealPowerW / (V("figureOfMerit", c) * V("driveEfficiency", c)) * V("stabilizationPowerFraction", c) * stabilization;
+            e.PowerW = e.IdealPowerW / (V("figureOfMerit", c) * V("driveEfficiency", c)) + e.StabilizationPowerW + V("avionicsPowerW", c);
             e.BatteryWh = battery * V("batteryEnergyDensity", c) * V("usableFraction", c);
             e.RuntimeMinutes = e.PowerW > 0f ? e.BatteryWh / e.PowerW * 60f : 0f;
 
             float stiffness = V("holdStiffnessNPerM", c) * (1f + V("stiffnessGainPerStab", c) * stabilization);
+            e.HoldStiffnessNPerM = stiffness;
             float maxDrift = V("maxDriftM", c);
             e.DriftM = e.CanHoldPosition ? Mathf.Min(e.WindForceN / stiffness, maxDrift) : maxDrift;
             return e;

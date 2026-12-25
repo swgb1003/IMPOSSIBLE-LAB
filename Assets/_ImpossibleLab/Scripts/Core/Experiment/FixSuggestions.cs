@@ -23,7 +23,7 @@ namespace ImpossibleLab.Core
     /// 実験に失敗したときの改良の案（2026-11-27、D-53）。満たさなかった合格条件ごとに、部品の大きさ・位置・素材・品番、機能の値を変える案を作り、
     /// 案を当てた設計で同じ実験計画を計算し直して、その条件を満たすものだけを返す（AI を使わない。PC がなくても使える）。
     /// </summary>
-    public static class FixSuggestions
+    public static partial class FixSuggestions
     {
         public const int MaxShown = 2;
         static CultureInfo Ci => CultureInfo.InvariantCulture;
@@ -165,7 +165,7 @@ namespace ImpossibleLab.Core
                 case "bagFitRatio": return FoldSmaller(dna);
                 case "deploySec": return Toward(dna, "fold", "openSec", now => new[] { now * 0.5f, 0f }).Concat(BetterModel(dna, "fold", "autoOpen", true));
                 case "slopeHoldRatio": return Stronger(dna, "brake_stop", ("brakeForceN", 2f));
-                default: return Enumerable.Empty<(string, RevisionProposal)>();
+                default: return Field(dna, r, plan, metric); // 2026-12-25：分野の実験
             }
         }
 

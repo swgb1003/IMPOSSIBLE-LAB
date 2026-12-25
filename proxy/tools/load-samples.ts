@@ -102,6 +102,8 @@ export function writeStatic(store: LibraryStore, out: string) {
   const feat = samples.find((x) => SHOWCASE.test(x.name)) ?? samples[0];
   if (feat) {
     const sc = store.showcase(feat.id);
+    // 入口は部品の名前で組み上げと分解を動かす（title.js）。紹介の見本だけは、部品の名前の入った 3D にする（名前は showcase.json にも出している）
+    writeFileSync(path.join(out, "models", `${feat.id}.glb`), store.fullModel(feat.id, { kind: "creator", hash: creatorHashOf(SAMPLE_KEY) }));
     writeFileSync(path.join(out, "showcase.json"), JSON.stringify({ ...sc, images: sc.images.map((im) => ({ ...im, url: rel(im.url) })) }, null, 1));
   }
   writeFileSync(path.join(out, "list.json"), JSON.stringify({

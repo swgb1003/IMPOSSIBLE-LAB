@@ -475,6 +475,8 @@ namespace ImpossibleLab.Core
                 res.Assumptions.Add($"手回し発電：{Watts(r.Gen.CrankW)} で 1 日 {minutes:0} 分回し、ためる効率 {eta:0.0} → {r.Gen.CrankWh:0.00} Wh（使い始める 1 時間前に回す）");
             if (r.Gen.PiezoWh > 0f)
                 res.Assumptions.Add($"圧電：1 歩 {r.Gen.PiezoMj:0.#} mJ × {r.Gen.Steps:0} 歩（{minutes:0} 分 × {BlockCoefficients.V("stepsPerMin"):0} 歩/分）× 効率 {eta:0.0} → {r.Gen.PiezoWh:0.000} Wh");
+            if (r.Gen.FlowWh > 0f)
+                res.Assumptions.Add($"風車・水車：ふだんの風 {BlockCoefficients.V("dailyWindMps"):0.#} m/s・流れ {BlockCoefficients.V("dailyStreamMps"):0.0} m/s で {Watts(r.Gen.FlowW)}。1 日 {BlockCoefficients.V("dailyFlowHours"):0} 時間、ためる効率 {eta:0.0} → {r.Gen.FlowWh:0.00} Wh（場所の条件を決めて確かめるのは「風や流れの中に置く」）");
             if (dna.FindBehavior("generate_power") != null)
             {
                 float made = r.SolarWh + r.GenWh;

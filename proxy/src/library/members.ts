@@ -19,11 +19,14 @@ export interface MailRecord { id: string; to: string; subject: string; body: str
 /**
  * 知らせの種類。withdrawn・republished・updated は、採用した開発者と検討中の開発者に送る（2026-12-09、SERVICE_READINESS 140・141）：
  * 取り下げ（by：発案者か運営か）・取り下げたものを公開し直した・公開したまま版や名前などを変えた（note に何が変わったか）。
+ * question は採用の前の質問が届いた（発案者へ）、ended は相手がやりとりを終えた（end：取り消した・断った・終えた・質問を終えた。
+ * note は相手が添えた言葉。2026-12-14、SERVICE_READINESS 144）。
  */
-export type NoticeKind = "adopted" | "considering" | "message" | "verified" | "takedown" | "withdrawn" | "republished" | "updated";
+export type NoticeKind = "adopted" | "considering" | "message" | "verified" | "takedown" | "withdrawn" | "republished" | "updated" | "question" | "ended";
 export interface NoticeRecord {
   id: string; to: string; kind: NoticeKind; at: string; read: boolean;
   pubId?: string; pubName?: string; threadId?: string; fromName?: string; note?: string; by?: "creator" | "admin";
+  end?: "cancelled" | "declined" | "finished" | "ended";
 }
 export interface ReportRecord {
   id: string; pubId: string; reason: string; detail: string; at: string;

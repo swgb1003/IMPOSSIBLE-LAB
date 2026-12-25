@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-cargo-chute",
+  "name": "そっと届くパラシュート便",
+  "purpose": "高い所から放すと、パラシュートでゆっくり降り、ばねの脚でそっと着地する荷物の箱。",
+  "overview": "谷の向こうや高い所から、薬や手紙などの軽い荷物をそっと降ろすための箱。",
+  "tags": ["mobility", "safety"],
+  "scenes": ["outdoor", "work"],
+  "users": "山や谷で軽い荷物を届けたい人",
+  "mount": "air",
+  "appearance": "safety_orange",
+  "mode": "dream",
+  "parts": [
+    {"id": "chute", "type": "parachute", "shape": "dome", "material": "fabric", "position": [0, 0.74, 0], "scale": [0.9, 0.38, 0.9], "role": "空気を受けて、ゆっくり降ろす", "model": "pcu-90"},
+    {"id": "rope-a", "type": "rope", "shape": "cylinder", "material": "fabric", "position": [0.05, 0.32, 0.05], "scale": [0.005, 0.5, 0.005], "role": "箱とパラシュートをつなぐひも"},
+    {"id": "rope-b", "type": "rope", "shape": "cylinder", "material": "fabric", "position": [-0.05, 0.32, 0.05], "scale": [0.005, 0.5, 0.005], "role": "箱とパラシュートをつなぐひも"},
+    {"id": "rope-c", "type": "rope", "shape": "cylinder", "material": "fabric", "position": [0.05, 0.32, -0.05], "scale": [0.005, 0.5, 0.005], "role": "箱とパラシュートをつなぐひも"},
+    {"id": "rope-d", "type": "rope", "shape": "cylinder", "material": "fabric", "position": [-0.05, 0.32, -0.05], "scale": [0.005, 0.5, 0.005], "role": "箱とパラシュートをつなぐひも"},
+    {"id": "box", "type": "container", "shape": "box", "material": "foam", "position": [0, 0, 0], "scale": [0.18, 0.14, 0.18], "role": "荷物を入れる軽い発泡材の箱"},
+    {"id": "leg", "type": "landing_leg", "shape": "box", "material": "plastic", "position": [0, -0.145, 0], "scale": [0.26, 0.15, 0.2], "role": "着地のときに縮んで、衝撃をやわらげる", "model": "lnd-drone"}
+  ],
+  "behaviors": [
+    {"type": "glide_down", "targetPart": "chute", "parameters": {"areaM2": 0.64}}
+  ],
+  "functionMap": [
+    {"need": "ゆっくり降りる", "blocks": ["glide_down"], "status": "simulated", "how": "パラシュートの広さと全体の重さから、降りる速さを計算する。"},
+    {"need": "荷物が壊れない", "blocks": ["glide_down"], "metrics": ["landingG"], "status": "simplified", "note": "箱の中での荷物の動きや、斜めの着地は扱わない。", "how": "着陸脚が縮む長さで止まるときの衝撃を、中身の目安と比べる。"},
+    {"need": "ねらった場所に降りる", "blocks": [], "status": "unverifiable", "note": "落とす場所のねらいや、風の変わり方は、この研究所では試せない。", "how": "風が弱い日に使い、流される距離を先に確かめる。"}
+  ]
+}

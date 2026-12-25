@@ -31,6 +31,9 @@ export const SAFETY_METRICS: ReadonlySet<string> = new Set([
   // （入れると雨よけの実験などの合否まで消える）
   "walkLoadRatio", "bodyWeightRatio", "liftIndex", "handleOffMm", "operatingNoiseDb", "painRatio",
   "seatLoadRatio", "backTipRatio", "ropeSafetyRatio", "slopeHoldRatio",
+  // 分野の実験（2026-12-25）
+  "slamSpeedMps", "lowBackLoadRatio", "shoulderKPa", "buoyancyRatio", "tiltMarginDeg", "landingSpeedMps", "landingG", "openBladeCount", "scorchMarginC",
+  "currentMargin", "fuseSec", "emergencyStopSec", "slipMargin", "leanMargin", "fallForceKN", "insideDb", "petHoldRatio", "swingLoadRatio",
 ]);
 export const isSafetyExperiment = (e: { metrics: { key: string }[] }) => e.metrics.some((m) => SAFETY_METRICS.has(m.key));
 
@@ -163,13 +166,26 @@ export const LIMITS = {
   maxPerCreator: 100,
   maxAccounts: 200,
   maxThreads: 500,
+  /** 同じ発明と開発者の組のやりとりの数（質問と採用を合わせて。2026-12-14）。 */
+  maxThreadsPerPair: 5,
+  /** 開発者ごとの、開いている採用の前の質問の数（2026-12-14）。 */
+  maxOpenQuestions: 10,
   maxMessagesPerThread: 200,
-  maxGlbBytes: 1024 * 1024,
+  maxGlbBytes: 1536 * 1024,
   maxImageBytes: 300 * 1024,
   maxImages: 4,
 };
 
 export type PubStatus = "open" | "considering" | "adopted";
+/** 終わったやりとりに言葉を送ったときの文（終わった訳ごと）。 */
+const CLOSED_TEXT = {
+  left: "採用した人が退会したため、このやりとりは終わりました",
+  takedown: "運営が発明の公開を取り下げたため、このやりとりは終わりました",
+  cancelled: "採用が取り消されたため、このやりとりは終わりました",
+  declined: "発案者が採用を断ったため、このやりとりは終わりました",
+  finished: "採用が終わったため、このやりとりは終わりました",
+  ended: "この質問のやりとりは終わりました",
+} as const;
 export type SortKey = "wants" | "new" | "adoptions" | "name";
 /** 採用の目的：研究のテーマ・製品化の検討。 */
 export type AdoptPurpose = "research" | "product";
@@ -178,8 +194,18 @@ type Side = "adopter" | "creator";
 /** やりとりを開いた所：サイトか Quest か。 */
 export type Via = "site" | "quest";
 
-/** 採用。revision と name は採用したときの版と名前（公開し直すと公開は変わるので、どれを採用したかを残す。2026-12-09 より前の採用には無い）。 */
-interface Adoption { id: string; accountId: string; reason: string; at: string; threadId: string; purpose?: AdoptPurpose; revision?: number; name?: string }
+/**
+ * 採用の終わり方（2026-12-14、SERVICE_READINESS 144）：cancelled は採用した人が取り消した・declined は発案者が断った・
+ * finished はどちらかが採用を終えた。取り消した採用と断った採用は、採用の数に入れない（終えた採用は実績として数える）。
+ */
+export type AdoptionEnd = "cancelled" | "declined" | "finished";
+/** やりとりを終える操作：cancel（採用した人が取り消す）・decline（発案者が断る）・finish（採用を終える）・end（採用の前の質問を終える）。 */
+export type EndAction = "cancel" | "decline" | "finish" | "end";
+/** 採用。revision と name は採用したときの版と名前（公開し直すと公開は変わるので、どれを採用したかを残す。2026-12-09 より前の採用には無い）。end が無い採用は進行中。 */
+interface Adoption {
+  id: string; accountId: string; reason: string; at: string; threadId: string; purpose?: AdoptPurpose; revision?: number; name?: string;
+  end?: AdoptionEnd; endedAt?: string; endedBy?: Side; endNote?: string;
+}
 export interface ImageInput { kind: "stage" | "experiment" | "result"; caption: string; revision: number; jpg: Buffer }
 interface ImageMeta { kind: ImageInput["kind"]; caption: string; revision: number }
 interface Considering { accountId: string; at: string }
@@ -229,9 +255,15 @@ interface ThreadRecord {
   readAt?: { adopter?: string; creator?: string };
   /** それぞれが、相手の新しい言葉のあとに初めて開いた時刻と所（相手の言葉の下に出す）。 */
   opens?: { adopter?: Open[]; creator?: Open[] };
-  /** 採用した人が退会したら終わる。運営が発明を取り下げても終わる（closedBy: "takedown"。2026-12-09）。 */
+  /** question：採用の前の質問（開発者が採用する前に発案者へ聞く。採用したら同じ場で続ける。2026-12-14）。無ければ採用のやりとり。 */
+  kind?: "question";
+  /**
+   * 採用した人が退会したら終わる。運営が発明を取り下げても終わる（closedBy: "takedown"。2026-12-09）。
+   * 採用を取り消す・断る・終える、質問を終えるでも終わる（2026-12-14）。closedSide は終えた側、closedNote は終えた人が添えた言葉。
+   */
   closed?: boolean;
-  closedBy?: "left" | "takedown";
+  closedBy?: "left" | "takedown" | "cancelled" | "declined" | "finished" | "ended";
+  closedSide?: Side; closedAt?: string; closedNote?: string;
 }
 /** やりとりから運営に送った、契約の相談。 */
 /** 契約の相談。handledAt は運営が対応した時刻（済んだ相談は上限に数えない）。 */
@@ -424,8 +456,10 @@ export class LibraryStore {
   private notifyFollowers(rec: PubRecord, n: { kind: "withdrawn" | "republished" | "updated"; note?: string; by?: "creator" | "admin" }) {
     const pubName = this.nameOf(rec.id);
     const exists = (id: string) => this.db.accounts.some((a) => a.id === id);
-    const adopters = new Set(rec.adoptions.map((a) => a.accountId));
-    for (const a of rec.adoptions) {
+    // 取り消した・断られた・終えた採用の人には送らない（やりとりは終わっている。検討中なら検討中として送る）
+    const live = rec.adoptions.filter((a) => !a.end);
+    const adopters = new Set(live.map((a) => a.accountId));
+    for (const a of live) {
       if (!exists(a.accountId)) continue;
       this.members.notify({ kind: "account", id: a.accountId }, { kind: n.kind, pubId: rec.id, pubName, threadId: a.threadId, ...(n.note ? { note: n.note } : {}), ...(n.by ? { by: n.by } : {}) });
     }
@@ -461,8 +495,10 @@ export class LibraryStore {
       withdrawnBy: p.withdrawnBy,
       wants: this.wantsOf(p), // total は VR とサイトの両方で押した同じ人を1人と数えた合計
       tried: p.tried.length,
-      adoptions: p.adoptions.map((a) => ({
-        id: a.id, at: a.at, reason: a.reason, purpose: a.purpose ?? null, revision: a.revision ?? null, adopter: this.partner(a.accountId), threadId: a.threadId, ...this.threadCounts(a.threadId),
+      // 取り消した採用と断った採用は出さない（やりとりの一覧には、終わったやりとりとして残る）。end は終えた採用（"finished"）
+      adoptions: this.counted(p).map((a) => ({
+        id: a.id, at: a.at, reason: a.reason, purpose: a.purpose ?? null, revision: a.revision ?? null, adopter: this.partner(a.accountId), threadId: a.threadId,
+        end: a.end ?? null, ...this.threadCounts(a.threadId),
       })),
       considering: p.considering.length, publishedAt: p.publishedAt, sample: p.sample,
     }));
@@ -473,7 +509,7 @@ export class LibraryStore {
     // 発案者の採用実績は、表示名で公開した公開中の発明だけで数える（発案者のページと同じ）。匿名の公開を足すと、
     // 匿名の発明が採用されたときに同じ人の表示名の発明の値も増え、匿名の公開と発案者を結び付けられる（2026-12-09）
     const adoptionsByCreator = new Map<string, number>();
-    for (const p of this.db.pubs.filter((x) => !x.withdrawn && !x.anonymous)) adoptionsByCreator.set(p.creatorHash, (adoptionsByCreator.get(p.creatorHash) ?? 0) + p.adoptions.length);
+    for (const p of this.db.pubs.filter((x) => !x.withdrawn && !x.anonymous)) adoptionsByCreator.set(p.creatorHash, (adoptionsByCreator.get(p.creatorHash) ?? 0) + this.counted(p).length);
     const creatorAdoptions = (p: PubRecord) => (p.anonymous ? null : adoptionsByCreator.get(p.creatorHash) ?? 0);
     let items = this.db.pubs.filter((p) => !p.withdrawn).map((p) => ({ rec: p, inv: this.pubData.get(p.id)!.invention }));
     if (q.tag) items = items.filter((x) => x.inv.tags.some((t) => t.id === q.tag));
@@ -499,7 +535,7 @@ export class LibraryStore {
         tags: inv.tags, sceneTags: inv.sceneTags, mount: inv.mount, status: this.status(rec), revision: inv.revision,
         creator: this.creatorPublic(rec), creatorAdoptions: creatorAdoptions(rec),
         wants: wants(rec).total, wantsVr: wants(rec).vr, wantsSite: wants(rec).site,
-        adoptions: rec.adoptions.length, considering: rec.considering.length,
+        adoptions: this.counted(rec).length, considering: rec.considering.length,
         publishedAt: rec.publishedAt, updatedAt: rec.updatedAt, sample: rec.sample,
         result: resultSummary(inv),
         thumb: this.imagesOf(rec).find((m) => m.kind === "stage")?.url ?? null,
@@ -520,7 +556,7 @@ export class LibraryStore {
       creator: this.creatorPublic(rec),
       // 製品にするときの発案者の希望（許諾ではない）。前の公開には無い
       terms: this.pubData.get(rec.id)!.creator.terms ?? null,
-      wants: w.total, wantsVr: w.vr, wantsSite: w.site, adoptions: rec.adoptions.length, considering: rec.considering.length,
+      wants: w.total, wantsVr: w.vr, wantsSite: w.site, adoptions: this.counted(rec).length, considering: rec.considering.length,
       images: this.shownImages(rec),
       invention: publicInvention(this.pubData.get(rec.id)!.invention),
     };
@@ -550,8 +586,17 @@ export class LibraryStore {
     const v = views.find((x) => x.accountId === who.id);
     if (v) v.last = now; else views.push({ accountId: who.id, first: now, last: now });
     this.save();
-    const a = rec.adoptions.find((x) => x.accountId === who.id);
-    return { ...page, mine: { adopted: !!a, threadId: a?.threadId ?? null, considering: rec.considering.some((c) => c.accountId === who.id) } };
+    // adopted は進行中の採用。questionThreadId は開いている採用の前の質問、declined は発案者に断られたか（もう採用も質問もできない）、
+    // lastEnd は進行中の採用が無いときの、最後の採用の終わり方（2026-12-14）
+    const mineAdoptions = rec.adoptions.filter((x) => x.accountId === who.id);
+    const a = mineAdoptions.find((x) => !x.end);
+    const last = mineAdoptions[mineAdoptions.length - 1];
+    const q = this.openQuestion(rec.id, who.id);
+    return { ...page, mine: {
+      adopted: !!a, threadId: a?.threadId ?? null, considering: rec.considering.some((c) => c.accountId === who.id),
+      questionThreadId: q?.id ?? null, declined: mineAdoptions.some((x) => x.end === "declined"),
+      lastEnd: !a && last?.end ? { end: last.end, at: last.endedAt ?? null, by: last.endedBy ?? null, threadId: last.threadId } : null,
+    } };
   }
 
   /**
@@ -650,6 +695,23 @@ export class LibraryStore {
     return { added, own, ...this.wantsView(rec) };
   }
 
+  /**
+   * サイトのほしいを取り消す（2026-12-14）。発案者は、同じ鍵で VR で押したほしいも取り消す（サイトでは1人として出しているので）。
+   * 押していなければ何もしない（removed: false）。
+   */
+  unwantSite(id: string, who: Who) {
+    const rec = this.pubOrThrow(id);
+    if (who.kind === "operator") throw new HttpError(403, "forbidden", "運営のアカウントでは、ほしいは押せません");
+    if (who.kind === "account") this.accountOrThrow(who.id);
+    const h = this.memberWant(who);
+    const before = (rec.wantsMembers ?? []).length + rec.wantsVr.length;
+    if (rec.wantsMembers) rec.wantsMembers = rec.wantsMembers.filter((x) => x !== h);
+    if (who.kind === "creator") rec.wantsVr = rec.wantsVr.filter((x) => x !== who.hash);
+    const removed = (rec.wantsMembers ?? []).length + rec.wantsVr.length !== before;
+    if (removed) this.save();
+    return { removed, ...this.wantsView(rec) };
+  }
+
   /** VR で呼び出して試した（端末ごとに1回）。 */
   tried(id: string, creatorKey: string) {
     const rec = this.pubOrThrow(id);
@@ -693,21 +755,85 @@ export class LibraryStore {
     return { status: this.status(rec), considering: false };
   }
 
-  /** 採用する。採用した人と発案者の2人だけが読めるやりとりの場を作る（採用した人ごとに1つ）。目的は研究のテーマか製品化の検討。 */
+  /**
+   * 採用する。採用した人と発案者の2人だけが読めるやりとりの場を作る。目的は研究のテーマか製品化の検討。
+   * 進行中の採用は1人1つ。取り消した・終えた採用のあとは採用し直せるが、発案者に断られたらもう採用できない（2026-12-14）。
+   * 採用の前の質問が開いていたら、新しい場は作らず、その場を採用のやりとりにする（それまでの言葉を残す）。
+   */
   adopt(id: string, accountId: string, reason: string, purpose?: AdoptPurpose) {
     const rec = this.pubOrThrow(id);
     const acc = this.accountOrThrow(accountId);
-    if (rec.adoptions.some((a) => a.accountId === accountId)) throw new HttpError(409, "already_adopted", "すでに採用しています");
-    if (this.db.threads.length >= LIMITS.maxThreads) throw new HttpError(507, "library_full", "やりとりの数の上限です");
+    if (rec.adoptions.some((a) => a.accountId === accountId && !a.end)) throw new HttpError(409, "already_adopted", "すでに採用しています");
+    this.refuseIfDeclined(rec, accountId);
+    const asked = this.openQuestion(rec.id, accountId);
+    if (!asked) this.checkNewThread(rec, accountId);
     const now = this.now();
-    const thread: ThreadRecord = { id: this.newId("t"), pubId: rec.id, accountId, creatorHash: rec.creatorHash, createdAt: now, messages: [] };
+    const thread: ThreadRecord = asked ?? { id: this.newId("t"), pubId: rec.id, accountId, creatorHash: rec.creatorHash, createdAt: now, messages: [] };
     const inv = this.pubData.get(rec.id)!.invention;
     const adoption: Adoption = { id: this.newId("a"), accountId, reason: reason.trim(), at: now, threadId: thread.id, ...(purpose ? { purpose } : {}), revision: inv.revision, name: inv.name };
     rec.adoptions.push(adoption);
-    this.db.threads.push(thread);
+    if (asked) delete asked.kind; else this.db.threads.push(thread);
     this.members.notify({ kind: "creator", hash: rec.creatorHash }, { kind: "adopted", pubId: rec.id, pubName: this.nameOf(rec.id), threadId: thread.id, fromName: acc.name });
     this.save();
     return { status: this.status(rec), adoptionId: adoption.id, threadId: thread.id };
+  }
+
+  /**
+   * 採用の前に発案者へ質問する（2026-12-14、SERVICE_READINESS 144）。採用と同じ2人だけのやりとりの場を「質問」として開く。
+   * 発案者には、採用と同じく開発者の名前・所属・専門・紹介が伝わる。採用している人・断られた人は送れない。
+   * 開いている質問は、発明ごとに1つ・開発者ごとに 10 まで。
+   */
+  ask(id: string, accountId: string, text: string) {
+    const rec = this.pubOrThrow(id);
+    const acc = this.accountOrThrow(accountId);
+    if (rec.adoptions.some((a) => a.accountId === accountId && !a.end)) throw new HttpError(409, "already_adopted", "採用しているので、やりとりの場で聞いてください");
+    this.refuseIfDeclined(rec, accountId);
+    if (this.openQuestion(rec.id, accountId)) throw new HttpError(409, "already_asked", "この発明への質問のやりとりが、もう開いています");
+    if (this.db.threads.filter((t) => t.kind === "question" && !t.closed && t.accountId === accountId).length >= LIMITS.maxOpenQuestions) {
+      throw new HttpError(429, "too_many", `開いている質問は ${LIMITS.maxOpenQuestions} までです。済んだ質問を終えてから送ってください`);
+    }
+    this.checkNewThread(rec, accountId);
+    const now = this.now();
+    const thread: ThreadRecord = {
+      id: this.newId("t"), pubId: rec.id, accountId, creatorHash: rec.creatorHash, createdAt: now, kind: "question",
+      messages: [{ id: this.newId("m"), from: "adopter", text: text.trim(), at: now }], readAt: { adopter: now },
+    };
+    this.db.threads.push(thread);
+    this.members.notify({ kind: "creator", hash: rec.creatorHash }, { kind: "question", pubId: rec.id, pubName: this.nameOf(rec.id), threadId: thread.id, fromName: acc.name });
+    this.save();
+    return { threadId: thread.id };
+  }
+
+  /**
+   * やりとりを終える（2026-12-14、SERVICE_READINESS 144）。採用のやりとりでは、採用した人は取り消す（cancel）か終える（finish）、
+   * 発案者は断る（decline）か終える（finish）。採用の前の質問は、どちらからでも終える（end）。相手に知らせ、やりとりは読めるまま残す。
+   * note は終える人が添える言葉（相手に見せる。無くてもよい）。
+   */
+  endThread(id: string, who: Identity, action: EndAction, note: string) {
+    const t = this.threadFor(id, who);
+    if (t.closed) throw new HttpError(409, "closed", "このやりとりはもう終わっています");
+    const side = this.sideOf(who);
+    const rec = this.db.pubs.find((p) => p.id === t.pubId);
+    const adoption = t.kind === "question" ? undefined : rec?.adoptions.find((a) => a.threadId === t.id);
+    const allowed: EndAction[] = t.kind === "question" ? ["end"] : side === "adopter" ? ["cancel", "finish"] : ["decline", "finish"];
+    if (!allowed.includes(action) || (t.kind !== "question" && !adoption)) throw new HttpError(400, "bad_action", "このやりとりでは、その操作はできません");
+    const now = this.now();
+    const closedBy = ({ cancel: "cancelled", decline: "declined", finish: "finished", end: "ended" } as const)[action];
+    const trimmed = note.trim();
+    if (adoption) {
+      adoption.end = closedBy as AdoptionEnd; adoption.endedAt = now; adoption.endedBy = side;
+      if (trimmed) adoption.endNote = trimmed;
+    }
+    t.closed = true; t.closedBy = closedBy; t.closedSide = side; t.closedAt = now;
+    if (trimmed) t.closedNote = trimmed;
+    const fromName = side === "creator" ? (rec ? this.creatorPublic(rec).name : "発案者") : this.partner(t.accountId).name;
+    const to: Who = side === "creator" ? { kind: "account", id: t.accountId } : { kind: "creator", hash: t.creatorHash };
+    // 退会した人には送らない
+    if (to.kind === "creator" || this.db.accounts.some((a) => a.id === t.accountId)) {
+      this.members.notify(to, { kind: "ended", end: closedBy, pubId: t.pubId, pubName: this.nameOf(t.pubId), threadId: t.id, fromName, ...(trimmed ? { note: trimmed } : {}) });
+    }
+    this.save();
+    return this.threadView(t, who);
   }
 
   // ---------------- 開発者の登録 ----------------
@@ -773,7 +899,7 @@ export class LibraryStore {
     const live = this.db.pubs.filter((p) => !p.withdrawn);
     return this.db.accounts.map((a) => ({
       ...accountView(a), email: a.email ?? "", emailVerified: a.emailVerified ?? false,
-      adoptions: live.filter((p) => p.adoptions.some((x) => x.accountId === a.id)).length,
+      adoptions: live.filter((p) => this.counted(p).some((x) => x.accountId === a.id)).length,
       viewed: live.filter((p) => (p.views ?? []).some((x) => x.accountId === a.id)).length,
     }));
   }
@@ -793,18 +919,22 @@ export class LibraryStore {
   /**
    * 自分のページ：採用した発明と検討中の発明。採用した発明は、取り下げられても残す（やりとりを開けるように。2026-12-09）。
    * revision は採用した版（前の採用には無い）、currentRevision は今の公開の版、withdrawnBy は取り下げた人（公開中は null）。
+   * 発明ごとに最後の採用を出す。end は終わり方（進行中は null）、endedBy は終えた側（2026-12-14）。
    */
   accountActivity(id: string) {
     this.accountOrThrow(id);
     const live = this.db.pubs.filter((p) => !p.withdrawn);
+    const ongoing = (p: PubRecord) => p.adoptions.some((x) => x.accountId === id && !x.end);
     return {
       adopted: this.db.pubs.filter((p) => p.adoptions.some((x) => x.accountId === id))
         .map((p) => {
-          const a = p.adoptions.find((x) => x.accountId === id)!;
+          const mine = p.adoptions.filter((x) => x.accountId === id);
+          const a = mine.find((x) => !x.end) ?? mine[mine.length - 1];
           return { id: p.id, name: this.nameOf(p.id), at: a.at, threadId: a.threadId, revision: a.revision ?? null,
-            currentRevision: this.pubData.get(p.id)!.invention.revision, withdrawnBy: p.withdrawn ? p.withdrawnBy : null };
+            currentRevision: this.pubData.get(p.id)!.invention.revision, withdrawnBy: p.withdrawn ? p.withdrawnBy : null,
+            end: a.end ?? null, endedAt: a.endedAt ?? null, endedBy: a.endedBy ?? null };
         }),
-      considering: live.filter((p) => p.considering.some((x) => x.accountId === id) && !p.adoptions.some((x) => x.accountId === id))
+      considering: live.filter((p) => p.considering.some((x) => x.accountId === id) && !ongoing(p))
         .map((p) => ({ id: p.id, name: this.nameOf(p.id), at: p.considering.find((x) => x.accountId === id)!.at })),
     };
   }
@@ -816,11 +946,11 @@ export class LibraryStore {
     const latest = [...pubs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     return {
       publicId, displayName: latest.displayName,
-      published: pubs.length, adopted: pubs.filter((p) => p.adoptions.length > 0).length,
+      published: pubs.length, adopted: pubs.filter((p) => this.counted(p).length > 0).length,
       inventions: pubs.map((p) => {
         const inv = this.pubData.get(p.id)!.invention;
         return { id: p.id, name: inv.name, summary: inv.summary, status: this.status(p), publishedAt: p.publishedAt,
-          wants: this.wantsOf(p).total, adoptions: p.adoptions.length };
+          wants: this.wantsOf(p).total, adoptions: this.counted(p).length };
       }),
     };
   }
@@ -848,7 +978,7 @@ export class LibraryStore {
 
   postMessage(id: string, who: Identity, text: string, via: Via = "site") {
     const t = this.threadFor(id, who);
-    if (t.closed) throw new HttpError(410, "closed", t.closedBy === "takedown" ? "運営が発明の公開を取り下げたため、このやりとりは終わりました" : "採用した人が退会したため、このやりとりは終わりました");
+    if (t.closed) throw new HttpError(410, "closed", CLOSED_TEXT[t.closedBy ?? "left"]);
     if (t.messages.length >= LIMITS.maxMessagesPerThread) throw new HttpError(429, "too_many", "このやりとりの上限に達しました");
     const from = this.sideOf(who);
     const at = this.now();
@@ -868,6 +998,7 @@ export class LibraryStore {
   /** やりとりの当事者が、製品化の条件などを運営に相談する（運営の画面に出る。相手には見せない）。 */
   consult(threadId: string, who: Identity, text: string) {
     const t = this.threadFor(threadId, who);
+    if (t.kind === "question") throw new HttpError(409, "not_adopted", "契約の相談は、採用してからできます");
     const list = this.db.consults ?? [];
     // 上限は、運営がまだ対応していない相談の数（対応した相談は数えない）
     if (list.filter((c) => !c.handledAt).length >= 500) throw new HttpError(507, "too_many", "相談の数の上限です");
@@ -950,14 +1081,37 @@ export class LibraryStore {
     return this.db.pubs.map((p) => ({
       id: p.id, name: this.nameOf(p.id), status: p.withdrawn ? "withdrawn" : this.status(p),
       withdrawnBy: p.withdrawnBy, withdrawReason: p.withdrawReason, creator: this.creatorPublic(p),
-      publishedAt: p.publishedAt, adoptions: p.adoptions.length, sample: p.sample, reports: open.filter((r) => r.pubId === p.id).length,
+      publishedAt: p.publishedAt, adoptions: this.counted(p).length, sample: p.sample, reports: open.filter((r) => r.pubId === p.id).length,
       viewers: (p.views ?? []).map((v) => ({ ...this.partner(v.accountId), first: v.first, last: v.last })),
     }));
   }
 
   // ---------------- 内部 ----------------
   private status(p: PubRecord): PubStatus {
-    return p.adoptions.length > 0 ? "adopted" : p.considering.length > 0 ? "considering" : "open";
+    return this.counted(p).length > 0 ? "adopted" : p.considering.length > 0 ? "considering" : "open";
+  }
+
+  /** 採用の数に入れる採用（取り消した採用と断った採用は入れない。終えた採用は実績として入れる。2026-12-14）。 */
+  private counted(p: PubRecord) { return p.adoptions.filter((a) => a.end !== "cancelled" && a.end !== "declined"); }
+
+  /** 開いている採用の前の質問（発明と開発者ごとに1つまで）。 */
+  private openQuestion(pubId: string, accountId: string) {
+    return this.db.threads.find((t) => t.kind === "question" && !t.closed && t.pubId === pubId && t.accountId === accountId);
+  }
+
+  /** 発案者に採用を断られた開発者は、その発明をもう採用できず、質問も送れない。 */
+  private refuseIfDeclined(rec: PubRecord, accountId: string) {
+    if (rec.adoptions.some((a) => a.accountId === accountId && a.end === "declined")) {
+      throw new HttpError(409, "declined", "発案者が採用を断ったので、この発明はもう採用も質問もできません");
+    }
+  }
+
+  /** 新しいやりとりの場を作れるか：全体の上限と、同じ発明と開発者の組の上限（取り消しと採用し直しを繰り返して知らせを送り続けないように）。 */
+  private checkNewThread(rec: PubRecord, accountId: string) {
+    if (this.db.threads.length >= LIMITS.maxThreads) throw new HttpError(507, "library_full", "やりとりの数の上限です");
+    if (this.db.threads.filter((t) => t.pubId === rec.id && t.accountId === accountId).length >= LIMITS.maxThreadsPerPair) {
+      throw new HttpError(429, "too_many", "この発明とのやりとりの数の上限です");
+    }
   }
 
   private pubOrThrow(id: string, includeWithdrawn = false) {
@@ -1006,13 +1160,21 @@ export class LibraryStore {
 
   private sideOf(who: Identity): Side { return who.kind === "creator" ? "creator" : "adopter"; }
 
+  /** このやりとりの採用（採用の前の質問には無い）。 */
+  private adoptionOf(t: ThreadRecord) {
+    if (t.kind === "question") return undefined;
+    return this.db.pubs.find((p) => p.id === t.pubId)?.adoptions.find((a) => a.threadId === t.id);
+  }
+
   /**
    * 開いた記録を残す。相手の新しい言葉（発案者には採用の理由も）のあとで初めて開いたときだけ足す
    * （開いている間に読み直しても増えない）。新しい 100 件まで。
    */
   private noteOpen(t: ThreadRecord, side: Side, via: Via, at: string) {
     const other = t.messages.filter((m) => m.from !== side);
-    const lastNew = [other[other.length - 1]?.at ?? "", side === "creator" ? t.createdAt : ""].sort().pop()!;
+    // 発案者には採用の理由も新しい言葉（質問から採用したやりとりは、採用した時刻）
+    const reasonAt = side === "creator" ? (this.adoptionOf(t)?.at ?? t.createdAt) : "";
+    const lastNew = [other[other.length - 1]?.at ?? "", reasonAt].sort().pop()!;
     const opens = ((t.opens ??= {})[side] ??= []);
     const lastOpen = opens[opens.length - 1]?.at ?? "";
     if (opens.length > 0 && lastOpen >= lastNew) return;
@@ -1031,10 +1193,14 @@ export class LibraryStore {
     const other: Side = side === "creator" ? "adopter" : "creator";
     const readAt = t.readAt?.[side] ?? "";
     const last = t.messages[t.messages.length - 1];
-    const adoption = rec?.adoptions.find((a) => a.threadId === t.id);
+    const adoption = this.adoptionOf(t);
+    // 返事を待つ側は、最後の言葉で決める。採用の理由が最後の言葉より新しければ、発案者の返事を待つ（質問から採用したとき）
+    const lastFrom: Side | null = adoption && (!last || adoption.at > last.at) ? "adopter" : last?.from ?? null;
     const mineConsults = (this.db.consults ?? []).filter((c) => c.threadId === t.id && c.from === side);
     return {
       id: t.id, pubId: t.pubId, pubName: this.nameOf(t.pubId), createdAt: t.createdAt,
+      // kind：採用のやりとり（adoption）か採用の前の質問（question）。you は見ている人の側。adoptedAt は採用した時刻（質問のあいだは null）
+      kind: t.kind ?? "adoption", you: side, adoptedAt: adoption?.at ?? null,
       adopter: this.partner(t.accountId),
       creator: rec ? this.creatorPublic(rec) : { name: "発案者", publicId: null },
       reason: adoption?.reason ?? "",
@@ -1045,8 +1211,10 @@ export class LibraryStore {
       withdrawnBy: rec?.withdrawn ? rec.withdrawnBy : null,
       closed: t.closed ?? false,
       closedBy: t.closed ? (t.closedBy ?? "left") : null,
+      // 終えた側・時刻・添えた言葉（取り消す・断る・終えるで終わったときだけ）
+      closedSide: t.closed ? (t.closedSide ?? null) : null, closedAt: t.closed ? (t.closedAt ?? null) : null, closedNote: t.closed ? (t.closedNote ?? "") : "",
       unread: who ? t.messages.filter((m) => m.from !== side && m.at > readAt).length : 0,
-      turn: t.closed ? null : !last ? (side === "creator" ? "you" : "partner") : last.from === side ? "partner" : "you",
+      turn: t.closed ? null : !lastFrom ? (side === "creator" ? "you" : "partner") : lastFrom === side ? "partner" : "you",
       partnerOpens: (t.opens?.[other] ?? []).map((o) => ({ ...o })),
       partnerReadAt: t.readAt?.[other] ?? null,
       consultedAt: mineConsults[mineConsults.length - 1]?.at ?? null,

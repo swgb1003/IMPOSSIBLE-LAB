@@ -1,0 +1,20 @@
+partdown 2
+assembly "サーボモーター" {
+  use servo_case = part("servo_case.part")
+  use servo_horn = part("servo_horn.part")
+  use servo_metal = part("servo_metal.part")
+  use servo_wire_black = part("servo_wire_black.part")
+  use servo_wire_red = part("servo_wire_red.part")
+  use servo_wire_white = part("servo_wire_white.part")
+  use servo_label = part("servo_label.part")
+  use servo_print = part("servo_print.part")
+  joint j_servo_case = fixed(world, servo_case.base, same_way: true)
+  joint j_servo_horn = fixed(world, servo_horn.base, same_way: true)
+  joint j_servo_metal = fixed(world, servo_metal.base, same_way: true)
+  joint j_servo_wire_black = fixed(world, servo_wire_black.base, same_way: true)
+  joint j_servo_wire_red = fixed(world, servo_wire_red.base, same_way: true)
+  joint j_servo_wire_white = fixed(world, servo_wire_white.base, same_way: true)
+  joint j_servo_label = fixed(world, servo_label.base, same_way: true)
+  joint j_servo_print = fixed(world, servo_print.base, same_way: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

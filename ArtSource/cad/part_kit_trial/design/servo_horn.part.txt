@@ -1,0 +1,25 @@
+partdown 2
+part "サーボホーン" {
+  material "PA12"
+  color "#f1f2f0"
+  made by injection_mold
+  or made by print
+  param x: length = 9.2 "回る軸の位置"
+  sketch hub_plan on xy(18.3) { hub = circle(d: 9, center: [x, 0]) }
+  hub = extrude(hub_plan, 4.4)
+  sketch arm_plan on xy(20.3) {
+    arm_a = slot(from: [x, 0], to: [x, 7.9], width: 7.4, end_width: 4.2)
+    arm_b = slot(from: [x, 0], to: [x, -7.9], width: 7.4, end_width: 4.2)
+    outline = arm_a + arm_b
+  }
+  arms = extrude(arm_plan, 1.9)
+  hub_rim = fillet(edges(hub.end, hub.sides), 0.5)
+  arm_rim = chamfer(edges(arms.end, arms.sides), 0.35)
+  // リンクをつなぐ小穴
+  sketch pin_plan on xy(22.2) { pins = repeat(circle(d: 1.3), at: [[x, 8], [x, 5.9], [x, -5.9], [x, -8]]) }
+  pins = cut(pin_plan, depth: 1.9)
+  // 留めねじの座ぐり
+  sketch seat_plan on xy(22.7) { seat = circle(d: 5.8, center: [x, 0]) }
+  seat = cut(seat_plan, depth: 1.5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -1,0 +1,12 @@
+partdown 2
+part "軸穴の金具" {
+  material "360 brass"
+  color "#c9ccd0"
+  made by turn
+  or made by machine, material "304 stainless"
+  // 軸を通す穴とキー溝
+  sketch plan on xy(-4.4) { outline = circle(d: 10) - circle(d: 6) - rect(2, 1.6, center: [0, 3.4]) }
+  bush = extrude(plan, 8.8)
+  rim_top = chamfer(edges(bush.end, bush.side(outline.rim)), 0.4)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

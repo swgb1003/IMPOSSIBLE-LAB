@@ -10,7 +10,9 @@
 # source は品番ごとの出典（2026-12-07。SERVICE_READINESS 47）。確かめた資料がある品番だけ書く（URL か資料名）。無い品番は書かない。
 #   ファイルの先頭の basis が、出典の無い品番の値の出し方（画面とサイトに出す）。
 # specs のキー：capacityWh・voltageV・powerW・lumens・rangeM・fovDeg・db・flowLpm・airflowM3h・noiseDb・torqueNm・rpm・
-#   forceN・loadKg・strokeM・volumeL・inch・thrustN。ip は防水の等級（IPX の数字。不明は -1）。
+#   forceN・loadKg・strokeM・volumeL・inch・thrustN。2026-12-25 に currentA・tempC・heatWh（ためる熱）・waterL（ためる水）・areaM2・transmission（光の通る割合）・
+#   magnify（倍率）・friction（ぬれた床でのまさつ）・reductionDb（下がる音）・removePct（取れる割合）・lifeL（ろ過の寿命）・frequencyHz・delayMs・slots・digits・
+#   energyJ・turns（ぜんまい）・pressureKPa・crushM・lifeCycles（動かせる回数）を足した。ip は防水の等級（IPX の数字。不明は -1）。
 import json, os
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "Assets", "_ImpossibleLab", "Data", "Catalog", "Resources",
@@ -413,9 +415,9 @@ add("gen-pedal", "hand_generator", "足踏み発電機（20 W）", "box", (0.3, 
 add("pz-27", "piezo", "圧電素子（直径 27 mm）", "cylinder", (0.027, 0.0005, 0.027), 0.002, 100, variant="", tags=("押す", "発電", "小さい"), mjPerStep=0.1)
 add("pz-35", "piezo", "圧電素子（直径 35 mm）", "cylinder", (0.035, 0.0005, 0.035), 0.003, 150, variant="", tags=("押す", "発電", "センサー"), mjPerStep=0.3)
 add("pz-insole", "piezo", "靴の中敷き用の圧電シート", "cylinder", (0.08, 0.002, 0.08), 0.03, 3000, variant="", tags=("歩く", "発電", "靴"), mjPerStep=3)
-add("plug-5v", "power_plug", "USB 電源アダプター（5V・10 W）", "box", (0.04, 0.035, 0.03), 0.05, 1000, variant="", tags=("コンセント", "充電", "USB"), outW=10)
-add("plug-12v", "power_plug", "AC アダプター（12V・36 W）", "box", (0.08, 0.035, 0.05), 0.2, 2000, variant="", tags=("コンセント", "電源", "モーター"), outW=36)
-add("plug-24v", "power_plug", "AC アダプター（24V・120 W）", "box", (0.15, 0.04, 0.07), 0.6, 4500, variant="", tags=("コンセント", "電源", "強い"), outW=120)
+add("plug-5v", "power_plug", "USB 電源アダプター（5V・10 W）", "box", (0.04, 0.035, 0.03), 0.05, 1000, variant="", tags=("コンセント", "充電", "USB"), outW=10, voltageV=5)
+add("plug-12v", "power_plug", "AC アダプター（12V・36 W）", "box", (0.08, 0.035, 0.05), 0.2, 2000, variant="", tags=("コンセント", "電源", "モーター"), outW=36, voltageV=12)
+add("plug-24v", "power_plug", "AC アダプター（24V・120 W）", "box", (0.15, 0.04, 0.07), 0.6, 4500, variant="", tags=("コンセント", "電源", "強い"), outW=120, voltageV=24)
 # 体と暮らし
 add("hel-bike", "helmet_shell", "自転車用ヘルメットの殻", "box", (0.21, 0.15, 0.27), 0.25, 3500, variant="", tags=("頭", "守る", "自転車"))
 add("hel-work", "helmet_shell", "作業用ヘルメット（保護帽）の殻", "box", (0.22, 0.16, 0.28), 0.4, 2500, variant="", tags=("頭", "守る", "工事", "落下物"))
@@ -426,6 +428,11 @@ add("glv-touch", "glove", "タッチパネルが使える手袋", "box", (0.1, 0
 add("sole-sneaker", "shoe_sole", "スニーカーの靴底", "box", (0.1, 0.03, 0.27), 0.15, 1000, variant="", tags=("足", "歩く", "靴"))
 add("sole-cushion", "shoe_sole", "クッションの厚い靴底", "box", (0.1, 0.045, 0.28), 0.2, 2000, variant="", tags=("足", "やわらかい", "走る"))
 add("sole-grip", "shoe_sole", "すべりにくい靴底", "box", (0.1, 0.03, 0.27), 0.18, 1800, variant="", tags=("足", "すべらない", "雨"))
+# 靴（片足。左右で 2 つ使う。2026-12-25）
+add("shoe-sneaker", "shoe", "スニーカー（片足）", "box", (0.1, 0.11, 0.285), 0.3, 3000, variant="", tags=("足", "歩く", "走る", "はく"))
+add("shoe-boots", "shoe", "長靴（片足）", "box", (0.105, 0.3, 0.29), 0.7, 1500, ip=7, variant="", tags=("足", "防水", "雨", "はく"))
+add("shoe-safety", "shoe", "安全靴（先芯入り・片足）", "box", (0.105, 0.13, 0.3), 0.55, 3500, variant="", tags=("足", "守る", "工事", "落下物"))
+add("shoe-sandal", "shoe", "サンダル（片足）", "box", (0.1, 0.06, 0.27), 0.25, 1800, variant="", tags=("足", "涼しい", "夏", "はく"))
 add("fab-quilt", "garment", "ベストの生地（キルト・50 cm 角）", "box", (0.5, 0.5, 0.012), 0.08, 800, variant="", tags=("服", "温かい", "体"))
 add("fab-rain", "garment", "防水の生地（雨具用・50 cm 角）", "box", (0.5, 0.5, 0.002), 0.05, 600, ip=6, variant="", tags=("服", "防水", "雨"))
 add("fab-mesh", "garment", "メッシュの生地（涼しい・50 cm 角）", "box", (0.5, 0.5, 0.003), 0.03, 500, variant="", tags=("服", "涼しい", "夏"))
@@ -435,6 +442,15 @@ add("plt-deep", "planter", "野菜用の深いプランター", "box", (0.6, 0.3
 add("umb-long", "umbrella_frame", "長傘の骨（親骨 60 cm）", "cylinder", (1.0, 0.8, 1.0), 0.35, 1500, variant="", tags=("傘", "日よけ", "雨"), sections=1)
 add("umb-fold2", "umbrella_frame", "2 段折りたたみ傘の骨", "cylinder", (0.95, 0.6, 0.95), 0.28, 2000, variant="", tags=("傘", "折りたたむ", "持ち歩く"), sections=2)
 add("umb-fold3a", "umbrella_frame", "3 段折りたたみ傘の骨（ボタンで開く）", "cylinder", (0.95, 0.55, 0.95), 0.33, 3500, variant="", tags=("傘", "折りたたむ", "すぐ開く"), sections=3, autoOpen=1)
+
+# 部品を約 200 種類に（2026-12-25、docs/parts_200_plan.md）。表は parts_200*.py
+import parts_200, parts_200b, parts_200c  # noqa: E402,F401
+from parts_200t import TYPES as TYPES_200  # noqa: E402
+
+for t in TYPES_200:
+    for id, label, size, gram, yen, specs, tags, ip in t["models"]:
+        add(id, t["type"], label, specs.get("_shape", t["shape"]), [v / 1000 for v in size], gram / 1000, yen, ip=ip, tags=tags,
+            **{k: v for k, v in specs.items() if k[0] != "_"})
 
 
 def check():

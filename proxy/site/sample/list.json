@@ -38,7 +38,7 @@
    "adoptions": 1,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.792Z",
-   "updatedAt": "2026-11-30T03:21:53.961Z",
+   "updatedAt": "2026-12-22T11:49:09.022Z",
    "sample": true,
    "result": {
     "title": "雨と風の実験場",
@@ -57,6 +57,10 @@
      "revision": 3,
      "display": "81.0",
      "passed": true
+    },
+    "sweep": {
+     "runs": 20,
+     "passed": 8
     }
    },
    "thumb": "/site/sample/images/p-3897b44f0f-0.jpg",
@@ -107,7 +111,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.771Z",
-   "updatedAt": "2026-11-30T03:21:53.941Z",
+   "updatedAt": "2026-12-22T11:49:09.000Z",
    "sample": true,
    "result": {
     "title": "その場に立つ（日差し）",
@@ -126,7 +130,8 @@
      "revision": 2,
      "display": "76.7",
      "passed": true
-    }
+    },
+    "sweep": null
    },
    "thumb": "/site/sample/images/p-c3c626b0b8-0.jpg",
    "page": "/inventions/p-c3c626b0b8"
@@ -176,7 +181,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.751Z",
-   "updatedAt": "2026-11-30T03:21:53.924Z",
+   "updatedAt": "2026-12-22T11:49:08.980Z",
    "sample": true,
    "result": {
     "title": "その場に立つ（暗さ）",
@@ -188,14 +193,15 @@
     "safety": false,
     "before": {
      "revision": 1,
-     "display": "44.1",
+     "display": "42.1",
      "passed": true
     },
     "after": {
      "revision": 2,
-     "display": "65.2",
+     "display": "63.2",
      "passed": true
-    }
+    },
+    "sweep": null
    },
    "thumb": "/site/sample/images/p-9099caee0c-0.jpg",
    "page": "/inventions/p-9099caee0c"
@@ -245,7 +251,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.731Z",
-   "updatedAt": "2026-11-30T03:21:53.906Z",
+   "updatedAt": "2026-12-22T11:49:08.963Z",
    "sample": true,
    "result": {
     "title": "その場に立つ（検知対象）",
@@ -264,6 +270,10 @@
      "revision": 2,
      "display": "66.7",
      "passed": false
+    },
+    "sweep": {
+     "runs": 20,
+     "passed": 8
     }
    },
    "thumb": "/site/sample/images/p-e164511db6-0.jpg",
@@ -318,7 +328,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.711Z",
-   "updatedAt": "2026-11-30T03:21:53.885Z",
+   "updatedAt": "2026-12-22T11:49:08.940Z",
    "sample": true,
    "result": {
     "title": "座って過ごす（気温）",
@@ -337,7 +347,8 @@
      "revision": 2,
      "display": "16.1",
      "passed": true
-    }
+    },
+    "sweep": null
    },
    "thumb": "/site/sample/images/p-d35c2e9790-0.jpg",
    "page": "/inventions/p-d35c2e9790"
@@ -391,7 +402,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.690Z",
-   "updatedAt": "2026-11-30T03:21:53.863Z",
+   "updatedAt": "2026-12-22T11:49:08.907Z",
    "sample": true,
    "result": {
     "title": "持ち上げて置く（積荷）",
@@ -406,7 +417,8 @@
      "revision": 2,
      "display": "0",
      "passed": true
-    }
+    },
+    "sweep": null
    },
    "thumb": "/site/sample/images/p-7a2e6c0086-0.jpg",
    "page": "/inventions/p-7a2e6c0086"
@@ -452,7 +464,7 @@
    "adoptions": 0,
    "considering": 0,
    "publishedAt": "2026-11-25T11:14:25.664Z",
-   "updatedAt": "2026-11-30T03:21:53.832Z",
+   "updatedAt": "2026-12-22T11:49:08.880Z",
    "sample": true,
    "result": {
     "title": "落とす（落下）",
@@ -471,7 +483,8 @@
      "revision": 2,
      "display": "94",
      "passed": null
-    }
+    },
+    "sweep": null
    },
    "thumb": "/site/sample/images/p-e7e5e547b2-0.jpg",
    "page": "/inventions/p-e7e5e547b2"

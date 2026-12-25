@@ -13,11 +13,13 @@ namespace ImpossibleLab
     public static class ProductExport
     {
         /// <summary>
-        /// 1件の大きさの目安（Quest から USB 経由で送る）。PC 側が受け取る上限は 1 MB（proxy の maxGlbBytes）。
-        /// 2026-11-30：部品の 3D を作り込んだので 600 KB → 900 KB に上げた。部品の作り直しが進んで超えそうになったら、
-        /// 座標を小さい整数で持つ形（KHR_mesh_quantization）で書き出して小さくする。
+        /// 1件の大きさの目安（Quest から USB 経由で送る）。PC 側が受け取る上限は 1.5 MB（proxy の maxGlbBytes）。
+        /// 2026-11-30：部品の 3D を作り込んだので 600 KB → 900 KB に上げた。
+        /// 2026-12-22：部品を CAD で作り直したので、目安を超える発明は座標を小さい整数で持つ形（KHR_mesh_quantization）で書く（D-103）。
         /// </summary>
         public const int TargetBytes = 900 * 1024;
+        /// <summary>小さく持つ書き方にしたときの目安。2026-12-24：写真のような質感に合わせて部品の三角形を 1.8 倍にしたので、900 KB → 1.2 MB（D-106。PC 側の上限 1.5 MB は変えない）。</summary>
+        public const int CompactTargetBytes = 1200 * 1024;
         /// <summary>部品に属さない見た目（あれば）をまとめるノードの名前。</summary>
         public const string ExtraNode = "_extra";
 
@@ -26,6 +28,8 @@ namespace ImpossibleLab
             public byte[] Glb;
             /// <summary>Vertices・Triangles は書いた数（使い回した形は1回分）。Instances は形を置いた数。</summary>
             public int Parts, Primitives, Vertices, Triangles, Materials, Instances;
+            /// <summary>目安を超えたので、頂点を小さく持つ書き方にした。</summary>
+            public bool Compact;
             public readonly List<string> Warnings = new List<string>();
         }
 
@@ -88,8 +92,8 @@ namespace ImpossibleLab
                 string owner = null;
                 for (var t = rend.transform; t != null && t != root; t = t.parent)
                     if (partOf.TryGetValue(t, out owner)) break;
-                // 雨よけの側面の覆いは、雨よけの部品の一部として扱う（機能モジュールが根元の下に作る）
-                if (owner == null && rend.gameObject.name == "Skirt" && shieldPart != null && nodeOf.ContainsKey(shieldPart)) owner = shieldPart;
+                    else if (t.parent == root && t.name.StartsWith("Mast_", System.StringComparison.Ordinal)) { owner = t.name.Substring(5); break; } // 傘の中棒は布の一部
+                    else if (t.parent == root && t.name == "Skirt") { owner = shieldPart; break; } // 横の覆いは雨よけの部品の一部（機能モジュールが根元の下に作る）
                 if (owner == null || !nodeOf.TryGetValue(owner, out var node))
                 {
                     if (!nodeOf.TryGetValue(ExtraNode, out node)) { node = new GlbNode { Name = ExtraNode }; nodes.Add(node); nodeOf[ExtraNode] = node; }
@@ -134,6 +138,7 @@ namespace ImpossibleLab
                 ["revision"] = dna.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),
             };
             result.Glb = GlbWriter.Write(nodes, meshes, materials, "invention", extras);
+            if (result.Glb.Length > TargetBytes) { result.Compact = true; result.Glb = GlbWriter.Write(nodes, meshes, materials, "invention", extras, compact: true); }
             result.Parts = dna.Parts.Count;
             result.Materials = materials.Count;
             return result;

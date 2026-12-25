@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-veranda-garden",
+  "name": "るすばん野菜プランター",
+  "purpose": "留守のあいだも水を送り続け、カバーで冷えから守って野菜を育てる。",
+  "overview": "旅行で家を空けるあいだ、横のタンクから水を足して野菜が枯れないようにする、ベランダ用の水耕プランター。",
+  "tags": ["daily", "outdoor"],
+  "scenes": ["life", "leisure"],
+  "users": "旅行が多く、野菜を枯らしてしまう人",
+  "mount": "ground",
+  "appearance": "field_green",
+  "mode": "dream",
+  "parts": [
+    {"id": "tray", "type": "hydro_tray", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.32, 0.1, 0.22], "role": "水と肥料をためて、根に送る", "model": "hyd-6"},
+    {"id": "cover", "type": "greenhouse_cover", "shape": "box", "material": "plastic", "position": [0, 0.2, 0], "scale": [0.4, 0.3, 0.25], "role": "寒さと風から野菜を守る", "model": "ghc-desk"},
+    {"id": "stand", "type": "panel", "shape": "box", "material": "plastic", "position": [-0.12, -0.06, 0], "scale": [0.62, 0.02, 0.28], "role": "トレーとタンクをのせる台"},
+    {"id": "tank", "type": "tank", "shape": "cylinder", "material": "plastic", "position": [-0.3, 0.085, 0], "scale": [0.17, 0.27, 0.17], "role": "足す水をためておく", "model": "tank-5l"},
+    {"id": "pump", "type": "pump", "shape": "box", "material": "plastic", "position": [-0.19, -0.03, 0.09], "scale": [0.04, 0.04, 0.05], "role": "タンクの水をトレーへ少しずつ送る", "model": "pump-peri"},
+    {"id": "level", "type": "sensor", "shape": "box", "material": "plastic", "position": [-0.15, 0.02, 0.1], "scale": [0.02, 0.06, 0.003], "role": "水が減ったのを見つける", "model": "sen-water-level"},
+    {"id": "stake-a", "type": "plant_stake", "shape": "cylinder", "material": "plastic", "position": [-0.08, 0.17, 0], "scale": [0.006, 0.3, 0.006], "role": "伸びた茎を支える", "model": "stk-mini"},
+    {"id": "stake-b", "type": "plant_stake", "shape": "cylinder", "material": "plastic", "position": [0.08, 0.17, 0], "scale": [0.006, 0.3, 0.006], "role": "伸びた茎を支える", "model": "stk-mini"},
+    {"id": "pack", "type": "battery", "shape": "box", "material": "plastic", "position": [-0.19, -0.042, -0.09], "scale": [0.06, 0.016, 0.058], "role": "ポンプとセンサーを動かす電池", "model": "bat-aa4"}
+  ],
+  "behaviors": [
+    {"type": "grow", "targetPart": "tray", "parameters": {"waterStoreL": 2}}
+  ],
+  "functionMap": [
+    {"need": "留守のあいだ枯れない", "blocks": ["grow"], "metrics": ["waterDaysRatio"], "status": "simulated", "how": "ためた水を、野菜が 1 日に使う水で割って、もつ日数を出す。"},
+    {"need": "寒さから守る", "blocks": ["grow"], "metrics": ["greenhouseGainC"], "status": "simplified", "note": "夜は外と同じ温度まで下がるとしている。", "how": "日ざしでカバーの中が暖かくなる分を計算する。"},
+    {"need": "電池が留守のあいだもつ", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "ポンプとセンサーの電力と、電池の容量を比べる。"},
+    {"need": "たくさん実がなる", "blocks": [], "status": "unverifiable", "note": "育ち方や実の数は、この研究所では試せない。", "how": "肥料と日当たりは、野菜に合わせて変えてほしい。"}
+  ]
+}

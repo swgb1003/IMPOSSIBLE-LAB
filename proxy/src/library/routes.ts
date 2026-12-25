@@ -8,7 +8,7 @@ import { z } from "zod";
 import { clientIp, HttpError, KeyedLimiter, RateLimiter, readJsonBody } from "../http-util.ts";
 import { etagOf, sendBody } from "../http-cache.ts";
 import {
-  ConfirmBody, ConsultBody, HandledBody, describeIssues, EmailBody, LoginBody, MessageBody, PairBody, PasswordBody, ProfileBody, PublishBody,
+  ConfirmBody, ConsultBody, EndBody, HandledBody, describeIssues, EmailBody, LoginBody, MessageBody, PairBody, PasswordBody, ProfileBody, PublishBody,
   ReasonBody, ReportBody, ResetBody, ResolveBody, SignupBody, TakedownBody, TokenBody, VerifyBody,
 } from "./schema.ts";
 import { creatorHashOf, publicCreatorId, type LibraryStore } from "./store.ts";
@@ -255,6 +255,7 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
 
   // ---- サイト：ほしい（ログインした人ごとに1回。発案者が自分の発明に押しても数えない） ----
   add("POST", `/api/library/(${ID})/want`, "api", (ctx) => store.wantSite(ctx.params[0], me(ctx)), "member");
+  add("POST", `/api/library/(${ID})/want/cancel`, "api", (ctx) => store.unwantSite(ctx.params[0], me(ctx)), "member");
 
   // ---- サイト：検討中（取り消せる）・採用（目的と 30 字以上の理由）・通報 ----
   add("POST", `/api/library/(${ID})/consider`, "api", (ctx) => { mustVerify(ctx); return store.consider(ctx.params[0], accountId(ctx)); }, "account");
@@ -263,6 +264,13 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     mustVerify(ctx);
     const b = parse(ReasonBody, await json(ctx));
     return store.adopt(ctx.params[0], accountId(ctx), b.reason, b.purpose);
+  }, "account");
+  // 採用の前の質問（発案者に名前と紹介が伝わる。採用と同じく、メールアドレスを確認してから。2026-12-14）
+  add("POST", `/api/library/(${ID})/ask`, "api", async (ctx) => {
+    mustVerify(ctx);
+    const b = parse(MessageBody, await json(ctx));
+    ctx.res.statusCode = 201;
+    return store.ask(ctx.params[0], accountId(ctx), b.text);
   }, "account");
   add("POST", `/api/library/(${ID})/report`, "api", async (ctx) => {
     const b = parse(ReportBody, await json(ctx));
@@ -279,6 +287,11 @@ export function createLibraryRoutes(store: LibraryStore, opts: LibraryRouteOptio
     const b = parse(MessageBody, await json(ctx));
     ctx.res.statusCode = 201;
     return store.postMessage(ctx.params[0], me(ctx), b.text);
+  }, "member");
+  // やりとりを終える：採用した人は取り消す・終える、発案者は断る・終える、質問はどちらからでも終える（2026-12-14）
+  add("POST", `/api/threads/(${ID})/end`, "api", async (ctx) => {
+    const b = parse(EndBody, await json(ctx));
+    return store.endThread(ctx.params[0], me(ctx), b.action, b.note);
   }, "member");
   // 契約の相談（運営だけが読む。相手には見せない）
   add("POST", `/api/threads/(${ID})/consult`, "api", async (ctx) => {

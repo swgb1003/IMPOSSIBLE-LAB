@@ -40,6 +40,20 @@ namespace ImpossibleLab.EditorTools
             finally { FontPrewarm.Restore(); }
             Debug.Log($"ILAB_ANDROID_BUILD {report.summary.result} size={report.summary.totalSize} time={report.summary.totalTime}");
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded) throw new BuildFailedException("Quest APK build failed: " + report.summary.result);
+            CheckShaders();
+        }
+
+        /// <summary>自作のシェーダーが Quest 用に変換できたか。変換の失敗があってもビルド自体は成功になり、実機では色が壊れるため、ここで止める。</summary>
+        public static void CheckShaders()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Shader", new[] { "Assets/_ImpossibleLab" }))
+            {
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>(AssetDatabase.GUIDToAssetPath(guid));
+                if (shader == null || !ShaderUtil.ShaderHasError(shader)) continue;
+                foreach (var m in ShaderUtil.GetShaderMessages(shader)) Debug.LogError($"ILAB_SHADER_NG {shader.name}: {m.message} {m.file}:{m.line} ({m.platform})");
+                throw new BuildFailedException("シェーダーに誤りがあります: " + shader.name);
+            }
+            Debug.Log("ILAB_SHADERS OK");
         }
     }
 }

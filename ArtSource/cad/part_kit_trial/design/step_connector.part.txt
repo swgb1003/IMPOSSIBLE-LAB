@@ -1,0 +1,16 @@
+partdown 2
+part "コネクター" {
+  material "PA12"
+  color "#eceae2"
+  made by injection_mold
+  or made by print(process: "SLS")
+  sketch block_plan on xz(14.2) { block = rect(16.6, 7, center: [0, -15.7]) }
+  block = extrude(block_plan, 9)
+  // 差し込み口
+  sketch mouth_plan on block.end { mouth = rect(14.2, 4.8, center: [0, -15.7], corner: 0.4) }
+  mouth = cut(mouth_plan, depth: 6.5)
+  // 抜け止めの切り欠き
+  sketch key_plan on block.end { keys = repeat(rect(2, 2), at: [[-4, -12.4], [4, -12.4]]) }
+  keys = cut(key_plan, depth: 4)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -11,6 +11,10 @@ namespace ImpossibleLab
         MaterialPropertyBlock _mpb;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         public float Alpha { get; private set; }
+        /// <summary>組み立ての仕上げで視界全体を光らせる色（BuildShow）。a が不透明度。暗転していないときだけ使う。</summary>
+        public Color FlashColor { get; private set; }
+
+        public void SetFlash(Color c) { FlashColor = c; Apply(Alpha); }
 
         void Awake() { _mpb = new MaterialPropertyBlock(); Apply(0f); }
 
@@ -32,9 +36,10 @@ namespace ImpossibleLab
             Alpha = a;
             if (Quad == null) return;
             _mpb ??= new MaterialPropertyBlock();
-            _mpb.SetColor(BaseColor, new Color(0f, 0f, 0f, a));
+            var c = a <= 0.001f && FlashColor.a > 0.001f ? FlashColor : new Color(0f, 0f, 0f, a);
+            _mpb.SetColor(BaseColor, c);
             Quad.SetPropertyBlock(_mpb);
-            Quad.enabled = a > 0.001f;
+            Quad.enabled = c.a > 0.001f;
         }
     }
 }

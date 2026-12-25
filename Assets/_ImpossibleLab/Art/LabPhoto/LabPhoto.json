@@ -1,0 +1,349 @@
+{
+ "glass": {
+  "kind": "glass"
+ },
+ "glow_cyan": {
+  "kind": "glow",
+  "power": 6.0
+ },
+ "glow_cyan.DL": {
+  "kind": "glow",
+  "power": 6.0
+ },
+ "glow_cyan.DR": {
+  "kind": "glow",
+  "power": 6.0
+ },
+ "glow_cyan.LF": {
+  "kind": "glow",
+  "power": 6.0
+ },
+ "glow_cyan.RF": {
+  "kind": "glow",
+  "power": 6.0
+ },
+ "glow_lamp": {
+  "kind": "glow",
+  "power": 4.5
+ },
+ "glow_sign": {
+  "kind": "glow",
+  "power": 1.7
+ },
+ "glow_warm": {
+  "kind": "glow",
+  "power": 7.0
+ },
+ "paint.LU": {
+  "kind": "paint",
+  "lm": "LM_arm"
+ },
+ "paint.LF": {
+  "kind": "paint",
+  "lm": "LM_arm"
+ },
+ "paint.RU": {
+  "kind": "paint",
+  "lm": "LM_arm"
+ },
+ "paint.RF": {
+  "kind": "paint",
+  "lm": "LM_arm"
+ },
+ "paint.dev": {
+  "kind": "paint",
+  "lm": "LM_dev"
+ },
+ "paint.arm": {
+  "kind": "paint",
+  "lm": "LM_dev"
+ },
+ "paint.work": {
+  "kind": "paint",
+  "lm": "LM_dev"
+ },
+ "paint.DL": {
+  "kind": "paint",
+  "lm": "LM_door"
+ },
+ "paint.DR": {
+  "kind": "paint",
+  "lm": "LM_door"
+ },
+ "floor": {
+  "kind": "tex",
+  "lm": "LM_floor"
+ },
+ "paint.grate": {
+  "kind": "paint",
+  "lm": "LM_floor"
+ },
+ "concrete": {
+  "kind": "tex",
+  "lm": "LM_room"
+ },
+ "slabtop": {
+  "kind": "tex",
+  "lm": "LM_room"
+ },
+ "ceil": {
+  "kind": "flat",
+  "lm": "LM_room"
+ },
+ "oak": {
+  "kind": "tex",
+  "lm": "LM_room"
+ },
+ "paint.room": {
+  "kind": "paint",
+  "lm": "LM_room"
+ },
+ "paint.top": {
+  "kind": "paint",
+  "lm": "LM_top"
+ },
+ "ph_anthurium_botany_01": {
+  "kind": "prop",
+  "alpha": true,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_anthurium_botany_01_base.jpg",
+  "normal": "ph_anthurium_botany_01_normal.jpg",
+  "arm": "ph_anthurium_botany_01_arm.jpg"
+ },
+ "ph_binder_notebook": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_binder_notebook_base.jpg",
+  "normal": "ph_binder_notebook_normal.jpg",
+  "arm": "ph_binder_notebook_arm.jpg"
+ },
+ "ph_circuit_board": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_circuit_board_base.jpg",
+  "normal": "ph_circuit_board_normal.jpg",
+  "arm": "ph_circuit_board_arm.jpg"
+ },
+ "ph_circuit_board_alpha": {
+  "kind": "prop",
+  "alpha": true,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_circuit_board_alpha_base.jpg",
+  "normal": "ph_circuit_board_alpha_normal.jpg",
+  "arm": "ph_circuit_board_alpha_arm.jpg"
+ },
+ "ph_desk_lamp_arm_01": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_desk_lamp_arm_01_base.jpg",
+  "normal": "ph_desk_lamp_arm_01_normal.jpg",
+  "arm": "ph_desk_lamp_arm_01_arm.jpg"
+ },
+ "ph_desk_lamp_arm_01_light": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_desk_lamp_arm_01_light_base.jpg",
+  "normal": "ph_desk_lamp_arm_01_light_normal.jpg",
+  "arm": "ph_desk_lamp_arm_01_light_arm.jpg"
+ },
+ "ph_industrial_microscope": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_industrial_microscope_base.jpg",
+  "normal": "ph_industrial_microscope_normal.jpg",
+  "arm": "ph_industrial_microscope_arm.jpg"
+ },
+ "ph_mid_century_lounge_chair": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_mid_century_lounge_chair_base.jpg",
+  "normal": "ph_mid_century_lounge_chair_normal.jpg",
+  "arm": "ph_mid_century_lounge_chair_arm.jpg"
+ },
+ "ph_modern_coffee_table_01": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_modern_coffee_table_01_base.jpg",
+  "normal": "ph_modern_coffee_table_01_normal.jpg",
+  "arm": "ph_modern_coffee_table_01_arm.jpg"
+ },
+ "ph_modified_thermos": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_modified_thermos_base.jpg",
+  "normal": "ph_modified_thermos_normal.jpg",
+  "arm": "ph_modified_thermos_arm.jpg"
+ },
+ "ph_office_notepads": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_office_notepads_base.jpg",
+  "normal": "ph_office_notepads_normal.jpg",
+  "arm": "ph_office_notepads_arm.jpg"
+ },
+ "ph_pachira_aquatica_01_bark": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_pachira_aquatica_01_bark_base.jpg",
+  "normal": "ph_pachira_aquatica_01_bark_normal.jpg",
+  "arm": "ph_pachira_aquatica_01_bark_arm.jpg"
+ },
+ "ph_pachira_aquatica_01_leaves": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_pachira_aquatica_01_leaves_base.jpg",
+  "normal": "ph_pachira_aquatica_01_leaves_normal.jpg",
+  "arm": "ph_pachira_aquatica_01_leaves_arm.jpg"
+ },
+ "ph_potted_plant_04": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_potted_plant_04_base.jpg",
+  "normal": "ph_potted_plant_04_normal.jpg",
+  "arm": "ph_potted_plant_04_arm.jpg"
+ },
+ "ph_retro_multimeter": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_retro_multimeter_base.jpg",
+  "normal": "ph_retro_multimeter_normal.jpg",
+  "arm": "ph_retro_multimeter_arm.jpg"
+ },
+ "ph_retro_multimeter_glass": {
+  "kind": "prop",
+  "alpha": true,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_retro_multimeter_glass_base.jpg",
+  "normal": "ph_retro_multimeter_glass_normal.jpg",
+  "arm": "ph_retro_multimeter_glass_arm.jpg"
+ },
+ "ph_stationery_supplies": {
+  "kind": "prop",
+  "alpha": false,
+  "color": [
+   0.800000011920929,
+   0.800000011920929,
+   0.800000011920929
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "base": "ph_stationery_supplies_base.jpg",
+  "normal": "ph_stationery_supplies_normal.jpg",
+  "arm": "ph_stationery_supplies_arm.jpg"
+ },
+ "screen": {
+  "kind": "screen"
+ },
+ "window": {
+  "kind": "window"
+ }
+}

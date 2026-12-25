@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-back-assist",
+  "name": "腰らくアシストベルト",
+  "purpose": "荷物を持って前かがみになるとき、背中のゴムが体を起こす力を助ける。",
+  "overview": "荷物の上げ下ろしが多い人が背負う道具。かがむと背中のゴムがのび、起き上がる力を助けて腰の負担を減らす。",
+  "tags": ["assist", "daily"],
+  "scenes": ["work", "health"],
+  "users": "重い荷物を何度も持ち上げる倉庫や介護の人",
+  "mount": "back",
+  "appearance": "graphite",
+  "mode": "dream",
+  "parts": [
+    {"id": "frame", "type": "exo_frame", "shape": "box", "material": "aluminum", "position": [0, 0, 0], "scale": [0.36, 0.56, 0.12], "role": "背中から腰へ力を伝える骨組み", "model": "exo-back"},
+    {"id": "belt", "type": "lumbar_belt", "shape": "box", "material": "fabric", "position": [0, -0.26, 0.09], "scale": [0.34, 0.16, 0.26], "role": "腰に巻いて骨組みを支える", "model": "lmb-std"},
+    {"id": "band-l", "type": "power_band", "shape": "box", "material": "rubber", "position": [-0.09, -0.02, -0.0615], "scale": [0.06, 0.6, 0.005], "role": "かがむとのびて、起き上がる力を助ける", "model": "pwb-strong"},
+    {"id": "band-r", "type": "power_band", "shape": "box", "material": "rubber", "position": [0.09, -0.02, -0.0615], "scale": [0.06, 0.6, 0.005], "role": "かがむとのびて、起き上がる力を助ける", "model": "pwb-strong"},
+    {"id": "pad-l", "type": "shoulder_pad", "shape": "box", "material": "foam", "position": [-0.1, 0.29, 0.11], "scale": [0.11, 0.03, 0.35], "role": "肩に当たる力を広く分ける", "model": "shp-wide"},
+    {"id": "pad-r", "type": "shoulder_pad", "shape": "box", "material": "foam", "position": [0.1, 0.29, 0.11], "scale": [0.11, 0.03, 0.35], "role": "肩に当たる力を広く分ける", "model": "shp-wide"}
+  ],
+  "behaviors": [
+    {"type": "assist_motion", "targetPart": "band-l", "parameters": {"assistForceN": 350, "strokeM": 0.35}}
+  ],
+  "functionMap": [
+    {"need": "腰の負担を減らす", "blocks": ["assist_motion"], "status": "simulated", "how": "前かがみで腰を曲げる力から、ゴムが助ける力を引いて目安と比べる。"},
+    {"need": "肩が痛くならない", "blocks": [], "metrics": ["shoulderKPa"], "status": "simulated", "how": "幅の広い肩当てで、荷物の重さを広い面に分ける。"},
+    {"need": "何年も使える", "blocks": [], "metrics": ["cycleLifeRatio"], "status": "simulated", "how": "ゴムがのび縮みできる回数と、使う回数を比べる。"},
+    {"need": "腰の痛みが治る", "blocks": [], "status": "unverifiable", "note": "病気やけがが良くなるかは、この研究所では試せない。", "how": "痛みがあるときは、医師に相談してほしい。"}
+  ]
+}

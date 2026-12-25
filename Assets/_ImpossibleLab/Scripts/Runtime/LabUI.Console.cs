@@ -40,15 +40,17 @@ namespace ImpossibleLab
             c.G.Circle(mk, 11.5f, 2.5f, LabTheme.ConOr);
             c.G.Poly(LabTheme.ConCy, mk + new Vector2(0f, -5.5f), mk + new Vector2(5.5f, 0f), mk + new Vector2(0f, 5.5f), mk + new Vector2(-5.5f, 0f));
             var title = c.T(76f, 46f, "IMPOSSIBLE LAB", 22f, bold: true);
+            // 段階の表示の幅（名前が長いときは、この分だけ右へ寄せる）
+            float stagesW = -26f;
+            for (int i = 0; i < ConStages.Length; i++) stagesW += c.Width(ConStages[i], i == cur ? 19f : 17f, i == cur) + 26f;
+            float sx = 664f;
             if (App.Current != null && cur > 0 && cur < 5)
             {
                 var dna = App.Current.Current;
                 float nx = Mathf.Max(248f, 76f + title.preferredWidth + 24f);
-                var name = c.T(nx, 46f, ConsoleLayer.Fit(dna.Name, 13), 20f); // マークの分だけ右へずれたので、段階の表示と重ならないよう 1 字短く
-                c.T(nx + name.preferredWidth + 14f, 46f, "Rev." + dna.Revision, 20f, LabTheme.ConCy, bold: true);
+                sx = Mathf.Max(sx, ConHeaderName(nx, dna.Name, "Rev." + dna.Revision, stagesW) + 26f);
             }
             // 今の段階（押せない）。済んだ段階は白、今は太字と下線、まだの段階は灰
-            float sx = 664f;
             for (int i = 0; i < ConStages.Length; i++)
             {
                 bool now = i == cur, done = i < cur;
@@ -95,6 +97,53 @@ namespace ImpossibleLab
             _toast = c.T(800f, 772f, App.Toast ?? StatusLine(), 17f, App.ToastIsError ? LabTheme.ConRed : App.Toast != null ? LabTheme.ConInk : LabTheme.ConMut, anchor: 0);
         }
 
+        /// <summary>
+        /// 上の帯の発明の名前と版（段階の表示の手前）。名前は切らない：1行に入らなければ字を 3 px まで小さくし、
+        /// それでも入らなければ 17〜16 px の 2 行にする（名前は 40 字まで）。まず段階の表示の手前（x 640 まで）に収め、
+        /// 入らなければ段階の表示を右へ寄せて場所を広げる。版は最後の行の後ろに付ける。戻り値は名前と版の右の端（2026-12-20）。
+        /// </summary>
+        float ConHeaderName(float x, string name, string rev, float stagesW)
+        {
+            var c = _con;
+            name = name ?? "";
+            float[] rooms = { 640f - x, 1104f - 24f - stagesW - 26f - x };
+            foreach (float room in rooms)
+                for (float k = 20f; k >= 17f; k -= 1f)
+                    if (c.Width(name, k) + 14f + c.Width(rev, k, true) <= room)
+                    {
+                        c.T(x, 46f, name, k);
+                        float rx = x + c.Width(name, k) + 14f;
+                        c.T(rx, 46f, rev, k, LabTheme.ConCy, bold: true);
+                        return rx + c.Width(rev, k, true);
+                    }
+            List<string> lines = null; float s = LabTheme.ConMinFont;
+            bool Two(float room, float size, bool any)
+            {
+                float revW = 12f + c.Width(rev, size, true);
+                lines = c.Lines(name, room, size, false, any, 0f);
+                if (lines.Count <= 2 && c.Width(lines[lines.Count - 1], size) + revW <= room) return true;
+                lines = c.Lines(name, room - revW, size, false, any, 0f);
+                return lines.Count <= 2;
+            }
+            bool done = false;
+            foreach (bool any in new[] { false, true })
+            {
+                foreach (float room in rooms)
+                {
+                    for (s = 17f; s >= LabTheme.ConMinFont && !done; s -= 1f) done = Two(room, s, any);
+                    if (done) { s += 1f; break; }
+                }
+                if (done) break;
+            }
+            if (!done) { s = LabTheme.ConMinFont; Two(rooms[1], s, true); c.Overfull.Add(name); }
+            c.PutLines(x, 46f - (lines.Count - 1) * s * ConsoleLayer.Lead * 0.5f, lines, s, null, false);
+            float revX = x + c.Width(lines[lines.Count - 1], s) + 12f;
+            c.T(revX, c.LastBaseline, rev, s, LabTheme.ConCy, bold: true);
+            float right = revX + c.Width(rev, s, true);
+            foreach (var l in lines) right = Mathf.Max(right, x + c.Width(l, s));
+            return right;
+        }
+
         // ---------------- 計器の中：発明を上から見た図 ----------------
         /// <summary>部品を上から見た形（前が上）。選んでいる部品はオレンジ。戻り値は防ぐ範囲の半径（px。なければ 0）。</summary>
         float ConTopView(InventionDna dna, int selected)
@@ -110,6 +159,7 @@ namespace ImpossibleLab
                 var info = LabCatalog.Behavior("rain_shield")?.Param("radius");
                 if (info != null) { shieldR = dna.GetParameter("rain_shield", "radius", info.Default) * M; c.Canopy(shieldR); }
             }
+            var marks = new List<TopMark>();
             for (int i = 0; i < dna.Parts.Count; i++)
             {
                 var part = dna.Parts[i];
@@ -117,6 +167,7 @@ namespace ImpossibleLab
                 float hw = Mathf.Abs(part.Scale.x) * 0.5f * M, hd = Mathf.Abs(part.Scale.z) * 0.5f * M;
                 if ((at - ConsoleLayer.C).magnitude + Mathf.Max(hw, hd) > Limit) continue; // 計器の外には描かない
                 bool sel = i == selected;
+                marks.Add(new TopMark { At = at - ConsoleLayer.C, Hw = hw, Hd = hd, Box = part.ShapeOrDefault == "box", Sel = sel });
                 Color col = sel ? LabTheme.ConOr : LabTheme.ConCyDim;
                 float lw = sel ? 2.5f : 1.5f;
                 if (part.ShapeOrDefault == "box")
@@ -141,7 +192,32 @@ namespace ImpossibleLab
                 c.G.Disc(e, 4f, LabTheme.ConCy);
                 c.T(t.x - 4f, t.y, (shieldR / M).ToString("0.00") + " m", 20f, LabTheme.ConCy, bold: true, anchor: 1, halo: true);
             }
+            // 前後左右は、上から見た形が左右か前後で違うときだけ置く（どちらも同じ形なら、文字を読んでも分かることがない）
+            if (!TopMirrored(marks, true) || !TopMirrored(marks, false)) c.Dirs();
             return shieldR;
+        }
+
+        /// <summary>上から見た図の部品1つ（At は輪の中心からの位置。px・下が前の逆）。</summary>
+        struct TopMark { public Vector2 At; public float Hw, Hd; public bool Box, Sel; }
+
+        /// <summary>
+        /// 上から見た図が、左右（leftRight）または前後に折り返しても見た目が同じか。位置と大きさの差が 6 px 以内なら同じと見る。
+        /// 真ん中の近くにある小さい部品（幅 12 px 未満・中心から 24 px 未満）は、人や本体に隠れて見分けられないので数えない。
+        /// 選んでいる部品（オレンジ）は、折り返しの線の上にあるときだけ同じと見る。
+        /// </summary>
+        static bool TopMirrored(List<TopMark> marks, bool leftRight)
+        {
+            const float Tol = 6f;
+            foreach (var m in marks)
+            {
+                if (Mathf.Max(m.Hw, m.Hd) * 2f < 12f && m.At.magnitude < 24f) continue;
+                if (Mathf.Abs(leftRight ? m.At.x : m.At.y) <= Tol) continue; // 折り返しの線の上
+                if (m.Sel) return false;
+                var want = leftRight ? new Vector2(-m.At.x, m.At.y) : new Vector2(m.At.x, -m.At.y);
+                if (!marks.Exists(o => !o.Sel && o.Box == m.Box && (o.At - want).magnitude <= Tol && Mathf.Abs(o.Hw - m.Hw) <= Tol && Mathf.Abs(o.Hd - m.Hd) <= Tol))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>外周のゲージと大きい数字：この発明の直近の実験（同じ条件の前の版があれば、その値も）。</summary>
@@ -213,14 +289,19 @@ namespace ImpossibleLab
 
             var left = new List<ConBtn>();
             var right = new List<ConBtn>();
-            if (App.TrialHasProgram)
+            if (App.TrialHasProgram || App.TrialCanMove)
+            {
+                left.Add(new ConBtn("停止", App.ToggleDevice, ConKind.On, 120f));
+                // 頭上へ追う・ついてくる発明：目の前で眺めてから、動きを始める（もう一度押すと目の前に戻る。D-115）
+                if (App.TrialCanMove) left.Add(new ConBtn(App.TrialMoveLabel, App.ToggleTrialMove, ConKind.Normal, 200f));
+            }
+            if (App.TrialHasProgram && !App.TrialMoving)
             {
                 // 試用中：人型モデルを動かして、座ったままでも距離の条件を試す
-                left.Add(new ConBtn("停止", App.ToggleDevice, ConKind.On, 120f));
                 left.Add(new ConBtn("人を近づける", () => App.StepTrialPerson(-1), ConKind.Normal, 190f, App.TrialPersonDistance > LabApp.TrialPersonMin + 1e-3f));
                 left.Add(new ConBtn("遠ざける", () => App.StepTrialPerson(+1), ConKind.Normal, 150f, App.TrialPersonDistance < LabApp.TrialPersonMax - 1e-3f));
             }
-            else
+            if (left.Count == 0)
             {
                 // 版の操作（1 段戻す・版の一覧）を並べる。4 つでも主役のボタンとの間を 70 px あける
                 left.Add(new ConBtn("元に戻す", App.Undo, ConKind.Quiet, 130f, App.CanUndo));
@@ -238,11 +319,57 @@ namespace ImpossibleLab
         void ConPager(float plateX, int page, int pages, UnityAction prev, UnityAction next, float plateW = ConsoleLayer.PW, float plateY = 78f)
         {
             if (pages <= 1) return;
+            var head = _con.HeadOf(plateX, plateY);
+            if (head != null) head.Pager = true;
             float r = plateX + plateW, dy = plateY - 78f;
             _con.Tri(r - 196f, 86f + dy, -1, prev, enabled: page > 0, name: "Page");
             _con.T(r - 110f, 118f + dy, $"{page + 1} / {pages}", 17f, LabTheme.ConMut, anchor: 0);
             _con.Tri(r - 72f, 86f + dy, +1, next, enabled: page < pages - 1, name: "Page");
         }
+
+        /// <summary>
+        /// 板の見出しの右に頁送り（◀ n/N ▶）を置けるか。右の文字があれば、見出しの文字のすぐ後ろへ寄せて場所を空ける。
+        /// 見出しの文字・切り替えと重なるときは置けない（そのときは呼ぶ側が板の右下に置く。2026-12-20）。
+        /// </summary>
+        bool FreeHeader(Rect plate)
+        {
+            var h = _con.HeadOf(plate.x, plate.y);
+            if (h == null || h.Pager) return false;
+            float pagerLeft = plate.xMax - 196f - 8f;
+            if (h.TitleRight > pagerLeft) return false;
+            if (h.Right != null)
+            {
+                float x = h.TitleRight + 16f, w = h.Right.preferredWidth;
+                if (x + w > pagerLeft) return false;
+                var rt = h.Right.rectTransform;
+                rt.pivot = new Vector2(0f, rt.pivot.y);
+                rt.anchoredPosition = new Vector2(x, rt.anchoredPosition.y);
+                h.Right.alignment = TextAlignmentOptions.BaselineLeft;
+                h.TitleRight = x + w;
+                h.Right = null;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 高さの違う行を、高さ room に入るだけずつ頁に分ける（名前が 2 行になった行は高くなる）。戻り値は各頁の最初の行の番号。
+        /// 1 行だけで room を超える行も、その頁に 1 行だけ置く。
+        /// </summary>
+        public static List<int> PageStarts(IList<float> heights, float room)
+        {
+            var starts = new List<int> { 0 };
+            float used = 0f;
+            for (int i = 0; i < heights.Count; i++)
+            {
+                if (used > 0f && used + heights[i] > room + 0.5f) { starts.Add(i); used = 0f; }
+                used += heights[i];
+            }
+            return starts;
+        }
+
+        /// <summary>頁 page に置く行の範囲（最初の行の番号と、その次の頁の最初の行の番号）。</summary>
+        static (int from, int to) PageRange(List<int> starts, int page, int count) =>
+            (starts[page], page + 1 < starts.Count ? starts[page + 1] : count);
 
         void ConValueRows(InventionDna dna)
         {
@@ -275,9 +402,10 @@ namespace ImpossibleLab
                 Color col = sel ? LabTheme.ConOr : LabTheme.ConCy;
                 if (sel) c.SelBox(36f, y, 438f, 76f);
                 c.Hit(36f, y, 438f, 76f, () => { _selParam = key; Refresh(); }, "P_" + p.Key);
-                c.T(52f, y + 27f, ConsoleLayer.Fit(p.LabelJa, 12), 18f, sel ? LabTheme.ConOr : LabTheme.ConInk, bold: sel);
                 string now = LabCatalog.FormatValue(p, v);
-                c.T(460f, y + 28f, hasProp ? $"{v.ToString(p.Format, System.Globalization.CultureInfo.InvariantCulture)} → {LabCatalog.FormatValue(p, to)}" : now, 24f, col, bold: true, anchor: 1);
+                var valueText = c.T(460f, y + 28f, hasProp ? $"{v.ToString(p.Format, System.Globalization.CultureInfo.InvariantCulture)} → {LabCatalog.FormatValue(p, to)}" : now, 24f, col, bold: true, anchor: 1);
+                // 名前は値の手前まで。入らなければ字を小さくする（切らない）
+                c.Name(52f, y + 27f, 460f - valueText.preferredWidth - 16f - 52f, p.LabelJa, 18f, sel ? LabTheme.ConOr : LabTheme.ConInk, bold: sel, maxLines: 1);
                 float span = Mathf.Max(1e-6f, p.Max - p.Min);
                 int on = Mathf.RoundToInt(Mathf.Clamp01((v - p.Min) / span) * 20f);
                 int pOn = hasProp ? Mathf.RoundToInt(Mathf.Clamp01((to - p.Min) / span) * 20f) : on;
@@ -303,12 +431,14 @@ namespace ImpossibleLab
         void ConProgramRows(InventionDna dna)
         {
             var c = _con;
-            var rows = new List<System.Action<float>>();
+            // 行の高さは名前の行数で変わる（名前は切らずに 2 行まで折り返す）。頁は高さで分ける
+            var rows = new List<(float h, System.Action<float> draw)>();
             for (int i = 0; i < dna.Program.Rules.Count; i++)
             {
                 var rule = dna.Program.Rules[i];
                 int ri = i; string id = rule.Id;
-                rows.Add(y => ConRuleHead(y, rule, ri));
+                string head = RuleHeadText(rule, ri);
+                rows.Add((80f + c.NameHeight(head, RuleNameW, 18f, true), y => ConRuleHead(y, rule, ri)));
                 for (int k = 0; k < rule.When.Count; k++)
                 {
                     var cond = rule.When[k];
@@ -316,32 +446,44 @@ namespace ImpossibleLab
                     if (cond.IsFlag || s == null || s.IsBool) continue;
                     int ck = k;
                     string val = cond.Sensor == "joint_position" ? ProgramText.JointValue(dna, cond.Joint, cond.Value) : $"{cond.Value:0.##}{s.Unit}";
-                    rows.Add(y => ConStepRow(y, "条件：" + ProgramText.Condition(cond, dna), val, () => App.StepRule(id, "when", ck, -1), () => App.StepRule(id, "when", ck, +1)));
+                    string label = "条件：" + ProgramText.Condition(cond, dna);
+                    rows.Add((80f + c.NameHeight(label, StepLabelW, 17f), y => ConStepRow(y, label, val, () => App.StepRule(id, "when", ck, -1), () => App.StepRule(id, "when", ck, +1))));
                 }
                 for (int k = 0; k < rule.Do.Count; k++)
                 {
                     var a = rule.Do[k]; int ak = k;
                     if (a.Action == ProgramAction.MoveJoint)
-                        rows.Add(y => ConStepRow(y, $"{ProgramText.PartName(dna, a.Joint)}の目標", ProgramText.JointValue(dna, a.Joint, a.Target),
-                            () => App.StepRule(id, "target", ak, -1), () => App.StepRule(id, "target", ak, +1)));
+                    {
+                        string label = $"{ProgramText.PartName(dna, a.Joint)}の目標";
+                        rows.Add((80f + c.NameHeight(label, StepLabelW, 17f), y => ConStepRow(y, label, ProgramText.JointValue(dna, a.Joint, a.Target),
+                            () => App.StepRule(id, "target", ak, -1), () => App.StepRule(id, "target", ak, +1))));
+                    }
                     else if (a.Action == ProgramAction.Wait)
-                        rows.Add(y => ConStepRow(y, "待つ時間", $"{a.Seconds:0.#} 秒", () => App.StepRule(id, "seconds", ak, -1), () => App.StepRule(id, "seconds", ak, +1)));
+                        rows.Add((80f, y => ConStepRow(y, "待つ時間", $"{a.Seconds:0.#} 秒", () => App.StepRule(id, "seconds", ak, -1), () => App.StepRule(id, "seconds", ak, +1))));
                 }
             }
             if (_programPageFor != dna.Id) { _programPageFor = dna.Id; _programPage = 0; }
-            int pages = Mathf.Max(1, (rows.Count + ConRowsPerPage - 1) / ConRowsPerPage);
+            var starts = PageStarts(rows.Select(r => r.h).ToList(), ConRowsPerPage * 80f);
+            int pages = starts.Count;
             _programPage = Mathf.Clamp(_programPage, 0, pages - 1);
             ConPager(ConsoleLayer.LX, _programPage, pages, () => { _programPage--; Refresh(); }, () => { _programPage++; Refresh(); });
-            int shown = 0;
-            foreach (var r in rows.Skip(_programPage * ConRowsPerPage).Take(ConRowsPerPage)) r(136f + shown++ * 80f);
+            var (from, to) = PageRange(starts, _programPage, rows.Count);
+            float y0 = 136f;
+            for (int i = from; i < to; i++) { rows[i].draw(y0); y0 += rows[i].h; }
         }
+
+        const float RuleNameW = 414f, StepLabelW = 400f;
+        static string RuleHeadText(ProgramRule rule, int index) => $"{ProgramText.Number(index)} {(string.IsNullOrEmpty(rule.Label) ? rule.Id : rule.Label)}";
 
         void ConRuleHead(float y, ProgramRule rule, int index)
         {
             var c = _con;
-            string label = string.IsNullOrEmpty(rule.Label) ? rule.Id : rule.Label;
-            c.G.Rect(36f, y, 438f, 76f, VecGraphic.Soft(LabTheme.ConCy, 0.06f));
-            c.T(52f, y + 26f, $"{ProgramText.Number(index)} {ConsoleLayer.Fit(label, 20)}", 18f, rule.Enabled ? LabTheme.ConInk : LabTheme.ConMut, bold: true);
+            string head = RuleHeadText(rule, index);
+            float extra = c.NameHeight(head, RuleNameW, 18f, true);
+            c.G.Rect(36f, y, 438f, 76f + extra, VecGraphic.Soft(LabTheme.ConCy, 0.06f));
+            // ルールの名前はボタンの上に横いっぱい。入らなければ字を小さくし、2 行にする（切らない。下の部品はその分下げる）
+            c.Name(52f, y + 26f, RuleNameW, head, 18f, rule.Enabled ? LabTheme.ConInk : LabTheme.ConMut, bold: true);
+            y += extra;
             c.T(52f, y + 58f, rule.Trigger == ProgramRule.While ? "成り立つ間ずっと" : $"1回ずつ・間隔 {rule.Cooldown:0.#} 秒", 16f, LabTheme.ConMut);
             string id = rule.Id;
             c.Button(262f, y + 30f, 70f, 44f, rule.Enabled ? "オン" : "オフ", () => App.ToggleRule(id), rule.Enabled ? ConKind.On : ConKind.Quiet, 17f);
@@ -352,8 +494,9 @@ namespace ImpossibleLab
         void ConStepRow(float y, string label, string value, UnityAction minus, UnityAction plus)
         {
             var c = _con;
-            // 1行目に名前を全部出し、2行目に増減と値を置く
-            c.TLine(64f, y + 24f, 400f, label, 17f);
+            // 1行目に名前を全部出し（入らなければ 2 行）、その下に増減と値を置く
+            c.Name(64f, y + 24f, StepLabelW, label, 17f);
+            y += c.LastBaseline - (y + 24f);
             c.Tri(254f, y + 30f, -1, minus, name: "PV");
             c.T(364f, y + 62f, value, 22f, LabTheme.ConCy, bold: true, anchor: 0);
             c.Tri(426f, y + 30f, +1, plus, name: "PV");
@@ -372,18 +515,20 @@ namespace ImpossibleLab
             }
             if (App.PendingRevision != null)
             {
-                c.Plate(LX, 558f, PW, 190f, "改良案", App.PendingProposal.Source == "offline" ? "見本の決まりから" : "AI から");
-                c.TBox(48f, 600f, 414f, 46f, App.PendingProposal.Summary, 16f, LabTheme.ConOr);
-                var lines = App.PendingRevision.Changes.Select(ch => $"{ch.Label}：{ch.Before} → {ch.After}").ToList();
-                string warn = App.PendingProposal.Notes.Concat(App.PendingRevision.Warnings).FirstOrDefault();
-                int room = warn != null ? 1 : 2;
-                for (int i = 0; i < Mathf.Min(room, lines.Count); i++)
+                // 案の説明・変える値・注意は切らない（前は 2 行で切り、残りを「ほか N 件」にしていた）。入りきらなければ見出しの右の ◀ ▶ で送る。
+                // そのため、どこから来た案かは見出しに入れる（2026-12-20）
+                c.Plate(LX, 558f, PW, 190f, App.PendingProposal.Source == "offline" ? "見本の決まりの改良案" : "AI の改良案");
+                var blocks = new List<(float h, System.Action<float> draw)>();
+                blocks.AddRange(ParaBlocks(48f, 414f, App.PendingProposal.Summary, LabTheme.ConOr, 16f, 100f, 2f));
+                foreach (var ch in App.PendingRevision.Changes)
                 {
-                    bool lastSlot = i == room - 1 && lines.Count > room;
-                    c.TLine(48f, 664f + i * 22f, lastSlot ? 318f : 414f, lines[i], 16f);
-                    if (lastSlot) c.T(462f, 664f + i * 22f, $"ほか {lines.Count - room} 件", 16f, LabTheme.ConMut, anchor: 1);
+                    string line = $"{ch.Label}：{ch.Before} → {ch.After}";
+                    float extra = c.NameHeight(line, 414f, 16f, false, 3);
+                    blocks.Add((22f + extra, yy => c.Name(48f, yy + 17f, 414f, line, 16f, maxLines: 3)));
                 }
-                if (warn != null) c.TLine(48f, 686f, 414f, "注意：" + warn, 16f, LabTheme.ConMut);
+                foreach (var w in App.PendingProposal.Notes.Concat(App.PendingRevision.Warnings))
+                    blocks.AddRange(ParaBlocks(48f, 414f, "注意：" + w, LabTheme.ConMut, 16f, 100f, 2f));
+                ConBlocks("revision", 590f, 692f, blocks, new Rect(LX, 558f, PW, 190f), LX + 434f);
                 c.Button(48f, 696f, 120f, 48f, "やめる", App.RejectRevision, ConKind.Quiet, 18f);
                 c.Button(176f, 696f, 294f, 48f, "この案を使う", App.ApproveRevision, ConKind.Warm, 19f);
                 return;
@@ -402,7 +547,7 @@ namespace ImpossibleLab
             if (sugs.Count > 0)
             {
                 string text = sugs[0];
-                c.Button(212f, 678f, 250f, 44f, ConsoleLayer.Fit(text, 14), () => { App.PickRevision(text); if (_revisionInput != null) _revisionInput.SetTextWithoutNotify(text); }, ConKind.Quiet, 16f);
+                c.Button(212f, 678f, 250f, 44f, text, () => { App.PickRevision(text); if (_revisionInput != null) _revisionInput.SetTextWithoutNotify(text); }, ConKind.Quiet, 16f);
             }
             if (rec) c.TLine(48f, 740f, 414f, $"録音中：{VoiceInput.MaxSeconds} 秒まで。話し終えたら止めるを押す", 16f, LabTheme.ConCy);
             else if (conv) c.TLine(48f, 740f, 414f, "声を文字にしています", 16f, LabTheme.ConCy);
@@ -448,26 +593,8 @@ namespace ImpossibleLab
             ConOption(y0 + 200f, "向き", "45°ずつ<size=80%>　右スティックでも</size>", () => App.TurnDisplay(-45f), () => App.TurnDisplay(45f), "Turn");
         }
 
-        /// <summary>
-        /// 品番の表示：三角の間（全角 14 字ぶん）に収まるよう、長いものは字を小さくする。
-        /// 全角 22 字ぶんを超えるときだけ、かっこの中（大きさなどの補足）を省く。
-        /// </summary>
-        static string ModelLabel(PartModelInfo m)
-        {
-            if (m == null) return "標準";
-            string s = m.LabelJa;
-            if (Width(s) > 22f) s = System.Text.RegularExpressions.Regex.Replace(s, "（[^）]*）", "");
-            float w = Width(s);
-            return w > 18f ? $"<size=62%>{s}</size>" : w > 14f ? $"<size=75%>{s}</size>" : s;
-        }
-
-        /// <summary>表示の幅（全角 1、半角 0.55）。</summary>
-        static float Width(string s)
-        {
-            float w = 0f;
-            foreach (char ch in s) w += ch < 0x2000 ? 0.55f : 1f;
-            return w;
-        }
+        /// <summary>品番の表示。長い品番も省かない（三角の間に入らなければ、行の部品が字を小さくして 2 行にする。2026-12-20）。</summary>
+        static string ModelLabel(PartModelInfo m) => m == null ? "標準" : m.LabelJa;
 
         /// <summary>右の板の「名前 ◀ 値 ▶」の行。</summary>
         void ConOption(float y, string label, string value, UnityAction prev, UnityAction next, string name)
@@ -476,7 +603,8 @@ namespace ImpossibleLab
             const float RX = ConsoleLayer.RX;
             c.T(RX + 24f, y + 32f, label, 17f, LabTheme.ConMut);
             c.Tri(RX + 104f, y + 1f, -1, prev, name: name);
-            c.T(RX + 272f, y + 32f, value, 19f, anchor: 0);
+            // 値は三角の間（230 px）に置く。入らなければ字を小さくし、2 行にして上下の真ん中に置く（切らない）
+            c.Name(RX + 272f, y + 32f, 230f, value, 19f, maxLines: 2, anchor: 0, grow: 0);
             c.Tri(RX + 394f, y + 1f, +1, next, name: name);
         }
 

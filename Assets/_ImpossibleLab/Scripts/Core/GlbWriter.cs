@@ -72,14 +72,17 @@ namespace ImpossibleLab.Core
         const uint Magic = 0x46546C67;      // "glTF"
         const uint ChunkJson = 0x4E4F534A;  // "JSON"
         const uint ChunkBin = 0x004E4942;   // "BIN\0"
-        const int Float = 5126, UShort = 5123, UInt = 5125;
+        const int Float = 5126, UShort = 5123, UInt = 5125, Short = 5122, Byte = 5120;
+        const string Quantization = "KHR_mesh_quantization";
         const int ArrayBuffer = 34962, ElementArrayBuffer = 34963;
 
         /// <summary>
         /// 部品の並び（nodes）を1つの根のノードの子にして書く。部品のノードの子に、形（meshList）を置くノードを作る。
         /// rootExtras は根のノードの extras（発明の ID・版など）。三角形の無い部品も、ノードだけ残す（サイトの部品の一覧と数をそろえる）。
+        /// compact は頂点を小さく持つ書き方（glTF の拡張 KHR_mesh_quantization。座標 16 ビット・法線 8 ビット）で、頂点が半分の大きさになる。
+        /// 座標は形ごとの箱（真ん中と、いちばん長い半分の辺）で割った -1〜1 の値にし、置く場所の変換で元の大きさに戻す。
         /// </summary>
-        public static byte[] Write(IList<GlbNode> nodes, IList<GlbMesh> meshList, IList<GlbMaterial> materials, string rootName, IDictionary<string, string> rootExtras = null)
+        public static byte[] Write(IList<GlbNode> nodes, IList<GlbMesh> meshList, IList<GlbMaterial> materials, string rootName, IDictionary<string, string> rootExtras = null, bool compact = false)
         {
             var bin = new MemoryStream();
             var bufferViews = new JArray();
@@ -88,16 +91,19 @@ namespace ImpossibleLab.Core
             var jsonNodes = new JArray();
             var children = new JArray();
 
-            int View(byte[] data, int target)
+            int View(byte[] data, int target, int stride = 0)
             {
                 Pad(bin, 4, 0);
-                bufferViews.Add(new JObject { ["buffer"] = 0, ["byteOffset"] = (int)bin.Length, ["byteLength"] = data.Length, ["target"] = target });
+                var view = new JObject { ["buffer"] = 0, ["byteOffset"] = (int)bin.Length, ["byteLength"] = data.Length, ["target"] = target };
+                if (stride > 0) view["byteStride"] = stride;
+                bufferViews.Add(view);
                 bin.Write(data, 0, data.Length);
                 return bufferViews.Count - 1;
             }
-            int Accessor(int view, int componentType, int count, string type, JArray min = null, JArray max = null)
+            int Accessor(int view, int componentType, int count, string type, JArray min = null, JArray max = null, bool normalized = false)
             {
                 var a = new JObject { ["bufferView"] = view, ["componentType"] = componentType, ["count"] = count, ["type"] = type };
+                if (normalized) a["normalized"] = true;
                 if (min != null) { a["min"] = min; a["max"] = max; }
                 accessors.Add(a);
                 return accessors.Count - 1;
@@ -110,36 +116,47 @@ namespace ImpossibleLab.Core
 
             // 形を1回ずつ書く（三角形の無い形は書かず、-1 にする）
             var meshIndex = new int[meshList.Count];
+            var restore = new Matrix4x4[meshList.Count]; // compact のとき、-1〜1 の座標を元の大きさに戻す変換（Unity の座標）
             for (int mi = 0; mi < meshList.Count; mi++)
             {
                 var prims = new JArray();
+                var (mid, half) = compact ? Box(meshList[mi]) : (Vector3.zero, 1f);
+                restore[mi] = Matrix4x4.TRS(mid, Quaternion.identity, Vector3.one * half);
                 foreach (var p in meshList[mi].Primitives)
                 {
                     if (p.Positions == null || p.Positions.Length == 0 || p.Indices == null || p.Indices.Length < 3) continue;
                     int n = p.Positions.Length;
-                    var pos = new byte[n * 12];
+                    int posStride = compact ? 8 : 12, norStride = compact ? 4 : 12;
+                    var pos = new byte[n * posStride];
                     var min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
                     var max = new Vector3(float.MinValue, float.MinValue, float.MinValue);
                     for (int i = 0; i < n; i++)
                     {
-                        var v = p.Positions[i]; v.x = -v.x;
+                        var v = (p.Positions[i] - mid) / half; v.x = -v.x;
+                        if (compact)
+                        {
+                            for (int k = 0; k < 3; k++) { int q = Mathf.RoundToInt(Mathf.Clamp(v[k], -1f, 1f) * 32767f); PutUShort(pos, i * 8 + k * 2, q); v[k] = q; }
+                        }
+                        else { PutFloat(pos, i * 12, v.x); PutFloat(pos, i * 12 + 4, v.y); PutFloat(pos, i * 12 + 8, v.z); }
                         min = Vector3.Min(min, v); max = Vector3.Max(max, v);
-                        PutFloat(pos, i * 12, v.x); PutFloat(pos, i * 12 + 4, v.y); PutFloat(pos, i * 12 + 8, v.z);
                     }
                     var attrs = new JObject
                     {
-                        ["POSITION"] = Accessor(View(pos, ArrayBuffer), Float, n, "VEC3", new JArray(min.x, min.y, min.z), new JArray(max.x, max.y, max.z)),
+                        ["POSITION"] = compact
+                            ? Accessor(View(pos, ArrayBuffer, posStride), Short, n, "VEC3", new JArray((int)min.x, (int)min.y, (int)min.z), new JArray((int)max.x, (int)max.y, (int)max.z), true)
+                            : Accessor(View(pos, ArrayBuffer), Float, n, "VEC3", new JArray(min.x, min.y, min.z), new JArray(max.x, max.y, max.z)),
                     };
                     if (p.Normals != null && p.Normals.Length == n)
                     {
-                        var nor = new byte[n * 12];
+                        var nor = new byte[n * norStride];
                         for (int i = 0; i < n; i++)
                         {
                             var v = p.Normals[i];
                             v = v.sqrMagnitude > 1e-12f ? v.normalized : Vector3.up;
-                            PutFloat(nor, i * 12, -v.x); PutFloat(nor, i * 12 + 4, v.y); PutFloat(nor, i * 12 + 8, v.z);
+                            if (compact) { nor[i * 4] = SByte(-v.x); nor[i * 4 + 1] = SByte(v.y); nor[i * 4 + 2] = SByte(v.z); }
+                            else { PutFloat(nor, i * 12, -v.x); PutFloat(nor, i * 12 + 4, v.y); PutFloat(nor, i * 12 + 8, v.z); }
                         }
-                        attrs["NORMAL"] = Accessor(View(nor, ArrayBuffer), Float, n, "VEC3");
+                        attrs["NORMAL"] = compact ? Accessor(View(nor, ArrayBuffer, norStride), Byte, n, "VEC3", null, null, true) : Accessor(View(nor, ArrayBuffer), Float, n, "VEC3");
                     }
                     int tris = p.Indices.Length / 3;
                     bool small = n <= ushort.MaxValue;
@@ -176,7 +193,8 @@ namespace ImpossibleLab.Core
                 {
                     if (inst.Mesh < 0 || inst.Mesh >= meshIndex.Length || meshIndex[inst.Mesh] < 0) continue;
                     var ji = new JObject { ["mesh"] = meshIndex[inst.Mesh] };
-                    if (!inst.Matrix.isIdentity) ji["matrix"] = MirroredMatrix(inst.Matrix);
+                    var place = compact ? inst.Matrix * restore[inst.Mesh] : inst.Matrix;
+                    if (!place.isIdentity) ji["matrix"] = MirroredMatrix(place, compact ? 9 : 6);
                     jsonNodes.Add(ji);
                     kids.Add(jsonNodes.Count - 1);
                 }
@@ -219,6 +237,11 @@ namespace ImpossibleLab.Core
                 gltf["buffers"] = new JArray(new JObject { ["byteLength"] = (int)bin.Length });
             }
             if (mats.Count > 0) gltf["materials"] = mats;
+            if (compact && meshes.Count > 0)
+            {
+                gltf["extensionsUsed"] = new JArray(Quantization);
+                gltf["extensionsRequired"] = new JArray(Quantization);
+            }
 
             var json = new MemoryStream();
             var jsonBytes = new UTF8Encoding(false).GetBytes(gltf.ToString(Formatting.None));
@@ -302,18 +325,31 @@ namespace ImpossibleLab.Core
             }
         }
 
+        /// <summary>形の箱の真ん中と、いちばん長い半分の辺（全部の向きを同じ比率で割るので、法線の向きは変わらない）。</summary>
+        static (Vector3 mid, float half) Box(GlbMesh mesh)
+        {
+            var min = Vector3.one * float.MaxValue; var max = Vector3.one * float.MinValue;
+            foreach (var p in mesh.Primitives)
+                if (p.Positions != null) foreach (var v in p.Positions) { min = Vector3.Min(min, v); max = Vector3.Max(max, v); }
+            if (min.x > max.x) return (Vector3.zero, 1f);
+            var e = (max - min) * 0.5f;
+            return ((min + max) * 0.5f, Mathf.Max(1e-6f, e.x, e.y, e.z));
+        }
+
+        static byte SByte(float v) => unchecked((byte)(sbyte)Mathf.RoundToInt(Mathf.Clamp(v, -1f, 1f) * 127f));
+
         static double R(float v) => Math.Round(Mathf.Clamp01(v), 4);
 
         /// <summary>
         /// Unity の変換を glTF の座標へ：X を反転した空間で同じ変換になるよう S·M·S（S＝X だけ -1）にする。列の順に 16 個。
         /// 負の大きさ（鏡に映した変換）は glTF でも行列式が負になり、表と裏は読み込む側が入れ替える。
         /// </summary>
-        public static JArray MirroredMatrix(Matrix4x4 m)
+        public static JArray MirroredMatrix(Matrix4x4 m, int digits = 6)
         {
             var a = new JArray();
             for (int c = 0; c < 4; c++)
                 for (int r = 0; r < 4; r++)
-                    a.Add(Math.Round((r == 0) != (c == 0) ? -m[r, c] : m[r, c], 6));
+                    a.Add(Math.Round((r == 0) != (c == 0) ? -m[r, c] : m[r, c], digits));
             return a;
         }
 

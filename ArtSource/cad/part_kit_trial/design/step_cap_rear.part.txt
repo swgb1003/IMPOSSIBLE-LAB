@@ -1,0 +1,25 @@
+partdown 2
+part "モーター後ろぶた" {
+  material "6061-T6"
+  color "#b9bec4"
+  made by cast then machine
+  or made by machine, material "6061-T6"
+  param side: length = 42 "一辺"
+  param cut_c: length = 4 "角の落とし"
+  param bolt: length = 31 "ねじの間隔"
+  let h = side / 2
+  let k = h - cut_c
+  sketch plan on xy(-24) { outline = polygon([[k, -h], [h, -k], [h, k], [k, h], [-k, h], [-h, k], [-h, -k], [-k, -h]], corner: 0.8) }
+  cap = extrude(plan, 12)
+  rim = fillet(edges(cap.start, cap.sides), 0.9)
+  // コネクターの差し込み口
+  sketch port_plan on xz(21) { port = rect(17, 7.4, center: [0, -15.7]) }
+  port = cut(port_plan, depth: 7)
+  // 通しねじの頭が入る座ぐり
+  sketch seat_plan on xy(-21) { seats = repeat(circle(d: 6.2), at: grid(center: [0, 0], count: [2, 2], step: [bolt, bolt])) }
+  seats = cut(seat_plan, depth: 3)
+  // 後ろの軸受けのくぼみ
+  sketch well_plan on xy(-23.2) { disc = circle(d: 13) }
+  well = cut(well_plan, depth: 0.8)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

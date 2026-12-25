@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-quiet-ears",
+  "name": "子どもの静かイヤーマフ",
+  "purpose": "大きな音が苦手な子の耳をやさしくおおい、まわりの音を小さくする。",
+  "overview": "運動会や工事の音がつらい子どものための耳当て。やわらかい帯で、頭をしめつけずに耳をおおう。",
+  "tags": ["protection", "daily"],
+  "scenes": ["life", "health"],
+  "users": "大きな音が苦手な子どもと、その家族",
+  "mount": "head",
+  "appearance": "night_navy",
+  "mode": "dream",
+  "parts": [
+    {"id": "muff", "type": "earmuff", "shape": "box", "material": "plastic", "position": [0, -0.09, 0], "scale": [0.17, 0.2, 0.09], "role": "耳をおおって、まわりの音を小さくする", "model": "emf-30"},
+    {"id": "band", "type": "cushion", "shape": "box", "material": "foam", "position": [0, 0.007, 0], "scale": [0.12, 0.015, 0.045], "role": "頭に当たる力をやわらげる"},
+    {"id": "mark", "type": "reflector", "shape": "box", "material": "plastic", "position": [0, 0.016, 0], "scale": [0.08, 0.003, 0.02], "role": "外で車から見えやすくする"}
+  ],
+  "behaviors": [
+    {"type": "block_sound", "targetPart": "muff", "parameters": {"coverPct": 95}}
+  ],
+  "functionMap": [
+    {"need": "まわりの音を小さくする", "blocks": ["block_sound"], "status": "simulated", "how": "耳をおおう割合と耳当ての性能から、耳に届く音を計算する。"},
+    {"need": "軽くて首がつかれない", "blocks": [], "metrics": ["neckMomentNm"], "status": "simulated", "how": "重さと位置から、首にかかる力を計算する。"},
+    {"need": "落ち着いて過ごせる", "blocks": [], "status": "unverifiable", "note": "気持ちが落ち着くかどうかは、この研究所では試せない。", "how": "本人の様子を見ながら、使う時間を決めてほしい。"}
+  ]
+}

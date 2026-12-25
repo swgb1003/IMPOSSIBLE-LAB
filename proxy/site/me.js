@@ -112,9 +112,13 @@ function linkList(items, sub, href) {
   return links;
 }
 
-/** 採用した発明の 2 行目：採用した日と版、取り下げか、今の公開の版（変わったときだけ）。 */
+/** 採用した発明の 2 行目：採用した日と版、取り消した・断られた・終えたか、取り下げか、今の公開の版（変わったときだけ）。 */
 function adoptedLine(p) {
   const parts = [`${date(p.at)}に${p.revision != null ? ` Rev.${p.revision} を` : ""}採用`];
+  const when = p.endedAt ? `${date(p.endedAt)}に` : "";
+  if (p.end === "cancelled") parts.push(`${when}取り消した`);
+  else if (p.end === "declined") parts.push(`${when}発案者が断った`);
+  else if (p.end === "finished") parts.push(`${when}${p.endedBy === "creator" ? "発案者が" : ""}終えた`);
   if (p.withdrawnBy) parts.push(p.withdrawnBy === "admin" ? "運営が取り下げ" : "発案者が取り下げ");
   else if (p.revision != null && p.currentRevision !== p.revision) parts.push(`いまは Rev.${p.currentRevision}`);
   parts.push("やりとりを開く");
@@ -165,7 +169,7 @@ function drawCreator(me) {
     const th = el("td");
     if (p.adoptions.length === 0) th.append(el("span", "note", "まだありません"));
     for (const a of p.adoptions) {
-      const l = el("a", "th-link", `${a.adopter.name}${a.messageCount ? `　${a.messageCount} 通・${stamp(a.lastAt ?? a.at)}` : ""}`);
+      const l = el("a", "th-link", `${a.adopter.name}${a.end === "finished" ? "（終えた採用）" : ""}${a.messageCount ? `　${a.messageCount} 通・${stamp(a.lastAt ?? a.at)}` : ""}`);
       l.href = `/messages/${a.threadId}`;
       th.append(l);
     }

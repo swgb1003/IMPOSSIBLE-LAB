@@ -29,9 +29,21 @@ namespace ImpossibleLab
             var pick = all.FirstOrDefault(d => d.Revision == App.VersionPick) ?? cur;
             var bas = all.FirstOrDefault(d => d.Revision == App.VersionBase) ?? cur;
 
+            // 行の高さは作り方の行数で変わる（長い作り方は 2 行。切らない）。頁は高さで分ける
+            string cy = "#" + ColorUtility.ToHtmlStringRGB(LabTheme.ConCy);
+            string Title(InventionDna d)
+            {
+                var tags = new List<string>();
+                if (d == cur) tags.Add("今の版");
+                if (d == bas) tags.Add("比べる相手");
+                return $"Rev.{d.Revision}" + (tags.Count > 0 ? $"<size=80%><color={cy}>　{string.Join("・", tags)}</color></size>" : "");
+            }
+            string Right(InventionDna d) { var g = ResultCriteria.Headline(VersionCompare.LastResult(inv, d.Revision)); return g != null ? $"{g.LabelJa} {VerValue(g)}" : "未実験"; }
+            float RowH(InventionDna d) => c.RowHeight(PW, 64f, Title(d), VerHowMade(inv, d, all), Right(d)) + 4f;
+            var starts = PageStarts(newest.Select(RowH).ToList(), VersionRowsPerPage * 68f);
+            int pages = starts.Count;
             // 開いた直後は、選んでいる版が見えるページにする
-            int pages = Mathf.Max(1, (newest.Count + VersionRowsPerPage - 1) / VersionRowsPerPage);
-            if (!_versionsShown) _verPage = Mathf.Max(0, newest.IndexOf(pick)) / VersionRowsPerPage;
+            if (!_versionsShown) { int at = Mathf.Max(0, newest.IndexOf(pick)); _verPage = Mathf.Max(0, starts.FindLastIndex(st => st <= at)); }
             _versionsShown = true;
             _verPage = Mathf.Clamp(_verPage, 0, pages - 1);
 
@@ -53,18 +65,14 @@ namespace ImpossibleLab
             // 右上：版の一覧（新しい順）
             c.Plate(RX, 78f, PW, 468f, "版の一覧");
             ConPager(RX, _verPage, pages, () => { _verPage--; Refresh(); }, () => { _verPage++; Refresh(); });
-            var page = newest.Skip(_verPage * VersionRowsPerPage).Take(VersionRowsPerPage).ToList();
-            string cy = "#" + ColorUtility.ToHtmlStringRGB(LabTheme.ConCy);
-            for (int i = 0; i < page.Count; i++)
+            var (from, to) = PageRange(starts, _verPage, newest.Count);
+            float vy = 124f;
+            for (int i = from; i < to; i++)
             {
-                var d = page[i]; int rev = d.Revision; bool on = d == pick;
-                var tags = new List<string>();
-                if (d == cur) tags.Add("今の版");
-                if (d == bas) tags.Add("比べる相手");
-                string title = $"Rev.{rev}" + (tags.Count > 0 ? $"<size=80%><color={cy}>　{string.Join("・", tags)}</color></size>" : "");
-                var g = ResultCriteria.Headline(VersionCompare.LastResult(inv, rev));
-                c.Row(RX, 124f + i * 68f, PW, 64f, title, ConsoleLayer.Fit(VerHowMade(inv, d, all), 20), g != null ? $"{g.LabelJa} {VerValue(g)}" : "未実験",
+                var d = newest[i]; int rev = d.Revision; bool on = d == pick;
+                c.Row(RX, vy, PW, 64f, Title(d), VerHowMade(inv, d, all), Right(d),
                     sel: on, onClick: on ? (UnityAction)null : () => App.PickVersion(rev), name: "Version_" + rev);
+                vy += RowH(d);
             }
 
             // 右下：選んだ版の記録
@@ -76,16 +84,21 @@ namespace ImpossibleLab
                 ("作り方", VerHowMade(inv, pick, all)),
             };
             if (note != null && !string.IsNullOrEmpty(note.Request)) info.Add(("頼んだ", note.Request));
-            for (int i = 0; i < info.Count; i++)
-            {
-                c.T(RX + 20f, 624f + i * 28f, info[i].Item1, 16f, LabTheme.ConMut);
-                c.TLine(RX + 100f, 624f + i * 28f, 334f, info[i].Item2, 17f);
-            }
             bool same = pick != cur && VersionCompare.SameDesign(cur, pick);
             string hint = pick == cur ? "今の版です。戻すときは、ほかの版を選びます"
                 : same ? "今の版と同じ中身なので、戻す必要はありません"
                 : $"戻すと、この中身で Rev.{inv.UsedMaxRevision + 1} を作ります。後の版も残ります";
-            c.TLine(RX + 20f, 724f, 414f, hint, 16f, same || pick == cur ? LabTheme.ConMut : LabTheme.ConCy);
+            // 作り方・頼んだ文は切らずに折り返す。入りきらなければ右下の ◀ ▶ で送る（2026-12-20）
+            var blocks = new List<(float h, System.Action<float> draw)>();
+            foreach (var (label, value) in info)
+            {
+                float extra = c.NameHeight(value, 334f, 17f, false, 4);
+                blocks.Add((28f + extra, yy => { c.T(RX + 20f, yy + 22f, label, 16f, LabTheme.ConMut); c.Name(RX + 100f, yy + 22f, 334f, value, 17f, maxLines: 4); }));
+            }
+            Color hintCol = same || pick == cur ? LabTheme.ConMut : LabTheme.ConCy;
+            float hx = c.NameHeight(hint, 414f, 16f);
+            blocks.Add((30f + hx, yy => c.Name(RX + 20f, yy + 26f, 414f, hint, 16f, hintCol)));
+            ConBlocks("verinfo", 602f, 744f, blocks, new Rect(RX, 558f, PW, 190f), RX + 434f);
 
             int pickRev = pick.Revision;
             ConFrame(new List<ConBtn> { new ConBtn("編集に戻る", App.CloseVersions, ConKind.Quiet, 200f) },
@@ -161,6 +174,6 @@ namespace ImpossibleLab
         static string VerPass(GaugeReading g) => g.HasCriterion ? (g.Passed ? "・合格" : "・不合格") : "";
 
         /// <summary>記録の日時（yyyy-MM-ddTHH:mm:ss）を「MM-dd HH:mm」にする。</summary>
-        static string VerWhen(string at) => at.Length >= 16 && at[10] == 'T' ? at.Substring(5, 11).Replace('T', ' ') : ConsoleLayer.Fit(at, 16);
+        static string VerWhen(string at) => at.Length >= 16 && at[10] == 'T' ? at.Substring(5, 11).Replace('T', ' ') : at;
     }
 }

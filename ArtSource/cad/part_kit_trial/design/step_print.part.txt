@@ -1,0 +1,15 @@
+partdown 2
+part "銘板の文字" {
+  material "PETG"
+  color "#2c3138"
+  made by print
+  // 軸を前に向けて寝かせたとき、前から読める向き
+  sketch words on xz(21.15) {
+    line_a = text("STEPPER", height: 3.4, font: bold, at: [0, 2.6], align: center)
+    line_b = text("1.8 deg / step", height: 1.9, font: bold, at: [0, -0.9], align: center)
+    bar = rect(21, 0.7, center: [0, -3.2])
+    outline = move(turn(line_a + line_b + bar, 180 deg), by: [0, 2])
+  }
+  letters = extrude(words, 0.1)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

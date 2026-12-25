@@ -26,6 +26,8 @@ namespace ImpossibleLab.EditorTools
         public static void Run()
         {
             EditorSceneManager.OpenScene(SceneBuilder.ScenePath, OpenSceneMode.Single);
+            var photo = Object.FindFirstObjectByType<PhotoLab>();
+            if (photo != null) photo.Enter(false); // 研究所の光にする
             // UI・XR のカメラは使わず、確認用のカメラを置く
             var go = new GameObject("SnapshotCamera");
             var cam = go.AddComponent<Camera>();

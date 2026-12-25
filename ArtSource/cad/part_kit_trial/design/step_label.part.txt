@@ -1,0 +1,10 @@
+partdown 2
+part "銘板" {
+  material "PETG"
+  color "#eef0f2"
+  made by laser
+  or made by print
+  sketch plate_plan on xz(20.7) { plate = rect(25, 13, center: [0, 1], corner: 0.8) }
+  plate = extrude(plate_plan, 0.45)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

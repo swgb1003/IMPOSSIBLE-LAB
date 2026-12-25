@@ -39,6 +39,8 @@ namespace ImpossibleLab
                 case "KIT_scissor_lift_box": case "KIT_weight_box": case "KIT_tray_box": case "KIT_pouch_box": case "KIT_airbag_box":
                 case "KIT_hand_generator_box": case "KIT_piezo_cylinder": case "KIT_power_plug_box": case "KIT_helmet_shell_box": case "KIT_glove_box":
                 case "KIT_shoe_sole_box": case "KIT_garment_box": case "KIT_planter_box": case "KIT_umbrella_frame_cylinder": return false;
+                // 靴（2026-12-25、3D Builds。k_wear.py）：実寸の比率のまま縮める
+                case "KIT_shoe_box": return false;
                 // 扇風機のガード（2026-12-07、part_kit_hq8.py）：丸い輪がそのまま丸く見えるよう、そのまま縮める
                 case "KIT_mesh_cover_box-fanguard": return false;
                 default: return true;
@@ -69,6 +71,23 @@ namespace ImpossibleLab
             m.name = src.name + "_fit";
             var v = m.vertices; var n = m.normals; var t = m.tangents;
             ProductFit.Apply(v, n.Length == v.Length ? n : null, t.Length == v.Length ? t : null, new ProductFit.Frame(scale, cylinder));
+            m.vertices = v;
+            if (n.Length == v.Length) m.normals = n;
+            if (t.Length == v.Length) m.tangents = t;
+            m.RecalculateBounds();
+            return Remember(key, m);
+        }
+
+        /// <summary>CAD で作った形を、部品の大きさに合わせたもの（D-103）。設計と同じ比率・伸ばす範囲の無い形はそのまま返す。</summary>
+        public static Mesh Sized(Mesh src, Vector3 scale, bool tall, KitFit fit)
+        {
+            if (src == null || fit == null || !fit.Any || !src.isReadable) return src;
+            string key = Key(src, scale, "cad");
+            if (_cache.TryGetValue(key, out var hit) && hit != null) return hit;
+            var v = src.vertices; var n = src.normals; var t = src.tangents;
+            if (!fit.Apply(v, n.Length == v.Length ? n : null, t.Length == v.Length ? t : null, scale, tall)) return Remember(key, src);
+            var m = Object.Instantiate(src);
+            m.name = src.name + "_sized";
             m.vertices = v;
             if (n.Length == v.Length) m.normals = n;
             if (t.Length == v.Length) m.tangents = t;
@@ -156,6 +175,9 @@ namespace ImpossibleLab
             if (top == null || !view.Parts.TryGetValue(top.Id, out var part)) return;
             var mf = part.GetComponent<MeshFilter>();
             if (mf == null || mf.sharedMesh == null) return;
+            // CAD で作った容器・電池は、ふた・留め具・通気口まで設計してあるので足さない（外装の箱だけ、上面のネジを足す）
+            bool cad = PartKitLibrary.Find(assets, top.Type, top.ShapeOrDefault, top.ModelInfo?.Variant, top.ModelInfo?.Id)?.Fit != null;
+            if (cad && top.Type != "body") return;
             bool cylinder = top.ShapeOrDefault == "cylinder";
             var f = new ProductFit.Frame(part.localScale, cylinder);
             // 細部は実寸の座標で置く（部品の scale を打ち消す子の下）
@@ -186,7 +208,7 @@ namespace ImpossibleLab
 
             // 通気口：箱の左右の面の後ろ寄りに、長さ 5 cm・高さ 4 mm の溝を4本（面の高さ 10 cm・奥行き 15 cm 以上のとき）。
             // 側面がくぼんだ側板のキット（銘板 PLATE を持つ作り込んだ外装）には付けない（くぼんだ面の手前に浮いてしまうため）
-            bool ownSides = part.Find("PLATE") != null;
+            bool ownSides = cad || part.Find("PLATE") != null;
             if (!cylinder && !ownSides && f.Half.y * 2f >= 0.1f && f.Half.z * 2f >= MinFootprint)
             {
                 float z0 = -f.Half.z * 0.4f;

@@ -26,7 +26,7 @@ namespace ImpossibleLab.Core
         /// <summary>電気を使う・ためる部品か。</summary>
         public static bool IsElectric(PartSpec p) =>
             EnergyModel.Continuous.Contains(p.Type) || EnergyModel.Intermittent.Contains(p.Type) || EnergyModel.Unmodeled.Contains(p.Type)
-            || EnergyModel.Storage.Contains(p.Type) || p.Type == EnergyModel.Solar || p.Type == "switch" || p.Type == "charger" || EnergyModel.Sources.Contains(p.Type);
+            || EnergyModel.Storage.Contains(p.Type) || p.Type == EnergyModel.Solar || p.Type == "switch" || p.Type == "charger" || EnergyModel.Sources.Contains(p.Type) || EnergyModel.FieldPowered(p);
 
         /// <summary>この発明の中で電気部品か。脚は歩く・走るなど動かす機能があるときだけ（いすや机の脚は電気を使わない。2026-12-01）。</summary>
         public static bool IsElectric(InventionDna dna, PartSpec p) => IsElectric(p) && !EnergyModel.IsManual(p) && (p.Type != "leg" || EnergyModel.IsMoved(dna, p));
@@ -67,6 +67,13 @@ namespace ImpossibleLab.Core
         /// <summary>計測に要る発明の形がそろっていなければ、その理由（「〜だけで測れます」の形）。</summary>
         public static string WhyNot(string needs, InventionDna dna)
         {
+            // "parts:種類,種類"（2026-12-25）：どれかの種類の部品があれば測れる
+            if (needs != null && needs.StartsWith("parts:", System.StringComparison.Ordinal))
+            {
+                var types = needs.Substring(6).Split(',');
+                if (dna.Parts.Any(p => types.Contains(p.Type))) return null;
+                return string.Join("・", types.Take(3).Select(t => LabCatalog.Part(t)?.LabelJa ?? t)) + (types.Length > 3 ? "など" : "") + "のある発明だけで測れます";
+            }
             switch (needs)
             {
                 case "worn": return WornOnBody(dna) ? null : "体に付ける発明だけで測れます";
@@ -106,13 +113,13 @@ namespace ImpossibleLab.Core
         }
 
         /// <summary>
-        /// 目の位置（頭に付ける発明の座標。原点は頭のてっぺん、+Z が前）。実験に出る人（LabHuman.fbx）の目の玉のメッシュの中心を
+        /// 目の位置（頭に付ける発明の座標。原点は頭のてっぺん、+Z が前）。実験に出る人の目の玉のメッシュの中心を
         /// 2026-12-07 に測った値（高さ 1.622〜1.651 m、いちばん前が 0.143 m。前は 前 8 cm の仮の値で、モデルの目より 5 cm 奥だった）。
         /// </summary>
         public static readonly Vector3 EyeFromHeadTop = new Vector3(0f, -0.113f, 0.13f);
         /// <summary>
-        /// 首の付け根（頭に付ける発明の座標。原点は頭のてっぺん、+Z が前）。実験に出る人（LabHuman.fbx、身長 1.75 m）の
-        /// 人型の骨 Neck の根元を 2026-12-07 に測った値（HumanNeckTests でモデルと合うことを確かめる）。
+        /// 首の付け根（頭に付ける発明の座標。原点は頭のてっぺん、+Z が前）。実験に出る人（身長 1.75 m）の
+        /// 人型の骨 Neck の根元を 2026-12-07 に測った値（HumanNeckTests で、いまのモデル LabHuman.fbx と合うことを確かめる）。
         /// </summary>
         public static readonly Vector3 NeckBaseFromHeadTop = new Vector3(0f, -0.255f, 0.007f);
 
@@ -287,6 +294,8 @@ namespace ImpossibleLab.Core
         public struct SafetyResult
         {
             public float? PinchN, SurfaceC, TipDeg, FallJ;
+            /// <summary>パラシュート・翼で降りる発明が、床に着くときの速さ（m/s。それ以外は null）。</summary>
+            public float? GlideMps;
             public string PinchPart, HotPart;
             /// <summary>いちばん熱い部品の素材（触れる時間ごとの目安を選ぶ）。</summary>
             public string HotMaterial;
@@ -347,6 +356,13 @@ namespace ImpossibleLab.Core
                 Center(dna, out float kg);
                 r.FallHeightM = MassModel.FloatsOverHead(dna) ? BodyGeometry.Height + dna.GetParameter("follow_head", "heightOffset", 0.35f) : BodyGeometry.MountHeight("air");
                 r.FallJ = kg * G * r.FallHeightM;
+                // パラシュート・翼で降りる発明は、開いたまま落ちるので、着くときの速さのエネルギー ½ m v² にする（2026-12-25）
+                if (dna.FindBehavior("glide_down") != null)
+                {
+                    var d = DescentModel.Evaluate(dna.GetParameter("glide_down", "areaM2", 0.6f), kg, r.FallHeightM, 0f, FieldParts.Target(dna, "glide_down")?.Type == "wing", 0f);
+                    r.GlideMps = d.LandingMps;
+                    r.FallJ = Mathf.Min(r.FallJ.Value, 0.5f * kg * d.LandingMps * d.LandingMps);
+                }
             }
             // 1 人で床から持ち上げる負担：床に置く発明（2026-12-07。SERVICE_READINESS 113）
             if (dna.Mount == "ground") r.Lift = Lift(dna);
@@ -719,10 +735,10 @@ namespace ImpossibleLab.Core
                 float q;
                 if (b.Type == "vacuum") q = P(b, "airflowM3h", 40f);
                 else if (b.Type == "purify_air") q = P(b, "airflowM3h", 120f);
-                else if (b.Type == "blow_air")
+                else if (b.Type == "blow_air" || b.Type == "dry" && target?.Type == "fan")
                 {
                     float d = target != null ? BlockParts.FaceDiameter(target) : 0.08f;
-                    q = P(b, "airSpeed", 4f) * Mathf.PI * d * d * 0.25f * 3600f;
+                    q = P(b, "airSpeed", b.Type == "dry" ? 0.5f : 4f) * Mathf.PI * d * d * 0.25f * 3600f;
                 }
                 else continue;
                 if (target != null && target.Type == "fan") Add(target.Id, b, Mathf.Max(0f, q));
@@ -756,7 +772,7 @@ namespace ImpossibleLab.Core
         /// モーターで物を動かす機能（もむ・拭く・流して運ぶ・回す・開け閉め・吊り上げる・出す）。機能の対象が別の部品（もみ玉など）でも、
         /// 発明にモーターがあれば、そのモーターが動いて音を出すとみなす（音の計算だけ。電力は機能の値で数えているので変えない。2026-12-07）。
         /// </summary>
-        static readonly HashSet<string> MotorDriven = new HashSet<string> { "massage", "scrub", "convey", "rotate_table", "open_close", "hoist", "dispense" };
+        static readonly HashSet<string> MotorDriven = new HashSet<string> { "massage", "scrub", "convey", "rotate_table", "open_close", "hoist", "dispense", "wash", "stir" };
 
         /// <summary>
         /// 動く音（1 m、dB）：動く部品の音の大きさを足し合わせる L = 10 log10(Σ 10^(Li/10))。知らせる音は騒音の中で聞こえる距離。
@@ -795,6 +811,8 @@ namespace ImpossibleLab.Core
                         if (!EnergyModel.IsMoved(dna, p)) break;
                         db = p.ModelInfo?.Spec("noiseDb") ?? Median("motor", "noiseDb"); break;
                     case "pump": db = BlockCoefficients.V("pumpNoiseDb"); break;
+                    // 2026-12-25：換気フード（ファン入りの品番）
+                    case "range_hood": if (!EnergyModel.IsManual(p)) db = p.ModelInfo?.Spec("noiseDb") ?? Median("range_hood", "noiseDb"); break;
                 }
                 if (!db.HasValue || db.Value <= 0f) continue;
                 r.Sources++;

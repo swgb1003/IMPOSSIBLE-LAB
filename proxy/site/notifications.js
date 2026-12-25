@@ -1,4 +1,5 @@
-// お知らせ：採用・検討中・やりとりの返事・所属の確認・取り下げ・採用した発明と検討中の発明の取り下げと公開し直し。開くと、すべて読んだことにする（この画面では、まだ読んでいなかったものを太字にする）。
+// お知らせ：採用・検討中・やりとりの返事・所属の確認・取り下げ・採用した発明と検討中の発明の取り下げと公開し直し・
+// 採用の前の質問・相手が採用を取り消した／断った／終えた、質問を終えた（2026-12-14）。開くと、すべて読んだことにする（この画面では、まだ読んでいなかったものを太字にする）。
 import { $, el, phraseBreaks } from "./text.js";
 import { api, failBox, loadError, mountAccount, OFFLINE, stamp } from "./session.js";
 
@@ -17,6 +18,11 @@ function say(n) {
       return [n.threadId ? `発案者が${n.pubName}の公開を取り下げました。やりとりは続けられます。` : `検討中にしていた${n.pubName}の公開を、発案者が取り下げました。`, n.threadId ? `/messages/${n.threadId}` : "/me"];
     case "republished": return [`${n.pubName}が、もう一度公開されました。${n.note ? `（${n.note}）` : ""}`, `/inventions/${n.pubId}`];
     case "updated": return [`${n.pubName}の公開が変わりました。${n.note ? `（${n.note}）` : ""}`, `/inventions/${n.pubId}`];
+    case "question": return [`${n.fromName}から、${n.pubName}について採用の前の質問が届きました。`, `/messages/${n.threadId}`];
+    case "ended": {
+      const what = { cancelled: "の採用を取り消しました", declined: "の採用を断りました", finished: "の採用を終えました", ended: "についての質問のやりとりを終えました" }[n.end] ?? "のやりとりを終えました";
+      return [`${n.fromName}が${n.pubName}${what}。${n.note ? `添えた言葉：${n.note}` : ""}`, `/messages/${n.threadId}`];
+    }
     default: return ["お知らせが届きました。", "/me"];
   }
 }

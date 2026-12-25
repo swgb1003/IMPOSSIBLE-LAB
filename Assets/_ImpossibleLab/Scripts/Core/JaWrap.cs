@@ -6,13 +6,58 @@ namespace ImpossibleLab.Core
     public static class JaWrap
     {
         const string Particles = "をにでがはもとへやの";
-        const string BreakAfter = "、。，．）」』！？：・ ";
+        const string BreakAfter = "、。，．）」』！？：・ 　";
         const string NoLineStart = "、。，．）」』！？：・ーぁぃぅぇぉっゃゅょァィゥェォッャュョ%";
         const char NewLine = (char)10;
 
         static bool Hiragana(char c) => c >= 0x3041 && c <= 0x309F;
         static float Em(char c) => c < 0x2E80 ? 0.55f : 1f;
         static bool WordChar(char c) => (c > ' ' && c < 0x2E80) || (c >= 0x30A0 && c <= 0x30FF);
+
+        /// <summary>行の頭に置かない字（句読点・閉じかっこ・小さい字など）か。</summary>
+        public static bool NoStart(char c) => NoLineStart.IndexOf(c) >= 0;
+
+        /// <summary>
+        /// 位置 i（0〜長さ）から次の行を始めてよいか。any が false なら <see cref="Wrap"/> と同じ語の切れ目だけ、
+        /// true なら語の途中でもよい。どちらも、行の頭に置かない字の前と、書式（&lt;…&gt;）・&lt;nobr&gt; の中は除く（2026-12-20）。
+        /// </summary>
+        public static bool[] LineStarts(string para, bool any)
+        {
+            var ok = new bool[para.Length + 1];
+            bool nobr = false;
+            for (int i = 0; i < para.Length; i++)
+            {
+                if (para[i] == '<')
+                {
+                    int end = para.IndexOf('>', i);
+                    if (end > i)
+                    {
+                        string tag = para.Substring(i, end - i + 1);
+                        if (tag == "<nobr>") nobr = true;
+                        else if (tag == "</nobr>") nobr = false;
+                        i = end;
+                        continue;
+                    }
+                }
+                if (nobr || i + 1 >= para.Length || NoLineStart.IndexOf(para[i + 1]) >= 0) continue;
+                char a = para[i], b = para[i + 1];
+                bool cut = any;
+                if (!cut)
+                {
+                    bool particle = Particles.IndexOf(a) >= 0 && i > 0 && !Hiragana(para[i - 1]) && Particles.IndexOf(b) < 0;
+                    cut = particle || BreakAfter.IndexOf(a) >= 0 || b == '（' || b == '「' || (WordChar(a) != WordChar(b) && (a < 0x2E80 || b < 0x2E80));
+                    if (Particles.IndexOf(b) >= 0 && a != '、' && a != '。') cut = false;
+                }
+                // 英数字の語の途中（"Rev" や "1.5" の中）は、語の途中でよいときも切らない
+                if (any && a < 0x2E80 && b < 0x2E80 && a > ' ' && b > ' ' && WordChar(a) && WordChar(b)) cut = false;
+                // 数と、その後ろの単位・助数詞（「3 件」「0.05 m」）は分けない
+                // （数の後ろの空白の前でも後ろでも切らない）
+                if (a == ' ' && b != ' ' && !char.IsDigit(b) && i > 0 && char.IsDigit(para[i - 1])) cut = false;
+                if (b == ' ' && char.IsDigit(a) && i + 2 < para.Length && para[i + 2] != ' ' && !char.IsDigit(para[i + 2])) cut = false;
+                if (cut) ok[i + 1] = true;
+            }
+            return ok;
+        }
 
         /// <summary>
         /// 日本語を、助詞・読点・かっこの前後など語の切れ目だけで折り返す（全角を 1、半角を 0.55 として数える）。

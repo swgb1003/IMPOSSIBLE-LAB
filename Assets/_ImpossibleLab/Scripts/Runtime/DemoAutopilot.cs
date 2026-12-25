@@ -54,6 +54,7 @@ namespace ImpossibleLab
                 catch (Exception e) { Log("EXCEPTION " + e); ok = false; break; }
                 yield return cur;
             }
+            WriteTextAudit();
             Log(ok ? "AUTOPILOT_OK" : "AUTOPILOT_FAILED");
             File.WriteAllText(Path.Combine(OutputDir, "verify_log.txt"), _log.ToString(), Encoding.UTF8);
             ExitCode = ok && !_failed ? 0 : 1;
@@ -148,7 +149,7 @@ namespace ImpossibleLab
                 Check(Math.Abs(partsKg - (double)pub["invention"]["developer"]["totalMassKg"]) < 0.01 && ((JArray)pub["invention"]["developer"]["spec"]).Count >= 3,
                     $"publish: the parts list adds up to the total mass ({partsKg:0.00} kg) and the spec summary is filled");
                 var glb = Convert.FromBase64String((string)body["glbBase64"]);
-                Check(GlbWriter.Inspect(glb, out var gErr) != null && gErr == null && glb.Length <= ProductExport.TargetBytes, $"publish: model {glb.Length / 1024} KB {gErr}");
+                Check(GlbWriter.Inspect(glb, out var gErr) != null && gErr == null && glb.Length <= ProductExport.CompactTargetBytes, $"publish: model {glb.Length / 1024} KB {gErr}");
                 var images = (JArray)body["images"];
                 byte[] jpg = images.Count == 1 ? Convert.FromBase64String((string)images[0]["jpgBase64"]) : null;
                 Check(jpg != null && jpg.Length > 2000 && jpg[0] == 0xff && jpg[1] == 0xd8 && jpg.Length <= LibraryProtocol.MaxJpegBytes, $"publish: one product photo {(jpg?.Length ?? 0) / 1024} KB");
@@ -374,6 +375,14 @@ namespace ImpossibleLab
                 "rename: back to the published name, the note goes away");
         }
 
+        /// <summary>今の画面に出ているか、頁に分けた文の別の頁にある（◀ ▶ で見られる）か。</summary>
+        bool ShownOrPaged(string needle)
+        {
+            if (FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.gameObject.activeInHierarchy && t.text.Contains(needle))) return true;
+            var con = FindFirstObjectByType<LabUI>()?.ConsoleForVerify;
+            return con != null && con.Paged.Any(p => p.Contains(needle));
+        }
+
         void Check(bool cond, string what) { Log((cond ? "PASS " : "FAIL ") + what); if (!cond) _failed = true; }
         void Log(string s) { _log.AppendLine(s); Debug.Log("[ILAB_VERIFY] " + s); }
 
@@ -387,7 +396,7 @@ namespace ImpossibleLab
             float tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
         }
 
-        IEnumerator Shot(string name, bool rainLab = false, bool overview = false, string facePanel = null, bool device = false, string devicePart = null, Vector3? eyeAt = null, Vector3? lookAt = null, bool productView = false, bool hidePanel = false)
+        IEnumerator Shot(string name, bool rainLab = false, bool overview = false, string facePanel = null, bool device = false, string devicePart = null, Vector3? eyeAt = null, Vector3? lookAt = null, bool productView = false, bool hidePanel = false, bool showPanel = false)
         {
             yield return null; // batchmode では WaitForEndOfFrame が呼ばれないため
             Vector3 basePos = rainLab ? _app.RainLab.transform.position : Vector3.zero;
@@ -404,8 +413,11 @@ namespace ImpossibleLab
             {
                 // 研究室の決まった場所を撮る（小物の見た目の確認用）。パネルは隠す
                 _cam.transform.SetPositionAndRotation(eyeAt.Value, Quaternion.LookRotation(lookAt.Value - eyeAt.Value));
-                hideConsole = _app.ConsoleRoot.gameObject.activeSelf;
-                _app.ConsoleRoot.gameObject.SetActive(false);
+                if (!showPanel)
+                {
+                    hideConsole = _app.ConsoleRoot.gameObject.activeSelf;
+                    _app.ConsoleRoot.gameObject.SetActive(false);
+                }
             }
             else if (device && _app.View != null)
             {
@@ -460,7 +472,7 @@ namespace ImpossibleLab
             Log("SHOT " + file);
             if (hiddenFrame != null) hiddenFrame.gameObject.SetActive(true);
             if (hideConsole) { _app.ConsoleRoot.gameObject.SetActive(true); yield break; }
-            if (!overview) CheckFits(name);
+            if (!overview) { CheckFits(name); CheckTexts(name); }
         }
 
         /// <summary>メイン・左右パネルの全要素（文字の実際の描画範囲を含む）がパネルの枠内に収まっているかを確かめる。</summary>
@@ -498,6 +510,193 @@ namespace ImpossibleLab
                 }
             }
             Check(bad.Count == 0, $"{screen}: all UI inside panels" + (bad.Count > 0 ? $" ({bad.Count} outside: {string.Join(", ", bad.GetRange(0, Mathf.Min(6, bad.Count)))})" : ""));
+        }
+
+        // ---- 文字の切れと重なり（2026-12-19）----
+        // 撮るたびに、メインのコンソールの文字を全部調べる：
+        //   …で切れた文字（TMP の省略）・字数で切った文字（ConsoleLayer.Fit）・ほかの文字との重なり・ボタンからのはみ出し・板からのはみ出し。
+        // 見つけたものは画面ごとに FAIL にし、終わりに text_audit.tsv（種類・表示・元の文・画面）へまとめる。
+        sealed class TextIssue { public string Kind, Shown, Full; public readonly System.Collections.Generic.List<string> Screens = new System.Collections.Generic.List<string>(); }
+        readonly System.Collections.Generic.Dictionary<string, TextIssue> _textIssues = new System.Collections.Generic.Dictionary<string, TextIssue>();
+
+        void CheckTexts(string screen)
+        {
+            var ui = FindFirstObjectByType<LabUI>();
+            var con = ui != null ? ui.ConsoleForVerify : null;
+            if (con == null || !con.Root.gameObject.activeInHierarchy) return;
+            Canvas.ForceUpdateCanvases();
+            var root = con.Root;
+            Rect rr = root.rect;
+            Vector2 ToCon(Vector3 world)
+            {
+                Vector2 p = root.InverseTransformPoint(world);
+                return new Vector2((p.x - rr.xMin) / rr.width * ConsoleLayer.W, (rr.yMax - p.y) / rr.height * ConsoleLayer.H);
+            }
+            Rect Box(Vector3 a, Vector3 b)
+            {
+                Vector2 p = ToCon(a), q = ToCon(b);
+                return Rect.MinMaxRect(Mathf.Min(p.x, q.x), Mathf.Min(p.y, q.y), Mathf.Max(p.x, q.x), Mathf.Max(p.y, q.y));
+            }
+            var corners = new Vector3[4];
+            var found = new System.Collections.Generic.List<string>();
+            void Add(string kind, string shown, string full)
+            {
+                string key = kind + "\t" + shown;
+                if (!_textIssues.TryGetValue(key, out var it)) _textIssues[key] = it = new TextIssue { Kind = kind, Shown = shown, Full = full };
+                if (!it.Screens.Contains(screen)) it.Screens.Add(screen);
+                found.Add($"{kind}「{Flat(shown)}」");
+            }
+            var items = new System.Collections.Generic.List<(TMPro.TMP_Text t, Rect b)>();
+            foreach (var t in root.GetComponentsInChildren<TMPro.TMP_Text>(false))
+            {
+                if (!t.enabled || string.IsNullOrWhiteSpace(t.text) || t.GetComponentInParent<UnityEngine.UI.RectMask2D>() != null) continue; // 入力欄の中身は送れるので除く
+                t.ForceMeshUpdate();
+                // 字の形の外側（行の高さではなく、見えている字の上端と下端）で囲む。textBounds は行の高さで数えるため、
+                // Noto Sans JP の大きな数字では、上下の文字と離れていても重なって見えてしまう
+                var tinfo = t.textInfo;
+                Vector3 lo = new Vector3(float.MaxValue, float.MaxValue), hi = new Vector3(float.MinValue, float.MinValue);
+                for (int i = 0; i < tinfo.characterCount; i++)
+                {
+                    var ch = tinfo.characterInfo[i];
+                    if (!ch.isVisible) continue;
+                    // 四隅には SDF の余白（atlasPadding）が足されているので、その分を内側へ戻す
+                    var fa = ch.fontAsset != null ? ch.fontAsset : t.font;
+                    float pad = fa != null && fa.faceInfo.pointSize > 0 ? fa.atlasPadding * ch.pointSize / fa.faceInfo.pointSize : 0f;
+                    var a0 = Vector3.Min(ch.bottomLeft, ch.topRight) + new Vector3(pad, pad); var a1 = Vector3.Max(ch.bottomLeft, ch.topRight) - new Vector3(pad, pad);
+                    lo = Vector3.Min(lo, a0); hi = Vector3.Max(hi, a1);
+                }
+                if (lo.x > hi.x || hi.x - lo.x <= 0.01f || hi.y - lo.y <= 0.01f) continue;
+                var b = Box(t.transform.TransformPoint(lo), t.transform.TransformPoint(hi));
+                items.Add((t, b));
+                // …で切れた（TMP の省略）
+                if ((t.overflowMode == TMPro.TextOverflowModes.Ellipsis || t.overflowMode == TMPro.TextOverflowModes.Truncate) && t.isTextTruncated)
+                {
+                    var sb = new StringBuilder();
+                    var ti = t.textInfo;
+                    for (int i = 0; i < ti.characterCount; i++) sb.Append(ti.characterInfo[i].character);
+                    Add("…で切れた", sb.ToString(), t.text);
+                }
+                // 字数で切った（ConsoleLayer.Fit）
+                if (t.text.IndexOf('…') >= 0)
+                    foreach (var kv in ConsoleLayer.FitCuts)
+                        if (kv.Key.Length >= 2 && t.text.Contains(kv.Key)) { Add("字数で切った", t.text, t.text.Replace(kv.Key, kv.Value)); break; }
+                // ボタンからのはみ出し
+                var btn = t.transform.parent != null ? t.transform.parent.GetComponent<UnityEngine.UI.Button>() : null;
+                if (btn != null)
+                {
+                    ((RectTransform)btn.transform).GetWorldCorners(corners);
+                    var br = Box(corners[0], corners[2]);
+                    if (b.xMin < br.xMin - 1f || b.xMax > br.xMax + 1f || b.yMin < br.yMin - 1f || b.yMax > br.yMax + 1f) Add("ボタンからはみ出し", t.text, null);
+                    continue;
+                }
+                // 板からのはみ出し：文字の置き場所（枠の基準点）が入っているいちばん小さい板の中に収まるか
+                Vector2 at = ToCon(t.rectTransform.position);
+                Rect? plate = null;
+                foreach (var pr in con.Plates)
+                    if (pr.Contains(at) && (plate == null || pr.width * pr.height < plate.Value.width * plate.Value.height)) plate = pr;
+                if (plate.HasValue)
+                {
+                    var pr = plate.Value;
+                    if (b.xMin < pr.xMin - 2f || b.xMax > pr.xMax + 2f || b.yMin < pr.yMin - 2f || b.yMax > pr.yMax + 2f) Add("板からはみ出し", t.text, null);
+                }
+            }
+            // 場所が足りずに出さなかった文と、「ほか N 件」のようにまとめて隠した行
+            foreach (var h in con.Hidden) Add("入らず出していない", h, null);
+            // 切らない部品が、決めた行数に入らず行を増やした（配置で直すべき所）
+            foreach (var h in con.Overfull) Add("行数を超えた", h, null);
+            foreach (var (t, _) in items)
+                if (HiddenRows.IsMatch(t.text)) Add("まとめて隠した", t.text, null);
+            // ほかの文字との重なり（縦横とも 3 px より深く重なるもの）
+            for (int i = 0; i < items.Count; i++)
+                for (int j = i + 1; j < items.Count; j++)
+                {
+                    var a = items[i].b; var c = items[j].b;
+                    float w = Mathf.Min(a.xMax, c.xMax) - Mathf.Max(a.xMin, c.xMin), h = Mathf.Min(a.yMax, c.yMax) - Mathf.Max(a.yMin, c.yMin);
+                    if (w > 3f && h > 3f) Add("文字の重なり", items[i].t.text + " ／ " + items[j].t.text, null);
+                }
+            Check(found.Count == 0, $"{screen}: no cut or overflowing text" + (found.Count > 0 ? $" ({found.Count}: {string.Join(", ", found.GetRange(0, Mathf.Min(4, found.Count)))})" : ""));
+        }
+
+        static readonly System.Text.RegularExpressions.Regex HiddenRows = new System.Text.RegularExpressions.Regex(@"ほか \d+ (件|点|個)|前に届いた \d+ 点");
+
+        static string Flat(string s) => (s ?? "").Replace("\n", "⏎").Replace("\t", " ");
+
+        void WriteTextAudit()
+        {
+            if (string.IsNullOrEmpty(OutputDir)) return;
+            var sb = new StringBuilder("種類\t表示\t元の文\t画面\n");
+            foreach (var it in _textIssues.Values.OrderBy(x => x.Kind).ThenBy(x => x.Screens[0]))
+                sb.Append(it.Kind).Append('\t').Append(Flat(it.Shown)).Append('\t').Append(Flat(it.Full ?? "")).Append('\t').Append(string.Join(" ", it.Screens)).Append('\n');
+            File.WriteAllText(Path.Combine(OutputDir, "text_audit.tsv"), sb.ToString(), Encoding.UTF8);
+            Log($"TEXT_AUDIT {_textIssues.Count} kinds");
+        }
+
+        /// <summary>名前の上限（40 字）いっぱいの発明の名前。語の切れ目で折り返せるかも見るため、ふつうの言葉でつなぐ。</summary>
+        const string LongName = "両手がふさがっていても頭の上に浮かんで歩く人について行く全自動追従型の雨よけ装置";
+
+        /// <summary>
+        /// いちばん長い文字で画面を回る（2026-12-19）：発明の名前を上限の 40 字にして、編集・製品の説明・版の一覧・離れる確認・保存・公開の確認・保存した発明・削除の確認を撮る。
+        /// 撮るたびに CheckTexts が切れと重なりを数える。最後に元の名前に戻して保存する。
+        /// </summary>
+        IEnumerator LongTextFlow()
+        {
+            var inv = _app.Current;
+            string oldName = inv.Current.Name, id = inv.Current.Id;
+            var ui = FindFirstObjectByType<LabUI>();
+            Check(LongName.Length == LabCatalog.MaxNameLength, $"long text: the long name has {LongName.Length} characters");
+            _app.ContinueEditing();
+            yield return WaitState(LabState.Editing);
+            _app.OpenRename();
+            _app.SetRenameDraft(LongName);
+            _app.ApplyRename();
+            yield return null; yield return null;
+            Check(inv.Current.Name == LongName, "long text: renamed to the longest name");
+            yield return Shot("L_edit_face", facePanel: "MainConsole");
+            ui.OpenExplain();
+            yield return null; yield return null;
+            yield return Shot("L_explain_face", facePanel: "MainConsole");
+            ui.ShowExplain(false);
+            yield return null;
+            _app.OpenVersions();
+            yield return null; yield return null;
+            yield return Shot("L_versions_face", facePanel: "MainConsole");
+            _app.CloseVersions();
+            yield return null;
+            // 保存していない名前のまま新しい発明へ進もうとすると、離れる確認が出る
+            if (_app.HasUnsavedChanges) _app.NewInvention();
+            yield return null; yield return null;
+            if (_app.LeavePrompt != null)
+            {
+                yield return Shot("L_leave_confirm_face", facePanel: "MainConsole");
+                _app.LeaveCancel();
+                yield return null;
+            }
+            else Log("long text: no leave prompt");
+            _app.Save();
+            yield return WaitState(LabState.Saved);
+            yield return Shot("L_saved_face", facePanel: "MainConsole");
+            _app.StartPublish();
+            yield return null; yield return null;
+            if (_app.Publish == PublishStep.Confirm) yield return Shot("L_publish_confirm_face", facePanel: "MainConsole");
+            else Log("long text: publish confirm not shown " + _app.Publish);
+            _app.CancelPublish();
+            yield return null;
+            _app.OpenGallery();
+            yield return WaitState(LabState.Gallery);
+            yield return Shot("L_gallery_face", facePanel: "MainConsole");
+            _app.AskDelete(id);
+            yield return null; yield return null;
+            yield return Shot("L_delete_confirm_face", facePanel: "MainConsole");
+            _app.CancelDelete();
+            _app.CloseGallery();
+            yield return WaitState(LabState.Editing);
+            // 元の名前に戻す
+            _app.OpenRename();
+            _app.SetRenameDraft(oldName);
+            _app.ApplyRename();
+            _app.Save();
+            yield return WaitState(LabState.Saved);
+            Check(inv.Current.Name == oldName, "long text: the name is back");
         }
 
         // ---- 実験に出る人の動きを、実験ごとに撮る（2026-12-02）：スイッチを押す瞬間と、実験の 15%・50%・85% ----
@@ -580,6 +779,63 @@ namespace ImpossibleLab
             Destroy(tex);
         }
 
+        /// <summary>研究所の見た目の流れ：待機中 → 設計 → 組み立て（1.2 秒ごとに撮る）→ 試作品 → ゲートを通って実験場 → 戻る。</summary>
+        IEnumerator RoomFlow()
+        {
+            Vector3 stand = new Vector3(0f, 1.6f, -3.3f), ahead = new Vector3(0f, 1.6f, 0f);
+            yield return Shot("room_idle", eyeAt: stand, lookAt: ahead);
+            yield return Shot("room_idle_panel");
+            _app.SetRequestText(LabAppText.RainRequest);
+            _app.SubmitRequest();
+            yield return WaitState(LabState.AwaitingApproval);
+            yield return Shot("room_design_panel");
+            _app.ApprovePreview();
+            int n = 0;
+            while (_app.Sm.State != LabState.Editing && n < 24)
+            {
+                yield return Shot($"room_build_{n++:00}", eyeAt: stand, lookAt: ahead);
+                yield return new WaitForSeconds(1.2f);
+            }
+            Check(_app.Sm.State == LabState.Editing && _app.View != null, "room: the build finishes");
+            yield return new WaitForSeconds(2f);
+            yield return Shot("room_done", eyeAt: stand, lookAt: ahead);
+            yield return Shot("room_done_panel");
+            yield return Shot("room_done_near", eyeAt: new Vector3(0.9f, 1.75f, -1.9f), lookAt: new Vector3(0f, 1.45f, 0f));
+            yield return Shot("room_done_side", eyeAt: new Vector3(-2.4f, 1.6f, -1.6f), lookAt: new Vector3(0f, 1.3f, 0f));
+            yield return Shot("room_product", device: true, productView: true);
+            _app.GoToTestSetup();
+            yield return WaitState(LabState.ConfiguringTest);
+            _app.StartExperiment();
+            float t0 = Time.time;
+            for (int i = 0; i < 4 && !_app.InRainLab; i++)
+            {
+                yield return Shot($"room_gate_{i}", eyeAt: new Vector3(3.4f, 1.6f, -1.2f), lookAt: new Vector3(8f, 1.7f, 0f));
+                yield return new WaitForSeconds(0.2f);
+            }
+            while (!_app.InRainLab && Time.time - t0 < 10f) yield return null;
+            Check(_app.InRainLab, "room: moves to the experiment area");
+            yield return WaitState(LabState.RunningTest);
+            yield return new WaitForSeconds(3f);
+            yield return Shot("room_rain", rainLab: true);
+            Check(_app.Photo == null || !_app.Photo.Room.activeSelf, "room: the lab is not drawn in the experiment area");
+            yield return WaitState(LabState.ReviewingResult, 60f);
+            _app.ImproveAndRetest();
+            yield return WaitState(LabState.Editing);
+            yield return new WaitForSeconds(1.5f);
+            yield return Shot("room_back", eyeAt: stand, lookAt: ahead);
+            Check(_app.Photo == null || _app.Photo.Room.activeSelf, "room: the lab is drawn again after coming back");
+        }
+
+        /// <summary>-ilabVerifyNames a,b：見本の名前で絞る（samples・runs と一緒に使う。無ければ全部。2026-12-25）。</summary>
+        static readonly string[] NamesOnly = ReadNames();
+        static string[] ReadNames()
+        {
+            var a = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(a, "-ilabVerifyNames");
+            return i >= 0 && i + 1 < a.Length ? a[i + 1].Split(',') : null;
+        }
+        static bool NameWanted(string file) => NamesOnly == null || Array.IndexOf(NamesOnly, file) >= 0;
+
         IEnumerator Run()
         {
             yield return new WaitForSeconds(1f);
@@ -604,6 +860,26 @@ namespace ImpossibleLab
             {
                 yield return new WaitForSeconds(1f);
                 yield return SampleRequestFlows();
+                yield break;
+            }
+            // -ilabVerifyOnly trial：試用で必ず目の前に出るかだけを通す（-ilabVerifyNames で絞れる。2026-12-25）
+            if (oi >= 0 && oi + 1 < onlyArgs.Length && onlyArgs[oi + 1] == "trial")
+            {
+                yield return new WaitForSeconds(1f);
+                yield return TrialPlaceFlow();
+                yield break;
+            }
+            // -ilabVerifyOnly runs：見本の設計図の実験だけを通す（人の動きと道具の見え方を早く確かめるため。-ilabVerifyNames と一緒に使う。2026-12-25）
+            if (oi >= 0 && oi + 1 < onlyArgs.Length && onlyArgs[oi + 1] == "runs")
+            {
+                yield return new WaitForSeconds(1f);
+                yield return SampleExperimentFlows();
+                yield break;
+            }
+            // -ilabVerifyOnly room：研究所の見た目だけを通す（部屋・組み立ての演出・試作品・ゲートの扉。写真のような研究所の確認用。2026-12-24）
+            if (oi >= 0 && oi + 1 < onlyArgs.Length && onlyArgs[oi + 1] == "room")
+            {
+                yield return RoomFlow();
                 yield break;
             }
             yield return Shot("overview_lab", overview: true);
@@ -887,7 +1163,7 @@ namespace ImpossibleLab
             yield return null;
             Check(!sweeping && sweep != null && sweep.Runs == SeedSweep.Runs && sweep.Min <= _app.LastResult.CoverageRatio && _app.LastResult.CoverageRatio <= sweep.Max,
                 $"seed sweep: {sweep?.Passed}/{sweep?.Runs} passed, coverage {sweep?.Min:0.000}..{sweep?.Max:0.000}");
-            Check(FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.text.Contains("回のうち")), "result screen shows the seed sweep line");
+            Check(ShownOrPaged("回のうち"), "result screen shows the seed sweep line");
             yield return Shot("S05_result_compare", rainLab: true);
             yield return Shot("S05_result_compare_face", facePanel: "MainConsole");
             // 結果の画面からも開ける。開いたまま次の実験に移ると閉じる
@@ -980,6 +1256,7 @@ namespace ImpossibleLab
             var library = new FakeLibrary { InventionId = _app.Current.Current.Id, Name = _app.Current.Current.Name };
             yield return PublishFlow(library);
             yield return RenameFlow();
+            yield return LongTextFlow();
 
             _app.OpenGallery();
             yield return WaitState(LabState.Gallery);
@@ -1238,15 +1515,25 @@ namespace ImpossibleLab
                 Check(!ui2.ExplainPage, "S02: design check page (needs map) is shown");
                 yield return Shot("S02_function_map_ai_p1");
                 yield return Shot("S02_function_map_ai_p1_face", facePanel: "MainConsole");
+                int LawRows() => FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t => t.gameObject.activeInHierarchy && t.text == "確かめる法律");
+                int lawRows = LawRows();
                 ui2.StepNeedPage(+1);
                 yield return null;
                 Check(ui2.NeedPage == 1, "S02: function map moves to page 2");
-                // 確かめるべき法律（2026-12-07。SERVICE_READINESS 114）：電池と飛ぶ部品があるので、要望の後ろに並ぶ
-                var laws = LegalChecklist.For(_app.Preview);
-                Check(laws.Count > 0 && FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t => t.text == "確かめる法律") == Mathf.Min(laws.Count, 3),
-                    $"S02: legal rows follow the needs ({string.Join(",", laws.Select(l => l.Id))})");
                 yield return Shot("S02_function_map_ai_p2");
                 yield return Shot("S02_function_map_ai_p2_face", facePanel: "MainConsole");
+                // 確かめるべき法律（2026-12-07。SERVICE_READINESS 114）：電池と飛ぶ部品があるので、要望の後ろに並ぶ。
+                // 行の高さで頁を分けるので（2026-12-20）、全部の頁を送って数える
+                for (int guard = 0; guard < 10; guard++)
+                {
+                    lawRows += LawRows();
+                    int before = ui2.NeedPage;
+                    ui2.StepNeedPage(+1);
+                    yield return null;
+                    if (ui2.NeedPage == before) break;
+                }
+                var laws = LegalChecklist.For(_app.Preview);
+                Check(laws.Count > 0 && lawRows == laws.Count, $"S02: legal rows follow the needs ({lawRows} rows, {string.Join(",", laws.Select(l => l.Id))})");
                 _app.ApprovePreview();
                 yield return WaitState(LabState.Editing);
                 _app.GoToTestSetup();
@@ -1306,6 +1593,7 @@ namespace ImpossibleLab
             yield return EverydayFlows2();
             yield return EverydayFlows3();
             yield return SampleRequestFlows();
+            yield return TrialPlaceFlow();
             yield return FixFlow();
             yield return SampleExperimentFlows();
             // 2026-11-27：1日使う（品番の消費電力と電池の容量から、電池の持ちを見る）
@@ -1461,9 +1749,9 @@ namespace ImpossibleLab
             if (runner == null || !_app.View.Joints.ContainsKey("lid")) yield break;
             var target = new GameObject("VerifyTarget").transform;
             runner.TargetOverride = target;
+            _app.ToggleDevice(); // 目の前に置かれる（D-115）。対象は、置かれた所を基準に動かす
             var p = _app.View.transform.position;
             target.position = p + new Vector3(0, 0, 2.5f);
-            _app.ToggleDevice();
             yield return new WaitForSeconds(0.5f);
             Check(_app.View.Joints["lid"].Value < 1f, "motion: lid stays closed while nobody is near");
             target.position = p + new Vector3(0, 0, 0.6f);
@@ -1479,8 +1767,8 @@ namespace ImpossibleLab
             _app.ToggleDevice();
 
             // 座ったまま試用：人型モデルを「近づける」ボタンで 1m 以内に寄せるとフタが開く（あなた＝対象は遠いまま）
-            target.position = p + new Vector3(0, 0, 3.5f);
             _app.ToggleDevice();
+            target.position = _app.View.transform.position + new Vector3(0, 0, 3.5f);
             Check(_app.TrialHasProgram && Mathf.Abs(_app.TrialPersonDistance - LabApp.TrialPersonMax) < 1e-3f, "seated trial: a person model stands 3 m away");
             yield return new WaitForSeconds(0.5f);
             for (int k = 0; k < 5; k++) _app.StepTrialPerson(-1); // 3.0 → 0.5 m
@@ -1678,9 +1966,10 @@ namespace ImpossibleLab
             Directory.CreateDirectory(dir);
             File.WriteAllBytes(Path.Combine(dir, name + ".glb"), r.Glb);
             var missing = dna.Parts.Where(p => !s.NodeNames.Contains(p.Id)).Select(p => p.Id).ToList();
-            Log($"GLB {name} bytes={r.Glb.Length} parts={r.Parts} placed={r.Instances} meshes={s.Meshes} prims={r.Primitives} verts={r.Vertices} tris={r.Triangles} mats={r.Materials} warnings={r.Warnings.Count}");
+            Log($"GLB {name} bytes={r.Glb.Length} parts={r.Parts} placed={r.Instances} meshes={s.Meshes} prims={r.Primitives} verts={r.Vertices} tris={r.Triangles} mats={r.Materials} compact={r.Compact} warnings={r.Warnings.Count}");
             Check(missing.Count == 0 && r.Warnings.Count == 0 && r.Triangles > 0, $"glb-{name}: every part is a node ({string.Join(",", missing)}{r.Warnings.FirstOrDefault()})");
-            Check(r.Glb.Length <= ProductExport.TargetBytes, $"glb-{name}: {r.Glb.Length / 1024} KB <= {ProductExport.TargetBytes / 1024} KB");
+            int glbLimit = r.Compact ? ProductExport.CompactTargetBytes : ProductExport.TargetBytes;
+            Check(r.Glb.Length <= glbLimit, $"glb-{name}: {r.Glb.Length / 1024} KB <= {glbLimit / 1024} KB");
         }
 
         /// <summary>見比べ用：記録した AI の応答を1件ずつ設計させ、製品の説明のページと試作品を撮る（通しの検証はしない）。</summary>
@@ -1847,6 +2136,22 @@ namespace ImpossibleLab
              { ""id"": ""ref"", ""type"": ""reflector"", ""position"": [0, -0.1, -0.1005], ""scale"": [0.2, 0.04, 0.003] } ],
   ""behaviors"": [ ], ""revision"": 1, ""parentRevision"": null }",
                 ExperimentCatalog.NightRoad, "visibleMarginM", addModule: null, stepModule: "car", stepKey: "speedKmh");
+            // 靴の部品（2026-12-25）：両足にはく靴（歩くと靴が足に付いていく）と、片足だけの靴
+            yield return PlanLabFlow("shoes", @"{ ""schemaVersion"": 3, ""id"": ""verify-light-shoes"", ""name"": ""足元を照らすスニーカー"", ""purpose"": ""夜道で足元を照らし、車からも見えるようにする"", ""tags"": [""lighting""], ""mount"": ""foot"",
+  ""parts"": [ { ""id"": ""left"", ""type"": ""shoe"", ""model"": ""shoe-sneaker"", ""position"": [-0.09, 0.055, 0], ""scale"": [0.1, 0.11, 0.285] },
+             { ""id"": ""right"", ""type"": ""shoe"", ""model"": ""shoe-sneaker"", ""position"": [0.09, 0.055, 0], ""scale"": [0.1, 0.11, 0.285] },
+             { ""id"": ""lamp_l"", ""type"": ""light"", ""position"": [-0.09, 0.05, 0.15], ""scale"": [0.03, 0.02, 0.02] },
+             { ""id"": ""lamp_r"", ""type"": ""light"", ""position"": [0.09, 0.05, 0.15], ""scale"": [0.03, 0.02, 0.02] },
+             { ""id"": ""ref_l"", ""type"": ""reflector"", ""position"": [-0.09, 0.07, -0.143], ""scale"": [0.04, 0.02, 0.003] },
+             { ""id"": ""ref_r"", ""type"": ""reflector"", ""position"": [0.09, 0.07, -0.143], ""scale"": [0.04, 0.02, 0.003] } ],
+  ""behaviors"": [ { ""type"": ""illuminate"", ""targetPart"": ""lamp_l"", ""parameters"": { ""lumens"": 60, ""beamAngleDeg"": 70, ""tiltDeg"": 10 } } ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.NightRoad, "visibleMarginM", addModule: null, stepModule: "car", stepKey: "speedKmh",
+                motionAt: new[] { 1.2f, 1.6f, 2.0f }, eye: new Vector3(1.5f, 0.75f, -1.3f), look: new Vector3(0f, 0.3f, 0f));
+            yield return PlanLabFlow("boot", @"{ ""schemaVersion"": 3, ""id"": ""verify-one-boot"", ""name"": ""片足の長ぐつ"", ""purpose"": ""ぬかるみで片足を守る"", ""tags"": [""protection""], ""mount"": ""foot"",
+  ""parts"": [ { ""id"": ""boot"", ""type"": ""shoe"", ""model"": ""shoe-boots"", ""position"": [0, 0.15, 0], ""scale"": [0.105, 0.3, 0.29] } ],
+  ""behaviors"": [ ], ""revision"": 1, ""parentRevision"": null }",
+                ExperimentCatalog.WearWalk, "mountLoadRatio", addModule: null, stepModule: null, stepKey: null,
+                motionAt: new[] { 1.2f, 2.0f }, eye: new Vector3(1.5f, 0.75f, -1.3f), look: new Vector3(0f, 0.3f, 0f));
             yield return PlanLabFlow("safety", Sample("auto_bin", "verify-safety-bin"), ExperimentCatalog.SafetyCheck, "pinchForceN", addModule: null, stepModule: null, stepKey: null);
             yield return PlanLabFlow("keep", @"{ ""schemaVersion"": 3, ""id"": ""verify-lunch-box"", ""name"": ""保温ランチボックス"", ""purpose"": ""お昼まで温かいまま運ぶ"", ""tags"": [""daily""], ""mount"": ""hand"",
   ""parts"": [ { ""id"": ""box"", ""type"": ""container"", ""position"": [0, 0, 0], ""scale"": [0.2, 0.1, 0.15] },
@@ -2053,8 +2358,25 @@ namespace ImpossibleLab
                 ("スマホを落としたときに、床に当たる前にふくらんで守るケース", "airbag_phone_case", "inflate"),
                 ("停電のときに、手で回して電気を作れるライト", "crank_lantern", "generate_power"),
                 ("かばんに入る大きさに折りたためる、頭の上の日よけ", "folding_head_shade", "fold"),
-                ("坂道で手を離しても転がっていかない、ブレーキ付きの買い物カート", "brake_cart", "brake_stop") })
+                ("坂道で手を離しても転がっていかない、ブレーキ付きの買い物カート", "brake_cart", "brake_stop"),
+                // 分野の部品の見本（2026-12-25）
+                ("電池を使わず、ぜんまいを巻くと音が鳴って、ふたがゆっくり閉まる箱", "windup_box", "spring_drive"),
+                ("荷物を持ち上げるときに、腰の負担を軽くしてくれるベルト", "back_assist", "assist_motion"),
+                ("池に浮かべて、カメラで水面の様子を見られる小さなボート", "pond_boat", "float_on_water"),
+                ("災害のときに、にごった水を通してきれいにできるスタンド", "water_cleaner", "purify_water"),
+                ("高い所から荷物をそっと降ろせるパラシュート", "cargo_chute", "glide_down"),
+                ("キャンプで、風車を回して電気をためて、夜に明かりをともす道具", "camp_windmill", "generate_power"),
+                ("目を離しても焦げつかない、自動でかき混ぜるおかゆの鍋", "porridge_pot", "heat_cook"),
+                ("手元を明るくして、小さな文字を大きく見せる拡大鏡のスタンド", "reading_lens", "magnify"),
+                ("電気の工作で、ショートしてもすぐに止まるモーターの台", "safe_motor_bench", "protect_circuit"),
+                ("飲む時間になると知らせて、曜日ごとに分けてしまえる薬の箱", "pill_box", "store_sort"),
+                ("お風呂で立ち上がるときにつかまれる、足元もすべりにくい手すり", "bath_rail", "support_lean"),
+                ("うるさい場所が苦手な子の耳をやさしくおおう、軽いイヤーマフ", "quiet_ears", "block_sound"),
+                ("旅先で少ない水で服を洗濯して、風を当てて乾かせる道具", "camp_laundry", "wash"),
+                ("留守にしても枯れないように、水をためて野菜を育てる水耕のプランター", "veranda_garden", "grow"),
+                ("指が動かしにくい人でも弾ける、大きな鍵盤の楽器", "big_key_piano", "play_tone") })
             {
+                if (!NameWanted(file)) continue;
                 yield return NewInventionDiscarding();
                 _app.SetRequestText(req);
                 float w = 0;
@@ -2072,6 +2394,7 @@ namespace ImpossibleLab
                 yield return Shot($"S03_device_sample_{file}", device: true);
                 yield return TrialInFront(file);
             }
+            if (_app.Sm.State != LabState.Editing && NamesOnly != null) { _app.SetDesignServiceForVerify(prevDesign); yield break; }
             // 編集の画面の「指示に戻る」：保存していなければ確認が出て、保存せずに進むと指示の画面へ（2026-12-01 実機の要望）
             Check(_app.Sm.State == LabState.Editing && _app.HasUnsavedChanges, "back-to-request: an unsaved sample is open in editing");
             yield return Shot("S03_back_to_request_face", facePanel: "MainConsole");
@@ -2086,32 +2409,33 @@ namespace ImpossibleLab
         }
 
         /// <summary>
-        /// 試用（2026-12-01 実機の指摘）：頭上・あなたについてくる・動きの手順のある発明のほかは、あなたの前に実物の大きさで出る。
-        /// 床に置く発明はいちばん下が床、止めると発明台に戻る。
+        /// 試用（D-115）：どの発明も、あなたの前に実物の大きさで出る（動きの手順がある・頭上へ追う・ついてくる発明も）。
+        /// 床に置く発明はいちばん下が床、止めると発明台に戻る。頭上へ追う・ついてくる発明はボタンで動きを始め、動きの手順がある発明は人型モデルを近づけると動く。
         /// </summary>
         IEnumerator TrialInFront(string file)
         {
             var v = _app.View;
-            if (v == null || v.Get<FollowHeadBehavior>() != null || v.Get<FollowUserBehavior>() != null || v.Get<ProgramRunner>() != null) yield break;
+            if (v == null) yield break;
             var eye = _app.Origin.Camera.transform.position;
             float floorY = _app.WorkshopPlayerSpot.position.y;
             _app.ToggleDevice();
             yield return null;
-            var rs = v.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy).ToArray();
-            var b = rs.Length > 0 ? rs[0].bounds : new Bounds(v.transform.position, Vector3.zero);
-            foreach (var r in rs) b.Encapsulate(r.bounds);
+            var b = SeenBounds(v);
             float dist = new Vector2(b.center.x - eye.x, b.center.z - eye.z).magnitude;
             float bench = new Vector2(_app.DisplayPoint.position.x - eye.x, _app.DisplayPoint.position.z - eye.z).magnitude;
             string m = v.Dna.Mount;
-            bool floor = m == "ground" || m == "foot";
-            bool hang = LabApp.TrialHangsFromCeiling(v.Dna);
-            bool desk = m == "fixed" && !hang && !CourseLabController.PartsAtRealHeight(v.Dna);
-            bool carried = !floor && m != "air" && m != "fixed"; // 手に持つ・体に付ける発明も机の上（2026-12-07）
-            Check(_app.DeviceRunning && dist < bench - 0.8f && b.min.y >= floorY - 0.02f && (!floor || b.min.y <= floorY + 0.02f)
+            var follow = v.Get<FollowHeadBehavior>(); var user = v.Get<FollowUserBehavior>(); var program = v.Get<ProgramRunner>();
+            bool floats = follow != null && !follow.Worn;
+            bool low = LabApp.TrialLowOnDesk(v.Dna, b.size); // 背の低い発明は、床でなく机の上
+            bool floor = !low && (m == "ground" || m == "foot") || user != null || string.IsNullOrEmpty(m) && v.Get<HoverBehavior>() != null && follow == null;
+            bool hang = !floats && LabApp.TrialHangsFromCeiling(v.Dna);
+            bool desk = !low && !floats && !floor && (m == "fixed" || string.IsNullOrEmpty(m)) && !hang && !CourseLabController.PartsAtRealHeight(v.Dna);
+            bool carried = low || !floats && !floor && m != "air" && m != "fixed" && !string.IsNullOrEmpty(m); // 手に持つ・体に付ける発明も机の上（2026-12-07）
+            Check(_app.DeviceRunning && !_app.TrialMoving && dist < bench - 0.8f && dist < 2.2f && b.min.y >= floorY - 0.02f && (!floor || v.Get<HoverBehavior>() != null || b.min.y <= floorY + 0.02f)
                     && (!(desk || carried) || Mathf.Abs(b.min.y - floorY - LabApp.TrialDeskHeight) < 0.02f) && (!hang || Mathf.Abs(b.max.y - floorY - 2.4f) < 0.02f)
-                    && b.min.y < floorY + 1.6f,
+                    && (!floats || b.center.y > floorY + 0.8f && b.center.y < floorY + 1.8f) && b.min.y < floorY + 1.6f,
                 $"sample-{file}: trial puts it in front of you (mount={m} dist={dist:0.00} bench={bench:0.00} bottom={b.min.y - floorY:0.00} top={b.max.y - floorY:0.00})");
-            // 使う場所の小物（2026-12-07）：机に置く発明と手に持つ発明は机の上、吊る発明は天井の板の下、くっつける発明は壁の板の前。床に置く発明には出さない
+            // 使う場所の小物（2026-12-07）：机に置く発明と手に持つ発明は机の上、吊る発明は天井の板の下、くっつける発明は壁の板の前。床に置く・浮かぶ発明には出さない
             var stand = _app.TrialStand;
             string kind = _app.TrialStandKind;
             bool attach = v.Dna.FindBehavior("attach") != null;
@@ -2119,16 +2443,117 @@ namespace ImpossibleLab
             var sb = srs.Length > 0 ? srs[0].bounds : new Bounds(v.transform.position, Vector3.zero);
             foreach (var r in srs) sb.Encapsulate(r.bounds);
             bool standOk = hang ? kind == "frame" && Mathf.Abs(sb.max.y - b.max.y - 0.04f) < 0.01f && sb.min.y <= floorY + 0.01f
-                : carried || desk && !attach ? kind == "desk" && Mathf.Abs(sb.max.y - b.min.y) < 0.01f && sb.min.y <= floorY + 0.01f
+                : carried || desk && !attach ? kind == "desk" && Mathf.Abs(sb.max.y - b.min.y) < (v.Get<HoverBehavior>() != null ? 0.05f : 0.01f) && /* 浮く発明は、もう浮き始めている */ sb.min.y <= floorY + 0.01f
                     && b.center.x > sb.min.x && b.center.x < sb.max.x && b.center.z > sb.min.z && b.center.z < sb.max.z
                 : attach && m == "fixed" ? (kind == "wall" || kind == "desk") && sb.min.y <= floorY + 0.01f
                 : stand == null && kind == null;
             Check(standOk, $"sample-{file}: trial shows where it is used (stand={kind ?? "none"} top={sb.max.y - floorY:0.00})");
             yield return Shot($"S03_trial_{file}", eyeAt: eye, lookAt: b.center);
+            if (hang) yield return Shot($"S03_trial_{file}_view", eyeAt: eye, lookAt: new Vector3(b.center.x, eye.y - 0.4f, b.center.z), showPanel: true); // 柱がパネルを隠さないか
+            if (program != null)
+            {
+                // 人型モデルは床に立ち、目の前の発明と一緒に見える所にいる。パネルも写して、ボタンと重ならないかを見る
+                var person = GameObject.Find("TrialPerson");
+                float off = person != null ? Vector3.Angle(Vector3.ProjectOnPlane(person.transform.position - eye, Vector3.up), Vector3.ProjectOnPlane(b.center - eye, Vector3.up)) : 180f;
+                Check(person != null && Mathf.Abs(person.transform.position.y - floorY) < 0.01f && off < 60f && Mathf.Abs(_app.TrialPersonDistance - LabApp.TrialPersonMax) < 1e-3f,
+                    $"sample-{file}: the person model stands on the floor within sight ({off:0} deg off, {_app.TrialPersonDistance:0.0} m)");
+                bool Fired() => _app.Toast != null && _app.Toast.Contains("動きの手順");
+                bool near = v.Dna.Program.Rules.Any(r => r.Enabled && r.When.Any(w => w.Sensor == "target_distance" && w.Op == "<"));
+                yield return new WaitForSeconds(1f);
+                bool early = Fired();
+                yield return Shot($"S03_trial_{file}_view", eyeAt: eye, lookAt: b.center, showPanel: true);
+                yield return Shot($"S03_trial_{file}_face", facePanel: "MainConsole");
+                for (int k = 0; k < 5; k++) _app.StepTrialPerson(-1); // 3.0 → 0.5 m
+                yield return new WaitForSeconds(1.5f);
+                if (near) Check(Fired(), $"sample-{file}: it reacts when the person model comes near (before={early} status={_app.TrialStatus()})");
+                yield return Shot($"S03_trial_{file}_near", eyeAt: eye, lookAt: b.center, showPanel: true);
+            }
+            if (_app.TrialCanMove)
+            {
+                yield return Shot($"S03_trial_{file}_view", eyeAt: eye, lookAt: b.center, showPanel: true);
+                yield return Shot($"S03_trial_{file}_face", facePanel: "MainConsole");
+                _app.ToggleTrialMove();
+                yield return new WaitForSeconds(2f);
+                var at = v.transform.position; eye = _app.Origin.Camera.transform.position;
+                float flat = new Vector2(at.x - eye.x, at.z - eye.z).magnitude;
+                Check(_app.TrialMoving && _app.TrialStand == null && (follow != null ? flat < 0.25f && at.y > eye.y - 0.1f : SeenBounds(v).min.y < floorY + 0.03f),
+                    $"sample-{file}: the button starts the follow ({flat:0.00} m away, {at.y - eye.y:0.00} m above the eyes)");
+                _app.ToggleTrialMove();
+                yield return null;
+                var b2 = SeenBounds(v);
+                Check(!_app.TrialMoving && (b2.center - b.center).magnitude < 0.25f, $"sample-{file}: the button puts it back in front of you ({(b2.center - b.center).magnitude:0.00} m off)");
+            }
             _app.ToggleDevice();
             yield return null;
-            Check(!_app.DeviceRunning && (v.transform.position - _app.DisplayPoint.position).sqrMagnitude < 1e-4f && _app.TrialStand == null,
+            Check(!_app.DeviceRunning && !_app.TrialMoving && (v.transform.position - _app.DisplayPoint.position).sqrMagnitude < 1e-4f && _app.TrialStand == null && GameObject.Find("TrialPerson") == null,
                 $"sample-{file}: stopping puts it back on the bench and clears the stand");
+        }
+
+        static Bounds SeenBounds(Component v)
+        {
+            var rs = v.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy).ToArray();
+            var b = rs.Length > 0 ? rs[0].bounds : new Bounds(v.transform.position, Vector3.zero);
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            return b;
+        }
+
+        /// <summary>
+        /// 試用で必ず目の前に出るか（D-115）：動きの手順がある・頭上へ追う・ついてくる・浮かぶ見本と、利用者が作った仕切りの出るテーブル（ai_divider_table.json。発明台に残っていた）。
+        /// テーブルは、立つ所と向きを変えても（発明台のすぐ前・後ろ向き・壁ぎわ・発明台の横）目の前に出るかも確かめる。
+        /// </summary>
+        IEnumerator TrialPlaceFlow()
+        {
+            string fixture = Path.Combine(Application.dataPath, "_ImpossibleLab/Tests/EditMode/Fixtures/ai_divider_table.json");
+            var list = new System.Collections.Generic.List<(string file, string json)>();
+            if (File.Exists(fixture)) list.Add(("divider_table", File.ReadAllText(fixture)));
+            foreach (var f in new[] { "auto_bin", "door_board", "motion_light", "ceiling_clock", "carrier_robot", "flying_shoes", "handsfree_rain", "sun_canopy", "folding_head_shade" })
+                list.Add((f, Resources.Load<TextAsset>("ImpossibleLabSamples/" + f).text.Replace(JsonId(f), $"\"verify-trial-{f.Replace('_', '-')}\"")));
+            foreach (var (file, json) in list)
+            {
+                if (!NameWanted(file)) continue;
+                var rep = DnaJson.Parse(json);
+                Check(rep.IsValid, $"trial-{file}: verify DNA is valid {rep.Summary}");
+                if (!rep.IsValid) continue;
+                _app.Repo.Save(new SavedInvention { Current = rep.Dna });
+                _app.OpenGallery();
+                yield return WaitState(LabState.Gallery);
+                yield return LoadDiscarding(rep.Dna.Id);
+                yield return WaitState(LabState.Editing);
+                yield return null;
+                yield return TrialInFront(file);
+                if (file == "divider_table") yield return TrialFromAnywhere(file);
+            }
+        }
+
+        /// <summary>立つ所と向きを変えて試用する。どこでも、見ている方の近くに、発明台・壁に重ならずに出る。</summary>
+        IEnumerator TrialFromAnywhere(string file)
+        {
+            var rig = _app.Origin.transform; var cam = _app.Origin.Camera.transform;
+            Vector3 p0 = rig.position; var r0 = rig.rotation;
+            float floorY = _app.WorkshopPlayerSpot.position.y;
+            var bench = _app.DisplayPoint.position;
+            foreach (var (tag, at, yaw) in new[] {
+                ("bench_front", new Vector3(0f, 0f, -1.9f), 0f), ("turned_back", new Vector3(0f, 0f, -3.3f), 180f), ("bench_side", new Vector3(3.0f, 0f, -1.2f), -68f),
+                ("left_wall", new Vector3(-7.5f, 0f, -4.5f), -120f), ("far_corner", new Vector3(5.5f, 0f, -7.0f), 45f) })
+            {
+                rig.rotation = Quaternion.Euler(0f, rig.eulerAngles.y + Mathf.DeltaAngle(cam.eulerAngles.y, yaw), 0f);
+                rig.position += new Vector3(at.x - cam.position.x, 0f, at.z - cam.position.z);
+                yield return null;
+                _app.ToggleDevice();
+                yield return null;
+                var b = SeenBounds(_app.View); var eye = cam.position;
+                float dist = new Vector2(b.center.x - eye.x, b.center.z - eye.z).magnitude, clear = new Vector2(b.center.x - bench.x, b.center.z - bench.z).magnitude;
+                float off = Vector3.Angle(Vector3.ProjectOnPlane(cam.forward, Vector3.up), Vector3.ProjectOnPlane(b.center - eye, Vector3.up));
+                float hall = new Vector2(b.center.x, b.center.z).magnitude;
+                // 発明台に触れるほど近くに立つと正面は空いていないので、横に出して、どちらに出したかを知らせる
+                bool told = off < 81f || _app.Toast != null && (_app.Toast.Contains("左側") || _app.Toast.Contains("右側"));
+                Check(_app.DeviceRunning && dist > 0.7f && dist < 1.8f && clear > 1.9f && off < 101f && told && hall < 10.6f && Mathf.Abs(b.min.y - floorY) < 0.02f,
+                    $"trial-{file}: appears near you from {tag} (dist={dist:0.00} off={off:0} deg bench={clear:0.00} m toast={_app.Toast})");
+                yield return Shot($"S03_trial_{file}_{tag}", eyeAt: eye, lookAt: b.center, showPanel: true);
+                _app.ToggleDevice();
+                yield return null;
+            }
+            rig.SetPositionAndRotation(p0, r0);
         }
 
         /// <summary>
@@ -2142,6 +2567,7 @@ namespace ImpossibleLab
             var samples = Resources.LoadAll<TextAsset>("ImpossibleLabSamples").OrderBy(t => t.name).ToList();
             foreach (var ta in samples)
             {
+                if (!NameWanted(ta.name)) continue;
                 var rep = DnaJson.Parse(ta.text);
                 if (!rep.IsValid) { Check(false, $"sample-run-{ta.name}: DNA is valid {rep.Summary}"); continue; }
                 rep.Dna.Id = "verify-run-" + ta.name.Replace('_', '-');
@@ -2410,6 +2836,8 @@ namespace ImpossibleLab
                 var c = course.transform;
                 var basePos = c.InverseTransformPoint(dv.position);
                 yield return Shot($"S05_motion_{tag}_{i + 1}", eyeAt: c.TransformPoint(basePos + eye), lookAt: c.TransformPoint(basePos + look));
+                float gap = course.ShoeGap;
+                if (gap >= 0f) Check(gap < 0.1f, $"motion-{tag}: shoes stay on the feet ({gap * 100f:0.0} cm)");
             }
         }
 
@@ -2516,7 +2944,7 @@ namespace ImpossibleLab
                 yield return null;
                 Check(!cbusy && cr != null, $"plan-{tag}: coefficient range finished ({cr?.Level})");
                 if (cr != null && cr.Level != "fail")
-                    Check(FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.text.Contains("係数の幅：")), $"plan-{tag}: result screen shows the coefficient range line");
+                    Check(ShownOrPaged("係数の幅："), $"plan-{tag}: result screen shows the coefficient range line");
             }
             yield return Shot($"S05_result_plan_{tag}", rainLab: true);
             // 判定は左の板、要望の確認は右の板の2つ目の切り替えにある

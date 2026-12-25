@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ph_metal_tool_chest
+  m_Shader: {fileID: 4800000, guid: 0e91ac3274875e74d90bf0166fbb820f, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _KIND_PROP
+  - _NORMALMAP
+  - _ROOM_BOX
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2002
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ArmMap:
+        m_Texture: {fileID: 2800000, guid: 403d18ac8c9524b488c26b50f58036a4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 58f839e3ebf428a44b12ca9634ceec47, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BumpMap:
+        m_Texture: {fileID: 2800000, guid: 3de89396d31a6024da18a4708a3d9f59, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EnvCube:
+        m_Texture: {fileID: 8900000, guid: 5f124c88c79b2cb4691e0f1bf99998f3, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LightTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Lut:
+        m_Texture: {fileID: 11700000, guid: 480ba424889b1454e8accd0f62f7fd3c, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SkyCube:
+        m_Texture: {fileID: 8900000, guid: 4ff7966874f730540b94c778f36f144c, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TableSide:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _A2M: 0
+    - _AlphaClip: 0
+    - _Amb2: 0.0115
+    - _BumpScale: 1
+    - _Cull: 2
+    - _Dst: 0
+    - _GateClip: 0
+    - _Kind: 3
+    - _Metal: 1
+    - _Power: 1
+    - _ReceiveMoving: 0
+    - _RoomBox: 1
+    - _Rough: 1
+    - _Src: 1
+    - _Wet: 0
+    - _ZWrite: 1
+    m_Colors:
+    - _Amb0: {r: 0.02812, g: -0.0229, b: 0.00311, a: 0.12389}
+    - _Amb1: {r: -0.00855, g: -0.00908, b: 0.00642, a: -0.00672}
+    - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _Pano: {r: -95, g: 265, b: -25, a: 90}
+    - _RoomAt: {r: 0, g: 0, b: -80, a: 0}
+    - _RoomHi: {r: 10, g: 8.6, b: 8.2, a: 19}
+    - _RoomLo: {r: -10, g: 0, b: -12, a: 0}
+    - _RoomProbe: {r: 0, g: 1.7, b: -1.5, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

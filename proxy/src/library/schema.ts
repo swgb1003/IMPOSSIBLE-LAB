@@ -179,7 +179,7 @@ export const ImageKind = z.enum(["stage", "experiment", "result"]);
 export const PublishBody = z.object({
   publication: Publication,
   /** 試作品の 3D（GLB）を base64 で。 */
-  glbBase64: z.string().max(1_400_000),
+  glbBase64: z.string().max(2_100_000),
   /** 写真（JPEG を base64 で、1枚 300KB まで、4枚まで）。無くてもよい。 */
   images: z.array(z.object({
     kind: ImageKind,
@@ -237,6 +237,12 @@ export const VoteBody = z.object({
 });
 
 export const MessageBody = z.object({ text: text(500).refine((s) => s.trim().length > 0, "書いてください") });
+
+/** やりとりを終える：取り消す・断る・終える・質問を終える。note は相手に見せる言葉（無くてもよい。2026-12-14）。 */
+export const EndBody = z.object({
+  action: z.enum(["cancel", "decline", "finish", "end"], { error: "選んでください" }),
+  note: text(400).default(""),
+});
 
 export const VerifyBody = z.object({ verified: z.boolean() });
 /** 運営が契約の相談に対応した印（false で外す）。 */

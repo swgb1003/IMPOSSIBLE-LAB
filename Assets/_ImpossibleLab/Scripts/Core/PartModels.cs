@@ -147,6 +147,14 @@ namespace ImpossibleLab.Core
             ("convey", "beltSpeed", "speedMs"),
             ("rotate_table", "rpm", "rpm"),
             ("brake_stop", "brakeForceN", "forceN"),
+            // 2026-12-25：分野の機能
+            ("spring_drive", "turns", "turns"),
+            ("assist_motion", "assistForceN", "forceN"), ("assist_motion", "strokeM", "strokeM"),
+            ("propel_water", "thrustN", "thrustN"), ("purify_water", "flowLpm", "flowLpm"), ("glide_down", "areaM2", "areaM2"),
+            ("heat_cook", "powerW", "powerW"), ("heat_cook", "targetC", "tempC"), ("stir", "rpm", "rpm"),
+            ("magnify", "magnify", "magnify"), ("soften_light", "transmission", "transmission"),
+            ("protect_circuit", "ratingA", "currentA"), ("store_sort", "slots", "slots"), ("lock_access", "digits", "digits"),
+            ("prevent_slip", "friction", "friction"), ("support_lean", "ratedLoadN", "forceN"), ("grow", "waterStoreL", "waterL"),
         };
 
         /// <summary>部品の能力から出した、機能の値の上限（SERVICE_READINESS 126。D-93）。</summary>
@@ -236,7 +244,7 @@ namespace ImpossibleLab.Core
                 {
                     if (target == null) return null;
                     // モーター：直動の品番（押す力のある品番）だけ、押す力 ÷ 重力。回るモーターは、巻く半径が分からないので上限なし
-                    if (target.Type == "motor")
+                    if (target.Type == "motor" || target.Type == "air_cylinder" || target.Type == "lead_screw")
                     {
                         if (b.Type == "hoist") return null;
                         var fn = SpecOrTypical(target, "forceN", out bool tm);
@@ -247,9 +255,27 @@ namespace ImpossibleLab.Core
                     if (!load.HasValue) return null;
                     return new Capacity { Value = load.Value, Part = target, Typical = tl, BasisJa = $"{Source(target, tl, "耐荷重")} {Num(load.Value, "0.#")} kg" };
                 }
+                case "float_on_water.floatVolumeL":
+                {
+                    // 浮き全部の体積の合計。本体や容器で浮くときは、その外側の体積（2026-12-25）
+                    if (target == null) return null;
+                    var floats = dna.Parts.Where(p => p.Type == "float" || p.Type == "airbag").ToList();
+                    float liters = floats.Sum(p => (SpecOrTypical(p, "volumeL", out _) ?? 0f) * (p.ModelInfo != null ? SizeRatio(p, p.ModelInfo) : 1f));
+                    if (floats.Contains(target)) return new Capacity { Value = liters, Part = target, BasisJa = $"浮き {floats.Count} 個の体積の合計 {Num(liters, "0.#")} L" };
+                    var s = target.Scale;
+                    liters += Mathf.Abs(s.x * s.y * s.z) * 1000f * 0.9f;
+                    return new Capacity { Value = liters, Part = target, BasisJa = $"部品「{target.Id}」の外側の体積{(floats.Count > 0 ? "と浮きの合計" : "")} {Num(liters, "0.#")} L" };
+                }
                 case "impact_cushion.thicknessM":
                 {
                     if (target == null) return null;
+                    // 着陸脚・ひざ当ては、縮む・つぶれる長さ（2026-12-25）
+                    if (target.Type == "landing_leg" || target.Type == "joint_pad")
+                    {
+                        var st = SpecOrTypical(target, target.Type == "landing_leg" ? "strokeM" : "crushM", out bool ts);
+                        if (!st.HasValue) return null;
+                        return new Capacity { Value = st.Value, Part = target, Typical = ts, BasisJa = $"{Source(target, ts, target.Type == "landing_leg" ? "縮む長さ" : "つぶれる厚み")} {Num(st.Value * 1000f, "0")} mm" };
+                    }
                     var s = target.Scale;
                     float thin = Mathf.Min(Mathf.Abs(s.x), Mathf.Min(Mathf.Abs(s.y), Mathf.Abs(s.z)));
                     if (thin <= 0f) return null;

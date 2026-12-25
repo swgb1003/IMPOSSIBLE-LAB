@@ -450,9 +450,64 @@ namespace ImpossibleLab
         void UpdateFade()
         {
             float a = _app.Fader != null ? _app.Fader.Alpha : 0f;
+            // 組み立ての仕上げの青白い光は、Quest の板と同じ色と不透明度で写す
+            var flash = _app.Fader != null ? _app.Fader.FlashColor : default;
+            if (a <= 0.001f && flash.a > 0.001f) { _fadeQuad.SetActive(true); _fadeMat.color = flash; return; }
             _fadeQuad.SetActive(a > 0.001f);
             // 色の混ぜ合わせは明るさの直線の空間で行われるので、見た目の暗さが時間に比例するよう 2.2 乗で直す
             _fadeMat.color = new Color(0, 0, 0, 1f - Mathf.Pow(1f - Mathf.Clamp01(a), 2.2f));
+        }
+
+        /// <summary>空でなければ、実験場の場面を向きを変えて大きな静止画で書き出し、そこで終わる（-ilabRecordStills。動画は撮らない）。</summary>
+        public string StillDir;
+
+        /// <summary>実験場の人と発明を、いくつかの向きから大きな静止画にする。head は人の頭のてっぺん。</summary>
+        void WriteStills(Vector3 head, string prefix = "")
+        {
+            Directory.CreateDirectory(StillDir);
+            var foot = head - new Vector3(0f, RainSimulator.BodyHeight, 0f);
+            // 目の位置と見る先（人の足元からの位置）、縦の画角、画像の大きさ
+            var shots = new (string name, Vector3 eye, Vector3 at, float fov, int w, int h)[]
+            {
+                // 応募資料の表紙用の縦長（幅 169.6mm・高さ 210mm）。人の左の真横から見上げ、傘と人を中央に置く。下の端に地平線と床が入る高さ
+                ("p37", new Vector3(3.4f, 0.7f, 0f), new Vector3(0f, 1.443f, -0.03f), 37f, 2400, 2972),
+                ("p39", new Vector3(3.4f, 0.7f, 0f), new Vector3(0f, 1.443f, -0.03f), 39f, 2400, 2972),
+                ("p41", new Vector3(3.4f, 0.7f, 0f), new Vector3(0f, 1.443f, -0.03f), 41f, 2400, 2972),
+                ("p39r", new Vector3(3.4f, 0.7f, 0f), new Vector3(0f, 1.443f, -0.12f), 39f, 2400, 2972),
+            };
+            float aspect = _cam.aspect, fov0 = _cam.fieldOfView;
+            var p0 = _cam.transform.position; var r0 = _cam.transform.rotation;
+            // 操作パネルは利用者の手元の板なので、静止画では隠す（撮ったら戻す）
+            bool consoleOn = _app.ConsoleRoot != null && _app.ConsoleRoot.gameObject.activeSelf;
+            if (consoleOn) _app.ConsoleRoot.gameObject.SetActive(false);
+            // 人の横の説明の札も隠す（真横からは薄い板に見えるため）
+            var zoneLabel = _app.RainLab.MannequinHeadTop != null && _app.RainLab.MannequinHeadTop.parent != null ? _app.RainLab.MannequinHeadTop.parent.Find("ZoneLabel") : null;
+            bool labelOn = zoneLabel != null && zoneLabel.gameObject.activeSelf;
+            if (labelOn) zoneLabel.gameObject.SetActive(false);
+            foreach (var s in shots)
+            {
+                var rt = new RenderTexture(s.w, s.h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 };
+                var tex = new Texture2D(s.w, s.h, TextureFormat.RGB24, false);
+                _cam.aspect = (float)s.w / s.h;
+                var pose = Look(foot + s.eye, foot + s.at, s.fov);
+                _cam.transform.SetPositionAndRotation(pose.P, pose.R);
+                _cam.fieldOfView = pose.F;
+                _cam.targetTexture = rt;
+                _cam.Render();
+                _cam.targetTexture = null;
+                var prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                tex.ReadPixels(new Rect(0, 0, s.w, s.h), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prev;
+                File.WriteAllBytes(Path.Combine(StillDir, prefix + s.name + ".png"), tex.EncodeToPNG());
+                Log($"STILL {s.name} eye={pose.P:F2} fov={pose.F:0}");
+                Destroy(rt); Destroy(tex);
+            }
+            if (consoleOn) _app.ConsoleRoot.gameObject.SetActive(true);
+            if (labelOn) zoneLabel.gameObject.SetActive(true);
+            _cam.aspect = aspect; _cam.fieldOfView = fov0;
+            _cam.transform.SetPositionAndRotation(p0, r0);
         }
 
         void Log(string s) { _log.AppendLine(s); Debug.Log("[ILAB_RECORD] " + s); }
@@ -668,6 +723,19 @@ namespace ImpossibleLab
             yield return Until(() => _app.InRainLab, 15f, "moved to rain lab");
             if (PanelInView(rainShot(0f))) Fail("rain shot shows the panel");
             yield return Until(() => !_app.Transitioning, 10f, "fade in");
+            if (!string.IsNullOrEmpty(StillDir))
+            {
+                // 応募資料の表紙用：実験の途中で、向きを変えた大きな静止画を書き出して終わる
+                // 雨粒の位置と人の動きが違う瞬間をいくつか撮って、選べるようにする
+                float last = 0f;
+                foreach (float at in new[] { 1.2f, 1.4f, 1.6f, 1.8f, 2.0f, 2.2f, 2.4f })
+                {
+                    yield return Wait(at - last);
+                    last = at;
+                    WriteStills(mHead, "t" + Mathf.RoundToInt(at * 10f) + "_");
+                }
+                yield break;
+            }
             yield return Wait(4.6f);
             // パネルで、いまの計測を見る
             Shot(t => PanelWhole(), 1.4f);

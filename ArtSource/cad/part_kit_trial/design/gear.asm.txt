@@ -1,0 +1,8 @@
+partdown 2
+assembly "平歯車の組" {
+  use gear_wheel = part("gear_wheel.part")
+  use gear_bush = part("gear_bush.part")
+  joint j_gear_wheel = fixed(world, gear_wheel.base, same_way: true)
+  joint j_gear_bush = fixed(world, gear_bush.base, same_way: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

@@ -125,6 +125,7 @@ namespace ImpossibleLab.EditorTools
             {
                 var go = new GameObject("Baked_" + smr.name);
                 go.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                go.transform.localScale = smr.transform.lossyScale; // 背をそろえる倍率（LabHuman.FitHeight）も入れる
                 var mesh = new Mesh(); smr.BakeMesh(mesh, true);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;

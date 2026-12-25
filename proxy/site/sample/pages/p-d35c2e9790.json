@@ -4,7 +4,7 @@
  "sample": true,
  "detail": false,
  "publishedAt": "2026-11-25T11:14:25.711Z",
- "updatedAt": "2026-11-30T03:21:53.885Z",
+ "updatedAt": "2026-12-22T11:49:08.940Z",
  "consentVersion": "2026-11-26",
  "creator": {
   "name": "見本の発案者",
@@ -19,7 +19,7 @@
  "images": [
   {
    "kind": "stage",
-   "caption": "IMPOSSIBLE LAB の発明台に置いた Rev.2",
+   "caption": "IMPOSSIBLE LAB で組み立てた Rev.2 の試作品",
    "revision": 2,
    "url": "/site/sample/images/p-d35c2e9790-0.jpg"
   },
@@ -109,7 +109,13 @@
       "lowerIsBetter": true,
       "primary": true
      }
-    ]
+    ],
+    "coefRange": {
+     "level": "nominal",
+     "varied": 3,
+     "failedMetric": "狙った向きの温度変化",
+     "pessimistic": "5.2 °C"
+    }
    },
    {
     "revision": 2,
@@ -137,7 +143,13 @@
       "lowerIsBetter": true,
       "primary": true
      }
-    ]
+    ],
+    "coefRange": {
+     "level": "nominal",
+     "varied": 3,
+     "failedMetric": "狙った向きの温度変化",
+     "pessimistic": "6.3 °C"
+    }
    }
   ]
  }

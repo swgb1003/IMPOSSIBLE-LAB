@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-camp-laundry",
+  "name": "少ない水の洗たくステーション",
+  "purpose": "少しの水で服を洗い、上のさおで風を当てて乾かす、電池で動く洗濯の道具。",
+  "overview": "キャンプや災害のときに、電池で小さなドラムを回して洗い、さおに干して風で乾かす。",
+  "tags": ["daily", "outdoor"],
+  "scenes": ["outdoor", "life"],
+  "users": "キャンプや災害で洗濯機が使えない人",
+  "mount": "ground",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "body", "shape": "box", "material": "plastic", "position": [0, -0.17, 0], "scale": [0.34, 0.1, 0.3], "role": "電池を収め、全体を安定させる台"},
+    {"id": "side-l", "type": "panel", "shape": "box", "material": "plastic", "position": [-0.096, 0, 0], "scale": [0.012, 0.25, 0.24], "role": "ドラムの左を支える板"},
+    {"id": "side-r", "type": "panel", "shape": "box", "material": "plastic", "position": [0.096, 0, 0], "scale": [0.012, 0.25, 0.24], "role": "ドラムの右を支える板"},
+    {"id": "drum", "type": "rotary_drum", "shape": "cylinder", "material": "steel", "position": [0, 0.005, 0], "scale": [0.18, 0.2, 0.2], "role": "服と水を入れて回し、汚れを落とす", "model": "rdm-mini"},
+    {"id": "motor", "type": "motor", "shape": "cylinder", "material": "steel", "position": [0.141, 0.005, 0], "scale": [0.08, 0.037, 0.037], "role": "ドラムを回す", "model": "mot-gear-37mm"},
+    {"id": "pack", "type": "battery", "shape": "box", "material": "plastic", "position": [0, -0.17, 0], "scale": [0.15, 0.095, 0.065], "role": "ドラムとファンを動かす電池", "model": "bat-lfp12v6"},
+    {"id": "pole-l", "type": "frame", "shape": "box", "material": "aluminum", "position": [-0.15, 0.2, -0.13], "scale": [0.02, 0.66, 0.02], "role": "さおを支える左の柱"},
+    {"id": "pole-r", "type": "frame", "shape": "box", "material": "aluminum", "position": [0.15, 0.2, -0.13], "scale": [0.02, 0.66, 0.02], "role": "さおを支える右の柱"},
+    {"id": "rod", "type": "drying_rod", "shape": "cylinder", "material": "aluminum", "position": [0, 0.535, -0.13], "scale": [0.6, 0.025, 0.025], "role": "洗った服を干すさお", "model": "drd-short"},
+    {"id": "beam", "type": "frame", "shape": "box", "material": "aluminum", "position": [0, 0.18, -0.13], "scale": [0.3, 0.02, 0.02], "role": "ファンを支える横の棒"},
+    {"id": "fan", "type": "fan", "shape": "box", "material": "plastic", "position": [0, 0.25, -0.13], "scale": [0.12, 0.12, 0.04], "role": "干した服に風を当てる", "model": "fan-120"}
+  ],
+  "behaviors": [
+    {"type": "wash", "targetPart": "drum", "parameters": {"waterL": 4, "washMin": 20}},
+    {"type": "dry", "targetPart": "fan", "parameters": {"airSpeed": 2}}
+  ],
+  "functionMap": [
+    {"need": "少ない水で洗える", "blocks": ["wash"], "metrics": ["dirtRemovedPct", "waterPerKg"], "status": "simulated", "how": "水の量と洗う時間から、落ちる汚れの割合を計算する。"},
+    {"need": "におわないうちに乾く", "blocks": ["dry"], "status": "simulated", "how": "風の強さと湿度から、乾くまでの時間を計算する。"},
+    {"need": "コンセントなしで使える", "blocks": [], "metrics": ["batteryHours", "chargeDays"], "status": "simulated", "how": "電池の容量と、ドラムとファンの電力を比べる。"},
+    {"need": "どんな布も傷めない", "blocks": [], "status": "unverifiable", "note": "布の傷み方は、この研究所では試せない。", "how": "布の表示を見て、洗い方を決めてほしい。"}
+  ]
+}

@@ -12,7 +12,7 @@ namespace ImpossibleLab.Core
     public static class BlockCoefficients
     {
         public static readonly RealityCoefficient[] All =
-        {
+        new RealityCoefficient[] {
             // 6週目（2026-11-11）に出典を調査して更新。詳細は docs/blocks.md 6章
             C("ledEfficacy", "LEDの発光効率", "lm/W", 100f, 60f, 150f, "literature", "米国エネルギー省の調査で市販LED製品の多くが 40〜80 lm/W（2013）、ヘッドランプの製品仕様に 100 lm/W の例。器具の効率は製品差が大きい"),
             C("heaterEfficiency", "加熱部の効率（熱として届く割合）", "", 0.9f, 0.7f, 1.0f, "estimate", "電熱の大半は熱になるが、装着部の外へ逃げる分を見込む（要調査）"),
@@ -170,7 +170,7 @@ namespace ImpossibleLab.Core
             C("pushSpeedMs", "押して歩く速さ", "m/s", 1f, 0.8f, 1.4f, "literature", "人が歩く速さは 1.0〜1.4 m/s。坂を下りながら押すので遅い方"),
             C("umbrellaFrameKgM2", "品番のない傘の骨の重さ（広げた面積 1 m² あたり）", "kg/m²", 0.4f, 0.3f, 0.6f, "estimate", "傘の骨の品番（直径 95 cm で 0.28〜0.33 kg、長傘 1 m で 0.35 kg）から求めた目安"),
             C("brakeEngageSec", "ブレーキが効き始めるまでの時間", "秒", 0.3f, 0.1f, 0.6f, "estimate", "レバー・ペダルを操作してブレーキが効くまでの目安（要調査）"),
-        };
+        }.Concat(FieldCoefficients.All).ToArray(); // 2026-12-25：分野の実験 15 種類
 
         static readonly Dictionary<string, RealityCoefficient> _byId = All.ToDictionary(c => c.Id);
 

@@ -154,6 +154,7 @@ namespace ImpossibleLab.Core
 
         static IScenario CreateScenario(ExperimentPlan plan)
         {
+            if (FieldCatalog.Is(plan.Scenario)) return new FieldScenario(plan.Scenario); // 2026-12-25：分野の実験
             switch (plan.Scenario)
             {
                 case ExperimentCatalog.WalkRoute: return new WalkRouteScenario();
@@ -182,6 +183,7 @@ namespace ImpossibleLab.Core
         {
             var list = new List<IBlockModel>();
             bool Has(string b) => dna.FindBehavior(b) != null;
+            if (FieldCatalog.Is(plan.Scenario)) { list.Add(new FieldBlock(plan.Scenario)); return list; }
             switch (plan.Scenario)
             {
                 case ExperimentCatalog.WalkRoute: list.Add(new GroundFollowerModel()); break;

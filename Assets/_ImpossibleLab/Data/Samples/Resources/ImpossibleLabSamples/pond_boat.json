@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-pond-boat",
+  "name": "池の見回りボート",
+  "purpose": "池に浮かべて進み、カメラで水面のようすを岸のスマホに知らせる小さなボート。",
+  "overview": "2 本の浮きで倒れにくく、スクリューで進む無人の小さなボート。岸から離れた水面のごみや水のようすを見て回る。",
+  "tags": ["outdoor", "sensing"],
+  "scenes": ["outdoor", "work"],
+  "users": "公園やビオトープの池を見守る人",
+  "mount": "ground",
+  "appearance": "safety_orange",
+  "mode": "dream",
+  "parts": [
+    {"id": "float-l", "type": "float", "shape": "cylinder", "material": "foam", "position": [-0.16, -0.06, 0], "scale": [0.1, 0.1, 0.5], "role": "左の浮き。間を空けて倒れにくくする", "model": "flt-pipe"},
+    {"id": "float-r", "type": "float", "shape": "cylinder", "material": "foam", "position": [0.16, -0.06, 0], "scale": [0.1, 0.1, 0.5], "role": "右の浮き。間を空けて倒れにくくする", "model": "flt-pipe"},
+    {"id": "deck", "type": "panel", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.42, 0.02, 0.5], "role": "浮きと機械をつなぐ台"},
+    {"id": "cabin", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0.05, 0.02], "scale": [0.2, 0.08, 0.24], "role": "電池と基板を水から守る箱"},
+    {"id": "strut", "type": "connector", "shape": "box", "material": "aluminum", "position": [0, -0.022, -0.13], "scale": [0.03, 0.03, 0.03], "role": "スクリューを水の中に下げる"},
+    {"id": "screw", "type": "screw_prop", "shape": "cylinder", "material": "plastic", "position": [0, -0.062, -0.13], "scale": [0.052, 0.052, 0.08], "role": "水を後ろへ押して前へ進む", "model": "scr-40"},
+    {"id": "rudder", "type": "rudder_fin", "shape": "box", "material": "plastic", "position": [0, -0.055, -0.215], "scale": [0.008, 0.09, 0.06], "role": "左右に向けて曲がる", "model": "rdr-small"},
+    {"id": "pack", "type": "battery", "shape": "box", "material": "plastic", "position": [0, 0.04, 0.05], "scale": [0.05, 0.031, 0.1055], "role": "スクリューと基板に電気を送る", "model": "bat-drone3s2200"},
+    {"id": "driver", "type": "motor_driver", "shape": "box", "material": "plastic", "position": [0.06, 0.045, -0.05], "scale": [0.07, 0.03, 0.06], "role": "スクリューの回る強さを変える", "model": "mdr-20a"},
+    {"id": "board", "type": "control_board", "shape": "box", "material": "plastic", "position": [-0.05, 0.03, -0.06], "scale": [0.052, 0.012, 0.028], "role": "かじとスクリューを動かす頭脳", "model": "cbd-wifi"},
+    {"id": "camera", "type": "sensor", "shape": "box", "material": "plastic", "position": [0, 0.06, 0.15], "scale": [0.03, 0.03, 0.025], "role": "水面のごみや水のようすを写す", "model": "sen-cam-wide"},
+    {"id": "antenna", "type": "antenna", "shape": "cylinder", "material": "plastic", "position": [0.07, 0.143, -0.07], "scale": [0.013, 0.11, 0.013], "role": "岸のスマホと無線でつなぐ", "model": "ant-stub"}
+  ],
+  "behaviors": [
+    {"type": "float_on_water", "targetPart": "float-l", "parameters": {"floatVolumeL": 7.8}},
+    {"type": "propel_water", "targetPart": "screw", "parameters": {"thrustN": 8, "speedLimit": 1}},
+    {"type": "notify_phone", "targetPart": "antenna", "parameters": {"txPowerDbm": 14, "sendPerHour": 60}}
+  ],
+  "functionMap": [
+    {"need": "池に浮いて倒れない", "blocks": ["float_on_water"], "status": "simulated", "how": "2 本の浮きの体積と間の広さで、重さと波を支える。"},
+    {"need": "流れに逆らって進む", "blocks": ["propel_water"], "status": "simulated", "how": "スクリューの押す力と水の抵抗から、進む速さを計算する。"},
+    {"need": "岸のスマホに知らせる", "blocks": ["notify_phone"], "status": "simplified", "note": "水面での電波の反射や、映像の量は扱わない。", "how": "アンテナの電波が、離れたスマホに届くかを計算する。"},
+    {"need": "水のごみを見分ける", "blocks": [], "status": "unverifiable", "note": "写った物を見分けられるかは、この研究所では試せない。", "how": "カメラの映像を人が見て確かめる使い方にしている。"}
+  ]
+}

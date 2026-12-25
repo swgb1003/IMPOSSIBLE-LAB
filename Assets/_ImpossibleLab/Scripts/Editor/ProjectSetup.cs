@@ -14,6 +14,7 @@ using UnityEngine.Rendering.Universal;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
+using UnityEngine.XR.OpenXR.Features;
 using UnityEngine.XR.OpenXR.Features.Interactions;
 using UnityEngine.XR.OpenXR.Features.MetaQuestSupport;
 
@@ -105,6 +106,26 @@ namespace ImpossibleLab.EditorTools
         }
 
         // ---------------- XR（OpenXR / Meta Quest） ----------------
+        /// <summary>Quest の描き方。MSAA の 4 倍の画像と奥行きをメモリーに書き出さない（切れていると、何も描かなくても 5 ms かかる。2026-12-24 に実機で測った）。</summary>
+        static void QuestRendering(OpenXRSettings xr)
+        {
+            xr.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
+            xr.optimizeBufferDiscards = true;
+            xr.symmetricProjection = true;          // 左右の目を同じ範囲で描く（2 回分の頂点の計算を分け合える）
+            // 視界の外側を粗く描く。強さは PhotoLab が起動のときに決める
+            xr.foveatedRenderingApi = OpenXRSettings.BackendFovationApi.SRPFoveation;
+            xr.GetFeature<FoveatedRenderingFeature>().enabled = true;
+            EditorUtility.SetDirty(xr);
+        }
+
+        /// <summary>Quest の描き方の設定だけを入れる（素材・シーンは作り直さない）。</summary>
+        [MenuItem("IMPOSSIBLE LAB/9. Quest の描き方の設定を入れる")]
+        public static void ApplyQuestRendering()
+        {
+            QuestRendering(OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android));
+            AssetDatabase.SaveAssets();
+        }
+
         static void ConfigureXr()
         {
             const BuildTargetGroup group = BuildTargetGroup.Android;
@@ -127,8 +148,7 @@ namespace ImpossibleLab.EditorTools
             xr.GetFeature<MetaQuestFeature>().enabled = true;
             xr.GetFeature<MetaQuestTouchPlusControllerProfile>().enabled = true;
             xr.GetFeature<OculusTouchControllerProfile>().enabled = true;
-            xr.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
-            EditorUtility.SetDirty(xr);
+            QuestRendering(xr);
             EditorUtility.SetDirty(targets);
             EditorUtility.SetDirty(targets.SettingsForBuildTarget(group));
             EditorUtility.SetDirty(targets.ManagerSettingsForBuildTarget(group));
@@ -221,6 +241,7 @@ namespace ImpossibleLab.EditorTools
             a.MannequinHit = Transparent(Lit("WetZoneHit", new Color(LabTheme.AccentWarning.r, LabTheme.AccentWarning.g, LabTheme.AccentWarning.b, 0.35f), 0.2f, 0f));
             a.Ground = Lit("Ground", new Color(0.30f, 0.34f, 0.36f), 0.35f, 0f);
             a.RainParticle = Particle("RainParticle");
+            a.RainDrop = RainDropMaterial();
             // 部品の素材（DNA の material）。樹脂は RobotWhite、ガラスは Glass を使う
             a.PartAluminum = Textured(Lit("PartAluminum", new Color(0.80f, 0.82f, 0.85f), 0.62f, 0.85f), "brushed", bump: 0.3f, tiling: 2f, smooth: 0.72f);
             a.PartSteel = Textured(Lit("PartSteel", new Color(0.42f, 0.44f, 0.47f), 0.5f, 0.9f), "brushed", bump: 0.3f, tiling: 2f, smooth: 0.62f);
@@ -228,20 +249,22 @@ namespace ImpossibleLab.EditorTools
             a.PartFoam = Lit("PartFoam", new Color(0.86f, 0.84f, 0.76f), 0.03f, 0f);
             a.PartRubber = Lit("PartRubber", new Color(0.09f, 0.10f, 0.11f), 0.22f, 0f);
             a.PartShade = PartShadeMaterial();
+            Surfaces(a);
             a.GlowOrange = Emissive(Lit("GlowOrange", LabTheme.AccentWarning, 0.4f, 0f), LabTheme.AccentWarning * 1.2f);
             a.LightPanel = Emissive(Lit("LightPanel", new Color(0.95f, 0.96f, 0.97f), 0.5f, 0f), new Color(1f, 0.99f, 0.98f) * 2.2f, bakeGI: true);
-            a.FloorConcrete = FloorMaterial();
+            bool old = !LabPhotoBuilder.Ready; // 従来の部屋のモデルは、写真版の研究所が無いときだけ使う（D-104）
+            a.FloorConcrete = old ? FloorMaterial() : null;
             a.Screen = Emissive(Lit("Screen", new Color(0.02f, 0.08f, 0.16f), 0.8f, 0f), new Color(0.10f, 0.45f, 0.85f) * 1.6f);
             a.Sky = SkyMaterial();
-            a.PlantLeaves = LeavesMaterial();
-            a.CentralDevice = ImportModel("CentralDevice", a);
-            a.LabRoom = ImportModel("LabRoom", a);
-            a.LabDetails = ImportModel("LabDetails", a);
-            a.RobotArm = ImportModel("RobotArm", a);
-            a.Workbench = ImportModel("Workbench", a);
-            a.GalleryCase = ImportModel("GalleryCase", a);
-            a.Gate = ImportModel("Gate", a);
-            a.Plant = ImportModel("Plant", a);
+            a.PlantLeaves = old ? LeavesMaterial() : null;
+            a.CentralDevice = old ? ImportModel("CentralDevice", a) : null;
+            a.LabRoom = old ? ImportModel("LabRoom", a) : null;
+            a.LabDetails = old ? ImportModel("LabDetails", a) : null;
+            a.RobotArm = old ? ImportModel("RobotArm", a) : null;
+            a.Workbench = old ? ImportModel("Workbench", a) : null;
+            a.GalleryCase = old ? ImportModel("GalleryCase", a) : null;
+            a.Gate = old ? ImportModel("Gate", a) : null;
+            a.Plant = old ? ImportModel("Plant", a) : null;
             a.PartKit = ImportModel("PartKit", a, bakeAxis: true);
             LabHumanSetup.Setup(a);
             a.Fader = Transparent(Unlit("Fader", new Color(0, 0, 0, 0)));
@@ -275,10 +298,51 @@ namespace ImpossibleLab.EditorTools
                 ("MAT_Orange", a.GlowOrange), ("MAT_Glass", a.Glass), ("MAT_LightWhite", a.LightPanel),
                 ("MAT_Rubber", a.PartRubber), ("MAT_Floor", a.FloorConcrete), ("MAT_Wall", a.Concrete), ("MAT_Screen", a.Screen), ("MAT_PlantLeaves", a.PlantLeaves),
             };
-            foreach (var (src, m) in map)
+            foreach (var (src, m) in map.Concat(bakeAxis ? PartMaterials() : new (string, Material)[0]))
                 if (m != null) mi.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src), m);
             mi.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        }
+
+        /// <summary>CAD で作った部品の細部だけに使う素材（銅・真鍮・基板など。D-103）。名前は ArtSource/cad/part_kit/pd.py の MATS と同じ。</summary>
+        static (string, Material)[] PartMaterials() => new (string, Material)[]
+        {
+            ("MAT_Copper", Surf(Lit("KitCopper", new Color(0.88f, 0.54f, 0.36f), 0.62f, 0.82f), "brushed", 0.7f, 1f, 1f)),
+            ("MAT_Brass", Surf(Lit("KitBrass", new Color(0.90f, 0.75f, 0.44f), 0.62f, 0.82f), "brushed", 0.7f, 1f, 1f)),
+            ("MAT_Pcb", Surf(Lit("KitPcb", new Color(0.10f, 0.30f, 0.23f), 0.62f, 0f), "pcb", 1f, 1f, 1f, 12.5f)),
+            ("MAT_WireRed", Surf(Lit("KitWireRed", new Color(0.62f, 0.10f, 0.08f), 0.5f, 0f), "molded", 0.7f, 1f, 1f)),
+            ("MAT_SolarCell", Surf(Lit("KitSolarCell", new Color(0.09f, 0.12f, 0.21f), 0.86f, 0f), "solar", 0.6f, 1f, 1f)),
+            ("MAT_Gray", Surf(Lit("KitGray", new Color(0.50f, 0.53f, 0.56f), 0.48f, 0f), "molded", 1f, 1f, 1f)),
+            ("MAT_Wood", Surf(Lit("KitWood", new Color(0.70f, 0.55f, 0.38f), 0.42f, 0f), "wood", 1f, 1f, 1f, 1.6f)),
+            ("MAT_Paper", Surf(Lit("KitPaper", new Color(0.86f, 0.86f, 0.83f), 0.26f, 0f), "molded", 0.5f, 1f, 1f)),      // 光らない白（MAT_LightWhite は光る）
+            ("MAT_Foam", Surf(Lit("KitFoam", new Color(0.80f, 0.78f, 0.70f), 0.1f, 0f), "foam", 1f, 1f, 1f)),
+            ("MAT_Cloth", Surf(Lit("KitCloth", new Color(0.21f, 0.25f, 0.31f), 0.30f, 0f), "nylon", 0.8f, 1f, 1f)),
+            ("MAT_Soil", Surf(Lit("KitSoil", new Color(0.23f, 0.17f, 0.12f), 0.08f, 0f), "soil", 1f, 1f, 1f)),
+            ("MAT_Leaf", Surf(Lit("KitLeaf", new Color(0.27f, 0.46f, 0.18f), 0.45f, 0f), "leaf", 1f, 1f, 1f)),
+            ("MAT_PartClear", Clear(Transparent(Lit("KitClear", new Color(0.86f, 0.93f, 0.95f, 0.16f), 0.93f, 0f)), "molded", 0.25f, 0f)),
+            // 実験の道具（段ボールの荷物・水たまり・汚れなど。D-106）
+            ("MAT_Carton", Surf(Lit("KitCarton", new Color(0.66f, 0.49f, 0.32f), 0.24f, 0f), "carton", 1f, 1f, 1f)),
+            ("MAT_Tape", Surf(Lit("KitTape", new Color(0.60f, 0.44f, 0.25f), 0.72f, 0f), "vinyl", 0.25f, 0.5f, 1f)),
+            ("MAT_Yellow", Surf(Lit("KitYellow", new Color(0.86f, 0.62f, 0.08f), 0.48f, 0f), "powder", 0.8f, 1f, 1f)),
+            ("MAT_Water", Clear(Transparent(Lit("KitWater", new Color(0.42f, 0.52f, 0.56f, 0.30f), 0.97f, 0f)), "vinyl", 0.12f, 0f)),
+            ("MAT_Stain", Clear(Transparent(Lit("KitStain", new Color(0.26f, 0.17f, 0.09f, 0.62f), 0.66f, 0f)), "molded", 1f, 1f)),
+        };
+
+        /// <summary>
+        /// 部品キット（PartKit.fbx）だけを取り込み直す。シーンは作り直さない（光の焼き込みが外れるため。D-64）。
+        /// Unity.exe -batchmode -quit -projectPath . -executeMethod ImpossibleLab.EditorTools.ProjectSetup.ReimportPartKit
+        /// </summary>
+        [MenuItem("IMPOSSIBLE LAB/部品キットを取り込み直す")]
+        public static void ReimportPartKit()
+        {
+            AssetDatabase.Refresh();
+            var a = AssetDatabase.LoadAssetAtPath<LabAssets>(LabAssetsPath);
+            Surfaces(a);
+            LabHumanSetup.Setup(a);
+            a.PartKit = ImportModel("PartKit", a, bakeAxis: true);
+            EditorUtility.SetDirty(a);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ILAB] PartKit を取り込み直しました：" + (a.PartKit != null));
         }
 
         const string PolyHavenDir = Root + "/Art/Textures/PolyHaven";
@@ -400,6 +464,85 @@ namespace ImpossibleLab.EditorTools
             return m;
         }
 
+        /// <summary>
+        /// 部品・試作品・実験の道具の素材を、部屋と同じ光で描く PartLit／PartClear にし、実寸の質感（ArtSource/textures/part_surfaces.py）を付ける（D-105）。
+        /// 色・つや・金属の値は、上で決めたものから、写真で見慣れた実物に近づけたもの。
+        /// </summary>
+        static void Surfaces(LabAssets a)
+        {
+            Surf(Look(a.RobotWhite, new Color(0.90f, 0.905f, 0.905f), 0.56f, 0f), "molded", 1f, 1f, 1f);
+            Surf(Look(a.MatteMetal, new Color(0.80f, 0.81f, 0.82f), 0.60f, 0.82f), "brushed", 0.8f, 1f, 1f);
+            Surf(Look(a.DarkMetal, new Color(0.15f, 0.165f, 0.18f), 0.46f, 0f), "powder", 0.9f, 1f, 1f);
+            Surf(Look(a.PartAluminum, new Color(0.84f, 0.845f, 0.855f), 0.54f, 0.72f), "blasted", 1f, 1f, 1f);
+            Surf(Look(a.PartSteel, new Color(0.74f, 0.745f, 0.75f), 0.66f, 0.88f), "brushed", 1f, 1f, 1f);
+            Surf(Look(a.PartFabric, new Color(0.20f, 0.25f, 0.33f), 0.28f, 0f), "nylon", 0.8f, 1f, 1f);
+            Surf(Look(a.PartFoam, new Color(0.86f, 0.84f, 0.76f), 0.06f, 0f), "foam", 1f, 1f, 1f);
+            Surf(Look(a.PartRubber, new Color(0.095f, 0.10f, 0.105f), 0.34f, 0f), "rubber", 1f, 1f, 1f);
+            // 色の付いた飾り・表示灯：成形樹脂の色が主で、光はわずか（どこも光っていると作り物に見える）
+            Surf(Glow(Look(a.AccentBlue, new Color(0.03f, 0.50f, 0.80f), 0.62f, 0f), 0.22f), "molded", 0.8f, 1f, 1f);
+            Surf(Glow(Look(a.GlowOrange, new Color(0.93f, 0.46f, 0.05f), 0.55f, 0f), 0.16f), "molded", 1f, 1f, 1f);
+            Surf(a.LightPanel, "molded", 0.5f, 0f, 1f);
+            Surf(a.Screen, "molded", 0.1f, 0f, 0.6f);
+            Surf(Look(a.AccentOrange, LabTheme.AccentWarning, 0.54f, 0f), "molded", 1f, 1f, 1f);
+            Surf(a.Mannequin, "molded", 1f, 1f, 1f);
+            // 傘の布：半透明のビニール。骨とセンサーがうっすら透け、窓が映る
+            Clear(Look(a.PartCanopy, new Color(0.62f, 0.76f, 0.86f, 0.60f), 0.76f, 0f), "vinyl", 0.8f, 0.7f);
+            Clear(a.Glass, "molded", 0.15f, 0f);
+            if (a.RainDrop == null) a.RainDrop = RainDropMaterial();
+        }
+
+        static Material Glow(Material m, float k) { m.SetColor("_EmissionColor", m.GetColor("_BaseColor") * k); return m; }
+
+        static Material Look(Material m, Color c, float smooth, float metal)
+        {
+            m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal);
+            m.SetTexture("_BaseMap", null); m.SetTextureScale("_BaseMap", Vector2.one); m.SetTexture("_BumpMap", null);
+            return m;
+        }
+
+        /// <summary>実寸の質感を付ける。bump・color・gloss：凹凸・濃淡・つやのむらの強さ、perMeter：1 m あたりのくり返し（標準は 1 枚 16 cm）。</summary>
+        static Material Surf(Material m, string surface, float bump, float color, float gloss, float perMeter = 6.25f, string shader = "ImpossibleLab/PartLit")
+        {
+            var sh = Shader.Find(shader);
+            var t = ImportSurface($"{Root}/Art/Textures/Parts/Surf_{surface}.png");
+            if (sh == null || t == null) { Debug.LogWarning($"質感 {surface} または {shader} がありません"); return m; }
+            bool glow = m.IsKeywordEnabled("_EMISSION");
+            m.shader = sh;
+            m.shaderKeywords = glow ? new[] { "_EMISSION", "_SURF" } : new[] { "_SURF" };
+            m.SetTexture("_SurfMap", t);
+            m.SetFloat("_SurfBump", bump); m.SetFloat("_SurfColor", color); m.SetFloat("_SurfGloss", gloss); m.SetFloat("_SurfTile", perMeter);
+            m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>透ける部品（傘の布・ガラス・透明な樹脂）。cloth：1＝布（裏からの光を通す）、0＝すきとおる板。</summary>
+        static Material Clear(Material m, string surface, float bump, float cloth)
+        {
+            Surf(m, surface, bump, 1f, 1f, 6.25f, "ImpossibleLab/PartClear");
+            m.SetFloat("_Cloth", cloth); m.SetFloat("_Surface", 1f);
+            m.renderQueue = (int)RenderQueue.Transparent;
+            m.SetOverrideTag("RenderType", "Transparent");
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>質感の画像の取り込み（色ではないので sRGB にしない。Quest では ASTC 4×4）。</summary>
+        static Texture2D ImportSurface(string path)
+        {
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter t)) return null;
+            var before = EditorJsonUtility.ToJson(t);
+            t.textureType = TextureImporterType.Default; t.sRGBTexture = false; t.mipmapEnabled = true; t.streamingMipmaps = false;
+            t.alphaSource = TextureImporterAlphaSource.FromInput; t.alphaIsTransparency = false;
+            t.wrapMode = TextureWrapMode.Repeat; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 4; t.maxTextureSize = 512;
+            t.textureCompression = TextureImporterCompression.Uncompressed;
+            var p = t.GetPlatformTextureSettings("Android");
+            p.overridden = true; p.maxTextureSize = 512; p.format = TextureImporterFormat.ASTC_4x4; p.compressionQuality = 100;
+            t.SetPlatformTextureSettings(p);
+            if (EditorJsonUtility.ToJson(t) != before) t.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
         static Material Lit(string name, Color c, float smooth, float metal)
         {
             string p = $"{MatDir}/{name}.mat";
@@ -442,6 +585,18 @@ namespace ImpossibleLab.EditorTools
             var m = AssetDatabase.LoadAssetAtPath<Material>(p);
             if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(m, p); }
             m.SetColor("_BaseColor", c);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        static Material RainDropMaterial()
+        {
+            var shader = Shader.Find("ImpossibleLab/RainDrop");
+            if (shader == null) { Debug.LogWarning("ImpossibleLab/RainDrop が見つかりません"); return null; }
+            string p = $"{MatDir}/RainDrop.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(p);
+            if (m == null) { m = new Material(shader); AssetDatabase.CreateAsset(m, p); }
+            m.shader = shader; m.SetFloat("_Alpha", 0.5f); m.SetFloat("_Bright", 1.3f);
             EditorUtility.SetDirty(m);
             return m;
         }

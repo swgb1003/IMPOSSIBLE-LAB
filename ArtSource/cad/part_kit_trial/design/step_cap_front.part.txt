@@ -1,0 +1,30 @@
+partdown 2
+part "モーター前ぶた" {
+  material "6061-T6"
+  color "#b9bec4"
+  made by cast then machine
+  or made by machine, material "6061-T6"
+  param side: length = 42 "一辺"
+  param cut_c: length = 4 "角の落とし"
+  param bolt: length = 31 "取り付け穴の間隔"
+  let h = side / 2
+  let k = h - cut_c
+  // 八角形のふた（四隅を落とす）
+  sketch plan on xy(14) { outline = polygon([[k, -h], [h, -k], [h, k], [k, h], [-k, h], [-h, k], [-h, -k], [-k, -h]], corner: 0.8) }
+  cap = extrude(plan, 10)
+  // 鋳物らしい角の丸み
+  rim = fillet(edges(cap.end, cap.sides), 0.9)
+  // 位置決めの丸い段
+  sketch boss_plan on xy(24) { disc = circle(d: 22) }
+  boss = extrude(boss_plan, 2)
+  boss_rim = chamfer(edges(boss.end, boss.sides), 0.5)
+  // 軸受けが見えるくぼみ
+  sketch well_plan on xy(26) { disc = circle(d: 11) }
+  well = cut(well_plan, depth: 1.4)
+  // 取り付けのねじ穴
+  sketch bolt_plan on xy(24) { holes = repeat(circle(d: 3.2), at: grid(center: [0, 0], count: [2, 2], step: [bolt, bolt])) }
+  bolts = cut(bolt_plan, depth: 4.5)
+  sketch sink_plan on xy(24) { rings = repeat(circle(d: 4.4), at: grid(center: [0, 0], count: [2, 2], step: [bolt, bolt])) }
+  sinks = cut(sink_plan, depth: 0.5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

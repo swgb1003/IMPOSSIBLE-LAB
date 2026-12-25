@@ -100,7 +100,7 @@ namespace ImpossibleLab
                 col.size = Vector3.Max(pb.size, Vector3.one * 0.25f);
             }
             // 形の仕上げ・外装を一体の殻にする・部品どうしのすき間と付け根の陰り（見た目のみ）
-            ProductForm.Apply(view, report.Dna);
+            ProductForm.Apply(view, report.Dna, _assets);
             ProductShell.Apply(view, report.Dna, _lowerShell);
             PartShading.Apply(view, _assets.PartShade);
             result.View = view;
@@ -187,10 +187,18 @@ namespace ImpossibleLab
         GameObject CreatePrimitive(PartSpec part, InventionDna dna)
         {
             if (IsThinFrame(part)) return CreateThinFrame(part, dna);
-            if (FormMesher.IsMadeShape(part.ShapeOrDefault)) return CreateMadeShape(part, dna);
+            if (FormMesher.IsMadeShape(part.ShapeOrDefault))
+            {
+                // ノズルなど、その種類だけの形があればそれを使う（無ければ円すい・ドーム・輪をその場で作る）
+                var own = PartKitLibrary.Find(_assets, part.Type, part.ShapeOrDefault);
+                return own != null && own.Fit != null ? CreateFromKit(part, dna, own) : CreateMadeShape(part, dna);
+            }
             string variant = part.ModelInfo?.Variant;
             if (variant == null && ProductLook.Enabled && CoversFan(part, dna)) variant = "fanguard"; // ファンの前の覆いは丸いガード（見た目だけ）
-            var kit = PartKitLibrary.Find(_assets, part.Type, part.ShapeOrDefault, variant);
+            // 背の低い傘の骨（頭や台に付ける傘）は、柄をつぶさずに柄の無い形を使う（見た目だけ）
+            if (variant == null && part.Type == "umbrella_frame" && Mathf.Abs(part.Scale.y) < 0.4f * Mathf.Abs(part.Scale.x)) variant = "flat";
+            var kit = PartKitLibrary.Find(_assets, part.Type, part.ShapeOrDefault, variant, part.ModelInfo?.Id);
+            if ((kit == null || part.ShapeOrDefault != "dome") && part.ShapeOrDefault != "cylinder" && CanopyMast.LooksDome(part)) kit = PartKitLibrary.Find(_assets, "canopy", "dome") ?? kit; // 平たい球・カプセルの覆いも傘の布で描く（見た目だけ）
             if (kit != null) return CreateFromKit(part, dna, kit);
             // 見た目は DNA の素材（機能部品は機能の色）、形は DNA の shape（未指定なら部品タイプの既定）で決める（PartLook）
             Material mat = _assets.For(PartLook.Surface(part));
@@ -237,22 +245,26 @@ namespace ImpossibleLab
         GameObject CreateFromKit(PartSpec part, InventionDna dna, PartKitLibrary.Entry kit)
         {
             Vector3 scale = part.Scale;
-            string shape = part.ShapeOrDefault;
-            if (shape == "cylinder" || shape == "capsule") scale.y *= 0.5f;
+            string shape = kit.Key == "KIT_canopy_dome" ? "dome" : part.ShapeOrDefault;
             var go = new GameObject($"Part_{part.Id}_{part.Type}");
             var rot = LayoutFixer.Sideways(part) ? Quaternion.Euler(0, 0, 90) : Quaternion.identity;
-            if (shape == "box" && ThroughKits.Any(k => kit.Key.StartsWith(k, System.StringComparison.Ordinal))) ThroughHoleAxis(ref scale, ref rot);
+            // 平たい物・棒を、DNA の大きさに合う向きへ回す（壁に付けた画面・前へ風を送るファンなど。KitPose）
+            if (kit.Fit != null && !LayoutFixer.Sideways(part)) KitPose.Align(kit.Key, part.Type, shape, kit.Fit.Design, part.Scale, KitPose.OpenSide(part, dna), out scale, out rot);
+            if (kit.Fit != null && KitPose.FacesDown(part, dna)) rot = Quaternion.Euler(180f, 0f, 0f);
+            if (shape == "cylinder" || shape == "capsule") scale.y *= 0.5f;
             go.transform.localRotation = rot;
             go.transform.localScale = scale;
             // 機能の色を飾りが持つキットと、品番の見た目のキットでは、筐体は素材の色にする（機能の色は飾りだけ）
             bool variant = kit.Key.IndexOf('-') >= 0;
-            var surface = kit.HasAccent || variant ? PartLook.Housing(part) : PartLook.Surface(part);
+            bool cad = kit.Fit != null; // CAD で作った形（D-103）
+            var surface = kit.HasAccent || variant || cad ? PartLook.Housing(part) : PartLook.Surface(part);
             // 角の丸みを実寸で一定にする（飾りも同じ変形で筐体の面に沿わせる）。センサーのレンズは真円にする
-            bool fit = ProductLook.Enabled && ProductLook.Fits(kit.Key, shape);
-            bool cylinder = shape == "cylinder";
+            bool fit = !cad && ProductLook.Enabled && ProductLook.Fits(kit.Key, shape);
+            bool cylinder = shape == "cylinder", tall = cylinder || shape == "capsule";
             int? tint = PartLook.Tint(surface, part, dna.Appearance);
             if (tint.HasValue && part.Id == _lowerShell) tint = ProductLook.Darker(tint.Value);
-            AddMesh(go, fit ? ProductLook.Fit(kit.Mesh, scale, cylinder) : kit.Mesh, _assets.For(surface), tint);
+            bool own = cad && kit.Fit.Own && kit.Material != null;
+            AddMesh(go, cad ? ProductLook.Sized(kit.Mesh, scale, tall, kit.Fit) : fit ? ProductLook.Fit(kit.Mesh, scale, cylinder) : kit.Mesh, own ? kit.Material : _assets.For(surface), own ? null : tint);
             var fn = PartLook.Surface(part);
             // センサーの丸いレンズと光のにじみは、標準のセンサー（球）の見た目だけ（人感センサーのドームなどには付けない）
             bool baseSensor = part.Type == "sensor" && shape == "sphere" && !variant;
@@ -262,7 +274,8 @@ namespace ImpossibleLab
                 var child = new GameObject(x.Name);
                 child.transform.SetParent(go.transform, false);
                 bool functionColor = x.IsAccent && (fn == PartSurface.AccentBlue || fn == PartSurface.AccentOrange);
-                var mesh = x.Uniform && ProductLook.Enabled ? ProductLook.Uniform(x.Mesh, scale, cylinder)
+                var mesh = cad && !(roundLens && x.IsAccent) ? ProductLook.Sized(x.Mesh, scale, tall, kit.Fit)
+                    : x.Uniform && ProductLook.Enabled ? ProductLook.Uniform(x.Mesh, scale, cylinder)
                     : fit ? ProductLook.Fit(x.Mesh, scale, cylinder) : roundLens && x.IsAccent ? ProductLook.Lens(x.Mesh, scale) : x.Mesh;
                 AddMesh(child, mesh, functionColor ? _assets.For(fn) : x.Material, functionColor ? PartLook.Tint(fn, part, dna.Appearance) : null);
             }
@@ -296,21 +309,6 @@ namespace ImpossibleLab
         }
 
         static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
-
-        /// <summary>向こうが見える・風が通る板のキット（ファン・メッシュの覆い・窓・フィルター）。キットでは上下（y）に抜けている。</summary>
-        static readonly string[] ThroughKits = { "KIT_fan_box", "KIT_mesh_cover_box", "KIT_window_box", "KIT_filter_box" };
-
-        /// <summary>
-        /// 上下に抜けたキットを、前や横に向けた板（いちばん薄い向きが z か x）では、抜ける向きをその向きに回し、
-        /// 大きさも回した後の向きに入れ替える（DNA の大きさと見た目の外形は変わらない）。例：前へ風を送るファン、ファンの前の覆い、壁の窓。
-        /// </summary>
-        public static void ThroughHoleAxis(ref Vector3 scale, ref Quaternion rot)
-        {
-            float x = Mathf.Abs(scale.x), y = Mathf.Abs(scale.y), z = Mathf.Abs(scale.z);
-            const float Clearly = 0.8f; // ほぼ同じ厚さのときは回さない
-            if (z < y * Clearly && z < x * Clearly) { rot = Quaternion.Euler(90, 0, 0); scale = new Vector3(scale.x, scale.z, scale.y); }
-            else if (x < y * Clearly && x < z * Clearly) { rot = Quaternion.Euler(0, 0, -90); scale = new Vector3(scale.y, scale.x, scale.z); }
-        }
 
         /// <summary>
         /// センサーのレンズ（キットでは前面 z=0.3、半径0.36）に光のにじみの板を重ねる。
@@ -401,6 +399,8 @@ namespace ImpossibleLab
             public float Value;
         }
         public readonly Dictionary<string, JointView> Joints = new Dictionary<string, JointView>();
+        /// <summary>傘の中棒（ProductForm）。布の部品の id → 発明の根元に置いた中棒。</summary>
+        public readonly Dictionary<string, GameObject> Masts = new Dictionary<string, GameObject>();
 
         static Vector3 AxisOf(string a) => a == "x" ? Vector3.right : a == "z" ? Vector3.forward : Vector3.up;
 
@@ -434,6 +434,7 @@ namespace ImpossibleLab
         {
             int i = 0;
             foreach (var p in Parts.Values) p.gameObject.SetActive(i++ < n);
+            foreach (var m in Masts) if (Parts.TryGetValue(m.Key, out var cloth)) m.Value.SetActive(cloth.gameObject.activeSelf);
             if (n >= Parts.Count) foreach (var b in Behaviors) if (b is RainShieldBehavior rs) rs.RefreshVisual();
         }
     }
@@ -494,6 +495,7 @@ namespace ImpossibleLab
         public string BehaviorType => "rain_shield";
         public float Radius, Effectiveness, SkirtLength;
         Transform _canopy, _skirt;
+        float _skirtUnit = 0.5f, _skirtTop; // 円柱は高さ 2、傘の縁に沿う形（KIT_canopy_skirt）は高さ 1 が基準
         float _deploy = 1f, _deployTarget = 1f;
 
         public void Configure(BehaviorSpec spec, InventionView view)
@@ -523,9 +525,19 @@ namespace ImpossibleLab
             if (_skirt != null)
             {
                 _skirt.gameObject.SetActive(_canopy.gameObject.activeSelf && _deploy > 0.5f);
-                _skirt.localScale = new Vector3(r * 2f + 0.01f, SkirtLength * 0.5f * _deploy, r * 2f + 0.01f);
-                _skirt.localPosition = _canopy.localPosition - new Vector3(0, SkirtLength * 0.5f * _deploy, 0);
+                float h = SkirtLength * _deploy + _skirtTop;
+                _skirt.localScale = new Vector3(r * 2f + 0.01f, h * _skirtUnit, r * 2f + 0.01f);
+                _skirt.localPosition = _canopy.localPosition + new Vector3(0, _skirtTop - h * 0.5f, 0);
             }
+        }
+
+        /// <summary>横の覆いを、傘の縁に沿った布に替える（ProductForm）。top は部品の中心から見た傘の縁の高さ。</summary>
+        public Transform UseHem(float top)
+        {
+            if (_skirt == null) return null;
+            _skirtUnit = 1f; _skirtTop = Mathf.Max(top, 0.03f - SkirtLength);
+            RefreshVisual();
+            return _skirt;
         }
 
         public void Activate() { _deployTarget = 1f; }

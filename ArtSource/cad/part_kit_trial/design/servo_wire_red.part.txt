@@ -1,0 +1,8 @@
+partdown 2
+part "配線（赤）" {
+  material "TPU" (density: 0.0012 g/mm3)
+  color "#b3271e"
+  bought
+  lead = tube(along: [[-23.2, 0, -16.9], [-27, 0, -16.9]], d: 1.5)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

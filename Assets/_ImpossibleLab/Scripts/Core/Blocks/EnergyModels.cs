@@ -14,12 +14,17 @@ namespace ImpossibleLab.Core
     public static class EnergyModel
     {
         /// <summary>使っている間ずっと動く部品の種類。</summary>
-        public static readonly HashSet<string> Continuous = new HashSet<string> { "light", "display", "sensor", "radio", "heater", "cooler", "fan", "pump", "atomizer", "projector" };
+        public static readonly HashSet<string> Continuous = new HashSet<string> { "light", "display", "sensor", "radio", "heater", "cooler", "fan", "pump", "atomizer", "projector",
+            // 2026-12-25：分野の電気部品
+            "hot_plate", "induction_coil", "steam_maker", "range_hood", "dimming_film", "control_board", "antenna", "memory_card", "braille_display", "keyboard_keys" };
         /// <summary>必要なときだけ動く部品の種類。</summary>
         public static readonly HashSet<string> Intermittent = new HashSet<string> { "motor", "leg", "thruster", "latch", "valve", "vibrator", "speaker", "dispenser",
-            "winch", "conveyor", "turntable", "solenoid", "scissor_lift" };
+            "winch", "conveyor", "turntable", "solenoid", "scissor_lift",
+            "stirrer", "screw_prop", "clutch", "sma_wire", "code_lock", "emergency_bell", "relay", "joystick" };
         /// <summary>電気を作る・取り込む部品の種類（手回し発電機・圧電板・電源プラグ。2026-12-01、機能 第3弾）。電気部品だが電力は使わない。</summary>
-        public static readonly HashSet<string> Sources = new HashSet<string> { "hand_generator", "piezo", "power_plug" };
+        public static readonly HashSet<string> Sources = new HashSet<string> { "hand_generator", "piezo", "power_plug",
+            // 2026-12-25：風車・水車と、電気を通す・切るだけの部品
+            "wind_turbine", "water_wheel", "fuse", "motor_driver", "voltage_converter", "charge_controller", "thermostat", "emergency_stop" };
         /// <summary>電気を使うが品番がなく、電力を見積もれない種類。</summary>
         public static readonly HashSet<string> Unmodeled = new HashSet<string> { "stabilizer" };
         /// <summary>電気をためる部品の種類。</summary>
@@ -28,13 +33,14 @@ namespace ImpossibleLab.Core
         /// <summary>電気を使う機能（部品の種類によらず、機能の値から電力が分かる）。</summary>
         static readonly string[] PoweredBehaviors = { "heat", "cool", "illuminate", "detect",
             "spray_water", "blow_air", "show_display", "play_audio", "notify_phone", "navigate", "open_close",
-            "vacuum", "scrub", "purify_air", "humidify", "dispense", "massage", "hoist", "convey", "rotate_table" };
-        /// <summary>電気を使うかが作りで決まる機能（手で開ける開け閉め・モーターのない拭き掃除は使わない）。</summary>
-        static readonly HashSet<string> ConditionalPower = new HashSet<string> { "open_close", "scrub" };
+            "vacuum", "scrub", "purify_air", "humidify", "dispense", "massage", "hoist", "convey", "rotate_table",
+            "heat_cook", "stir", "propel_water" };
+        /// <summary>電気を使うかが作りで決まる機能（手で開ける開け閉め・モーターのない拭き掃除・帆で進む・蛇口につなぐ水は使わない）。</summary>
+        static readonly HashSet<string> ConditionalPower = new HashSet<string> { "open_close", "scrub", "propel_water", "stir" };
         /// <summary>必要なときだけ電気を使う機能（話す・振動する・開け閉めする・出す間だけ）。</summary>
-        static readonly HashSet<string> IntermittentBehaviors = new HashSet<string> { "play_audio", "navigate", "open_close", "dispense", "hoist" };
+        static readonly HashSet<string> IntermittentBehaviors = new HashSet<string> { "play_audio", "navigate", "open_close", "dispense", "hoist", "stir", "propel_water" };
         /// <summary>部品を動かす機能（対象の部品を決めなくても、モーター・脚・推進ユニットを使う）。</summary>
-        static readonly HashSet<string> MovingBehaviors = new HashSet<string> { "follow_user", "avoid_obstacle", "carry_load", "hover", "move_forward", "stabilize", "follow_head", "grip", "lift_load", "drive" };
+        static readonly HashSet<string> MovingBehaviors = new HashSet<string> { "follow_user", "avoid_obstacle", "carry_load", "hover", "move_forward", "stabilize", "follow_head", "grip", "lift_load", "drive", "wash", "stir", "propel_water" };
         static readonly HashSet<string> Movers = new HashSet<string> { "motor", "leg", "thruster" };
         /// <summary>1日の流れ（再生用）：使い始める時刻と、日なたに出る時刻。</summary>
         public const float UseStartHour = 8f, SunStartHour = 10f;
@@ -92,8 +98,8 @@ namespace ImpossibleLab.Core
 
         /// <summary>電気を使う部品か機能がある（1日使う実験で測れる）。</summary>
         public static bool UsesPower(InventionDna dna) =>
-            dna != null && (dna.Parts.Any(p => !IsManual(p) && (Continuous.Contains(p.Type) || (Intermittent.Contains(p.Type) && (p.Type != "leg" || IsMoved(dna, p))) || Unmodeled.Contains(p.Type)))
-                            || dna.Behaviors.Any(b => PoweredBehaviors.Contains(b.Type) && !IsManual(dna.FindPart(b.TargetPart ?? "")) && (!ConditionalPower.Contains(b.Type) || BehaviorWatts(dna, b).HasValue)));
+            dna != null && (dna.Parts.Any(p => !IsManual(p) && (Continuous.Contains(p.Type) || FieldPowered(p) || (Intermittent.Contains(p.Type) && (p.Type != "leg" || IsMoved(dna, p))) || Unmodeled.Contains(p.Type)))
+                            || dna.Behaviors.Any(b => PoweredBehaviors.Contains(b.Type) && !IsManual(dna.FindPart(b.TargetPart ?? "")) && !TapWater(dna, b) && (!ConditionalPower.Contains(b.Type) || BehaviorWatts(dna, b).HasValue)));
 
         static Dictionary<string, float> _medianPower, _medianCapacity;
 
@@ -136,15 +142,33 @@ namespace ImpossibleLab.Core
         }
 
         /// <summary>手で動かす品番（手巻きウインチなど。電気を使わない。2026-12-01）。</summary>
-        public static bool IsManual(PartSpec p) => (p?.ModelInfo?.Spec("manual") ?? 0f) > 0.5f;
+        public static bool IsManual(PartSpec p) => (p?.ModelInfo?.Spec("manual") ?? 0f) > 0.5f || PassiveModel(p);
+
+        /// <summary>電気部品の種類だが、電気を使わない品番（ダイヤル錠・すべって力を逃がすクラッチ・ファンの無い吸い込み口。2026-12-25）。</summary>
+        static bool PassiveModel(PartSpec p) => p?.ModelInfo != null && LabCatalog.IsFieldPart(p.Type) && (Continuous.Contains(p.Type) || Intermittent.Contains(p.Type))
+            && !((p.ModelInfo.Spec("powerW") ?? 0f) > 0f) && !((p.ModelInfo.Spec("voltageV") ?? 0f) > 0f);
+
+        /// <summary>電気を使わない種類の中の、電気を使う品番（たたくと合図が出るパッドなど。2026-12-25）。</summary>
+        public static bool FieldPowered(PartSpec p) => p?.ModelInfo != null && LabCatalog.IsFieldPart(p.Type) && !Sources.Contains(p.Type) && !Continuous.Contains(p.Type) && !Intermittent.Contains(p.Type)
+            && (p.ModelInfo.Spec("powerW") ?? 0f) > 0f;
+
+        /// <summary>蛇口につなぐ水（シャワー・蛇口のアダプター）：ポンプが無ければ、水道の圧力で出るので電気を使わない。</summary>
+        public static bool TapWater(InventionDna dna, BehaviorSpec b)
+        {
+            if (b?.Type != "spray_water" || dna.Parts.Any(x => x.Type == "pump")) return false;
+            var t = dna.FindPart(b.TargetPart ?? "")?.Type;
+            return t == "shower_head" || t == "faucet_adapter";
+        }
 
         static Consumer? PartPowerRaw(InventionDna dna, PartSpec p)
         {
             if (IsManual(p)) return null;
-            bool cont = Continuous.Contains(p.Type), inter = Intermittent.Contains(p.Type);
+            bool cont = Continuous.Contains(p.Type) || FieldPowered(p), inter = Intermittent.Contains(p.Type);
             if (inter && !IsMoved(dna, p)) return null;
+            // 植物に水をやるだけのポンプは、足りなくなったときだけ動く（2026-12-25）
+            bool allTime = cont && !(p.Type == "pump" && dna.FindBehavior("grow") != null && !dna.Behaviors.Any(b => b.TargetPart == p.Id || b.Type == "spray_water"));
             var targeting = dna.Behaviors.Where(b => b.TargetPart == p.Id).ToList();
-            var thermal = targeting.FirstOrDefault(b => b.Type == "heat" || b.Type == "cool");
+            var thermal = targeting.FirstOrDefault(b => b.Type == "heat" || b.Type == "cool" || b.Type == "heat_cook");
             if (thermal != null && thermal.Parameters.TryGetValue("powerW", out float tw))
                 return new Consumer { PartId = p.Id, Type = p.Type, Watts = Mathf.Max(0f, tw), Continuous = true, From = Source.Behavior };
             // 風を送る・吸い込む・空気をきれいにする風を受け持つファンは、回す回転と機能の式から数える（FanWatts。2026-12-09、D-94）
@@ -162,7 +186,7 @@ namespace ImpossibleLab.Core
             }
             var model = p.ModelInfo;
             float? mw = model?.Spec("powerW");
-            if (mw.HasValue && mw.Value > 0f) return new Consumer { PartId = p.Id, Type = p.Type, Watts = mw.Value, Continuous = cont, From = Source.Model };
+            if (mw.HasValue && mw.Value > 0f) return new Consumer { PartId = p.Id, Type = p.Type, Watts = mw.Value, Continuous = allTime, From = Source.Model };
             var lamp = targeting.FirstOrDefault(b => b.Type == "illuminate");
             if (lamp != null) return new Consumer { PartId = p.Id, Type = p.Type, Watts = LampWatts(lamp), Continuous = true, From = Source.Behavior };
             foreach (var b in targeting)
@@ -172,7 +196,7 @@ namespace ImpossibleLab.Core
             }
             if (targeting.Any(b => b.Type == "detect")) return new Consumer { PartId = p.Id, Type = p.Type, Watts = BlockCoefficients.V("detectPowerW"), Continuous = true, From = Source.Behavior };
             var med = TypeMedian(p.Type, "powerW");
-            if (med.HasValue) return new Consumer { PartId = p.Id, Type = p.Type, Watts = med.Value, Continuous = cont, From = Source.TypeMedian };
+            if (med.HasValue) return new Consumer { PartId = p.Id, Type = p.Type, Watts = med.Value, Continuous = allTime, From = Source.TypeMedian };
             return null;
         }
 
@@ -188,6 +212,7 @@ namespace ImpossibleLab.Core
             switch (b.Type)
             {
                 case "spray_water":
+                    if (TapWater(dna, b)) return null;
                     if (target?.Type != "pump" && dna.Parts.Any(x => x.Type == "pump")) return null;
                     return SprayModel.Evaluate(Param(b, "flowLpm", 2f), Param(b, "pressureKPa", 150f), Param(b, "sprayDeg", 30f), Param(b, "aimDeg", 20f), 0.5f).PowerW;
                 case "blow_air":
@@ -218,6 +243,11 @@ namespace ImpossibleLab.Core
                 case "hoist": return Mathf.Max(0f, Param(b, "maxLoadKg", 20f)) * RealityModel.Gravity * Mathf.Max(0f, Param(b, "speed", 0.15f)) / BlockCoefficients.V("liftEfficiency");
                 case "convey": return ConveyModel.Evaluate(Param(b, "beltSpeed", 0.2f), Param(b, "inclineDeg", 0f), ConveyModel.LengthM(target), 0.5f, 0.15f, 20f, 10f).PowerW;
                 case "rotate_table": return TypeMedian("turntable", "powerW") ?? BlockCoefficients.V("jointMotorPowerW");
+                // 2026-12-25：分野の機能（docs/blocks.md 18章）
+                case "heat_cook": return Mathf.Max(0f, Param(b, "powerW", 500f));
+                case "stir": return target?.Type != "motor" && dna.Parts.Any(x => x.Type == "motor") ? (float?)null : TypeMedian("stirrer", "powerW") ?? BlockCoefficients.V("jointMotorPowerW");
+                case "propel_water": return target?.Type == "sail" ? (float?)null : Mathf.Max(0f, Param(b, "thrustN", 8f)) * Mathf.Max(0.3f, Param(b, "speedLimit", 1f)) / BlockCoefficients.V("screwEfficiency");
+                case "dry": return target?.Type == "fan" ? AirFormulaWatts(dna, b) : (float?)null;
                 default: return null;
             }
         }
@@ -264,9 +294,9 @@ namespace ImpossibleLab.Core
         /// <summary>風を起こす機能の、式の電力（W）：風を送るは吹き出しの風の運動エネルギー、吸い込む・空気をきれいにするは風量 × 圧力。どれも ÷ ファンの効率。</summary>
         static float AirFormulaWatts(InventionDna dna, BehaviorSpec b)
         {
-            if (b.Type != "blow_air") return AirWatts(dna, b);
+            if (b.Type != "blow_air" && b.Type != "dry") return AirWatts(dna, b);
             var target = b.TargetPart != null ? dna.FindPart(b.TargetPart) : null;
-            return BreezeModel.Evaluate(Param(b, "airSpeed", 4f), target != null ? BlockParts.FaceDiameter(target) : 0.08f, 1f).PowerW;
+            return BreezeModel.Evaluate(Param(b, "airSpeed", b.Type == "dry" ? 0.5f : 4f), target != null ? BlockParts.FaceDiameter(target) : 0.08f, 1f).PowerW;
         }
 
         /// <summary>吸い込む・空気をきれいにする機能の、風を起こす電力（W）。</summary>
@@ -326,7 +356,7 @@ namespace ImpossibleLab.Core
             // 電気を使う部品の種類でない部品（本体など）に付いた機能の電力も数える
             foreach (var b in dna.Behaviors)
             {
-                if (!PoweredBehaviors.Contains(b.Type) || (b.TargetPart != null && (counted.Contains(b.TargetPart) || IsManual(dna.FindPart(b.TargetPart))))) continue;
+                if (!PoweredBehaviors.Contains(b.Type) || (b.TargetPart != null && (counted.Contains(b.TargetPart) || IsManual(dna.FindPart(b.TargetPart)))) || TapWater(dna, b)) continue;
                 float w = b.Type == "illuminate" ? LampWatts(b)
                         : b.Type == "detect" ? BlockCoefficients.V("detectPowerW")
                         : BehaviorWatts(dna, b) is float bw ? bw
@@ -377,6 +407,7 @@ namespace ImpossibleLab.Core
                 if (t >= use0 && t < use0 + r.HoursPerDay) e -= r.UsePowerW * 0.1f;
                 if (t >= sun0 && t < sun0 + r.SunHours) e += r.SolarRatedW * BlockCoefficients.V("solarDerate") * 0.1f;
                 if (r.Gen.CrankWh > 0f && t >= crank0 && t < crank0 + crankH) e += r.Gen.CrankWh / crankH * 0.1f;
+                e += r.Gen.FlowWh / 24f * 0.1f; // 風車・水車は 1 日の中で均等にためる
                 if (r.Gen.PiezoWh > 0f && r.HoursPerDay > 0f && t >= use0 && t < use0 + r.HoursPerDay) e += r.Gen.PiezoWh / r.HoursPerDay * 0.1f;
                 e = Mathf.Clamp(e, 0f, r.UsableWh);
                 a[i] = 100f * e / r.UsableWh;

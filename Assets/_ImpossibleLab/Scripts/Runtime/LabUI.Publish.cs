@@ -38,7 +38,7 @@ namespace ImpossibleLab
 
             if (App.Publish == PublishStep.Confirm)
             {
-                string request = string.IsNullOrWhiteSpace(inv.RequestText) ? "依頼の言葉の記録はありません" : ConsoleLayer.Fit(inv.RequestText.Trim(), 70);
+                string request = string.IsNullOrWhiteSpace(inv.RequestText) ? "依頼の言葉の記録はありません" : inv.RequestText.Trim(); // 全文を出す（入りきらなければ頁で送る）
                 c.Plate(LX, 78f, PW, 468f, "公開するもの");
                 ConParasJa(48f, 130f, 414f, 540f, new[]
                 {
@@ -208,8 +208,9 @@ namespace ImpossibleLab
         }
 
         /// <summary>折り返す文を上から積む（語の切れ目だけで折り返す）。</summary>
+        // 語の切れ目での折り返しは ConParas がする（実際の幅で測る。2026-12-20）
         float ConParasJa(float x, float y, float w, float yMax, IEnumerable<(string text, Color col)> items, float size = 16f) =>
-            ConParas(x, y, w, yMax, items.Select(p => (JaWrap.Wrap(p.text, w / size - 0.6f), p.col)), size);
+            ConParas(x, y, w, yMax, items, size);
 
         /// <summary>真ん中の試作品を、全体が見える向きで撮って JPEG にする（撮れなければ null）。</summary>
         byte[] CaptureProductJpg(InventionDna dna)

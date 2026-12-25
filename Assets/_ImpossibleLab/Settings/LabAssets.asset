@@ -26,6 +26,7 @@ MonoBehaviour:
   MannequinHit: {fileID: 2100000, guid: edf70ab5c8c96324f82078b2ed77a139, type: 2}
   WetZone: {fileID: 2100000, guid: cd2a7464b5abae64cb175b2fc7f4d0c6, type: 2}
   RainParticle: {fileID: 2100000, guid: 7641370778eb047428090ad4befb1e91, type: 2}
+  RainDrop: {fileID: 2100000, guid: ee70506fcea17204ab875695025ae13b, type: 2}
   Fader: {fileID: 2100000, guid: a0aa2ae1442c8f54e84460a97310fac2, type: 2}
   Ground: {fileID: 2100000, guid: cdb08815f3cbfcc4d9cad4d65eabb967, type: 2}
   RainSample: {fileID: 4900000, guid: 864f7b84ee405be48aa3b1ce35b4a7f2, type: 3}
@@ -37,20 +38,21 @@ MonoBehaviour:
   PartShade: {fileID: 2100000, guid: 4689bda5350c1b64e8961d182af83f90, type: 2}
   GlowOrange: {fileID: 2100000, guid: 93b77b06f810f9540b8de984c1ff238f, type: 2}
   LightPanel: {fileID: 2100000, guid: b4a2c6646dcbbc444a1799cf0735e4fa, type: 2}
-  CentralDevice: {fileID: 919132149155446097, guid: 8b58c7e02f3a58d4cb968e0787da938c, type: 3}
-  LabRoom: {fileID: 919132149155446097, guid: aff467f74e162a14f9bc39140b82c271, type: 3}
-  LabDetails: {fileID: 919132149155446097, guid: 0e2f4c8c2f89d964eb3a21184a1800bc, type: 3}
-  RobotArm: {fileID: 919132149155446097, guid: ce5297c026fe59345af8a111bfea097b, type: 3}
-  Workbench: {fileID: 919132149155446097, guid: c717169afad5e7c46a14e3437554cb64, type: 3}
-  GalleryCase: {fileID: 919132149155446097, guid: 2c19c58e71206494eb308b4e1a13081c, type: 3}
-  Gate: {fileID: 919132149155446097, guid: f5df470bdccd1b243989602e9f72aaf7, type: 3}
-  FloorConcrete: {fileID: 2100000, guid: 54fc84725033c234b9c33d7b70bf9afd, type: 2}
+  CentralDevice: {fileID: 0}
+  LabRoom: {fileID: 0}
+  LabDetails: {fileID: 0}
+  RobotArm: {fileID: 0}
+  Workbench: {fileID: 0}
+  GalleryCase: {fileID: 0}
+  Gate: {fileID: 0}
+  FloorConcrete: {fileID: 0}
   Screen: {fileID: 2100000, guid: d9a767308ff1d9c48bac6416104cd1e6, type: 2}
   Sky: {fileID: 2100000, guid: 35765abaae30dc44eb88f80063be9e4f, type: 2}
-  Plant: {fileID: 919132149155446097, guid: 4e3ec562bbfad254bb9c56d5f28efcdd, type: 3}
+  Plant: {fileID: 0}
   PartKit: {fileID: 919132149155446097, guid: 3fd7ec635203f834b8f77eccde0e65cd, type: 3}
   LabHuman: {fileID: 919132149155446097, guid: bdfbd61020748264c8ff35b8ee117b5a, type: 3}
   LabHumanProps: {fileID: 919132149155446097, guid: 36768ed2977a7b444b0fb1c9379f2ce6, type: 3}
+  HubEnv: {fileID: 11400000, guid: 5496cc5b8a2df094e8fc3cf359dbcc62, type: 2}
   PartCanopy: {fileID: 2100000, guid: 00829e73aa420d74a9bb35c824dfa119, type: 2}
   LensGlow: {fileID: 2100000, guid: f74f1056b1f6c7646909aa91e1b8db47, type: 2}
-  PlantLeaves: {fileID: 2100000, guid: 9bca8b4556ae98941958bac50a9bed03, type: 2}
+  PlantLeaves: {fileID: 0}

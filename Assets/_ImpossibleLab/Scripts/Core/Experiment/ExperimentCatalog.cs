@@ -93,7 +93,7 @@ namespace ImpossibleLab.Core
         public const float ReactionTimeout = 30f;
 
         public static readonly ScenarioInfo[] Scenarios =
-        {
+        new ScenarioInfo[] {
             new ScenarioInfo { Id = Stand, LabelJa = "その場に立つ", Description = "人型モデルが立ち、装置が頭上などで働く",
                 AllowedModules = new[] { "rain", "wind", "darkness", "sunlight", "targets", "obstacles", "garden", "breeze", "viewer", "phone", "floor", "room", "dispense", "items", "payload", "bag" }, JudgedByCriteria = true },
             new ScenarioInfo { Id = WalkRoute, LabelJa = "ルートを歩く", Description = "案内役の人型モデルが決まったルートを歩き、装置がついていく",
@@ -134,10 +134,10 @@ namespace ImpossibleLab.Core
             // 2026-12-01：機能 第1弾の追加（道案内）
             new ScenarioInfo { Id = GuidedWalk, LabelJa = "案内で歩く", Description = "人型モデルが知らない道を歩き、曲がり角ごとに発明の知らせで曲がれるかを見る",
                 AllowedModules = new[] { "route" }, RequiredModules = new[] { "route" }, JudgedByCriteria = true },
-        };
+        }.Concat(FieldCatalog.Scenarios).ToArray(); // 2026-12-25：分野の実験 15
 
         public static readonly ModuleInfo[] Modules =
-        {
+        new ModuleInfo[] {
             new ModuleInfo { Id = "rain", LabelJa = "雨", Params = new[] { P("intensity", "雨量", "mm/h", 5f, 80f, 20f, step: 5f) } },
             new ModuleInfo { Id = "wind", LabelJa = "風", Params = new[] { P("speed", "風速", "m/s", 0f, 15f, 3f, step: 1f), P("directionDeg", "風向", "°", 0f, 359.9f, 90f, step: 45f) } },
             new ModuleInfo { Id = "obstacles", LabelJa = "障害物", Params = new[] { P("count", "障害物の数", "個", 0f, 10f, 4f, step: 1f, integer: true) } },
@@ -216,18 +216,19 @@ namespace ImpossibleLab.Core
                 P("lengthM", "1個の長さ", "m", 0.03f, 0.6f, 0.15f, step: 0.01f) } },
             new ModuleInfo { Id = "bag", LabelJa = "しまうかばん", Params = new[] {
                 P("lengthM", "かばんに入る長さ", "m", 0.15f, 1f, 0.35f, step: 0.05f) } },
-        };
+        }.Concat(FieldCatalog.Modules).ToArray();
 
         static readonly string[] Rain = { "rain" };
 
         /// <summary>総質量を出すシナリオ（合格条件で判定する組み立て式の実験。雨の stand は RainSimulator のため出さない）。
         /// Metrics より前に宣言する（静的フィールドは書いた順に初期化される）。</summary>
-        static readonly string[] MassScenarios = { Stand, SitStill, DropTest, LiftTask, ClimbSlope, DailyUse, WearWalk, OutdoorWeather, SafetyCheck, KeepTemp, StrengthCheck, NightRoad, NoiseCheck, StepOver, GuidedWalk };
+        static readonly string[] MassScenarios = new[] { Stand, SitStill, DropTest, LiftTask, ClimbSlope, DailyUse, WearWalk, OutdoorWeather, SafetyCheck, KeepTemp, StrengthCheck, NightRoad, NoiseCheck, StepOver, GuidedWalk }
+            .Concat(FieldCatalog.Ids).ToArray();
         static readonly string[] Daily = { DailyUse };
         static readonly string[] Usage = { "usage" };
 
         public static readonly MetricInfo[] Metrics =
-        {
+        new MetricInfo[] {
             // 雨具（stand + rain）。値は RainExperimentResult の専用の項目にも入る
             new MetricInfo { Key = "wetnessScore", LabelJa = "被濡れスコア", Unit = " 粒/秒", Format = "0.0", Scenarios = new[] { Stand }, AnyBlocks = new[] { "rain_shield" }, Modules = Rain, Min = 0, Max = 1000 },
             new MetricInfo { Key = "coverageRatio", LabelJa = "防護率", Format = "0.000", LowerIsBetter = false, Scenarios = new[] { Stand }, AnyBlocks = new[] { "rain_shield" }, Modules = Rain, Min = 0, Max = 1 },
@@ -260,7 +261,7 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "dropCount", LabelJa = "落とした回数", Unit = " 回", Format = "0", Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "grip", "lift_load", "hoist" }, Min = 0, Max = 100 },
             new MetricInfo { Key = "liftTime", LabelJa = "持ち上げ時間", Unit = " 秒", Format = "0.0", Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "grip", "lift_load", "hoist" }, Min = 0, Max = LiftTimeout },
             new MetricInfo { Key = "liftPowerW", LabelJa = "持ち上げの電力", Unit = " W", Format = "0.0", Primary = false, Scenarios = new[] { LiftTask }, AnyBlocks = new[] { "lift_load", "hoist" }, Min = 0, Max = 100000 },
-            new MetricInfo { Key = "blockPowerW", LabelJa = "機能の消費電力", Unit = " W", Format = "0.0", Primary = false, RealityOnly = true, Scenarios = new[] { Stand, SitStill, LiftTask, ClimbSlope }, Min = 0, Max = 100000 },
+            new MetricInfo { Key = "blockPowerW", LabelJa = "機能の消費電力", Unit = " W", Format = "0.0", Primary = false, RealityOnly = true, Scenarios = new[] { Stand, SitStill, LiftTask, ClimbSlope }.Concat(FieldCatalog.Ids).ToArray(), Min = 0, Max = 100000 },
             // 6週目：走行（坂）
             new MetricInfo { Key = "climbedRatio", LabelJa = "坂を上った割合", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { ClimbSlope }, AnyBlocks = new[] { "drive" }, Modules = new[] { "slope" }, Min = 0, Max = 1 },
             new MetricInfo { Key = "climbTime", LabelJa = "坂を上り切る時間", Unit = " 秒", Format = "0.0", Scenarios = new[] { ClimbSlope }, AnyBlocks = new[] { "drive" }, Modules = new[] { "slope" }, Min = 0, Max = ClimbTimeout },
@@ -364,7 +365,7 @@ namespace ImpossibleLab.Core
             new MetricInfo { Key = "deploySec", LabelJa = "広げるまでの時間", Unit = " 秒", Format = "0.0", Scenarios = new[] { Stand }, AnyBlocks = new[] { "fold" }, Modules = new[] { "bag" }, Min = 0, Max = 1000 },
             new MetricInfo { Key = "slopeHoldRatio", LabelJa = "坂で止まっていられる余裕", Format = "0.00", LowerIsBetter = false, Scenarios = new[] { ClimbSlope }, AnyBlocks = new[] { "brake_stop" }, Modules = new[] { "slope" }, Min = 0, Max = 100000 },
             new MetricInfo { Key = "stopDistanceM", LabelJa = "下り坂で止まるまでの距離", Unit = " m", Format = "0.00", Primary = false, Scenarios = new[] { ClimbSlope }, AnyBlocks = new[] { "brake_stop" }, Modules = new[] { "slope" }, Min = 0, Max = 10000 },
-        };
+        }.Concat(FieldCatalog.Metrics).ToArray();
 
         /// <summary>坂を上り切れなかったときの「坂を上り切る時間」の値（秒）。</summary>
         public const float ClimbTimeout = 60f;
@@ -379,7 +380,7 @@ namespace ImpossibleLab.Core
         /// 結果に出た計測項目の分だけ使う。理由の文には（要出典）（調整用）を付けない（画面の合格の基準の板に、出典未確認の目安と出す）。
         /// </summary>
         public static readonly PlanCriterion[] DefaultCriteria =
-        {
+        new PlanCriterion[] {
             new PlanCriterion { Metric = "footIlluminance", Op = ">=", Value = 10f, Reason = "足元の段差が見える目安" },
             new PlanCriterion { Metric = "shadeRatio", Op = ">=", Value = 0.6f, Reason = "体の6割以上を日陰にする" },
             new PlanCriterion { Metric = "detectionRate", Op = ">=", Value = 0.8f, Reason = "8割以上の対象に気づく" },
@@ -438,7 +439,7 @@ namespace ImpossibleLab.Core
             new PlanCriterion { Metric = "bagFitRatio", Op = "<=", Value = 1f, Reason = "たたむとかばんに入る" },
             new PlanCriterion { Metric = "deploySec", Op = "<=", Value = BlockCoefficients.V("deployTargetSec"), Reason = "すぐに広げて使える" },
             new PlanCriterion { Metric = "slopeHoldRatio", Op = ">=", Value = 1f, Reason = "手を離しても坂で止まっていられる" },
-        };
+        }.Concat(FieldCatalog.Criteria).ToArray();
 
         /// <summary>計画に合格条件がないときの条件。期待（動きの手順の実験）を決めた計画では、期待の達成率の基準を期待の時間の割合にする。</summary>
         public static IEnumerable<PlanCriterion> DefaultCriteriaFor(ExperimentPlan plan)

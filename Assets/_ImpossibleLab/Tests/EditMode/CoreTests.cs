@@ -218,6 +218,32 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual(4f, windy.WindForceN / w3.WindForceN, 1e-3f);
         }
 
+        // 位置を保つ係数の幅と、安定化の電力（2026-12-14、SERVICE_READINESS 129）
+        [Test] public void RealityModel_HoldCoefficientsHaveRanges_AndStabilizationCostsPower()
+        {
+            var m = Model();
+            foreach (var id in new[] { "holdStiffnessNPerM", "stiffnessGainPerStab", "stabilizationPowerFraction" })
+                Assert.Greater(m.Get(id).Max, m.Get(id).Min, id + " に幅がない");
+            // 悲観の値では真ん中の値より流され、楽観の値では流されにくい
+            var n = m.Estimate(0.6f, 0f, 0.3f, 4f, RealityCase.Nominal);
+            var lo = m.Estimate(0.6f, 0f, 0.3f, 4f, RealityCase.Pessimistic);
+            var hi = m.Estimate(0.6f, 0f, 0.3f, 4f, RealityCase.Optimistic);
+            Assert.IsTrue(n.CanHoldPosition && lo.CanHoldPosition);
+            Assert.Greater(lo.DriftM, n.DriftM);
+            Assert.Less(hi.DriftM, n.DriftM);
+            Assert.Less(lo.HoldStiffnessNPerM, n.HoldStiffnessNPerM);
+            // 安定化を強めると流されにくくなるが、飛ぶ電力が (1 + f s) 倍になる
+            var s0 = m.Estimate(0.6f, 0f, 0f, 4f, RealityCase.Nominal);
+            var s1 = m.Estimate(0.6f, 0f, 1f, 4f, RealityCase.Nominal);
+            Assert.Less(s1.DriftM, s0.DriftM);
+            Assert.AreEqual(0f, s0.StabilizationPowerW, 1e-6f);
+            float flight = s0.IdealPowerW / (m.Get("figureOfMerit").Value * m.Get("driveEfficiency").Value);
+            Assert.AreEqual(flight * m.Get("stabilizationPowerFraction").Value, s1.StabilizationPowerW, 1e-3f);
+            Assert.AreEqual(s0.PowerW + s1.StabilizationPowerW, s1.PowerW, 1e-3f);
+            Assert.Less(s1.RuntimeMinutes, s0.RuntimeMinutes);
+            Assert.AreEqual(s0.MassKg, s1.MassKg, 1e-6f, "安定化の強さは制御の設定なので、重さは変えない");
+        }
+
         [Test] public void Reality_StrongWindWithLargeSkirt_CannotHoldPosition()
         {
             var dna = Sample();

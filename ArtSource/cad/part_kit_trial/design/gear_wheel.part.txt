@@ -1,0 +1,26 @@
+partdown 2
+part "平歯車" {
+  material "PA12"
+  color "#e4e6e8"
+  made by injection_mold
+  or made by machine, material "360 brass"
+  or made by print
+  param teeth: count = 30 in 18..60 "歯の数"
+  param module: length = 1.25 "モジュール"
+  param width: length = 8 "歯の幅"
+  let root = module * (teeth - 2.5) / 2
+  sketch plan on xy(-width / 2) { outline = gear(teeth, module: module, backlash: 0.1) - circle(d: 10) }
+  wheel = extrude(plan, width)
+  // 歯先の面取り。かみ合いやすくし、角の光も拾う
+  tooth_top = chamfer(edges(wheel.end, wheel.sides), 0.35)
+  tooth_low = chamfer(edges(wheel.start, wheel.sides), 0.35)
+  // 軽くするために薄くした円板
+  sketch top_plan on xy(width / 2) { band = circle(r: root - 2.4) - circle(d: 15.6) }
+  web_top = cut(top_plan, depth: 2.6)
+  sketch low_plan on xy(-width / 2 + 2.6) { band = circle(r: root - 2.4) - circle(d: 15.6) }
+  web_low = cut(low_plan, depth: 2.6)
+  // 肉抜きの穴
+  sketch hole_plan on xy { holes = spin(circle(d: 4.6, center: [11.2, 0]), count: 6) }
+  lighten = cut(hole_plan)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

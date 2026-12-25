@@ -205,6 +205,8 @@ button { font: inherit; color: inherit; }
 /* 部品表の今の価格（押すまで閉じている。「すべて表示」の hidden とは別に開け閉めする） */
 .tbl tr.price-row.closed { display: none; }
 .tbl tr.price-row td { border-top: 0; padding-top: 0; text-align: left; }
+/* 「今の価格を見る／閉じる」は途中で折り返さない。長い方の幅を取っておき、開け閉めで表の列がずれないようにする */
+.tbl .price-tg { white-space: nowrap; min-width: 8em; text-align: left; }
 .prices { display: grid; gap: 8px; max-width: 46em; }
 .prices a.txt { text-decoration: underline; justify-self: start; }
 .price-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -735,6 +737,10 @@ button.th-item:hover { background: var(--plate-2); }
 .seen { font-size: 14px; color: var(--mut); }
 .msg .seen { grid-column: 2; margin-top: 2px; }
 .reason .seen { margin-top: 8px; }
+.msgs > .reason { margin: 16px 0 0; }
+.kind-q { font-size: var(--s1); color: var(--cy); margin-top: 4px; }
+.ended-box { display: grid; gap: 6px; }
+.ended-note { white-space: pre-wrap; }
 .consult { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--plate-3); display: grid; gap: 10px; justify-items: start; } /* taste-skill-ignore 作業の画面の区切り */
 .consult h3 { margin: 0; font: 500 var(--s2)/1.4 var(--jp); }
 .consult p { font-size: var(--s1); color: var(--mut); max-width: 44em; }

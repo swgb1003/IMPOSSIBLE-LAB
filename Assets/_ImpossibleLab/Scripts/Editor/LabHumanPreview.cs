@@ -28,7 +28,7 @@ namespace ImpossibleLab.EditorTools
             var zone = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             zone.transform.localScale = new Vector3(0.44f, 0.875f, 0.44f); zone.transform.position = new Vector3(0f, 0.875f, 0f);
             if (a.WetZone != null) zone.GetComponent<Renderer>().sharedMaterial = a.WetZone;
-            if (a.LabHuman == null) a.LabHuman = AssetDatabase.LoadAssetAtPath<GameObject>(LabHumanSetup.Dir + "/LabHuman.fbx");
+            if (a.LabHuman == null) a.LabHuman = AssetDatabase.LoadAssetAtPath<GameObject>(LabHumanSetup.HumanPath);
             if (a.LabHumanProps == null) a.LabHumanProps = AssetDatabase.LoadAssetAtPath<GameObject>(LabHumanSetup.Dir + "/LabHumanProps.fbx");
             Debug.Log($"ILAB_HUMAN preview model={a.LabHuman} props={a.LabHumanProps}");
             LabHuman h = null;
@@ -53,6 +53,7 @@ namespace ImpossibleLab.EditorTools
                 {
                     var go = new GameObject("Baked_" + smr.name);
                     go.transform.SetPositionAndRotation(smr.transform.position, smr.transform.rotation);
+                    go.transform.localScale = smr.transform.lossyScale; // 背をそろえる倍率（LabHuman.FitHeight）も入れる。入れないと手だけがずれて写る
                     var mesh = new Mesh(); smr.BakeMesh(mesh, true);
                     go.AddComponent<MeshFilter>().sharedMesh = mesh;
                     go.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials;
@@ -88,6 +89,17 @@ namespace ImpossibleLab.EditorTools
             Shot("stand_front", new Vector3(0.3f, 1.2f, 3.6f), new Vector3(0f, 0.95f, 0f));
             Shot("stand_side", new Vector3(3.6f, 1.2f, 0f), new Vector3(0f, 0.95f, 0f));
             Shot("stand_feet", new Vector3(0.5f, 0.45f, 1.3f), new Vector3(0f, 0.1f, 0f));
+            Shot("stand_shin", new Vector3(-0.5f, 0.5f, 1.0f), new Vector3(0f, 0.18f, 0f));
+            Shot("stand_heel", new Vector3(0.4f, 0.5f, -1.1f), new Vector3(0f, 0.18f, 0f));
+            // 靴の部品をはく発明の足もと：素足、すそを長ぐつに入れた形、片足だけ
+            h.Barefoot(true, true);
+            Shot("feet_bare", new Vector3(0.45f, 0.4f, 1.0f), new Vector3(0f, 0.1f, 0f));
+            Shot("feet_bare_side", new Vector3(1.0f, 0.3f, 0.1f), new Vector3(0f, 0.1f, 0f));
+            h.TuckPants(true, true);
+            Shot("feet_tuck", new Vector3(0.6f, 0.5f, 1.3f), new Vector3(0f, 0.2f, 0f));
+            h.TuckPants(false, false); h.Barefoot(true, false);
+            Shot("feet_left", new Vector3(0.45f, 0.4f, 1.0f), new Vector3(0f, 0.1f, 0f));
+            h.Barefoot(false, false);
             h.SetMode(LabHuman.Act.HandsBusy);
             h.Apply(2f);
             {
@@ -101,6 +113,19 @@ namespace ImpossibleLab.EditorTools
             Shot("busy_34", new Vector3(-2.0f, 1.5f, 2.4f), new Vector3(0f, 1.1f, 0f));
             Shot("busy_side", new Vector3(3.4f, 1.3f, 0.2f), new Vector3(0f, 1.0f, 0f));
             Shot("busy_hands", new Vector3(-0.55f, 1.45f, 0.95f), new Vector3(0f, 1.1f, 0.15f));
+            // スマホを持つ手：本人の目・画面側・裏・左・右から寄って見る
+            {
+                var ph = h.transform.Find("PROP_Phone");
+                if (ph != null)
+                {
+                    var c = ph.position;
+                    Shot("phone_eye", h.Eye + Vector3.up * 0.05f, c);
+                    Shot("phone_back", c + new Vector3(-0.15f, -0.05f, 0.5f), c);
+                    Shot("phone_left", c + new Vector3(-0.5f, 0.1f, 0f), c);
+                    Shot("phone_right", c + new Vector3(0.5f, 0.1f, 0.1f), c);
+                    Shot("phone_under", c + new Vector3(0.1f, -0.4f, 0.3f), c);
+                }
+            }
             Shot("busy_zone", new Vector3(0.6f, 1.3f, 3.4f), new Vector3(0f, 1.0f, 0f), zoneOn: true);
             h.Apply(5.4f);
             Shot("busy_lookup", new Vector3(0.6f, 1.3f, 3.4f), new Vector3(0f, 1.0f, 0f));

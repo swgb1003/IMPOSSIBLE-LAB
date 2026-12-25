@@ -16,8 +16,8 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 namespace ImpossibleLab.EditorTools
 {
     /// <summary>
-    /// 単一Hubシーン（仕様22章）を生成する。中央研究室（グレーボックス）＋実験ゲート＋RainLab。
-    /// 建築寸法は仕様の初期値。プリミティブのみで構築し、外部アセットを参照しない。
+    /// 単一Hubシーン（仕様22章）を生成する。中央研究室＋実験ゲート＋RainLab。
+    /// 研究室は写真のような研究所（LabPhotoBuilder、D-104）。その形と画像が無いときだけ、従来の部屋（モデル、無ければ基本形状）を組み立てる。
     /// </summary>
     public static class SceneBuilder
     {
@@ -25,13 +25,16 @@ namespace ImpossibleLab.EditorTools
         const string SamplesRoot = "Assets/Samples/XR Interaction Toolkit/3.0.8";
         static LabAssets A;
         // 実験場は窓（奥の壁 +Z）から見えないよう、窓のない手前の壁の向こうに置く
-        static readonly Vector3 RainLabPos = new Vector3(0, 0, -80);
+        internal static readonly Vector3 RainLabPos = new Vector3(0, 0, -80);
 
         public static void Build()
         {
             A = AssetDatabase.LoadAssetAtPath<LabAssets>(ProjectSetup.LabAssetsPath);
             if (A == null || A.Font == null) throw new System.InvalidOperationException("LabAssets/フォントが未生成です。先に ProjectSetup.RunAll を実行してください。");
             LabTheme.Font = A.Font; LabTheme.FontBold = A.FontBold;
+
+            bool photo = LabPhotoBuilder.Ready;
+            if (photo) { LabPhotoBuilder.Import(); DropOldRoom(A); }
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -49,8 +52,12 @@ namespace ImpossibleLab.EditorTools
             lightGo.transform.rotation = Quaternion.Euler(52, -30, 0);
 
             var env = new GameObject("Environment").transform;
-            var lab = BuildCentralLab(env, out var displayPoint, out var ring, out var hologram, out var arms, out var gateL, out var gateR);
-            var rain = BuildRainLab(env);
+            LabPhotoBuilder.Parts room = null;
+            Transform displayPoint, gateL, gateR; Renderer ring; GameObject hologram; Transform[] arms;
+            var lab = photo ? BuildPhotoLab(env, out room, out displayPoint, out ring, out hologram, out arms, out gateL, out gateR)
+                : BuildCentralLab(env, out displayPoint, out ring, out hologram, out arms, out gateL, out gateR);
+            GameObject hall = null;
+            var rain = BuildRainLab(env, photo && LabPhotoBuilder.RainReady, ref hall);
 
             // ---- XR ----
             new GameObject("XR Interaction Manager").AddComponent<XRInteractionManager>();
@@ -102,6 +109,7 @@ namespace ImpossibleLab.EditorTools
             app.RingLight = ring;
             app.Hologram = hologram;
             app.GateDoorLeft = gateL; app.GateDoorRight = gateR;
+            if (photo) { app.GateClosed = 0f; app.GateSlide = 1.42f; app.Photo = AddPhotoLab(room, hall, light, origin); }
             app.RainLab = rain;
             app.Origin = origin;
             app.Fader = fader;
@@ -111,7 +119,7 @@ namespace ImpossibleLab.EditorTools
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
-            AddLightProbes(displayPoint);
+            if (!photo) AddLightProbes(displayPoint);
             // 雨の実験室は焼き込みに含めない（研究室から離れていて光の基準点が無く、真っ黒になったため）。
             // 従来どおり実行中の光と影、環境光で照らす
             foreach (var r in rain.GetComponentsInChildren<MeshRenderer>(true))
@@ -119,15 +127,103 @@ namespace ImpossibleLab.EditorTools
                 GameObjectUtility.SetStaticEditorFlags(r.gameObject, GameObjectUtility.GetStaticEditorFlags(r.gameObject) & ~StaticEditorFlags.ContributeGI);
                 r.lightProbeUsage = LightProbeUsage.Off;
             }
-            BakeLighting();
-            BakeDisplayProbe(displayPoint);
+            BakeLighting(); // 写真版の研究所は対象に入らない（光は画像に焼いてある）。実験場のまわりの光と、空の映り込みを作るために行う
+            if (photo) { AddPhotoProbe("DisplayReflectionProbe", new Vector3(0, 4f, 0), new Vector3(24f, 9f, 24f), LabPhotoBuilder.Probe); if (hall != null) AddPhotoProbe("RainReflectionProbe", RainLabPos + new Vector3(0, 4.3f, -2f), new Vector3(21f, 9f, 21f), LabPhotoBuilder.RainProbe); }
+            else BakeDisplayProbe(displayPoint);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("ILAB_SCENE_BUILT " + ScenePath);
         }
 
-        // ================= CENTRAL LAB =================
+        // ================= 写真のような研究所（D-104） =================
+        /// <summary>従来の部屋のモデルへの参照を外す（アプリに入れないため。モデルのファイルは残す）。</summary>
+        static void DropOldRoom(LabAssets a)
+        {
+            a.CentralDevice = a.LabRoom = a.LabDetails = a.RobotArm = a.Workbench = a.GalleryCase = a.Gate = a.Plant = null;
+            a.FloorConcrete = a.PlantLeaves = null;
+            EditorUtility.SetDirty(a);
+        }
+
+        /// <summary>部屋・当たり判定・役割のある場所（発明品の表示位置、案内の文字、立ち位置、操作パネル）を置く。場所は従来の研究室と同じ。</summary>
+        static Transform BuildPhotoLab(Transform env, out LabPhotoBuilder.Parts room, out Transform displayPoint, out Renderer ring, out GameObject hologram,
+            out Transform[] arms, out Transform gateL, out Transform gateR)
+        {
+            var lab = new GameObject("CENTRAL LAB").transform;
+            lab.SetParent(env, false);
+            room = LabPhotoBuilder.Place(lab);
+            foreach (var floor in LabPhotoBuilder.Colliders(lab)) AddTeleport(floor);
+            var table = Cyl("InventionTable_Base", lab, new Vector3(0, 0.45f, 0), new Vector3(3.16f, 0.45f, 3.16f), A.RobotWhite);
+            Object.DestroyImmediate(table.GetComponent<MeshRenderer>());
+            Object.DestroyImmediate(table.GetComponent<MeshFilter>());
+            displayPoint = AddDisplayPoint(lab);
+            hologram = AddHologram(lab);
+            // 後ろが明るい草原なので、白い文字に濃い青の影を付けて読めるようにする
+            var holo = hologram.GetComponentInChildren<TMP_Text>();
+            holo.color = new Color(0.94f, 0.98f, 1f);
+            holo.fontSharedMaterial = LabPhotoBuilder.HologramText(holo.fontSharedMaterial);
+            AddWorkshopSpots(lab);
+            ring = room.Ring; arms = room.Shoulders; gateL = room.DoorL; gateR = room.DoorR;
+            return lab;
+        }
+
+        static PhotoLab AddPhotoLab(LabPhotoBuilder.Parts room, GameObject hall, Light key, XROrigin origin)
+        {
+            var p = new GameObject("PhotoLab").AddComponent<PhotoLab>();
+            p.Room = room.Room; p.Upstairs = room.Upstairs; p.BehindGate = room.BehindGate; p.GateDoor = room.DoorR;
+            p.Ring = room.Ring; p.Beam = room.Beam;
+            p.KeyLight = key; p.Eye = origin.Camera; p.Origin = origin.transform;
+            p.RainRoom = hall; p.HubEnv = LabPhotoBuilder.HubEnv; p.RainEnv = hall != null ? LabPhotoBuilder.RainEnv : null;
+            // 研究所は、天井の装置の光の輪が真上から照らす向き。実験場は、試験区画の真上のやぐらの灯（写真版が無ければ従来の灯のまま）
+            p.Rain = hall != null ? new PhotoLab.Sun { Euler = new Vector3(66, 24, 0), Color = new Color(1f, 0.97f, 0.93f), Intensity = 0.6f, Shadow = 0.6f }
+                : new PhotoLab.Sun { Euler = key.transform.eulerAngles, Color = key.color, Intensity = key.intensity, Shadow = key.shadowStrength };
+            p.Hub = new PhotoLab.Sun { Euler = new Vector3(62, -24, 0), Color = new Color(1f, 0.96f, 0.90f), Intensity = 0.55f, Shadow = 0.55f };
+            return p;
+        }
+
+        /// <summary>動く物のつやに映る部屋（部屋と窓の外を写した画像。LabPhotoBuilder が作る）。</summary>
+        static void AddPhotoProbe(string name, Vector3 at, Vector3 size, Texture room)
+        {
+            var go = new GameObject(name);
+            go.transform.position = at;
+            var probe = go.AddComponent<ReflectionProbe>();
+            probe.mode = ReflectionProbeMode.Custom;
+            probe.size = size;
+            probe.importance = 1;
+            probe.customBakedTexture = room;
+        }
+
+        /// <summary>発明品の表示位置。</summary>
+        static Transform AddDisplayPoint(Transform lab)
+        {
+            var t = new GameObject("DisplayPoint").transform;
+            t.SetParent(lab, false);
+            t.localPosition = new Vector3(0, 1.45f, 0);
+            return t;
+        }
+
+        /// <summary>AI INVENTOR のホログラム表示（待機時のみ）。</summary>
+        static GameObject AddHologram(Transform lab)
+        {
+            var g = new GameObject("Hologram");
+            g.transform.SetParent(lab, false);
+            var c = SignCanvas("HoloText", g.transform, new Vector3(0, 1.75f, -0.2f), Quaternion.identity, new Vector2(900, 300));
+            var t = UiKit.Text(c.transform, "<size=60%>どんな発明をしますか？</size>", 90, LabTheme.AccentLight, bold: true, align: TextAlignmentOptions.Center);
+            UiKit.Stretch(t.rectTransform);
+            return g;
+        }
+
+        /// <summary>立ち位置とコンソール（正面約1.2m・やや下向き）。</summary>
+        static void AddWorkshopSpots(Transform lab)
+        {
+            foreach (var (name, at) in new[] { ("WorkshopPlayerSpot", new Vector3(0, 0, -3.3f)), ("WorkshopConsoleSpot", new Vector3(0, 1.0f, -2.1f)) })
+            {
+                var t = new GameObject(name).transform;
+                t.SetParent(lab, false); t.localPosition = at; t.localRotation = Quaternion.identity;
+            }
+        }
+
+        // ================= CENTRAL LAB（従来の部屋） =================
         static Transform BuildCentralLab(Transform env, out Transform displayPoint, out Renderer ring, out GameObject hologram,
             out Transform[] arms, out Transform gateL, out Transform gateR)
         {
@@ -176,16 +272,8 @@ namespace ImpossibleLab.EditorTools
                 Cyl("HoloEmitter", lab, new Vector3(0, 0.93f, 0), new Vector3(1.4f, 0.02f, 1.4f), A.AccentBlue);
             }
 
-            // 発明品の表示位置
-            displayPoint = new GameObject("DisplayPoint").transform;
-            displayPoint.SetParent(lab, false);
-            displayPoint.localPosition = new Vector3(0, 1.45f, 0);
-            // AI INVENTOR ホログラム表示（待機時のみ）
-            hologram = new GameObject("Hologram");
-            hologram.transform.SetParent(lab, false);
-            var holoCanvas = SignCanvas("HoloText", hologram.transform, new Vector3(0, 1.75f, -0.2f), Quaternion.identity, new Vector2(900, 300));
-            var ht = UiKit.Text(holoCanvas.transform, "<size=60%>どんな発明をしますか？</size>", 90, LabTheme.AccentLight, bold: true, align: TextAlignmentOptions.Center);
-            UiKit.Stretch(ht.rectTransform);
+            displayPoint = AddDisplayPoint(lab);
+            hologram = AddHologram(lab);
 
             // ロボットアーム（演出物）。モデルがあれば肩（ARM_Upper）を関節として使う
             var joints = new List<Transform>();
@@ -230,11 +318,7 @@ namespace ImpossibleLab.EditorTools
                     foreach (var r in pl.GetComponentsInChildren<MeshRenderer>()) if (r.name == "PLANT_Leaves") r.shadowCastingMode = ShadowCastingMode.Off;
                 }
             }
-            // サイン（上部ナビの代わりに研究室の固定サインで案内, 仕様21.3）
-            var sign = SignCanvas("Sign_Main", lab, new Vector3(-7.85f, 2.9f, 1.5f), Quaternion.Euler(0, -90, 0), new Vector2(3200, 900));
-            var st = UiKit.Text(sign.transform, "IMPOSSIBLE LAB", 300, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.MidlineLeft);
-            UiKit.Stretch(st.rectTransform, 80, 40, 40, 40);
-            SignBackground(sign);
+            // 左の壁の「IMPOSSIBLE LAB」のサインは置かない（2026-12-20 に外した）
 
             // INVENTION GALLERY（展示台）
             for (int i = 0; i < 3; i++)
@@ -269,14 +353,10 @@ namespace ImpossibleLab.EditorTools
             // モデルのゲートは上の梁（高さ 3.6〜4.1 m・手前の面 Z −0.4）の上の背板の前に出す
             var gs = SignCanvas("Sign_Gate", gate, A.Gate != null ? new Vector3(0, 4.25f, -0.45f) : new Vector3(0, 4.05f, -0.3f), Quaternion.identity, new Vector2(2800, 300));
             SignBackground(gs);
-            var gst = UiKit.Text(gs.transform, "03  EXPERIMENT GATE ｜ 実験ゲート", 125, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.Center);
+            var gst = UiKit.Text(gs.transform, "EXPERIMENT GATE ｜ 実験ゲート", 125, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.Center);
             UiKit.Stretch(gst.rectTransform);
 
-            // 立ち位置とコンソール（正面約1.2m・やや下向き）
-            var spot = new GameObject("WorkshopPlayerSpot").transform;
-            spot.SetParent(lab, false); spot.localPosition = new Vector3(0, 0, -3.3f); spot.localRotation = Quaternion.identity;
-            var cspot = new GameObject("WorkshopConsoleSpot").transform;
-            cspot.SetParent(lab, false); cspot.localPosition = new Vector3(0, 1.0f, -2.1f); cspot.localRotation = Quaternion.identity;
+            AddWorkshopSpots(lab);
             return lab;
         }
 
@@ -361,15 +441,19 @@ namespace ImpossibleLab.EditorTools
         }
 
         // ================= RainLab =================
-        static RainLabController BuildRainLab(Transform env)
+        static RainLabController BuildRainLab(Transform env, bool photo, ref GameObject hall)
         {
             var root = new GameObject("TestZone_RainLab").transform;
             root.SetParent(env, false);
             root.position = RainLabPos;
-            var ground = Box("Ground", root, new Vector3(0, -0.05f, 0), new Vector3(24, 0.1f, 24), A.Ground);
-            AddTeleport(ground);
-            Box("Shelter_Back", root, new Vector3(0, 1.5f, 6), new Vector3(10, 3, 0.2f), A.Concrete);
-            for (int i = -2; i <= 2; i++) Box("Marker_" + i, root, new Vector3(i * 1.0f, 0.003f, 0), new Vector3(0.02f, 0.004f, 0.6f), A.AccentOrange);
+            if (photo) { hall = LabPhotoBuilder.PlaceRain(root, out var floors); foreach (var f in floors) AddTeleport(f); }
+            else
+            {
+                var ground = Box("Ground", root, new Vector3(0, -0.05f, 0), new Vector3(24, 0.1f, 24), A.Ground);
+                AddTeleport(ground);
+                Box("Shelter_Back", root, new Vector3(0, 1.5f, 6), new Vector3(10, 3, 0.2f), A.Concrete);
+                for (int i = -2; i <= 2; i++) Box("Marker_" + i, root, new Vector3(i * 1.0f, 0.003f, 0), new Vector3(0.02f, 0.004f, 0.6f), A.AccentOrange);
+            }
             // 判定用マネキン：円筒（半径0.22m・高さ1.75m）＋簡易人体
             var man = new GameObject("Mannequin").transform;
             man.SetParent(root, false);
@@ -399,6 +483,11 @@ namespace ImpossibleLab.EditorTools
             var pr = rainGo.GetComponent<ParticleSystemRenderer>();
             pr.renderMode = ParticleSystemRenderMode.Stretch; pr.velocityScale = 0.03f; pr.lengthScale = 1f;
             pr.sharedMaterial = A.RainParticle; pr.shadowCastingMode = ShadowCastingMode.Off;
+            if (photo && A.RainDrop != null)
+            {
+                // 写真版：細くすきとおった筋。長さはカメラで写した雨と同じく、1/40 秒ほどの間に落ちる長さ
+                pr.sharedMaterial = A.RainDrop; main.startSize = 0.007f; pr.velocityScale = 0.028f;
+            }
 
             var ctrl = root.gameObject.AddComponent<RainLabController>();
             ctrl.Rain = ps;
@@ -410,8 +499,9 @@ namespace ImpossibleLab.EditorTools
             var cspot = new GameObject("ConsoleSpot").transform;
             cspot.SetParent(root, false); cspot.localPosition = new Vector3(0, 1.0f, -3.3f); cspot.localRotation = Quaternion.identity;
             ctrl.PlayerSpot = spot; ctrl.ConsoleSpot = cspot;
-            var sign = SignCanvas("Sign_RainLab", root, new Vector3(0, 2.6f, 5.85f), Quaternion.identity, new Vector2(2600, 300));
-            SignBackground(sign);
+            // 写真版では、やぐらに下げた看板の板（ArtSource/cad/lab の RAIN_sign）の上に文字だけを置く
+            var sign = SignCanvas("Sign_RainLab", root, photo ? new Vector3(0, 3.29f, 3.146f) : new Vector3(0, 2.6f, 5.85f), Quaternion.identity, new Vector2(2600, 300));
+            if (!photo) SignBackground(sign);
             var t = UiKit.Text(sign.transform, "雨と風の実験場", 140, LabTheme.TextPrimary, bold: true, align: TextAlignmentOptions.Center);
             UiKit.Stretch(t.rectTransform);
             return ctrl;

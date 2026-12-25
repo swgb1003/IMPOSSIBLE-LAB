@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-bath-rail",
+  "name": "置くだけの浴室手すり",
+  "purpose": "壁に穴を開けずに置き、すべらないマットで足元も守る浴室の手すり。",
+  "overview": "お風呂の出入り口に置いて使う手すり。人が寄りかかっても支え、ぬれた足元はすべり止めのマットで守る。",
+  "tags": ["safety", "assist"],
+  "scenes": ["life", "health"],
+  "users": "立ち上がるときや浴室で、体を支えたい人",
+  "mount": "ground",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "rail", "type": "handrail", "shape": "box", "material": "steel", "position": [0, 0, 0], "scale": [0.65, 0.8, 0.55], "role": "寄りかかる体を支える", "model": "hrl-stand"},
+    {"id": "sheet", "type": "anti_slip_sheet", "shape": "box", "material": "rubber", "position": [0, -0.402, 0.05], "scale": [0.4, 0.004, 0.3], "role": "ぬれた足と手すりがすべるのを防ぐ", "model": "asl-bath"},
+    {"id": "grip", "type": "cushion", "shape": "box", "material": "foam", "position": [0, 0.405, 0], "scale": [0.4, 0.03, 0.045], "role": "手でにぎる所をやわらかくする"},
+    {"id": "mark", "type": "reflector", "shape": "box", "material": "plastic", "position": [0, 0.06, 0.0155], "scale": [0.3, 0.02, 0.003], "role": "暗くても手すりの場所が分かる"}
+  ],
+  "behaviors": [
+    {"type": "support_lean", "targetPart": "rail", "parameters": {"ratedLoadN": 600}},
+    {"type": "prevent_slip", "targetPart": "sheet", "parameters": {"friction": 0.75}}
+  ],
+  "functionMap": [
+    {"need": "寄りかかっても支える", "blocks": ["support_lean"], "status": "simulated", "how": "手すりが耐える力と、体を預ける力を比べる。"},
+    {"need": "ぬれてもすべらない", "blocks": ["prevent_slip"], "status": "simulated", "how": "マットのまさつを、歩くのに要るまさつと比べる。"},
+    {"need": "壁に穴を開けない", "blocks": [], "metrics": ["standTipDeg"], "status": "simplified", "note": "横から強く引いたときの倒れ方は、傾きの計算だけで見ている。", "how": "床に置く広い足で立ち、倒れるまでの傾きを計算する。"},
+    {"need": "転んでもけがをしない", "blocks": [], "status": "unverifiable", "note": "けがをするかどうかは、この研究所では決められない。", "how": "転ばないための道具。ひとりのときは無理をしないでほしい。"}
+  ]
+}

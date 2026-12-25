@@ -180,6 +180,47 @@ namespace ImpossibleLab.Tests
             Assert.AreEqual(n, s.Vertices);
         }
 
+        [Test] public void Compact_RestoresTheSamePoints_AndIsSmaller()
+        {
+            var mesh = new GlbMesh();
+            var p = new GlbPrimitive { Positions = new Vector3[300], Normals = new Vector3[300], Indices = Enumerable.Range(0, 300).ToArray() };
+            for (int i = 0; i < 300; i++) { p.Positions[i] = new Vector3(0.7f + Mathf.Sin(i) * 0.3f, i * 0.001f, Mathf.Cos(i) * 0.02f); p.Normals[i] = new Vector3(Mathf.Sin(i), 0f, Mathf.Cos(i)); }
+            mesh.Primitives.Add(p);
+            var place = Matrix4x4.TRS(new Vector3(0.3f, 0.1f, 0.2f), Quaternion.Euler(0, 90, 0), new Vector3(1f, 2f, 3f));
+            var nodes = new[] { Part("p", At(0, place)) };
+            var plain = GlbWriter.Write(nodes, new[] { mesh }, OneMaterial, "invention");
+            var glb = GlbWriter.Write(nodes, new[] { mesh }, OneMaterial, "invention", null, compact: true);
+            Assert.Less(glb.Length, plain.Length * 0.65f);
+            Assert.IsNull(Check(plain).Json["extensionsRequired"], "ふつうの書き方では拡張を使わない");
+
+            var s = Check(glb);
+            Assert.AreEqual(300, s.Vertices);
+            Assert.AreEqual("KHR_mesh_quantization", s.Json["extensionsRequired"][0].Value<string>());
+            Assert.AreEqual("KHR_mesh_quantization", s.Json["extensionsUsed"][0].Value<string>());
+            var prim = s.Json["meshes"][0]["primitives"][0];
+            var pos = s.Json["accessors"][prim["attributes"].Value<int>("POSITION")];
+            Assert.AreEqual(5122, pos.Value<int>("componentType"));
+            Assert.IsTrue(pos.Value<bool>("normalized"));
+            var view = s.Json["bufferViews"][pos.Value<int>("bufferView")];
+            Assert.AreEqual(8, view.Value<int>("byteStride"), "4 バイトの倍数");
+            int off = DataStart(glb) + view.Value<int>("byteOffset");
+            var a = s.Json["nodes"].First(n => n["matrix"] != null)["matrix"].Values<float>().ToArray();
+            var nor = s.Json["accessors"][prim["attributes"].Value<int>("NORMAL")];
+            var nview = s.Json["bufferViews"][nor.Value<int>("bufferView")];
+            Assert.AreEqual(5120, nor.Value<int>("componentType"));
+            Assert.AreEqual(4, nview.Value<int>("byteStride"));
+            int noff = DataStart(glb) + nview.Value<int>("byteOffset");
+            for (int i = 0; i < 300; i++)
+            {
+                float X(int k) => BitConverter.ToInt16(glb, off + i * 8 + k * 2) / 32767f;
+                var g = new Vector3(a[0] * X(0) + a[4] * X(1) + a[8] * X(2) + a[12], a[1] * X(0) + a[5] * X(1) + a[9] * X(2) + a[13], a[2] * X(0) + a[6] * X(1) + a[10] * X(2) + a[14]);
+                var u = place.MultiplyPoint3x4(p.Positions[i]); u.x = -u.x;
+                Assert.Less((u - g).magnitude, 1e-4f, "0.1 mm より近い");
+                float N(int k) => (sbyte)glb[noff + i * 4 + k] / 127f;
+                Assert.Less((new Vector3(N(0), N(1), N(2)) - new Vector3(-p.Normals[i].x, p.Normals[i].y, p.Normals[i].z)).magnitude, 0.01f);
+            }
+        }
+
         [Test] public void Inspect_RejectsBrokenFiles()
         {
             var glb = GlbWriter.Write(new[] { Part("a", At(0)) }, new[] { TriangleMesh(Vector3.zero) }, OneMaterial, "invention");

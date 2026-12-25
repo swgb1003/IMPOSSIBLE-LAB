@@ -33,6 +33,19 @@ namespace ImpossibleLab.Tests
             Assert.IsTrue(lines.Any(l => l.Contains("http://127.0.0.1:8787/")), string.Join(" / ", lines));
         }
 
+        [Test] public void LineStarts_KeepNumberWithUnit()
+        {
+            // 「3 件」「0.05 m」の数と単位の間（空白の前でも後ろでも）では行を始めない。全角の空白の後ろでは始めてよい
+            foreach (bool any in new[] { false, true })
+            {
+                const string s = "設計上の仮定 3 件　推定 2 件、段差 0.05 m";
+                var ok = JaWrap.LineStarts(s, any);
+                Assert.IsFalse(ok[s.IndexOf("3 件") + 1] || ok[s.IndexOf("3 件") + 2], "3 と件の間");
+                Assert.IsFalse(ok[s.IndexOf("0.05 m") + 4] || ok[s.IndexOf("0.05 m") + 5], "0.05 と m の間");
+                if (!any) Assert.IsTrue(ok[s.IndexOf("推定")], "全角の空白の後ろ");
+            }
+        }
+
         [Test] public void ShortTextAndEmpty_AreUnchanged()
         {
             Assert.AreEqual("公開はいつでも取り下げられます。", JaWrap.Wrap("公開はいつでも取り下げられます。", 23.7f));

@@ -48,7 +48,7 @@ namespace ImpossibleLab
             if (kind == "desk")
             {
                 // 研究室の作業台と同じ作り（白い天板・黒い板の脚・奥の幕板）。天板の上面が発明のいちばん下
-                float w = Mathf.Clamp(b.size.x + 0.3f, 0.6f, 2.0f), d = Mathf.Clamp(b.size.z + 0.25f, 0.45f, 1.4f);
+                float w = DeskWidth(b.size.x), d = DeskDepth(b.size.z);
                 const float t = 0.04f;
                 StandBox(white, new Vector3(cx, bottom - t * 0.5f, cz), new Vector3(w, t, d));
                 float legH = bottom - t;
@@ -68,7 +68,7 @@ namespace ImpossibleLab
             else
             {
                 // 天井の板（下の面が吊る高さ）と、それを支える左右の柱
-                float w = Mathf.Clamp(b.size.x + 0.5f, 0.8f, 2.4f), d = Mathf.Clamp(b.size.z + 0.4f, 0.6f, 2.4f);
+                float w = FrameWidth(b.size.x), d = Mathf.Clamp(b.size.z + 0.4f, 0.6f, 2.4f);
                 const float t = 0.04f;
                 StandBox(white, new Vector3(cx, top + t * 0.5f, cz), new Vector3(w, t, d));
                 foreach (float s in new[] { -1f, 1f })
@@ -79,6 +79,10 @@ namespace ImpossibleLab
                 }
             }
         }
+
+        static float DeskWidth(float item) => Mathf.Clamp(item + 0.3f, 0.6f, 2.0f);
+        static float FrameWidth(float item) => Mathf.Clamp(item + 0.5f, 0.8f, 2.4f);
+        static float DeskDepth(float item) => Mathf.Clamp(item + 0.25f, 0.45f, 1.4f);
 
         void StandBox(Material mat, Vector3 localCenter, Vector3 size)
         {

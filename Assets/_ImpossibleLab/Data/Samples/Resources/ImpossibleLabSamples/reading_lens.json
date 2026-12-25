@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-reading-lens",
+  "name": "手元を照らす拡大鏡スタンド",
+  "purpose": "小さな文字を、明るく、まぶしくなく、大きく見せる卓上の拡大鏡。",
+  "overview": "新聞や薬の説明書を下に置くと、レンズが文字を大きく見せ、拡散板を通したやわらかい光が手元を照らす。",
+  "tags": ["assist", "lighting"],
+  "scenes": ["life", "health"],
+  "users": "小さな文字が読みにくくなってきた人",
+  "mount": "ground",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "foot", "type": "body", "shape": "cylinder", "material": "steel", "position": [0, -0.16, -0.04], "scale": [0.18, 0.03, 0.18], "role": "倒れないようにする重い台"},
+    {"id": "pole", "type": "frame", "shape": "box", "material": "aluminum", "position": [0, 0.03, -0.08], "scale": [0.02, 0.36, 0.02], "role": "レンズと灯りを支える柱"},
+    {"id": "arm", "type": "frame", "shape": "box", "material": "aluminum", "position": [0, 0.14, -0.005], "scale": [0.02, 0.02, 0.15], "role": "レンズを手前にのばす腕"},
+    {"id": "lens", "type": "lens", "shape": "cylinder", "material": "glass", "position": [0, 0.14, 0.12], "scale": [0.11, 0.014, 0.11], "role": "下に置いた文字を 2 倍に大きく見せる", "model": "lns-110"},
+    {"id": "hood", "type": "panel", "shape": "box", "material": "plastic", "position": [0, 0.235, 0.0], "scale": [0.26, 0.01, 0.2], "role": "灯りを支え、上へ光をもらさない"},
+    {"id": "lamp", "type": "light", "shape": "cylinder", "material": "plastic", "position": [0, 0.218, 0.02], "scale": [0.03, 0.024, 0.03], "role": "手元を照らす灯り", "model": "led-spot5w"},
+    {"id": "diffuser", "type": "diffuser", "shape": "box", "material": "plastic", "position": [0, 0.203, 0.0], "scale": [0.26, 0.006, 0.18], "role": "光を広げて、まぶしさをやわらげる"},
+    {"id": "pack", "type": "battery", "shape": "box", "material": "plastic", "position": [0, -0.14, 0.0], "scale": [0.07, 0.016, 0.14], "role": "コードなしで灯りをつける", "model": "bat-bank10000"},
+    {"id": "dial", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [0.07, -0.138, 0.0], "scale": [0.025, 0.02, 0.025], "role": "明るさを変えるつまみ", "model": "sw-dial"}
+  ],
+  "behaviors": [
+    {"type": "magnify", "targetPart": "lens", "parameters": {"magnify": 2}},
+    {"type": "soften_light", "targetPart": "diffuser", "parameters": {"transmission": 0.6}},
+    {"type": "illuminate", "targetPart": "lamp", "parameters": {"lumens": 500, "beamAngleDeg": 100, "tiltDeg": 90}}
+  ],
+  "functionMap": [
+    {"need": "小さな文字が読める", "blocks": ["magnify"], "status": "simulated", "how": "文字の大きさと倍率、視力から、らくに読める距離を計算する。"},
+    {"need": "まぶしくない", "blocks": ["soften_light"], "status": "simulated", "how": "拡散板で光を広げ、光る面の明るさを目安と比べる。"},
+    {"need": "手元が明るい", "blocks": ["illuminate"], "metrics": ["pageLux"], "status": "simulated", "how": "灯りの強さと距離から、紙の上の明るさを計算する。"},
+    {"need": "目が疲れない", "blocks": [], "status": "unverifiable", "note": "目の疲れ方は人によって違い、この研究所では試せない。", "how": "30 分に 1 回は、遠くを見て休んでほしい。"}
+  ]
+}

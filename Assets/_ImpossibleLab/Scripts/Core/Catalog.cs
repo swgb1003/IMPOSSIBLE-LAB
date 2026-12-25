@@ -206,9 +206,134 @@ namespace ImpossibleLab.Core
             new PartTypeInfo { Type = "helmet_shell", LabelJa = "ヘルメットの殻", MinScale = 0.05f, MaxScale = 0.5f, DefaultShape = "box", Group = "living" },
             new PartTypeInfo { Type = "glove", LabelJa = "手袋", MinScale = 0.01f, MaxScale = 0.4f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "living" },
             new PartTypeInfo { Type = "shoe_sole", LabelJa = "靴底", MinScale = 0.01f, MaxScale = 0.4f, DefaultShape = "box", DefaultMaterial = "rubber", Group = "living" },
+            new PartTypeInfo { Type = "shoe", LabelJa = "靴（片足）", MinScale = 0.03f, MaxScale = 0.5f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "living" },
             new PartTypeInfo { Type = "garment", LabelJa = "服の生地", MinScale = 0.002f, MaxScale = 2.0f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "living" },
             new PartTypeInfo { Type = "planter", LabelJa = "プランター", MinScale = 0.05f, MaxScale = 1.5f, DefaultShape = "box", Group = "living" },
             new PartTypeInfo { Type = "umbrella_frame", LabelJa = "傘の骨", MinScale = 0.02f, MaxScale = 1.6f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "living" },
+            // ↓ 部品 110 種類（2026-12-25、ArtSource/data/parts_200*.py から書き出し。手で直さない）
+            // からくり
+            new PartTypeInfo { Type = "cam", LabelJa = "カム", MinScale = 0.0048f, MaxScale = 0.084f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "mechanism" },
+            new PartTypeInfo { Type = "crank", LabelJa = "クランク", MinScale = 0.0096f, MaxScale = 0.2f, DefaultShape = "box", DefaultMaterial = "steel", Group = "mechanism" },
+            new PartTypeInfo { Type = "lead_screw", LabelJa = "送りねじ", MinScale = 0.0072f, MaxScale = 0.56f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "mechanism" },
+            new PartTypeInfo { Type = "ratchet", LabelJa = "ラチェット", MinScale = 0.006f, MaxScale = 0.12f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "mechanism" },
+            new PartTypeInfo { Type = "clutch", LabelJa = "クラッチ", MinScale = 0.015f, MaxScale = 0.089f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "mechanism" },
+            new PartTypeInfo { Type = "damper", LabelJa = "ダンパー", MinScale = 0.0072f, MaxScale = 0.35f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "mechanism" },
+            new PartTypeInfo { Type = "flywheel", LabelJa = "はずみ車", MinScale = 0.0048f, MaxScale = 0.28f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "mechanism" },
+            new PartTypeInfo { Type = "universal_joint", LabelJa = "自在継手", MinScale = 0.0096f, MaxScale = 0.16f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "mechanism" },
+            new PartTypeInfo { Type = "bearing", LabelJa = "軸受け", MinScale = 0.0042f, MaxScale = 0.17f, DefaultShape = "ring", DefaultMaterial = "steel", Group = "mechanism" },
+            new PartTypeInfo { Type = "mainspring", LabelJa = "ぜんまい", MinScale = 0.0096f, MaxScale = 0.13f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "mechanism" },
+            // 体の補助
+            new PartTypeInfo { Type = "air_muscle", LabelJa = "空気の人工筋肉", MinScale = 0.0084f, MaxScale = 0.56f, DefaultShape = "cylinder", DefaultMaterial = "rubber", Group = "assist" },
+            new PartTypeInfo { Type = "sma_wire", LabelJa = "形状記憶ワイヤー", MinScale = 0.0048f, MaxScale = 0.14f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "assist" },
+            new PartTypeInfo { Type = "air_cylinder", LabelJa = "空気シリンダー", MinScale = 0.014f, MaxScale = 0.45f, DefaultShape = "cylinder", DefaultMaterial = "aluminum", Group = "assist" },
+            new PartTypeInfo { Type = "power_band", LabelJa = "強いゴム", MinScale = 0.0024f, MaxScale = 0.84f, DefaultShape = "box", DefaultMaterial = "rubber", Group = "assist" },
+            new PartTypeInfo { Type = "joint_brace", LabelJa = "関節サポーター", MinScale = 0.039f, MaxScale = 0.45f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "assist" },
+            new PartTypeInfo { Type = "exo_frame", LabelJa = "体に沿う骨組み", MinScale = 0.054f, MaxScale = 1.2f, DefaultShape = "box", DefaultMaterial = "aluminum", Group = "assist" },
+            new PartTypeInfo { Type = "lumbar_belt", LabelJa = "腰ベルト", MinScale = 0.072f, MaxScale = 0.49f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "assist" },
+            new PartTypeInfo { Type = "cane_tip", LabelJa = "つえの先", MinScale = 0.025f, MaxScale = 0.24f, DefaultShape = "cylinder", DefaultMaterial = "rubber", Group = "assist" },
+            new PartTypeInfo { Type = "shoulder_pad", LabelJa = "肩当て", MinScale = 0.01f, MaxScale = 0.49f, DefaultShape = "box", DefaultMaterial = "foam", Group = "assist" },
+            // 水
+            new PartTypeInfo { Type = "float", LabelJa = "浮き", MinScale = 0.03f, MaxScale = 1.2f, DefaultShape = "cylinder", DefaultMaterial = "foam", Group = "water" },
+            new PartTypeInfo { Type = "screw_prop", LabelJa = "スクリュー", MinScale = 0.014f, MaxScale = 0.26f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "water" },
+            new PartTypeInfo { Type = "rudder_fin", LabelJa = "かじ・ひれ", MinScale = 0.0048f, MaxScale = 0.59f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "water" },
+            new PartTypeInfo { Type = "anchor", LabelJa = "いかり", MinScale = 0.06f, MaxScale = 0.59f, DefaultShape = "box", DefaultMaterial = "steel", Group = "water" },
+            new PartTypeInfo { Type = "water_wheel", LabelJa = "水車", MinScale = 0.024f, MaxScale = 0.84f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "water" },
+            new PartTypeInfo { Type = "rain_gutter", LabelJa = "雨どい", MinScale = 0.015f, MaxScale = 1.4f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "water" },
+            new PartTypeInfo { Type = "water_filter", LabelJa = "浄水カートリッジ", MinScale = 0.03f, MaxScale = 0.42f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "water" },
+            new PartTypeInfo { Type = "faucet_adapter", LabelJa = "蛇口アダプター", MinScale = 0.012f, MaxScale = 0.13f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "water" },
+            new PartTypeInfo { Type = "shower_head", LabelJa = "シャワーヘッド", MinScale = 0.036f, MaxScale = 0.31f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "water" },
+            new PartTypeInfo { Type = "absorb_mat", LabelJa = "吸水マット", MinScale = 0.0048f, MaxScale = 0.84f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "water" },
+            // 空と風
+            new PartTypeInfo { Type = "wing", LabelJa = "翼", MinScale = 0.0036f, MaxScale = 1.7f, DefaultShape = "box", DefaultMaterial = "foam", Group = "air" },
+            new PartTypeInfo { Type = "tail_fin", LabelJa = "尾翼", MinScale = 0.024f, MaxScale = 0.56f, DefaultShape = "box", DefaultMaterial = "foam", Group = "air" },
+            new PartTypeInfo { Type = "parachute", LabelJa = "パラシュート", MinScale = 0.1f, MaxScale = 2f, DefaultShape = "dome", DefaultMaterial = "fabric", Group = "air" },
+            new PartTypeInfo { Type = "sail", LabelJa = "帆", MinScale = 0.0024f, MaxScale = 2f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "air" },
+            new PartTypeInfo { Type = "wind_turbine", LabelJa = "風車", MinScale = 0.036f, MaxScale = 1.7f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "air" },
+            new PartTypeInfo { Type = "prop_guard", LabelJa = "プロペラガード", MinScale = 0.01f, MaxScale = 0.49f, DefaultShape = "ring", DefaultMaterial = "plastic", Group = "air" },
+            new PartTypeInfo { Type = "landing_leg", LabelJa = "着陸脚", MinScale = 0.03f, MaxScale = 0.63f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "air" },
+            new PartTypeInfo { Type = "wind_vane", LabelJa = "風向き板", MinScale = 0.018f, MaxScale = 0.7f, DefaultShape = "box", DefaultMaterial = "aluminum", Group = "air" },
+            new PartTypeInfo { Type = "windshield", LabelJa = "風よけ", MinScale = 0.036f, MaxScale = 0.84f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "air" },
+            // 熱と料理
+            new PartTypeInfo { Type = "hot_plate", LabelJa = "ホットプレート", MinScale = 0.012f, MaxScale = 0.37f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "cooking" },
+            new PartTypeInfo { Type = "induction_coil", LabelJa = "IHコイル", MinScale = 0.015f, MaxScale = 0.28f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "cooking" },
+            new PartTypeInfo { Type = "steam_maker", LabelJa = "蒸気発生器", MinScale = 0.03f, MaxScale = 0.28f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "cooking" },
+            new PartTypeInfo { Type = "stirrer", LabelJa = "かき混ぜ棒", MinScale = 0.027f, MaxScale = 0.31f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "cooking" },
+            new PartTypeInfo { Type = "pot", LabelJa = "鍋", MinScale = 0.06f, MaxScale = 0.35f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "cooking" },
+            new PartTypeInfo { Type = "thermostat", LabelJa = "サーモスタット", MinScale = 0.0096f, MaxScale = 0.12f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "cooking" },
+            new PartTypeInfo { Type = "heat_store", LabelJa = "蓄熱材", MinScale = 0.0072f, MaxScale = 0.35f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "cooking" },
+            new PartTypeInfo { Type = "ice_pack", LabelJa = "保冷剤", MinScale = 0.009f, MaxScale = 0.37f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "cooking" },
+            new PartTypeInfo { Type = "range_hood", LabelJa = "換気フード", MinScale = 0.09f, MaxScale = 0.84f, DefaultShape = "box", DefaultMaterial = "steel", Group = "cooking" },
+            // 光と表示
+            new PartTypeInfo { Type = "lens", LabelJa = "レンズ", MinScale = 0.006f, MaxScale = 0.16f, DefaultShape = "cylinder", DefaultMaterial = "glass", Group = "optics" },
+            new PartTypeInfo { Type = "mirror", LabelJa = "ミラー", MinScale = 0.0024f, MaxScale = 0.42f, DefaultShape = "box", DefaultMaterial = "glass", Group = "optics" },
+            new PartTypeInfo { Type = "diffuser", LabelJa = "拡散板", MinScale = 0.001f, MaxScale = 0.42f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "optics" },
+            new PartTypeInfo { Type = "color_filter", LabelJa = "カラーフィルター", MinScale = 0.0024f, MaxScale = 0.12f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "optics" },
+            new PartTypeInfo { Type = "optical_fiber", LabelJa = "光ファイバー", MinScale = 0.006f, MaxScale = 0.42f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "optics" },
+            new PartTypeInfo { Type = "braille_display", LabelJa = "点字表示", MinScale = 0.01f, MaxScale = 0.26f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "optics" },
+            new PartTypeInfo { Type = "dimming_film", LabelJa = "調光フィルム", MinScale = 0.001f, MaxScale = 1.3f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "optics" },
+            new PartTypeInfo { Type = "lampshade", LabelJa = "ランプシェード", MinScale = 0.084f, MaxScale = 0.42f, DefaultShape = "cone", DefaultMaterial = "fabric", Group = "optics" },
+            new PartTypeInfo { Type = "sign_plate", LabelJa = "表示プレート", MinScale = 0.0012f, MaxScale = 0.3f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "optics" },
+            // 電気と制御
+            new PartTypeInfo { Type = "control_board", LabelJa = "制御基板", MinScale = 0.006f, MaxScale = 0.097f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "control" },
+            new PartTypeInfo { Type = "motor_driver", LabelJa = "モータードライバー", MinScale = 0.0072f, MaxScale = 0.098f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "control" },
+            new PartTypeInfo { Type = "relay", LabelJa = "リレー", MinScale = 0.012f, MaxScale = 0.087f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "control" },
+            new PartTypeInfo { Type = "fuse", LabelJa = "ヒューズ", MinScale = 0.0024f, MaxScale = 0.063f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "control" },
+            new PartTypeInfo { Type = "voltage_converter", LabelJa = "電圧変換器", MinScale = 0.0084f, MaxScale = 0.16f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "control" },
+            new PartTypeInfo { Type = "charge_controller", LabelJa = "充電回路", MinScale = 0.0036f, MaxScale = 0.19f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "control" },
+            new PartTypeInfo { Type = "cable", LabelJa = "配線", MinScale = 0.012f, MaxScale = 0.35f, DefaultShape = "cylinder", DefaultMaterial = "rubber", Group = "control" },
+            new PartTypeInfo { Type = "antenna", LabelJa = "アンテナ", MinScale = 0.0078f, MaxScale = 0.28f, DefaultShape = "cylinder", DefaultMaterial = "rubber", Group = "control" },
+            new PartTypeInfo { Type = "emergency_stop", LabelJa = "非常停止ボタン", MinScale = 0.018f, MaxScale = 0.16f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "control" },
+            new PartTypeInfo { Type = "memory_card", LabelJa = "記録カード", MinScale = 0.0024f, MaxScale = 0.084f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "control" },
+            // しまう・開ける
+            new PartTypeInfo { Type = "lid", LabelJa = "ふた", MinScale = 0.009f, MaxScale = 0.28f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "opening" },
+            new PartTypeInfo { Type = "sliding_door", LabelJa = "引き戸", MinScale = 0.0048f, MaxScale = 2f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "opening" },
+            new PartTypeInfo { Type = "shutter", LabelJa = "シャッター", MinScale = 0.027f, MaxScale = 1.4f, DefaultShape = "box", DefaultMaterial = "aluminum", Group = "opening" },
+            new PartTypeInfo { Type = "zipper", LabelJa = "ファスナー", MinScale = 0.0018f, MaxScale = 0.56f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "opening" },
+            new PartTypeInfo { Type = "divider", LabelJa = "仕切り板", MinScale = 0.027f, MaxScale = 0.42f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "opening" },
+            new PartTypeInfo { Type = "pill_case", LabelJa = "薬ケース", MinScale = 0.015f, MaxScale = 0.3f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "opening" },
+            new PartTypeInfo { Type = "code_lock", LabelJa = "暗証番号の鍵", MinScale = 0.012f, MaxScale = 0.23f, DefaultShape = "box", DefaultMaterial = "steel", Group = "opening" },
+            new PartTypeInfo { Type = "basket", LabelJa = "かご", MinScale = 0.072f, MaxScale = 0.56f, DefaultShape = "box", DefaultMaterial = "steel", Group = "opening" },
+            new PartTypeInfo { Type = "ic_tag", LabelJa = "ICタグ", MinScale = 0.0012f, MaxScale = 0.14f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "opening" },
+            // 安全・防災
+            new PartTypeInfo { Type = "anti_slip_sheet", LabelJa = "滑り止めシート", MinScale = 0.0012f, MaxScale = 0.84f, DefaultShape = "box", DefaultMaterial = "rubber", Group = "guard" },
+            new PartTypeInfo { Type = "handrail", LabelJa = "手すり", MinScale = 0.042f, MaxScale = 1.2f, DefaultShape = "box", DefaultMaterial = "steel", Group = "guard" },
+            new PartTypeInfo { Type = "fence", LabelJa = "柵", MinScale = 0.012f, MaxScale = 1.4f, DefaultShape = "box", DefaultMaterial = "steel", Group = "guard" },
+            new PartTypeInfo { Type = "safety_belt", LabelJa = "安全ベルト", MinScale = 0.0072f, MaxScale = 0.84f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "guard" },
+            new PartTypeInfo { Type = "joint_pad", LabelJa = "ひざ・ひじ当て", MinScale = 0.015f, MaxScale = 0.31f, DefaultShape = "box", DefaultMaterial = "foam", Group = "guard" },
+            new PartTypeInfo { Type = "goggles", LabelJa = "ゴーグル", MinScale = 0.027f, MaxScale = 0.26f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "guard" },
+            new PartTypeInfo { Type = "earmuff", LabelJa = "イヤーマフ", MinScale = 0.0084f, MaxScale = 0.28f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "guard" },
+            new PartTypeInfo { Type = "sound_panel", LabelJa = "防音材", MinScale = 0.0024f, MaxScale = 1.4f, DefaultShape = "box", DefaultMaterial = "foam", Group = "guard" },
+            new PartTypeInfo { Type = "face_mask", LabelJa = "マスク", MinScale = 0.024f, MaxScale = 0.24f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "guard" },
+            new PartTypeInfo { Type = "emergency_bell", LabelJa = "非常ベル", MinScale = 0.03f, MaxScale = 0.21f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "guard" },
+            // 洗う・乾かす
+            new PartTypeInfo { Type = "sponge", LabelJa = "洗うスポンジ", MinScale = 0.021f, MaxScale = 0.38f, DefaultShape = "box", DefaultMaterial = "foam", Group = "laundry" },
+            new PartTypeInfo { Type = "sticky_roller", LabelJa = "粘着ローラー", MinScale = 0.027f, MaxScale = 0.42f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "laundry" },
+            new PartTypeInfo { Type = "hanger", LabelJa = "ハンガー", MinScale = 0.0072f, MaxScale = 0.77f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "laundry" },
+            new PartTypeInfo { Type = "drying_rod", LabelJa = "物干しざお", MinScale = 0.015f, MaxScale = 2f, DefaultShape = "cylinder", DefaultMaterial = "aluminum", Group = "laundry" },
+            new PartTypeInfo { Type = "rotary_drum", LabelJa = "回転ドラム", MinScale = 0.1f, MaxScale = 0.54f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "laundry" },
+            new PartTypeInfo { Type = "wringer", LabelJa = "しぼり器", MinScale = 0.06f, MaxScale = 0.54f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "laundry" },
+            new PartTypeInfo { Type = "desiccant", LabelJa = "乾燥剤", MinScale = 0.0048f, MaxScale = 0.34f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "laundry" },
+            new PartTypeInfo { Type = "trash_bin", LabelJa = "ごみ箱", MinScale = 0.072f, MaxScale = 0.87f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "laundry" },
+            // 庭とペット
+            new PartTypeInfo { Type = "plant_stake", LabelJa = "支柱", MinScale = 0.0036f, MaxScale = 1.3f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "garden" },
+            new PartTypeInfo { Type = "greenhouse_cover", LabelJa = "温室カバー", MinScale = 0.13f, MaxScale = 1.7f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "garden" },
+            new PartTypeInfo { Type = "potting_soil", LabelJa = "培養土", MinScale = 0.036f, MaxScale = 0.42f, DefaultShape = "box", DefaultMaterial = "foam", Group = "garden" },
+            new PartTypeInfo { Type = "seeder", LabelJa = "種まき器", MinScale = 0.027f, MaxScale = 0.76f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "garden" },
+            new PartTypeInfo { Type = "hydro_tray", LabelJa = "水耕トレー", MinScale = 0.054f, MaxScale = 0.84f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "garden" },
+            new PartTypeInfo { Type = "pet_bowl", LabelJa = "ペットの器", MinScale = 0.03f, MaxScale = 0.3f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "garden" },
+            new PartTypeInfo { Type = "pet_collar", LabelJa = "首輪", MinScale = 0.0072f, MaxScale = 0.25f, DefaultShape = "ring", DefaultMaterial = "fabric", Group = "garden" },
+            new PartTypeInfo { Type = "pet_leash", LabelJa = "リード", MinScale = 0.018f, MaxScale = 0.56f, DefaultShape = "box", DefaultMaterial = "fabric", Group = "garden" },
+            new PartTypeInfo { Type = "perch", LabelJa = "止まり木", MinScale = 0.0084f, MaxScale = 0.56f, DefaultShape = "cylinder", DefaultMaterial = "plastic", Group = "garden" },
+            // 音楽と遊び
+            new PartTypeInfo { Type = "music_string", LabelJa = "弦", MinScale = 0.0036f, MaxScale = 0.2f, DefaultShape = "cylinder", DefaultMaterial = "steel", Group = "play" },
+            new PartTypeInfo { Type = "keyboard_keys", LabelJa = "鍵盤", MinScale = 0.015f, MaxScale = 0.73f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "play" },
+            new PartTypeInfo { Type = "drum_skin", LabelJa = "太鼓の皮", MinScale = 0.015f, MaxScale = 0.35f, DefaultShape = "cylinder", DefaultMaterial = "fabric", Group = "play" },
+            new PartTypeInfo { Type = "bell", LabelJa = "鈴", MinScale = 0.006f, MaxScale = 0.084f, DefaultShape = "sphere", DefaultMaterial = "steel", Group = "play" },
+            new PartTypeInfo { Type = "toy_block", LabelJa = "積み木", MinScale = 0.0066f, MaxScale = 0.28f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "play" },
+            new PartTypeInfo { Type = "ball", LabelJa = "ボール", MinScale = 0.04f, MaxScale = 0.28f, DefaultShape = "sphere", DefaultMaterial = "rubber", Group = "play" },
+            new PartTypeInfo { Type = "swing_seat", LabelJa = "ブランコの座面", MinScale = 0.018f, MaxScale = 1.3f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "play" },
+            new PartTypeInfo { Type = "joystick", LabelJa = "ジョイスティック", MinScale = 0.015f, MaxScale = 0.2f, DefaultShape = "box", DefaultMaterial = "plastic", Group = "play" },
+            // ↑ 部品 110 種類
         };
 
         /// <summary>部品のまとまり（AI への説明と画面の並び）。</summary>
@@ -218,7 +343,20 @@ namespace ImpossibleLab.Core
             new NamedOption("sensing", "センサー"), new NamedOption("output", "光・音・知らせる"), new NamedOption("thermal", "熱"),
             new NamedOption("fluid", "流体・風"), new NamedOption("mounting", "取り付け"), new NamedOption("protection", "守る"),
             new NamedOption("cleaning", "掃除と手入れ"), new NamedOption("storage", "入れる・出す"), new NamedOption("living", "体と暮らし"),
+            // 2026-12-25：部品 110 種類の分野
+            new NamedOption("mechanism", "からくり"), new NamedOption("assist", "体の補助"), new NamedOption("water", "水"),
+            new NamedOption("air", "空と風"), new NamedOption("cooking", "熱と料理"), new NamedOption("optics", "光と表示"),
+            new NamedOption("control", "電気と制御"), new NamedOption("opening", "しまう・開ける"), new NamedOption("guard", "安全・防災"),
+            new NamedOption("laundry", "洗う・乾かす"), new NamedOption("garden", "庭とペット"), new NamedOption("play", "音楽と遊び"),
         };
+
+        static readonly HashSet<string> FieldGroups = new HashSet<string>
+        {
+            "mechanism", "assist", "water", "air", "cooking", "optics", "control", "opening", "guard", "laundry", "garden", "play",
+        };
+
+        /// <summary>種類の名前だけで何の部品か分かる種類か（分野ごとに足した 110 種類。部品の id から名前を推測しない）。</summary>
+        public static bool IsFieldPart(string type) => Part(type) is PartTypeInfo p && FieldGroups.Contains(p.Group);
 
         /// <summary>前からある部品のまとまり（表に Group を書かずに済むよう、ここでまとめて決める）。</summary>
         static readonly Dictionary<string, string> LegacyGroups = new Dictionary<string, string>
@@ -301,7 +439,7 @@ namespace ImpossibleLab.Core
         public static string FunctionStatusJa(string s) => s == "simulated" ? "検証する" : s == "simplified" ? "単純化して検証" : s == "demonstrated" ? "動きで見せる" : "検証できない";
 
         public static readonly BehaviorInfo[] Behaviors =
-        {
+        new BehaviorInfo[] {
             new BehaviorInfo { Type = "follow_user", LabelJa = "ユーザー追従", Parameters = new[] {
                 P("speed", "追従速度", "m/s", 0.1f, 3f, 1f),
                 P("followDistance", "追従距離", "m", 0.5f, 3f, 1.2f) } },
@@ -346,7 +484,7 @@ namespace ImpossibleLab.Core
                 P("radius", "日よけの半径", "m", 0.2f, 1.5f, 0.6f),
                 P("opacity", "遮光率", "", 0.1f, 1f, 0.9f) } },
             new BehaviorInfo { Type = "impact_cushion", LabelJa = "衝撃吸収", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "cushion", "helmet_shell", "shoe_sole" }, ModelJa = "ばね・ダンパーの落下モデル。厚みを使い切ると硬くなる", Parameters = new[] {
+                AllowedTargetTypes = new[] { "cushion", "helmet_shell", "shoe_sole", "shoe", "joint_pad", "landing_leg" }, ModelJa = "ばね・ダンパーの落下モデル。厚みを使い切ると硬くなる", Parameters = new[] {
                 P("thicknessM", "緩衝材の厚み", "m", 0.005f, 0.2f, 0.03f, "0.000"),
                 P("stiffness", "緩衝材の硬さ", "N/m", 500f, 200000f, 20000f, "0") } },
             new BehaviorInfo { Type = "grip", LabelJa = "つかむ", RequiresTargetPart = true,
@@ -354,7 +492,7 @@ namespace ImpossibleLab.Core
                 P("gripForceN", "つかむ力", "N", 1f, 200f, 30f, "0"),
                 P("openingM", "開き幅", "m", 0.02f, 0.6f, 0.2f) } },
             new BehaviorInfo { Type = "lift_load", LabelJa = "持ち上げ", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "arm", "motor", "telescopic", "slide_rail", "scissor_lift" }, ModelJa = "一定の速さで持ち上げる：電力 = m g v ÷ 効率", Parameters = new[] {
+                AllowedTargetTypes = new[] { "arm", "motor", "telescopic", "slide_rail", "scissor_lift", "air_cylinder", "lead_screw" }, ModelJa = "一定の速さで持ち上げる：電力 = m g v ÷ 効率", Parameters = new[] {
                 P("maxLoadKg", "持ち上げられる重さ", "kg", 0.5f, 30f, 5f, "0.0"),
                 P("liftHeightM", "持ち上げられる高さ", "m", 0.1f, 2f, 0.8f),
                 P("speed", "持ち上げる速さ", "m/s", 0.05f, 1f, 0.2f) } },
@@ -368,13 +506,13 @@ namespace ImpossibleLab.Core
                 P("rangeM", "検知距離", "m", 0.5f, 30f, 5f, "0.0"),
                 P("fovDeg", "視野角", "°", 10f, 360f, 90f, "0") } },
             new BehaviorInfo { Type = "alert", LabelJa = "通知", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "light", "speaker", "display", "vibrator" }, ModelJa = "音：距離の逆二乗で弱まる、光：点の光が気づく照度に届く距離", Parameters = new[] {
+                AllowedTargetTypes = new[] { "light", "speaker", "display", "vibrator", "emergency_bell", "bell" }, ModelJa = "音：距離の逆二乗で弱まる、光：点の光が気づく照度に届く距離", Parameters = new[] {
                 P("loudnessDb", "1 m 先の音の大きさ", "dB", 0f, 110f, 80f, "0"),
                 P("lightLumens", "光の明るさ", "lm", 0f, 500f, 50f, "0"),
                 P("flashHz", "点滅の速さ", "Hz", 0f, 10f, 2f, "0.0") } },
             // ---- 機能 第1弾の追加（2026-12-01、いまある部品だけで作れる機能）。計算式は Core/Blocks/BlockModels2.cs・docs/blocks.md 15章 ----
             new BehaviorInfo { Type = "spray_water", LabelJa = "水を出す", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "nozzle", "pump", "hose", "valve", "sprinkler" }, ModelJa = "水の速さ v = Cv√(2P/ρ)、放物線の距離 × 空気抵抗の割合、扇形（スプリンクラーは回って円）に降る。電力 = 圧力 × 流量 ÷ ポンプの効率", Parameters = new[] {
+                AllowedTargetTypes = new[] { "nozzle", "pump", "hose", "valve", "sprinkler", "shower_head", "faucet_adapter" }, ModelJa = "水の速さ v = Cv√(2P/ρ)、放物線の距離 × 空気抵抗の割合、扇形（スプリンクラーは回って円）に降る。電力 = 圧力 × 流量 ÷ ポンプの効率", Parameters = new[] {
                 P("flowLpm", "流量", "L/分", 0.05f, 30f, 2f, "0.0#"),
                 P("pressureKPa", "水の圧力", "kPa", 10f, 500f, 150f, "0"),
                 P("sprayDeg", "水の広がり", "°", 0f, 120f, 30f, "0"),
@@ -390,7 +528,7 @@ namespace ImpossibleLab.Core
                 AllowedTargetTypes = new[] { "magnet", "suction_cup", "clip", "hook", "velcro", "latch", "holder" }, ModelJa = "取り付けの力 ≥ 重さ × g × 揺れの倍率 なら外れない", Parameters = new[] {
                 P("holdForceN", "取り付けの力", "N", 1f, 2000f, 30f, "0") } },
             new BehaviorInfo { Type = "open_close", LabelJa = "開け閉め", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "hinge", "latch", "slide_rail", "motor", "drawer", "solenoid" }, ModelJa = "近づいて決めた距離に入ると開き始め、開き切るまでの時間がかかる。着くまでに開き切らなければ待つ", Parameters = new[] {
+                AllowedTargetTypes = new[] { "hinge", "latch", "slide_rail", "motor", "drawer", "solenoid", "lid", "sliding_door", "shutter", "zipper" }, ModelJa = "近づいて決めた距離に入ると開き始め、開き切るまでの時間がかかる。着くまでに開き切らなければ待つ", Parameters = new[] {
                 P("openAngleDeg", "開く角度", "°", 10f, 180f, 90f, "0"),
                 P("openSec", "開き切るまでの時間", "秒", 0.2f, 10f, 1.5f, "0.0"),
                 P("triggerM", "近づくと開く距離（0 は手で開ける）", "m", 0f, 3f, 1f, "0.0") } },
@@ -398,7 +536,7 @@ namespace ImpossibleLab.Core
                 AllowedTargetTypes = new[] { "speaker" }, ModelJa = "声は距離の逆二乗で弱まり、周りの騒音より 15 dB 大きい所まで聞き取れる", Parameters = new[] {
                 P("loudnessDb", "1 m 先の声の大きさ", "dB", 40f, 110f, 70f, "0") } },
             new BehaviorInfo { Type = "notify_phone", LabelJa = "スマホに知らせる", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "radio" }, ModelJa = "電波の弱まり PL = 40 + 10 n log10(距離) ＋ 壁の数 × 壁1枚の弱まり。スマホの受信感度 ＋ 余裕 まで届く", Parameters = new[] {
+                AllowedTargetTypes = new[] { "radio", "antenna", "control_board" }, ModelJa = "電波の弱まり PL = 40 + 10 n log10(距離) ＋ 壁の数 × 壁1枚の弱まり。スマホの受信感度 ＋ 余裕 まで届く", Parameters = new[] {
                 P("txPowerDbm", "電波の強さ", "dBm", -20f, 20f, 0f, "0"),
                 P("sendPerHour", "1時間に送る回数", "回", 1f, 3600f, 60f, "0") } },
             new BehaviorInfo { Type = "navigate", LabelJa = "道案内", RequiresTargetPart = true,
@@ -411,7 +549,7 @@ namespace ImpossibleLab.Core
                 P("airflowM3h", "風量", "m³/時", 5f, 300f, 40f, "0"),
                 P("sweepSpeed", "動かす速さ", "m/s", 0.05f, 1.5f, 0.3f, "0.00") } },
             new BehaviorInfo { Type = "scrub", LabelJa = "こする・拭く", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "brush", "wiper", "roller" }, ModelJa = "押し付ける圧力で 1 回に落ちる割合 1 − e^(−圧力 ÷ 落ちにくさ)。拭いた回数だけ重ねる", Parameters = new[] {
+                AllowedTargetTypes = new[] { "brush", "wiper", "roller", "sponge", "sticky_roller" }, ModelJa = "押し付ける圧力で 1 回に落ちる割合 1 − e^(−圧力 ÷ 落ちにくさ)。拭いた回数だけ重ねる", Parameters = new[] {
                 P("pressN", "押し付ける力", "N", 0.5f, 100f, 10f, "0.0"),
                 P("sweepSpeed", "動かす速さ", "m/s", 0.05f, 1.5f, 0.3f, "0.00") } },
             new BehaviorInfo { Type = "purify_air", LabelJa = "空気をきれいにする", RequiresTargetPart = true,
@@ -421,7 +559,7 @@ namespace ImpossibleLab.Core
                 AllowedTargetTypes = new[] { "atomizer" }, ModelJa = "霧の量と換気で、部屋の湿度は 1 − e^(−換気回数 × 時間) の形で上がる", Parameters = new[] {
                 P("mistMlH", "霧の量", "mL/時", 10f, 1500f, 300f, "0") } },
             new BehaviorInfo { Type = "dispense", LabelJa = "決まった量を出す", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "dispenser" }, ModelJa = "1 回の量は、仕組みで決まるばらつきで前後する。ホッパーの容積 × かさ密度 ÷ 1 回の量 が出せる回数", Parameters = new[] {
+                AllowedTargetTypes = new[] { "dispenser", "seeder" }, ModelJa = "1 回の量は、仕組みで決まるばらつきで前後する。ホッパーの容積 × かさ密度 ÷ 1 回の量 が出せる回数", Parameters = new[] {
                 P("portionG", "1回の量", "g", 1f, 500f, 20f, "0"),
                 P("timesPerDay", "1日に出す回数", "回", 1f, 24f, 2f, "0") } },
             new BehaviorInfo { Type = "massage", LabelJa = "もむ・ほぐす", RequiresTargetPart = true,
@@ -448,7 +586,7 @@ namespace ImpossibleLab.Core
                 P("pressureKPa", "中の圧力", "kPa", 0.3f, 60f, 4f, "0.#"),
                 P("inflateSec", "ふくらむまでの時間", "秒", 0.03f, 30f, 0.5f, "0.0#") } },
             new BehaviorInfo { Type = "generate_power", LabelJa = "発電する", RequiresTargetPart = true,
-                AllowedTargetTypes = new[] { "hand_generator", "piezo", "solar" }, ModelJa = "手回し：発電の電力 × 回す時間 × 充電の効率。圧電：1 歩の電気 × 歩数。太陽電池：定格 × 日なたの時間 × 割合", Parameters = new[] {
+                AllowedTargetTypes = new[] { "hand_generator", "piezo", "solar", "wind_turbine", "water_wheel" }, ModelJa = "手回し：発電の電力 × 回す時間 × 充電の効率。圧電：1 歩の電気 × 歩数。太陽電池：定格 × 日なたの時間 × 割合", Parameters = new[] {
                 P("useMinutes", "1日に回す・踏む時間", "分", 0f, 240f, 10f, "0") } },
             new BehaviorInfo { Type = "fold", LabelJa = "折りたたむ・広げる", RequiresTargetPart = true,
                 AllowedTargetTypes = new[] { "umbrella_frame", "hinge", "telescopic" }, ModelJa = "たたんだ長さ = 広げた長さ ÷ 段数 ＋ つなぎ目の分。広げる時間は仕組みの速さより短くできない", Parameters = new[] {
@@ -457,7 +595,7 @@ namespace ImpossibleLab.Core
             new BehaviorInfo { Type = "brake_stop", LabelJa = "止める", RequiresTargetPart = true,
                 AllowedTargetTypes = new[] { "brake", "wheel", "caster" }, ModelJa = "止める力 = ブレーキの力とタイヤの摩擦の小さい方。坂で下へ引く力 m g sinθ より大きければ止まっていられる。止まるまでの距離 = 速さ² ÷ (2 × 減速)", Parameters = new[] {
                 P("brakeForceN", "ブレーキの力", "N", 5f, 3000f, 150f, "0") } },
-        };
+        }.Concat(FieldCatalog.Behaviors).ToArray(); // 2026-12-25：分野の機能 22
 
         public static readonly CategoryInfo[] Categories =
         {

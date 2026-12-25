@@ -14,7 +14,7 @@ namespace ImpossibleLab
             var dna = App.Current?.Current;
             const float x = 470f, y = 180f, w = 660f, h = 420f;
             c.Plate(x, y, w, h, "保存していない変更があります");
-            string name = dna != null ? $"{ConsoleLayer.Fit(dna.Name, 18)} Rev.{dna.Revision} " : "今の発明";
+            string name = dna != null ? $"{dna.Name} Rev.{dna.Revision} " : "今の発明";
             ConParas(x + 28f, y + 66f, w - 56f, y + 262f, new[]
             {
                 ($"{name}を、まだ保存していません。", LabTheme.ConInk),
@@ -152,7 +152,7 @@ namespace ImpossibleLab
         {
             if (!App.HasPendingDesign || RequestRules.Check(App.RequestText) != null) { App.SubmitRequest(); return; }
             App.AskConfirm("新しく設計しますか",
-                $"承認を待っている設計「{ConsoleLayer.Fit(App.Preview.Name, 16)}」は消えます。"
+                $"承認を待っている設計「{App.Preview.Name}」は消えます。"
                 + (App.ProxyOnline == true ? "AI の設計には 30〜50 秒ほどかかり、AI の利用料もかかります。" : ""),
                 "設計する", App.SubmitRequest);
         }

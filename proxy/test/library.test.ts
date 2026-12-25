@@ -398,6 +398,134 @@ test("considering can be undone; an adoption keeps its purpose for the creator",
   assert.equal(store.thread(a.threadId, { kind: "creator", hash: creatorHashOf(KEY_A) }).purpose, "product");
 });
 
+test("adoption end: the adopter cancels, the creator declines, either side finishes; cancelled and declined adoptions are not counted", () => {
+  const { store } = freshStore();
+  const { id } = store.publish(KEY_A, pub(), tinyGlb());
+  const creator = { kind: "creator", hash: creatorHashOf(KEY_A) } as const;
+  const res = store.createAccount({ name: "山田", affiliation: "大学", field: "", intro: "" });
+  const dev = store.createAccount({ name: "佐藤", affiliation: "メーカー", field: "", intro: "" });
+  const researcher = { kind: "account", id: res.id } as const;
+  const developer = { kind: "account", id: dev.id } as const;
+  const ended = (who: typeof creator | typeof researcher) => store.members.notices(who).filter((n) => n.kind === "ended");
+
+  // 採用した人が取り消す → 採用の数に入れない・発案者に知らせる・言葉は送れない・やりとりは読める
+  const a = store.adopt(id, res.id, ADOPT_REASON, "research");
+  assert.equal(code(() => store.endThread(a.threadId, researcher, "decline", "")), "400 bad_action", "断るのは発案者だけ");
+  assert.equal(code(() => store.endThread(a.threadId, researcher, "end", "")), "400 bad_action", "end は質問だけ");
+  const v = store.endThread(a.threadId, researcher, "cancel", "  予算が付きませんでした  ");
+  assert.deepEqual([v.closed, v.closedBy, v.closedSide, v.closedNote, v.turn], [true, "cancelled", "adopter", "予算が付きませんでした", null]);
+  assert.equal(store.get(id).adoptions, 0);
+  assert.equal(store.get(id).status, "open");
+  assert.equal(store.mine(KEY_A)[0].adoptions.length, 0, "取り消した採用は、発案者の公開の採用に出さない");
+  assert.equal(store.threads(creator).length, 1, "やりとりは終わったやりとりとして残る");
+  assert.deepEqual(ended(creator).map((n) => [n.end, n.note, n.fromName, n.threadId]), [["cancelled", "予算が付きませんでした", "山田", a.threadId]]);
+  assert.equal(code(() => store.postMessage(a.threadId, creator, "残念です")), "410 closed");
+  assert.equal(code(() => store.endThread(a.threadId, researcher, "cancel", "")), "409 closed", "2回は終えられない");
+  assert.equal(store.thread(a.threadId, researcher).messages.length, 0);
+  assert.equal(store.detail(id, researcher).mine?.adopted, false);
+  assert.equal(store.detail(id, researcher).mine?.lastEnd?.end, "cancelled");
+  assert.deepEqual(store.accountActivity(res.id).adopted.map((x) => [x.id, x.end, x.endedBy]), [[id, "cancelled", "adopter"]]);
+
+  // 取り消したあとは採用し直せる（新しいやりとり）
+  const a2 = store.adopt(id, res.id, ADOPT_REASON, "research");
+  assert.notEqual(a2.threadId, a.threadId);
+  assert.equal(store.get(id).adoptions, 1);
+  assert.equal(store.accountActivity(res.id).adopted[0].end, null, "進行中の採用を出す");
+
+  // 発案者が断る → 採用の数に入れない・もう採用も質問もできない
+  const b = store.adopt(id, dev.id, ADOPT_REASON, "product");
+  assert.equal(code(() => store.endThread(b.threadId, creator, "cancel", "")), "400 bad_action", "取り消すのは採用した人だけ");
+  store.endThread(b.threadId, creator, "decline", "製品化はまだ考えていません");
+  assert.equal(store.get(id).adoptions, 1);
+  assert.deepEqual(ended(developer).map((n) => [n.end, n.note, n.fromName]), [["declined", "製品化はまだ考えていません", "あおい"]]);
+  assert.equal(code(() => store.adopt(id, dev.id, ADOPT_REASON, "product")), "409 declined");
+  assert.equal(code(() => store.ask(id, dev.id, "もう一度考えてもらえますか")), "409 declined");
+  assert.equal(store.detail(id, developer).mine?.declined, true);
+
+  // どちらかが採用を終える → 実績として数え、発案者の公開に end を付けて出す
+  store.endThread(a2.threadId, creator, "finish", "");
+  assert.equal(store.get(id).adoptions, 1, "終えた採用は数える");
+  assert.equal(store.get(id).status, "adopted");
+  assert.equal(store.mine(KEY_A)[0].adoptions[0].end, "finished");
+  assert.equal(ended(researcher).at(-1)?.end, "finished");
+  assert.equal(ended(researcher).at(-1)?.note, undefined, "言葉が無ければ付けない");
+  assert.equal(store.creator(publicCreatorId(creatorHashOf(KEY_A))).adopted, 1);
+
+  // 取り下げたら知らせるのは、進行中の採用の人と検討中の人だけ
+  store.consider(id, res.id);
+  const before = store.members.notices(researcher).filter((n) => n.kind === "withdrawn").length;
+  store.withdraw(id, KEY_A);
+  const after = store.members.notices(researcher).filter((n) => n.kind === "withdrawn");
+  assert.equal(after.length, before + 1, "検討中として1回だけ");
+  assert.equal(after[0].threadId, undefined, "終わったやりとりは付けない");
+});
+
+test("questions before adopting: one open question per invention, the creator is told, adopting continues in the same place", () => {
+  const { store } = freshStore();
+  const { id } = store.publish(KEY_A, pub(), tinyGlb());
+  const creator = { kind: "creator", hash: creatorHashOf(KEY_A) } as const;
+  const dev = store.createAccount({ name: "山田", affiliation: "大学", field: "流体", intro: "雨の研究" });
+  const adopter = { kind: "account", id: dev.id } as const;
+  const q = store.ask(id, dev.id, "  横風の強さはどこまで試しましたか  ");
+  assert.equal(code(() => store.ask(id, dev.id, "もう一つ")), "409 already_asked");
+  assert.deepEqual(store.members.notices(creator).filter((n) => n.kind === "question").map((n) => [n.fromName, n.threadId]), [["山田", q.threadId]]);
+  let t = store.thread(q.threadId, creator);
+  assert.deepEqual([t.kind, t.adoptedAt, t.reason, t.turn, t.adopter.intro], ["question", null, "", "you", "雨の研究"], "質問でも名前と紹介は発案者に伝わる");
+  assert.deepEqual(t.messages.map((m) => [m.from, m.text]), [["adopter", "横風の強さはどこまで試しましたか"]]);
+  assert.equal(store.get(id).adoptions, 0, "質問は採用に数えない");
+  assert.equal(store.get(id).status, "open");
+  assert.equal(store.mine(KEY_A)[0].adoptions.length, 0);
+  assert.equal(store.detail(id, adopter).mine?.questionThreadId, q.threadId);
+  assert.equal(code(() => store.consult(q.threadId, adopter, "契約したい")), "409 not_adopted");
+  assert.equal(code(() => store.endThread(q.threadId, adopter, "cancel", "")), "400 bad_action", "質問は end だけ");
+  store.postMessage(q.threadId, creator, "風速 8 m/s までです");
+  assert.equal(store.threads(adopter)[0].turn, "you");
+
+  // 採用すると、同じ場が採用のやりとりになり、発案者の返事待ちになる
+  const a = store.adopt(id, dev.id, ADOPT_REASON, "research");
+  assert.equal(a.threadId, q.threadId);
+  assert.equal(store.threads(adopter).length, 1);
+  t = store.thread(q.threadId, creator);
+  assert.deepEqual([t.kind, t.reason, t.turn, t.messages.length], ["adoption", ADOPT_REASON, "you", 2]);
+  assert.ok(t.adoptedAt);
+  assert.equal(store.detail(id, adopter).mine?.questionThreadId, null);
+  assert.equal(code(() => store.ask(id, dev.id, "採用したあと")), "409 already_adopted");
+  assert.ok(store.consult(q.threadId, adopter, "製品化の条件を相談したい").id, "採用したら相談できる");
+
+  // 質問はどちらからでも終えられ、終えたらもう一度聞ける。開いている質問は 10 まで、同じ発明とのやりとりは 5 まで
+  const { id: id2 } = store.publish(KEY_B, pub({ id: "rain-2", name: "傘ロボ" }), tinyGlb());
+  const q2 = store.ask(id2, dev.id, "どこで使いますか");
+  const v = store.endThread(q2.threadId, { kind: "creator", hash: creatorHashOf(KEY_B) }, "end", "");
+  assert.deepEqual([v.closedBy, v.closedSide], ["ended", "creator"]);
+  assert.equal(code(() => store.postMessage(q2.threadId, adopter, "まだ聞きたい")), "410 closed");
+  for (let i = 0; i < 4; i++) { const x = store.ask(id2, dev.id, `質問 ${i}`); if (i < 3) store.endThread(x.threadId, adopter, "end", ""); }
+  assert.equal(code(() => store.adopt(id2, dev.id, ADOPT_REASON, "research")), "ok", "開いている質問から採用するので、新しい場は作らない");
+  assert.equal(code(() => store.ask(id2, dev.id, "採用したあと")), "409 already_adopted");
+  store.endThread(store.detail(id2, adopter).mine!.threadId!, adopter, "cancel", "");
+  assert.equal(code(() => store.adopt(id2, dev.id, ADOPT_REASON, "research")), "429 too_many", "同じ発明とのやりとりは 5 まで");
+  const others = Array.from({ length: 10 }, (_, i) => store.publish(KEY_B, pub({ id: `inv-${i}`, name: `発明${i}` }), tinyGlb()).id);
+  for (const p of others.slice(0, 10)) store.ask(p, dev.id, "質問です");
+  const { id: id3 } = store.publish(KEY_A, pub({ id: "rain-3", name: "雨よけ3" }), tinyGlb());
+  assert.equal(code(() => store.ask(id3, dev.id, "11 個目")), "429 too_many");
+});
+
+test("wants can be taken back on the site; a creator's VR press goes too", () => {
+  const { store } = freshStore();
+  const { id } = store.publish(KEY_A, pub(), tinyGlb());
+  const dev = store.createAccount({ name: "山田", affiliation: "大学", field: "", intro: "" });
+  const devWho = { kind: "account", id: dev.id } as const;
+  const other = { kind: "creator", hash: creatorHashOf(KEY_B) } as const;
+  store.wantSite(id, devWho);
+  store.tried(id, KEY_B); store.wantVr(id, KEY_B); store.wantSite(id, other);
+  assert.equal(store.get(id).wants, 2, "VR とサイトで押した発案者は1人");
+  assert.deepEqual(store.unwantSite(id, devWho), { removed: true, wants: 1, wantsVr: 1, wantsSite: 1 });
+  assert.equal(store.unwantSite(id, devWho).removed, false, "押していなければ何もしない");
+  assert.equal(store.detail(id, devWho).wanted, false);
+  assert.deepEqual(store.unwantSite(id, other), { removed: true, wants: 0, wantsVr: 0, wantsSite: 0 });
+  assert.equal(store.detail(id, other).wanted, false);
+  assert.equal(code(() => store.unwantSite(id, { kind: "operator", id: "o-1" })), "403 forbidden");
+});
+
 test("threads: whose turn it is, when the other side opened (site or Quest), and a contract question for the operator", () => {
   const { store } = freshStore();
   const { id } = store.publish(KEY_A, pub(), tinyGlb());
@@ -463,7 +591,7 @@ test("privacy: the public page has no adopter names; details are for developers,
   // 詳しい内容：開発者・公開した発案者・運営は読める。ほかの発案者は読めない
   const d = store.detail(id, { kind: "account", id: dev.id });
   assert.equal(full(d).request, "手を使わず雨を防ぐ装置を作って");
-  assert.deepEqual(d.mine, { adopted: false, threadId: null, considering: true });
+  assert.deepEqual(d.mine, { adopted: false, threadId: null, considering: true, questionThreadId: null, declined: false, lastEnd: null });
   assert.equal(store.detail(id, { kind: "account", id: res.id }).mine?.adopted, true);
   assert.equal(full(store.detail(id, { kind: "creator", hash: creatorHashOf(KEY_A) })).parts.length, 2);
   const other = store.detail(id, { kind: "creator", hash: creatorHashOf(KEY_B) });
@@ -615,6 +743,60 @@ test("http: publish → list → page → model → want → register → adopt 
     r = await post(base, `/library/${id}/withdraw`, {}, { "x-ilab-creator": KEY_A });
     assert.equal(r.status, 200);
     assert.equal((await fetch(`${base}/library/${id}`)).status, 410);
+  });
+});
+
+test("http: ask before adopting, take back a want, and end a conversation", async () => {
+  await withServer(async (base) => {
+    let r = await post(base, "/library", { publication: publication(), glbBase64: tinyGlb().toString("base64") }, { "x-ilab-creator": KEY_A });
+    const { id } = await r.json() as { id: string };
+    r = await post(base, `/api/library/${id}/ask`, { text: "質問です" });
+    assert.equal(r.status, 401, "質問はログインが要る");
+    r = await post(base, "/api/signup", { name: "山田", affiliation: "大学", field: "流体", intro: "", email: "yamada@example.jp", password: "rain-research", agreed: true });
+    const cookie = sid(r);
+    r = await post(base, `/api/library/${id}/ask`, { text: "質問です" }, { cookie });
+    assert.equal(r.status, 403, "メールアドレスを確認してから");
+    const mails = await (await fetch(`${base}/api/mail`)).json() as { items: { link: string }[] };
+    await post(base, "/api/verify-email", { token: /#token=([A-Za-z0-9_-]+)/.exec(mails.items[0].link)![1] });
+    r = await post(base, `/api/library/${id}/ask`, { text: " " }, { cookie });
+    assert.equal(r.status, 400, "空の質問は送れない");
+    r = await post(base, `/api/library/${id}/ask`, { text: "横風はどこまで試しましたか" }, { cookie });
+    assert.equal(r.status, 201);
+    const { threadId } = await r.json() as { threadId: string };
+    const page = await (await fetch(`${base}/api/library/${id}`, { headers: { cookie } })).json() as { mine: { questionThreadId: string | null } };
+    assert.equal(page.mine.questionThreadId, threadId);
+
+    // ほしいを押して取り消す
+    await post(base, `/api/library/${id}/want`, {}, { cookie });
+    r = await post(base, `/api/library/${id}/want/cancel`, {}, { cookie });
+    assert.deepEqual(await r.json(), { removed: true, wants: 0, wantsVr: 0, wantsSite: 0 });
+
+    // 発案者として入り、質問を終える
+    const { code: pairCode } = await (await post(base, "/library/pair", {}, { "x-ilab-creator": KEY_A })).json() as { code: string };
+    const creatorCookie = sid(await post(base, "/api/pair", { code: pairCode }));
+    r = await post(base, `/api/threads/${threadId}/end`, { action: "decline" }, { cookie: creatorCookie });
+    assert.equal(r.status, 400, "質問は断れない（終えるだけ）");
+    r = await post(base, `/api/threads/${threadId}/end`, { action: "stop" }, { cookie: creatorCookie });
+    assert.equal(r.status, 400);
+    r = await post(base, `/api/threads/${threadId}/end`, { action: "end", note: "x".repeat(401) }, { cookie: creatorCookie });
+    assert.equal(r.status, 400, "添える言葉は 400 字まで");
+    r = await post(base, `/api/threads/${threadId}/end`, { action: "end", note: "お答えしたので終えます" }, { cookie: creatorCookie });
+    assert.equal(r.status, 200);
+    assert.equal(((await r.json()) as { closedBy: string }).closedBy, "ended");
+    const notes = await (await fetch(`${base}/api/notifications`, { headers: { cookie } })).json() as { items: { kind: string; end?: string; note?: string }[] };
+    assert.deepEqual(notes.items.filter((n) => n.kind === "ended").map((n) => [n.end, n.note]), [["ended", "お答えしたので終えます"]]);
+
+    // 採用して取り消す
+    r = await post(base, `/api/library/${id}/adopt`, { purpose: "research", reason: ADOPT_REASON }, { cookie });
+    const adopted = await r.json() as { threadId: string };
+    assert.notEqual(adopted.threadId, threadId, "終えた質問とは別の場");
+    r = await post(base, `/api/threads/${adopted.threadId}/end`, { action: "cancel" }, { cookie });
+    assert.equal(r.status, 200);
+    const list = await (await fetch(`${base}/library?sort=new`)).json() as { items: { adoptions: number; status: string }[] };
+    assert.deepEqual([list.items[0].adoptions, list.items[0].status], [0, "open"]);
+    r = await post(base, `/api/threads/${adopted.threadId}/messages`, { text: "まだ話したい" }, { cookie });
+    assert.equal(r.status, 410);
+    assert.match(((await r.json()) as { message: string }).message, /取り消された/);
   });
 });
 
@@ -1041,9 +1223,11 @@ test("safety: every measurement the app treats as safety or body load hides the 
 
 test("3D: the public model carries no part names or kinds; the full one is for those who can read the details", () => {
   const { store } = freshStore();
-  const src = readFileSync(path.join(import.meta.dirname, "..", "site", "sample", "models", "p-3897b44f0f.glb"));
+  const sample = path.join(import.meta.dirname, "..", "site", "sample");
+  const shown = JSON.parse(readFileSync(path.join(sample, "showcase.json"), "utf8")).id;
+  const src = readFileSync(path.join(sample, "models", `${shown}.glb`)); // 入口の紹介の見本だけは、部品の名前の入った 3D
   const jsonOf = (b: Buffer) => b.subarray(20, 20 + b.readUInt32LE(12)).toString("utf8");
-  assert.ok(jsonOf(src).includes('"partId":"core"'), "見本の 3D には部品の ID と種類が入っている");
+  assert.ok(/"partId":"[^"]+"/.test(jsonOf(src)) && /"type":"[^"]+"/.test(jsonOf(src)), "紹介の見本の 3D には部品の ID と種類が入っている");
   const { id } = store.publish(KEY_A, pub(), src);
   const pub3d = store.model(id);
   assert.equal(checkGlb(pub3d), null);

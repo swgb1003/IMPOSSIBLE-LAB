@@ -165,7 +165,9 @@ namespace ImpossibleLab.Core
                     var assumed = MassBudget.Of(dna).Assumed.Select(a => a.LabelJa).ToList();
                     e.Assumptions.Add($"総重量 約 {n.MassKg:0.00} kg：部品表の重さの合計" + (assumed.Count > 0 ? $"（設計に無い{string.Join("と", assumed)}は計算で仮定）" : ""));
                     e.Assumptions.Add($"ホバー電力は運動量理論 P = T^1.5 / √(2ρA) を効率で割って算出 → 約 {n.PowerW:0} W");
-                    e.Assumptions.Add($"風荷重 F = ½ρ Cd A v² = {n.WindForceN:0.0} N。位置ずれ = F ÷ 位置保持の強さ");
+                    e.Assumptions.Add($"風荷重 F = ½ρ Cd A v² = {n.WindForceN:0.0} N。位置ずれ = F ÷ 位置保持の強さ（{n.HoldStiffnessNPerM:0.#} N/m。悲観の値 {e.Pessimistic.Value.HoldStiffnessNPerM:0.#} N/m）");
+                    if (e.Stabilization > 0f)
+                        e.Assumptions.Add($"姿勢安定の強さ {e.Stabilization:0.00}：位置を強く保つぶん、飛ぶ電力が約 {n.StabilizationPowerW:0} W 増える（調整用の仮定）");
                     e.Assumptions.Add($"電池 {MassBudget.Of(dna).BatteryKg:0.00} kg × エネルギー密度 × 使用可能割合 = 約 {n.BatteryWh:0} Wh");
                     e.Assumptions.Add($"係数 {model.Coefficients.Count} 件のうち、要調査 {model.CountStatus("estimate")} 件・調整用 {model.CountStatus("tuning")} 件。幅は各係数の上下限で計算");
                 }
@@ -319,6 +321,8 @@ namespace ImpossibleLab.Core
         public bool Finished => _emitted >= _total;
         public float Progress => _total == 0 ? 1f : (float)_emitted / _total;
         public Vector3 DropVelocity => _vel;
+        /// <summary>雨粒が落ちる四角の 1 辺の半分（m）。床の濡れの見た目に使う。</summary>
+        public float RainHalf => _side * 0.5f;
         public Vector3 CanopyCenter => new Vector3(_dev.Center.x, _canopyY, _dev.Center.y);
 
         public RainSimulator(InventionDna dna, RainExperimentConfig config, string experimentId = null, string startTime = null, RealityCase driftCase = RealityCase.Nominal)

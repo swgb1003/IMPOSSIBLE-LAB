@@ -51,6 +51,9 @@ namespace ImpossibleLab.EditorTools
             if (int.TryParse(Arg("-ilabRecordPreview"), out int every)) rec.PreviewEvery = every;
             var only = Arg("-ilabRecordOnly");
             if (!string.IsNullOrEmpty(only)) rec.Only = only.Split(',');
+            // 応募資料の表紙用：実験場の静止画だけを書き出す（-ilabRecordStills <フォルダ>）
+            var stills = Arg("-ilabRecordStills");
+            if (!string.IsNullOrEmpty(stills)) rec.StillDir = Path.GetFullPath(stills);
         }
 
         static void Poll()

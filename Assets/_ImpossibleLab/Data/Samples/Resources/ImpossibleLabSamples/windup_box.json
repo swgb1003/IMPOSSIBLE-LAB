@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-windup-box",
+  "name": "ぜんまいで鳴る静かに閉まる宝石箱",
+  "purpose": "電池を使わず、ぜんまいを巻くと鈴が鳴り、ふたがゆっくり閉まる宝石箱。",
+  "overview": "ハンドルを回してぜんまいを巻くと、鈴が鳴る小さな箱。ふたは指をはさみにくいよう、ゆっくり閉まる。",
+  "tags": ["daily"],
+  "scenes": ["life", "leisure"],
+  "users": "指輪や小物をしまい、開けるのを楽しみたい人",
+  "mount": "ground",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "body", "shape": "box", "material": "plastic", "position": [0, -0.065, 0], "scale": [0.2, 0.05, 0.15], "role": "ぜんまいとカムと鈴を中に収める土台"},
+    {"id": "box", "type": "container", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.2, 0.08, 0.15], "role": "指輪や小物をしまう箱"},
+    {"id": "lid", "type": "lid", "shape": "box", "material": "plastic", "position": [0, 0.0475, 0], "scale": [0.2, 0.015, 0.15], "role": "ゆっくり閉まる箱のふた", "model": "lid-flap"},
+    {"id": "hinge", "type": "hinge", "shape": "box", "material": "steel", "position": [0, 0.039, -0.072], "scale": [0.05, 0.004, 0.04], "role": "ふたと箱をつなぐちょうつがい", "model": "hng-50"},
+    {"id": "damper", "type": "damper", "shape": "cylinder", "material": "steel", "position": [0.08, 0.034, -0.082], "scale": [0.014, 0.02, 0.02], "role": "ふたが急に落ちないようにゆっくりさせる", "model": "dmp-rotary"},
+    {"id": "spring", "type": "mainspring", "shape": "cylinder", "material": "steel", "position": [0.045, -0.065, 0], "scale": [0.045, 0.022, 0.045], "role": "巻いた力をためて、鈴を鳴らす力にする", "model": "msp-box"},
+    {"id": "cam", "type": "cam", "shape": "cylinder", "material": "plastic", "position": [-0.045, -0.067, 0], "scale": [0.06, 0.012, 0.06], "role": "回りながら鈴をたたく順番を決める", "model": "cam-groove"},
+    {"id": "bell", "type": "bell", "shape": "sphere", "material": "steel", "position": [-0.045, -0.052, 0.045], "scale": [0.025, 0.025, 0.025], "role": "カムにたたかれて高い音を出す", "model": "bel-25"},
+    {"id": "key", "type": "crank", "shape": "box", "material": "steel", "position": [0.112, -0.065, 0], "scale": [0.024, 0.06, 0.1], "role": "手で回してぜんまいを巻くハンドル", "model": "crk-hand"}
+  ],
+  "behaviors": [
+    {"type": "spring_drive", "targetPart": "spring", "parameters": {"turns": 18, "outputW": 0.05}},
+    {"type": "soft_stop", "targetPart": "damper", "parameters": {"closeSec": 3}},
+    {"type": "play_tone", "targetPart": "bell", "parameters": {"pitchHz": 2637, "strikeN": 2}}
+  ],
+  "functionMap": [
+    {"need": "電池なしで動く", "blocks": ["spring_drive"], "status": "simulated", "how": "ぜんまいにためた力で、カムを回して鈴をたたく。"},
+    {"need": "ふたがゆっくり閉まる", "blocks": ["soft_stop"], "status": "simulated", "how": "回転ダンパーがふたの重さを受け止め、3 秒かけて閉める。"},
+    {"need": "長く使える", "blocks": [], "metrics": ["cycleLifeRatio"], "status": "simulated", "how": "1 日に開け閉めする回数と、部品が動かせる回数を比べる。"},
+    {"need": "音の高さが合っている", "blocks": ["play_tone"], "metrics": ["pitchErrorCent", "toneDb"], "status": "simulated", "how": "鈴の音の高さを、いちばん近い音階の音と比べる。"},
+    {"need": "きれいな曲を奏でる", "blocks": [], "status": "unverifiable", "note": "曲の良さや響きの美しさは、この研究所では試せない。", "how": "どんな曲がよいかは、この実験では決められない。"}
+  ]
+}

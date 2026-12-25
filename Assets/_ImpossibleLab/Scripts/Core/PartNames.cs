@@ -43,7 +43,8 @@ namespace ImpossibleLab.Core
         public static string Label(InventionDna dna, PartSpec part)
         {
             if (part == null) return "";
-            string Base(PartSpec p) => Guess(p.Id) ?? LabCatalog.Part(p.Type)?.LabelJa ?? p.Type;
+            // 分野ごとに足した種類（カム・自在継手など）は、種類の名前がいちばん正確なので、id から推測しない（"cam" がカメラになる）
+            string Base(PartSpec p) => (LabCatalog.IsFieldPart(p.Type) ? null : Guess(p.Id)) ?? LabCatalog.Part(p.Type)?.LabelJa ?? p.Type;
             string name = Base(part);
             if (dna == null) return name;
             int same = 0, index = 0;

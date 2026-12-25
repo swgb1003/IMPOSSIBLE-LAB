@@ -156,7 +156,9 @@ namespace ImpossibleLab.Core
                     if (r.FallJ.HasValue)
                     {
                         ctx.AddMetric("fallEnergyJ", r.FallJ.Value);
-                        res.Assumptions.Add($"高さ {F(r.FallHeightM, "0.0")} m から落ちたときのエネルギー = 重さ × g × 高さ = {F(r.FallJ.Value, "0.0")} J");
+                        res.Assumptions.Add(r.GlideMps.HasValue
+                            ? $"高さ {F(r.FallHeightM, "0.0")} m から、開いたまま {F(r.GlideMps.Value, "0.0")} m/s で着くときのエネルギー = ½ × 重さ × 速さ² = {F(r.FallJ.Value, "0.0")} J。開かずに落ちた場合は含まない"
+                            : $"高さ {F(r.FallHeightM, "0.0")} m から落ちたときのエネルギー = 重さ × g × 高さ = {F(r.FallJ.Value, "0.0")} J");
                     }
                     if (r.Lift.HasValue)
                     {

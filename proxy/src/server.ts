@@ -11,7 +11,7 @@ import { loadCatalog } from "./catalog.ts";
 import { buildSchemas, designPoints, sanitizeId, toDna, toPlans, toProposal } from "./schemas.ts";
 import { line, previewPart, scanJson } from "./stream.ts";
 import { planWithRules } from "./planrules.ts";
-import { modelsTextFor } from "./models.ts";
+import { modelsTextFor, requestModelsText } from "./models.ts";
 import type { DesignOutput, PlanOutput, ReviseOutput } from "./schemas.ts";
 import { designSystemPrompt, planSystemPrompt, reviseSystemPrompt } from "./prompts.ts";
 import { checkRequestText, clientIp, KeyedLimiter, pickExperiment, RateLimiter, readJsonBody, readWavBody, HttpError } from "./http-util.ts";
@@ -197,9 +197,10 @@ function readDna(b: Record<string, unknown>) {
 async function handleDesign(body: unknown, onText?: (snapshot: string) => void) {
   const b = (body ?? {}) as Record<string, unknown>;
   const text = checkRequestText(b.request, catalog.limits.maxRequestLength);
-  // 品番はすべて設計の指示文（キャッシュする）に入れてある（2026-12-03 まで、依頼の言葉で 28 件に絞って依頼の文に添えていた）
+  // 基本の部品の品番はすべて設計の指示文（キャッシュする）に入れてある。分野の部品の品番は、依頼に関係する分野の分だけをここで添える（2026-12-25）
+  const models = requestModelsText(catalog, text);
   const r = await callClaude<DesignOutput>(
-    DESIGN_SYSTEM, `設計してほしい道具：\n<request>\n${text}\n</request>`, betaZodOutputFormat(schemas.design), onText);
+    DESIGN_SYSTEM, (models ? models + "\n\n" : "") + `設計してほしい道具：\n<request>\n${text}\n</request>`, betaZodOutputFormat(schemas.design), onText);
   const o = r.output;
   if (o.status !== "ok" || !o.design) {
     return { status: "unsupported", message: o.message || "この指示はこの版では設計できません", suggestions: o.suggestions.slice(0, 3), model: r.model, usage: r.usage };

@@ -112,10 +112,12 @@ namespace ImpossibleLab.Tests
                 Assert.IsTrue(info.ExposeToAi, b);
                 foreach (var t in info.AllowedTargetTypes) Assert.IsNotNull(LabCatalog.Part(t), $"{b} の対象 {t}");
             }
-            Assert.AreEqual(90, LabCatalog.PartTypes.Length, "部品の種類 54 + 16 + 20");
+            Assert.AreEqual(201, LabCatalog.PartTypes.Length, "部品の種類 54 + 16 + 20 + 靴 + 分野の 110（2026-12-25）");
             Assert.Contains("scissor_lift", LabCatalog.Behavior("lift_load").AllowedTargetTypes);
             Assert.Contains("solenoid", LabCatalog.Behavior("open_close").AllowedTargetTypes);
             Assert.Contains("helmet_shell", LabCatalog.Behavior("impact_cushion").AllowedTargetTypes);
+            Assert.Contains("shoe", LabCatalog.Behavior("impact_cushion").AllowedTargetTypes);
+            Assert.AreEqual(4, PartModels.OfType("shoe").Count(), "スニーカー・長靴・安全靴・サンダル");
         }
 
         // ---------- 式（手計算） ----------

@@ -28,6 +28,8 @@ proxy/library/
 # Blender の作業ファイル（ArtSource/blender のスクリプトから作り直せる）と、Poly Haven から取り込んだ元の素材
 /ArtSource/blender/*.blend
 /ArtSource/blender/*.blend1
+# 部品キットの CAD の書き出し（STEP・メッシュ。ArtSource/cad/part_kit/build.py で作り直せる）
+/ArtSource/cad/part_kit/out/
 /ArtSource/polyhaven/
 proxy/stt/.venv/
 
@@ -36,3 +38,9 @@ proxy/stt/.venv/
 
 # 発表スライドを固めた zip（GitHub の 100 MB の上限を超えるので上げない）
 /docs/presentation/web.zip
+__pycache__/
+/ArtSource/cad/lab/out/
+/ArtSource/cad/human/out/
+/ArtSource/cad/human_trial/out/
+/ArtSource/blender/lab_photo/out/
+/ArtSource/blender/lab_photo/out_rain/

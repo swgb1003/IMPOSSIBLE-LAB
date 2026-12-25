@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-porridge-pot",
+  "name": "焦げないおかゆ鍋",
+  "purpose": "電気で温めながら自動でかき混ぜ、焦がさずにおかゆやスープを作る鍋。",
+  "overview": "火を使わずに、羽根がゆっくり混ぜながら温める鍋。そばで見ていられない人でも、底が焦げにくい。",
+  "tags": ["daily", "assist"],
+  "scenes": ["life", "health"],
+  "users": "料理のあいだ、ずっと立っていられない人",
+  "mount": "ground",
+  "appearance": "lab_white",
+  "mode": "dream",
+  "parts": [
+    {"id": "base", "type": "body", "shape": "box", "material": "plastic", "position": [0, -0.05, 0.01], "scale": [0.24, 0.06, 0.28], "role": "回路を守り、鍋を安定させる台"},
+    {"id": "plate", "type": "hot_plate", "shape": "cylinder", "material": "steel", "position": [0, 0, 0], "scale": [0.18, 0.04, 0.18], "role": "鍋の底を電気で温める", "model": "hpl-18"},
+    {"id": "pot", "type": "pot", "shape": "cylinder", "material": "steel", "position": [0, 0.075, 0], "scale": [0.19, 0.11, 0.19], "role": "おかゆやスープを入れる鍋", "model": "pot-18"},
+    {"id": "stirrer", "type": "stirrer", "shape": "cylinder", "material": "steel", "position": [0, 0.135, 0], "scale": [0.18, 0.2, 0.18], "role": "底までゆっくり混ぜて、焦げとむらを防ぐ", "model": "stq-arm"},
+    {"id": "lid", "type": "lid", "shape": "cylinder", "material": "glass", "position": [0, 0.136, 0], "scale": [0.19, 0.012, 0.19], "role": "湯気と熱を逃がさないふた"},
+    {"id": "dial", "type": "thermostat", "shape": "box", "material": "plastic", "position": [0.06, -0.045, 0.165], "scale": [0.05, 0.05, 0.06], "role": "温度を決め、上がりすぎたら切る", "model": "tms-dial"},
+    {"id": "button", "type": "switch", "shape": "cylinder", "material": "plastic", "position": [-0.06, -0.045, 0.155], "scale": [0.03, 0.03, 0.02], "role": "温め始める・止める", "model": "sw-big"},
+    {"id": "plug", "type": "power_plug", "shape": "box", "material": "plastic", "position": [0, -0.05, -0.14], "scale": [0.04, 0.03, 0.03], "role": "家のコンセントの電気を受ける"}
+  ],
+  "behaviors": [
+    {"type": "heat_cook", "targetPart": "plate", "parameters": {"powerW": 600, "targetC": 120}},
+    {"type": "stir", "targetPart": "stirrer", "parameters": {"rpm": 20}}
+  ],
+  "functionMap": [
+    {"need": "火を使わずに温める", "blocks": ["heat_cook"], "status": "simulated", "how": "電熱プレートの電力と中身の量から、温まる時間を計算する。"},
+    {"need": "焦がさない", "blocks": ["heat_cook", "stir"], "metrics": ["scorchMarginC"], "status": "simulated", "how": "温度の上限を決め、混ぜて底だけが熱くならないようにする。"},
+    {"need": "むらなく温まる", "blocks": ["stir"], "metrics": ["unevenC"], "status": "simulated", "how": "かき混ぜる速さから、上と下の温度の差を計算する。"},
+    {"need": "おいしくできる", "blocks": [], "status": "unverifiable", "note": "味やとろみは、この研究所では試せない。", "how": "味の好みに合わせて、材料を変えてほしい。"}
+  ]
+}

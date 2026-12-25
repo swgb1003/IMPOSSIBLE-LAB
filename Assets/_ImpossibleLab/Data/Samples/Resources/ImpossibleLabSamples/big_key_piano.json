@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 3,
+  "id": "inv-big-key-piano",
+  "name": "大きな鍵盤のらくらく楽器",
+  "purpose": "指が動かしにくい人でも、大きな鍵盤を押すだけで音が鳴る小さな楽器。",
+  "overview": "幅の広い 8 つの鍵盤と、音の高さを変えるレバーが付いた楽器。軽く押すだけで、すぐに音が鳴る。",
+  "tags": ["assist", "daily"],
+  "scenes": ["leisure", "health"],
+  "users": "指の力が弱い人や、小さな子ども",
+  "mount": "ground",
+  "appearance": "safety_orange",
+  "mode": "dream",
+  "parts": [
+    {"id": "case", "type": "body", "shape": "box", "material": "plastic", "position": [0, 0, 0], "scale": [0.34, 0.05, 0.22], "role": "電池と回路を収める箱"},
+    {"id": "keys", "type": "keyboard_keys", "shape": "box", "material": "plastic", "position": [0, 0.035, 0.045], "scale": [0.24, 0.03, 0.12], "role": "手のひらでも押せる大きな鍵盤", "model": "kbk-8"},
+    {"id": "stick", "type": "joystick", "shape": "box", "material": "plastic", "position": [0.12, 0.038, -0.06], "scale": [0.034, 0.032, 0.026], "role": "倒すと音の高さが変わるレバー", "model": "joy-thumb"},
+    {"id": "speaker", "type": "speaker", "shape": "cylinder", "material": "plastic", "position": [-0.1, 0.035, -0.06], "scale": [0.06, 0.027, 0.06], "role": "弾いた音を鳴らす", "model": "spk-60mm"},
+    {"id": "board", "type": "control_board", "shape": "box", "material": "plastic", "position": [0.05, 0.005, -0.05], "scale": [0.069, 0.015, 0.053], "role": "押された鍵盤を読んで音を作る", "model": "cbd-uno"},
+    {"id": "pack", "type": "battery", "shape": "box", "material": "plastic", "position": [-0.05, 0, 0.0], "scale": [0.065, 0.014, 0.1], "role": "コードなしで弾けるようにする", "model": "bat-bank5000"},
+    {"id": "foot-l", "type": "cushion", "shape": "box", "material": "rubber", "position": [-0.14, -0.03, 0], "scale": [0.03, 0.012, 0.18], "role": "弾いてもずれないゴムの足"},
+    {"id": "foot-r", "type": "cushion", "shape": "box", "material": "rubber", "position": [0.14, -0.03, 0], "scale": [0.03, 0.012, 0.18], "role": "弾いてもずれないゴムの足"}
+  ],
+  "behaviors": [
+    {"type": "play_tone", "targetPart": "keys", "parameters": {"pitchHz": 440, "strikeN": 3}},
+    {"type": "play_control", "targetPart": "stick", "parameters": {"delayMs": 10}}
+  ],
+  "functionMap": [
+    {"need": "正しい高さの音が鳴る", "blocks": ["play_tone"], "status": "simulated", "how": "出る音の高さを、いちばん近い音階の音と比べる。"},
+    {"need": "まわりの人に聞こえる", "blocks": ["play_tone"], "metrics": ["toneDb"], "status": "simulated", "how": "音が離れて小さくなる分を引いて、聞く人の所の大きさを出す。"},
+    {"need": "押すとすぐ反応する", "blocks": ["play_control"], "status": "simulated", "how": "押してから動くまでの時間を、遅れを感じ始める時間と比べる。"},
+    {"need": "楽しく続けられる", "blocks": [], "status": "unverifiable", "note": "楽しさは人によって違い、この研究所では試せない。", "how": "好きな曲から始めてほしい。"}
+  ]
+}

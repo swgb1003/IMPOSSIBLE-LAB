@@ -1,0 +1,41 @@
+partdown 2
+part "サーボの箱" {
+  material "PA12"
+  color "#5a5f66"
+  made by injection_mold
+  or made by print(process: "SLS")
+  param length: length = 40 "長さ"
+  param width: length = 20 "幅"
+  param ear: length = 54.4 "取り付け耳の全長"
+  sketch plan on xy(-21) { outline = rect(length, width, corner: 1.8) }
+  case = extrude(plan, 37)
+  top_rim = fillet(edges(case.end, case.sides), 0.9)
+  foot_rim = chamfer(edges(case.start, case.sides), 0.8)
+  // 上ぶた・胴・底ぶたの合わせ目
+  sketch low_plan on xy(-13) { band = rect(length + 4, width + 4) - rect(length - 0.9, width - 0.9, corner: 1.4) }
+  seam_low = cut(low_plan, depth: 0.55)
+  sketch high_plan on xy(10.2) { band = rect(length + 4, width + 4) - rect(length - 0.9, width - 0.9, corner: 1.4) }
+  seam_high = cut(high_plan, depth: 0.55)
+  // 取り付けの耳。ねじ穴は外へ開いた U 字
+  sketch ear_plan on xy(3.8) {
+    plate = rect(ear, 18.4, corner: 1.2)
+    bores = repeat(circle(d: 4.4), at: mirrored([[24, 5]], across: both))
+    mouths = repeat(rect(4, 2.4), at: mirrored([[26.4, 5]], across: both))
+    outline = plate - bores - mouths
+  }
+  ears = extrude(ear_plan, 2.6)
+  // 耳の付け根の補強リブ
+  sketch gusset_plan on xz { ribs = polygon([[19, 6], [26.4, 6], [19.5, 9.6], [19, 9.6]]) + polygon([[-19, 6], [-26.4, 6], [-19.5, 9.6], [-19, 9.6]]) }
+  gussets = extrude(gusset_plan, 1.6, both: true)
+  // 歯車室のふくらみ
+  sketch tower_plan on xy(16) { tower = circle(d: 15, center: [9.2, 0]) + circle(d: 10, center: [-0.4, 0]) }
+  tower = extrude(tower_plan, 1.7)
+  tower_rim = fillet(edges(tower.end, tower.sides), 0.5)
+  // ふたのねじの座ぐり
+  sketch screw_plan on xy(16) { seats = repeat(circle(d: 3.4), at: mirrored([[17.2, 7.2]], across: both)) }
+  seats = cut(screw_plan, depth: 1.1)
+  // 配線の出口
+  sketch grommet_plan on yz(-19) { boot = rect(6.4, 3.6, center: [0, -16.9], corner: 0.8) }
+  boot = extrude(grommet_plan, 4.2, down: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

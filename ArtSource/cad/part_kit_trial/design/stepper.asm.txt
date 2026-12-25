@@ -1,0 +1,22 @@
+partdown 2
+assembly "ステッピングモーター" {
+  use step_cap_front = part("step_cap_front.part")
+  use step_stator = part("step_stator.part")
+  use step_cap_rear = part("step_cap_rear.part")
+  use step_shaft = part("step_shaft.part")
+  use step_connector = part("step_connector.part")
+  use step_pins = part("step_pins.part")
+  use step_screws = part("step_screws.part")
+  use step_label = part("step_label.part")
+  use step_print = part("step_print.part")
+  joint j_step_cap_front = fixed(world, step_cap_front.base, same_way: true)
+  joint j_step_stator = fixed(world, step_stator.base, same_way: true)
+  joint j_step_cap_rear = fixed(world, step_cap_rear.base, same_way: true)
+  joint j_step_shaft = fixed(world, step_shaft.base, same_way: true)
+  joint j_step_connector = fixed(world, step_connector.base, same_way: true)
+  joint j_step_pins = fixed(world, step_pins.base, same_way: true)
+  joint j_step_screws = fixed(world, step_screws.base, same_way: true)
+  joint j_step_label = fixed(world, step_label.base, same_way: true)
+  joint j_step_print = fixed(world, step_print.base, same_way: true)
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+}

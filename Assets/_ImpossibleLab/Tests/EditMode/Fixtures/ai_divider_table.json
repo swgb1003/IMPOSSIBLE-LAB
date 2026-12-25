@@ -1,0 +1,435 @@
+{
+ "schemaVersion": 3,
+ "id": "verify-divider-table",
+ "name": "ケンカ止めテーブル",
+ "purpose": "向かい合う人が身を乗り出すと、テーブル中央から仕切り板がせり上がり、声で落ち着くよう呼びかけてケンカを止めるきっかけを作る。",
+ "tags": [
+  "safety",
+  "daily",
+  "sensing"
+ ],
+ "mount": "ground",
+ "appearance": "lab_white",
+ "mode": "dream",
+ "parts": [
+  {
+   "id": "top",
+   "type": "body",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    0.04,
+    0.7
+   ],
+   "role": "向かい合って使う天板。仕切りの出口がある"
+  },
+  {
+   "id": "leg-fl",
+   "type": "frame",
+   "shape": "box",
+   "material": "aluminum",
+   "position": [
+    0.46,
+    -0.37,
+    0.31
+   ],
+   "scale": [
+    0.05,
+    0.7,
+    0.05
+   ],
+   "role": "天板の角を支える脚"
+  },
+  {
+   "id": "leg-fr",
+   "type": "frame",
+   "shape": "box",
+   "material": "aluminum",
+   "position": [
+    -0.46,
+    -0.37,
+    0.31
+   ],
+   "scale": [
+    0.05,
+    0.7,
+    0.05
+   ],
+   "role": "天板の角を支える脚"
+  },
+  {
+   "id": "leg-bl",
+   "type": "frame",
+   "shape": "box",
+   "material": "aluminum",
+   "position": [
+    0.46,
+    -0.37,
+    -0.31
+   ],
+   "scale": [
+    0.05,
+    0.7,
+    0.05
+   ],
+   "role": "天板の角を支える脚"
+  },
+  {
+   "id": "leg-br",
+   "type": "frame",
+   "shape": "box",
+   "material": "aluminum",
+   "position": [
+    -0.46,
+    -0.37,
+    -0.31
+   ],
+   "scale": [
+    0.05,
+    0.7,
+    0.05
+   ],
+   "role": "天板の角を支える脚"
+  },
+  {
+   "id": "slot",
+   "type": "frame",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    0.0,
+    -0.23,
+    0.0
+   ],
+   "scale": [
+    0.94,
+    0.42,
+    0.06
+   ],
+   "role": "天板の下で仕切りをしまっておくケース"
+  },
+  {
+   "id": "wall",
+   "type": "panel",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    0.0,
+    -0.23,
+    0.0
+   ],
+   "scale": [
+    0.9,
+    0.4,
+    0.012
+   ],
+   "joint": {
+    "type": "slider",
+    "parent": "slot",
+    "axis": "y",
+    "pivot": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "min": 0.0,
+    "max": 0.42,
+    "speed": 0.2,
+    "home": 0.0
+   },
+   "role": "せり上がって二人の間をへだてる仕切り板"
+  },
+  {
+   "id": "lift-motor",
+   "type": "motor",
+   "shape": "cylinder",
+   "material": "steel",
+   "position": [
+    0.0,
+    -0.475,
+    0.0
+   ],
+   "scale": [
+    0.037,
+    0.08,
+    0.037
+   ],
+   "role": "仕切り板を上げ下げする力を出す",
+   "model": "mot-gear-37mm"
+  },
+  {
+   "id": "brain",
+   "type": "control_board",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    -0.3,
+    -0.0275,
+    0.15
+   ],
+   "scale": [
+    0.069,
+    0.015,
+    0.053
+   ],
+   "role": "近づきを見て仕切りと声の順番を決める",
+   "model": "cbd-uno"
+  },
+  {
+   "id": "driver",
+   "type": "motor_driver",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    -0.2,
+    -0.0335,
+    0.15
+   ],
+   "scale": [
+    0.043,
+    0.027,
+    0.043
+   ],
+   "role": "基板の指示でモーターに電気を送る",
+   "model": "mdr-2a"
+  },
+  {
+   "id": "fuse",
+   "type": "fuse",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    -0.12,
+    -0.027,
+    0.15
+   ],
+   "scale": [
+    0.04,
+    0.014,
+    0.014
+   ],
+   "role": "電気が流れすぎたら切って守る",
+   "model": "fus-5a"
+  },
+  {
+   "id": "power",
+   "type": "power_plug",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    -0.4,
+    -0.0375,
+    0.15
+   ],
+   "scale": [
+    0.08,
+    0.035,
+    0.05
+   ],
+   "role": "コンセントから電気をもらう",
+   "model": "plug-12v"
+  },
+  {
+   "id": "eye",
+   "type": "sensor",
+   "shape": "box",
+   "material": "plastic",
+   "position": [
+    -0.45,
+    0.023,
+    0.0
+   ],
+   "scale": [
+    0.03,
+    0.006,
+    0.03
+   ],
+   "role": "人が中央へ身を乗り出したのを見つける",
+   "model": "sen-radar"
+  },
+  {
+   "id": "voice",
+   "type": "speaker",
+   "shape": "cylinder",
+   "material": "plastic",
+   "position": [
+    0.45,
+    0.026,
+    0.0
+   ],
+   "scale": [
+    0.028,
+    0.0126,
+    0.028
+   ],
+   "role": "「少し離れて落ち着こう」と声をかける",
+   "model": "spk-28mm"
+  }
+ ],
+ "behaviors": [
+  {
+   "type": "detect",
+   "targetPart": "eye",
+   "parameters": {
+    "fovDeg": 120.0,
+    "rangeM": 3.0
+   }
+  },
+  {
+   "type": "play_audio",
+   "targetPart": "voice",
+   "parameters": {
+    "loudnessDb": 75.0
+   }
+  },
+  {
+   "type": "protect_circuit",
+   "targetPart": "fuse",
+   "parameters": {
+    "ratingA": 3.0,
+    "stopSec": 0.2
+   }
+  }
+ ],
+ "functionMap": [
+  {
+   "need": "ケンカの始まりに気づく",
+   "blocks": [
+    "detect"
+   ],
+   "status": "simplified",
+   "note": "声の大きさや表情は見ず、人がテーブル中央の近く（0.6 m）まで身を乗り出したことをケンカの始まりの代わりとして判定する。",
+   "how": "天板の端の電波センサーが、中央へ身を乗り出す人を見つける。"
+  },
+  {
+   "need": "仕切りが自動で出てくる",
+   "blocks": [
+    "detect"
+   ],
+   "status": "simulated",
+   "how": "見つけると基板がモーターを回し、仕切り板を天板の上へ押し上げる。"
+  },
+  {
+   "need": "落ち着くよう声をかける",
+   "blocks": [
+    "play_audio"
+   ],
+   "status": "simulated",
+   "how": "仕切りが上がる間、スピーカーが落ち着くよう声をかける。"
+  },
+  {
+   "need": "ケンカが本当に止まる",
+   "blocks": [],
+   "status": "unverifiable",
+   "note": "人の気持ちや関係が仕切りや声でどう変わるかは、シミュレーターでは表せない。",
+   "how": "仕切りと声で距離と間を作るが、気持ちを変える部品はない。"
+  },
+  {
+   "need": "仕切りに指をはさまない",
+   "blocks": [],
+   "status": "simplified",
+   "metrics": [
+    "pinchForceN"
+   ],
+   "note": "仕切りが動く関節のはさむ力だけを部品の性能から見積もる。",
+   "how": "仕切りはゆっくり上がり、ふだんはケースの中にしまわれる。"
+  },
+  {
+   "need": "配線が過熱しない",
+   "blocks": [
+    "protect_circuit"
+   ],
+   "status": "simulated",
+   "how": "ヒューズが流れすぎた電気を止めて配線を守る。"
+  }
+ ],
+ "constraints": {
+  "maxParts": 24,
+  "maxSpeed": 3.0
+ },
+ "revision": 1,
+ "parentRevision": null,
+ "program": {
+  "version": 1,
+  "flags": [],
+  "rules": [
+   {
+    "id": "start_quiet",
+    "label": "最初は声を止めておく",
+    "trigger": "rise",
+    "cooldown": 0.0,
+    "when": {
+     "all": [
+      {
+       "sensor": "elapsed",
+       "op": ">",
+       "value": 0.0
+      }
+     ]
+    },
+    "do": [
+     {
+      "action": "set_behavior",
+      "behavior": "play_audio",
+      "on": false
+     }
+    ]
+   },
+   {
+    "id": "raise_wall",
+    "label": "身を乗り出したら仕切りを出す",
+    "trigger": "rise",
+    "cooldown": 2.0,
+    "when": {
+     "all": [
+      {
+       "sensor": "target_distance",
+       "op": "<",
+       "value": 0.6
+      }
+     ]
+    },
+    "do": [
+     {
+      "action": "set_behavior",
+      "behavior": "play_audio",
+      "on": true
+     },
+     {
+      "action": "move_joint",
+      "joint": "wall",
+      "target": 0.4,
+      "speed": 0.2
+     },
+     {
+      "action": "wait",
+      "seconds": 8.0
+     },
+     {
+      "action": "set_behavior",
+      "behavior": "play_audio",
+      "on": false
+     },
+     {
+      "action": "move_joint",
+      "joint": "wall",
+      "target": 0.0,
+      "speed": 0.1
+     }
+    ]
+   }
+  ]
+ },
+ "overview": "家族や友だちが向かい合う食卓で、言い合いになり身を乗り出すと中央に仕切りが出て、声で落ち着かせるテーブル。",
+ "scenes": [
+  "life",
+  "leisure"
+ ],
+ "users": "よく言い合いになる兄弟や家族が囲む食卓"
+}

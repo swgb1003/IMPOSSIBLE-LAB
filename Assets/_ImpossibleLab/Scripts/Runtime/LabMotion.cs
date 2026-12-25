@@ -10,7 +10,7 @@ namespace ImpossibleLab
     /// 値は計算済みの結果と同じモデル（Core）から取り、時刻だけで決める（同じ実験なら同じ動き）。見た目だけで、計測の値は変えない。
     /// 部品の位置・回転・大きさを変えたときは、終わりに元へ戻す。
     /// </summary>
-    public sealed class LabMotion
+    public sealed partial class LabMotion
     {
         interface IFx { void Tick(float t); void Finish(); }
 
@@ -64,6 +64,7 @@ namespace ImpossibleLab
                 float until = lift != null && lift.Value < ExperimentCatalog.LiftTimeout ? lift.Value : 0f;
                 Add(new SpinChildrenFx(this, dna.Parts.Where(p => p.Type == "winch"), new[] { "DRUM" }, Vector3.right, -Mathf.Rad2Deg * dna.GetParameter("hoist", "speed", 0.15f) / 0.03f, 0f, until));
             }
+            if (Spot.On) BeginField(sc, dna, plan); // 分野の実験 15 種類（LabMotionField.cs）
         }
 
         void Add(IFx fx) => _fx.Add(fx);
@@ -81,6 +82,7 @@ namespace ImpossibleLab
                 if (kv.Key != null) { kv.Key.localPosition = kv.Value.p; kv.Key.localRotation = kv.Value.r; kv.Key.localScale = kv.Value.s; }
             _saved.Clear();
             _fx.Clear();
+            EndField();
             // 実験ごとに作る粒の素材を消す（作った物は CourseProps と一緒に消える。2026-12-03 まで残っていた）
             if (_soft != null) { Object.Destroy(_soft); _soft = null; }
         }
@@ -150,6 +152,7 @@ namespace ImpossibleLab
             var r = go.GetComponent<Renderer>();
             if (m != null) r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            LabProps.Dress(go, _assets);
             return go;
         }
 
@@ -158,9 +161,11 @@ namespace ImpossibleLab
         {
             readonly ParticleSystem _ps;
             readonly ParticleSystem.Particle[] _buf;
+            readonly bool _solid;
             int _n;
 
-            public Dots(Transform parent, Material mat, int max, bool stretch)
+            /// <summary>mesh：粒を板ではなく形で描く（餌の粒など）。</summary>
+            public Dots(Transform parent, Material mat, int max, bool stretch, Mesh mesh = null)
             {
                 var go = new GameObject(stretch ? "FxStreaks" : "FxDots");
                 go.transform.SetParent(parent, false);
@@ -177,6 +182,7 @@ namespace ImpossibleLab
                 r.renderMode = stretch ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
                 // 粒の速さはごく小さくして向きだけに使い（シミュレーションで位置がずれない）、伸ばす長さは velocityScale で決める
                 if (stretch) { r.velocityScale = 4f; r.lengthScale = 1f; }
+                if (mesh != null) { r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = mesh; r.enableGPUInstancing = false; r.alignment = ParticleSystemRenderSpace.Local; _solid = true; }
                 _buf = new ParticleSystem.Particle[max];
                 _ps.Play();
             }
@@ -192,6 +198,7 @@ namespace ImpossibleLab
                     position = pos, startSize = size, startColor = c, velocity = vel * 0.25f,
                     remainingLifetime = 900f, startLifetime = 1000f, randomSeed = (uint)(_n + 1),
                 };
+                if (_solid) _buf[_n].rotation3D = new Vector3(Hash(_n, 21), Hash(_n, 22), Hash(_n, 23)) * 360f;
                 _n++;
             }
 
@@ -206,7 +213,7 @@ namespace ImpossibleLab
         {
             readonly LabMotion _m; readonly Dots _dots; readonly Transform _nozzle; readonly SpinChildrenFx _spin;
             readonly bool _rot; readonly float _spray, _theta, _near, _reach, _gardenZ;
-            const int N = 56;
+            const int N = 140;
 
             public SprayFx(LabMotion m, InventionDna dna, ExperimentPlan plan)
             {
@@ -221,7 +228,7 @@ namespace ImpossibleLab
                 var r = SprayModel.Evaluate(dna.GetParameter("spray_water", "flowLpm", 2f), dna.GetParameter("spray_water", "pressureKPa", 150f), _spray, dna.GetParameter("spray_water", "aimDeg", 20f), h, null, _rot);
                 float d = plan.Get("garden", "distanceM"), k = d > PropFarM ? PropFarM / d : 1f;
                 _reach = Mathf.Max(0.1f, r.ReachM * k); _near = Mathf.Clamp(r.NearM * k, 0.05f, _reach);
-                _dots = new Dots(m._props, m._assets.RainParticle, N, true);
+                _dots = new Dots(m._props, m._assets.RainDrop != null ? m._assets.RainDrop : m._assets.RainParticle, N, true);
                 _gardenZ = Mathf.Min(d, PropFarM);
                 if (_rot && spec != null) _spin = new SpinChildrenFx(m, new[] { spec }, new[] { "HEAD", "ARM", "TIP", "ACC" }, Vector3.up, 120f, 0f, m._dur);
             }
@@ -257,7 +264,7 @@ namespace ImpossibleLab
                     var dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
                     var pos = s0 + dir * (v * cos * p) + Vector3.up * (v * Mathf.Sin(_theta) * p - 0.5f * g * p * p);
                     var vel = dir * (v * cos) + Vector3.up * (v * Mathf.Sin(_theta) - g * p);
-                    _dots.Add(pos, 0.016f, Water, vel.normalized * 0.06f);
+                    _dots.Add(pos, 0.006f + 0.005f * Hash(i, 9), Water, vel.normalized * 0.05f);
                 }
                 _dots.Commit();
             }
@@ -549,7 +556,10 @@ namespace ImpossibleLab
                 _disp = m.Part(dna.FindBehavior("dispense").TargetPart);
                 _count = Mathf.Clamp(Mathf.RoundToInt(plan.Get("dispense", "count")), 1, 30);
                 _interval = Mathf.Max(0.3f, (m._dur - 1.2f) / _count);
-                _dots = new Dots(m._props, m._assets.RainParticle, _count * PerPortion, false);
+                // 粒は、段ボールと同じ茶色の素材を使った小さなかけらの形で描く（形が無ければ、これまでの板）
+                var bit = PartKitLibrary.Find(m._assets, "prop_crumb", "box"); var brown = PartKitLibrary.Find(m._assets, "prop_crate", "box");
+                bool solid = bit != null && brown != null && bit.Key == "KIT_prop_crumb_box" && brown.Key == "KIT_prop_crate_box";
+                _dots = new Dots(m._props, solid ? brown.Material : m._assets.RainParticle, _count * PerPortion, false, solid ? bit.Mesh : null);
             }
 
             bool _placed;
@@ -591,8 +601,9 @@ namespace ImpossibleLab
                         int id = k * PerPortion + j;
                         float a = Mathf.Clamp01((t - t0 - j * 0.04f) / Flight);
                         if (t < t0 + j * 0.04f) continue;
-                        float ang = Hash(id, 1) * Mathf.PI * 2f, rad = 0.055f * Mathf.Sqrt(Hash(id, 2));
-                        var end = _bowl + new Vector3(Mathf.Cos(ang) * rad, 0.05f + 0.0015f * k, Mathf.Sin(ang) * rad);
+                        float ang = Hash(id, 1) * Mathf.PI * 2f, rad = 0.045f * Mathf.Sqrt(Hash(id, 2));
+                        // 皿の底（床から 2.3 cm）に積もり、真ん中ほど高い
+                        var end = _bowl + new Vector3(Mathf.Cos(ang) * rad, 0.028f + 0.003f * k * Hash(id, 5) * (1f - rad / 0.06f), Mathf.Sin(ang) * rad);
                         var start = o + new Vector3((Hash(id, 3) - 0.5f) * 0.02f, 0f, 0f);
                         var pos = new Vector3(Mathf.Lerp(start.x, end.x, a), Mathf.Lerp(start.y, end.y, a * a), Mathf.Lerp(start.z, end.z, a));
                         _dots.Add(pos, 0.011f, Kibble);

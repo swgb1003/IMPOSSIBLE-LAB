@@ -1,0 +1,13 @@
+partdown 2
+assembly "部品キット試作" {
+  use stepper = assembly("stepper.asm")
+  use servo = assembly("servo.asm")
+  use gear = assembly("gear.asm")
+  // why: 部品の寸法は奥行きだけが長いので、軸を前に向けて寝かせる
+  frame spot_stepper = place(origin: [-62, 0, 21], z: [0, -1, 0], x: [-1, 0, 0])
+  frame spot_servo = place(origin: [0, 0, 21], z: [0, 0, 1])
+  frame spot_gear = place(origin: [58, 0, 4.4], z: [0, 0, 1])
+  joint place_stepper = fixed(spot_stepper, stepper.base, same_way: true)
+  joint place_servo = fixed(spot_servo, servo.base, same_way: true)
+  joint place_gear = fixed(spot_gear, gear.base, same_way: true)
+}

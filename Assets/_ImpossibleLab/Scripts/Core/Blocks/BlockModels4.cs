@@ -216,7 +216,9 @@ namespace ImpossibleLab.Core
         /// <summary>手回し・圧電で 1 日に作る電力量（Wh。太陽電池は EnergyModel が数える）。</summary>
         public float CrankWh, PiezoWh;
         public float CrankW, PiezoMj, Steps;
-        public float Wh => CrankWh + PiezoWh;
+        /// <summary>風車・水車（2026-12-25）：ふだんの風と流れでの電力（W）と、1 日にためる電力量（Wh）。</summary>
+        public float FlowW, FlowWh;
+        public float Wh => CrankWh + PiezoWh + FlowWh;
     }
 
     /// <summary>
@@ -235,6 +237,13 @@ namespace ImpossibleLab.Core
             r.Steps = min * BlockCoefficients.V("stepsPerMin");
             r.PiezoMj = dna.Parts.Where(p => p.Type == "piezo").Sum(p => p.ModelInfo?.Spec("mjPerStep") ?? BlockCoefficients.V("piezoMjPerStep"));
             r.PiezoWh = r.PiezoMj / 1000f * r.Steps / 3600f * eta;
+            if (dna.FindBehavior("generate_power") != null)
+            {
+                bool vane = FieldParts.Has(dna, "wind_vane");
+                r.FlowW = FieldParts.Of(dna, "wind_turbine").Sum(p => HarvestModel.WindW(FieldParts.Spec(p, "areaM2") ?? 0.1f, BlockCoefficients.V("dailyWindMps"), FieldParts.Spec(p, "efficiency") ?? 0.25f, FieldParts.Spec(p, "powerW") ?? 0f, vane))
+                    + FieldParts.Of(dna, "water_wheel").Sum(p => HarvestModel.StreamW(FieldParts.Spec(p, "areaM2") ?? 0.01f, BlockCoefficients.V("dailyStreamMps"), FieldParts.Spec(p, "powerW") ?? 0f));
+                r.FlowWh = r.FlowW * BlockCoefficients.V("dailyFlowHours") * eta;
+            }
             return r;
         }
 
