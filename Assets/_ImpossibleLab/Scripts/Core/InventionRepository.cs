@@ -660,7 +660,8 @@ namespace ImpossibleLab.Core
                     PowerWMin = m.Value<float?>("powerWLow"), PowerWMax = m.Value<float?>("powerWHigh"),
                     MassKg = m.Value<float?>("massKg"), WindForceN = m.Value<float?>("windForceN"),
                     CanHoldPosition = m.Value<bool?>("canHoldPosition") ?? true,
-                    Passed = o.Value<bool?>("passed"), Criteria = o.Value<string>("criteria") ?? "",
+                    // 合格の基準が無い実験は、前は不合格で保存していた（2026-12-27、D-120）
+                    Passed = o.Value<string>("criteria") == ScenarioRunner.NoCriteria ? null : o.Value<bool?>("passed"), Criteria = o.Value<string>("criteria") ?? "",
                     Plan = plan, Scenario = plan?.Scenario ?? "",
                 };
                 if (o["items"] is JArray items)

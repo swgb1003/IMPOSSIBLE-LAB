@@ -6,7 +6,8 @@ using UnityEngine.Rendering;
 namespace ImpossibleLab.EditorTools
 {
     /// <summary>
-    /// 実験に出る人（Art/Characters/LabHuman）の取り込み設定：人型（Humanoid）の骨、マテリアル、画像の大きさ、持つ小物。
+    /// 実験に出る人の取り込み設定：人型（Humanoid）の骨、マテリアル、画像の大きさ、持つ小物。
+    /// いまの人は、写真のような見た目の LabHumanPhoto（2026-12-26、D-117。SetupPhoto）。骨・服の形・靴・素足は前の人（LabHuman）と同じ。前の人は SetupPrevious で戻せる。
     /// 元のモデルは ArtSource/blender/lab_human.py・lab_human_props.py が書き出す。冪等。
     /// 3D Builds で作った人（LabPerson、D-109）は、利用者の決定で 2026-12-25 に前の人へ戻したので使っていない（D-114。SetupPerson で替えられる）。
     /// 単独の実行：Unity.exe -batchmode -quit -projectPath . -executeMethod ImpossibleLab.EditorTools.LabHumanSetup.Run
@@ -16,6 +17,9 @@ namespace ImpossibleLab.EditorTools
         public const string Dir = ProjectSetup.Root + "/Art/Characters/LabHuman";
         const string MatDir = Dir + "/Materials";
         public const string HumanPath = Dir + "/LabHuman.fbx";
+        public const string PhotoDir = ProjectSetup.Root + "/Art/Characters/LabHumanPhoto";
+        /// <summary>いまの人のモデル。</summary>
+        public const string PhotoPath = PhotoDir + "/LabHumanPhoto.fbx";
         public const string PersonDir = ProjectSetup.Root + "/Art/Characters/LabPerson";
         public const string PersonPath = PersonDir + "/LabPerson.fbx";
 
@@ -30,6 +34,14 @@ namespace ImpossibleLab.EditorTools
         }
 
         public static void Setup(LabAssets a)
+        {
+            if (AssetDatabase.LoadMainAssetAtPath(PhotoPath) != null) SetupPhoto(a); else SetupPrevious(a);
+            SetupProps(a);
+            EditorUtility.SetDirty(a);
+        }
+
+        /// <summary>前の人（MPFB の男性、D-72・D-114）を取り込む。a.LabHuman をこの人に替える。</summary>
+        public static void SetupPrevious(LabAssets a)
         {
             if (AssetDatabase.LoadMainAssetAtPath(HumanPath) == null) { Debug.Log("ILAB_HUMAN model not found (skip)"); return; }
             if (!AssetDatabase.IsValidFolder(MatDir)) AssetDatabase.CreateFolder(Dir, "Materials");
@@ -94,6 +106,12 @@ namespace ImpossibleLab.EditorTools
             a.LabHuman = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             Debug.Log("ILAB_HUMAN prefab " + (a.LabHuman != null ? a.LabHuman.name : "null"));
 
+            EditorUtility.SetDirty(a);
+        }
+
+        static void SetupProps(LabAssets a)
+        {
+            if (!AssetDatabase.IsValidFolder(MatDir)) AssetDatabase.CreateFolder(Dir, "Materials");
             // 持つ小物：軸の変換をメッシュに焼き込む（原点はスマホの画面の中心・袋の持ち手の上の端）
             string ppath = Dir + "/LabHumanProps.fbx";
             if (AssetImporter.GetAtPath(ppath) is ModelImporter pi)
@@ -112,7 +130,23 @@ namespace ImpossibleLab.EditorTools
                 pi.SaveAndReimport();
                 a.LabHumanProps = AssetDatabase.LoadAssetAtPath<GameObject>(ppath);
             }
-            EditorUtility.SetDirty(a);
+        }
+
+        /// <summary>写真のような人（D-117、lab_human.py -- photo と ArtSource/human/photo）を取り込む。a.LabHuman をこの人に替える。</summary>
+        public static void SetupPhoto(LabAssets a)
+        {
+            if (!AssetDatabase.IsValidFolder(PhotoDir + "/Materials")) AssetDatabase.CreateFolder(PhotoDir, "Materials");
+            Texture2D Tex(string file, int max, bool normal = false, bool alpha = false) => ImportTexture($"{PhotoDir}/{file}.png", max, normal, alpha);
+            ImportHuman(a, PhotoPath, new System.Collections.Generic.Dictionary<string, Material>
+            {
+                ["LabHumanPhoto_Head"] = Mat("LabHumanPhoto_Head", Tex("Head", 2048), Color.white, 0.38f, Tex("Head_n", 2048, normal: true), bump: 0.8f),
+                ["LabHumanPhoto_Hands"] = Mat("LabHumanPhoto_Hands", Tex("Hands", 1024), Color.white, 0.36f, Tex("Hands_n", 1024, normal: true), bump: 0.8f),
+                ["LabHumanPhoto_Clothes"] = Mat("LabHumanPhoto_Clothes", Tex("Clothes", 2048), Color.white, 0.12f, Tex("Clothes_n", 2048, normal: true)),
+                ["LabHumanPhoto_Shoes"] = Mat("LabHumanPhoto_Shoes", Tex("Shoes", 1024), Color.white, 0.35f, Tex("Shoes_n", 1024, normal: true), bump: 1.0f),
+                ["LabHumanPhoto_Hair"] = Mat("LabHumanPhoto_Hair", Tex("Hair", 512, alpha: true), Color.white, 0.35f, cutoff: 0.4f, twoSided: true),
+                ["LabHumanPhoto_Eyes"] = Mat("LabHumanPhoto_Eyes", Tex("Eyes", 1024), Color.white, 0.88f),
+                ["LabHumanPhoto_Feet"] = Mat("LabHumanPhoto_Feet", Tex("Feet", 1024), Color.white, 0.32f),
+            });
         }
 
         /// <summary>3D Builds で作った人（D-109。2026-12-25 に前の人へ戻したので使っていない）を取り込む。a.LabHuman をこの人に替える。</summary>
@@ -121,21 +155,7 @@ namespace ImpossibleLab.EditorTools
             if (AssetDatabase.LoadMainAssetAtPath(PersonPath) == null) { Debug.Log("ILAB_HUMAN person not found (skip)"); return; }
             if (!AssetDatabase.IsValidFolder(PersonDir + "/Materials")) AssetDatabase.CreateFolder(PersonDir, "Materials");
 
-            // 画像：髪は透明の部分で切り抜く（小さく見えるときも毛が痩せないように、縮めた画像の濃さを保つ）
-            Texture2D Tex(string file, int max, bool normal = false, bool alpha = false)
-            {
-                string path = $"{PersonDir}/{file}.png";
-                if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) { Debug.LogError("ILAB_HUMAN texture not found " + path); return null; }
-                ti.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                ti.maxTextureSize = max;
-                ti.alphaIsTransparency = alpha;
-                ti.mipmapEnabled = true;
-                ti.mipMapsPreserveCoverage = alpha;
-                ti.alphaTestReferenceValue = 0.45f;
-                ti.anisoLevel = 4;
-                ti.SaveAndReimport();
-                return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            }
+            Texture2D Tex(string file, int max, bool normal = false, bool alpha = false) => ImportTexture($"{PersonDir}/{file}.png", max, normal, alpha);
             var mats = new System.Collections.Generic.Dictionary<string, Material>
             {
                 ["LabPerson_Skin"] = Mat("LabPerson_Skin", Tex("Skin", 2048), Color.white, 0.36f, Tex("Skin_n", 2048, normal: true)),
@@ -145,11 +165,31 @@ namespace ImpossibleLab.EditorTools
                 ["LabPerson_Eyes"] = Mat("LabPerson_Eyes", Tex("Eye", 512), Color.white, 0.88f),
             };
 
-            // 人：人型の骨（腕を水平にした T ポーズで書き出してある）。マテリアルは名前で置き換える
-            string path = PersonPath;
+            ImportHuman(a, PersonPath, mats);
+        }
+
+        /// <summary>画像の取り込み。透明の部分で切り抜く髪は、小さく見えるときも毛が痩せないように、縮めた画像の濃さを保つ。</summary>
+        static Texture2D ImportTexture(string path, int max, bool normal, bool alpha)
+        {
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) { Debug.LogError("ILAB_HUMAN texture not found " + path); return null; }
+            ti.textureType = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            ti.maxTextureSize = max;
+            ti.alphaIsTransparency = alpha;
+            ti.mipmapEnabled = true;
+            ti.mipMapsPreserveCoverage = alpha;
+            ti.alphaTestReferenceValue = 0.45f;
+            ti.anisoLevel = 4;
+            ti.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>人型の骨（腕を水平にした T ポーズで書き出してある）のモデルを取り込み、a.LabHuman にする。マテリアルは名前で置き換える。</summary>
+        static void ImportHuman(LabAssets a, string path, System.Collections.Generic.Dictionary<string, Material> mats)
+        {
             var mi = (ModelImporter)AssetImporter.GetAtPath(path);
             mi.globalScale = 1f; mi.useFileScale = true;
             mi.importCameras = false; mi.importLights = false; mi.importBlendShapes = true;     // ズボンのすそを長ぐつに入れる変形
+            mi.importBlendShapeNormals = ModelImporterNormals.None;
             mi.importAnimation = false; mi.addCollider = false;
             mi.animationType = ModelImporterAnimationType.Human;
             mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
@@ -170,16 +210,16 @@ namespace ImpossibleLab.EditorTools
         }
 
         static Material Mat(string name, Texture baseMap, Color color, float smooth, Texture normal = null, float cutoff = -1f, bool twoSided = false,
-            float metallic = 0f, Color? emission = null)
+            float metallic = 0f, Color? emission = null, float bump = 1f)
         {
-            string path = $"{(name.StartsWith("LabPerson") ? PersonDir + "/Materials" : MatDir)}/{name}.mat";
+            string path = $"{(name.StartsWith("LabPerson") ? PersonDir + "/Materials" : name.StartsWith("LabHumanPhoto") ? PhotoDir + "/Materials" : MatDir)}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m, path); }
             m.SetTexture("_BaseMap", baseMap);
             m.SetColor("_BaseColor", color);
             m.SetFloat("_Smoothness", smooth);
             m.SetFloat("_Metallic", metallic);
-            if (normal != null) { m.SetTexture("_BumpMap", normal); m.SetFloat("_BumpScale", 1f); m.EnableKeyword("_NORMALMAP"); }
+            if (normal != null) { m.SetTexture("_BumpMap", normal); m.SetFloat("_BumpScale", bump); m.EnableKeyword("_NORMALMAP"); }
             else { m.SetTexture("_BumpMap", null); m.DisableKeyword("_NORMALMAP"); }
             bool clip = cutoff >= 0f;
             m.SetFloat("_AlphaClip", clip ? 1f : 0f);

@@ -374,7 +374,7 @@ namespace ImpossibleLab
             var laws = LegalChecklist.For(dna);
             rows.AddRange(laws.Select(l => new FunctionRow { Need = l.Law, Status = "law", Note = l.Why }));
             if (_needPageFor != dna.Id + "#" + dna.Revision) { _needPageFor = dna.Id + "#" + dna.Revision; _needPage = 0; }
-            string Label(FunctionRow r) => r.Status == "law" ? "確かめる法律" : r.Status == "simulated" ? "実験で測る" : r.Status == "simplified" ? "単純化して測る" : r.Status == "demonstrated" ? "動きで見せる" : "確かめられない";
+            string Label(FunctionRow r) => r.Status == "law" ? "確かめる法律" : r.NoPlan ? "実験の候補なし" : r.Status == "simulated" ? "実験で測る" : r.Status == "simplified" ? "単純化して測る" : r.Status == "demonstrated" ? "動きで見せる" : "確かめられない";
             string Detail(FunctionRow r) => ProductExplain.Plain(DetailRaw(r));
             string DetailRaw(FunctionRow r)
             {
@@ -382,7 +382,7 @@ namespace ImpossibleLab
                 // 法律に関わる要望は、後ろに「確かめる法律」の行が並ぶので、理由は書かない
                 if (!r.Verifiable) return laws.Count > 0 && LegalChecklist.IsLegalNeed(new FunctionNeed { Need = r.Need, Note = r.Note }) ? "" : r.Note;
                 if (r.Status == "simplified" && r.Note.Length > 0) return r.Note;
-                return r.PlanTitle ?? "実験の候補なし";
+                return r.PlanTitle ?? "";
             }
             // 要望と説明は切らずに折り返す（要望は 2 行、説明は 4 行まで）。行の高さが変わるので、頁は高さで分ける（2026-12-20）
             float Extra(FunctionRow r) => c.NameHeight(r.Need, 406f, 18f) + (Detail(r).Length > 0 ? c.NameHeight(Detail(r), 406f, 16f, false, 4) : -26f);
@@ -397,7 +397,7 @@ namespace ImpossibleLab
             {
                 var r = rows[i];
                 bool law = r.Status == "law";
-                Color col = law ? LabTheme.ConOr : r.Status == "simulated" ? LabTheme.ConCy : r.Verifiable ? LabTheme.ConInk : LabTheme.ConMut;
+                Color col = law ? LabTheme.ConOr : r.NoPlan || !r.Verifiable ? LabTheme.ConMut : r.Status == "simulated" ? LabTheme.ConCy : LabTheme.ConInk;
                 float extra = Extra(r);
                 c.G.Rect(RX + 8f, y, PW - 16f, 88f + extra, VecGraphic.Soft(LabTheme.ConCy, 0.05f));
                 c.Name(RX + 24f, y + 28f, 406f, r.Need, 18f);

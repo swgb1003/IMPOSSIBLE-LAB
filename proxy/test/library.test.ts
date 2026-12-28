@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { LibraryStore, SAFETY_METRICS, checkGlb, creatorHashOf, isSafetyExperiment, publicCreatorId, resultSummary } from "../src/library/store.ts";
+import { LibraryStore, SAFETY_METRICS, checkGlb, creatorHashOf, isSafetyExperiment, passWords, publicCreatorId, resultSummary } from "../src/library/store.ts";
 import { createLibraryRoutes, sendJson } from "../src/library/routes.ts";
 import { Publication, CONSENT_VERSION } from "../src/library/schema.ts";
 import { HttpError } from "../src/http-util.ts";
@@ -963,7 +963,7 @@ test("site view: DREAM records stay in the stored data but never reach the pages
   assert.deepEqual(d.experiments.map((e) => e.mode), ["reality"]);
   assert.ok(!d.research.assumptions.some((a) => a.startsWith("空想シミュレーション")), "空想の条件の説明は出さない");
   assert.ok(d.research.assumptions.includes("簡易モデルによる参考値。現実の性能・安全性は保証しない"), "REALITY の前提は残す");
-  assert.deepEqual(d.developer.challenges, ["雨を防いだ割合が 30.7 % で、目安に届かない"]);
+  assert.deepEqual(d.developer.challenges, ["雨を防いだ割合が 30.7 % で不合格"]);
   // 改良で結果が変わったかは REALITY だけで比べ直す（Rev.3 の前に REALITY が無いので、変わらない）
   assert.deepEqual(d.revisions.map((r) => [r.revision, r.resultChanged]), [[2, false], [3, false]]);
   // 入口の紹介に使う見本も同じ形
@@ -1241,4 +1241,13 @@ test("3D: the public model carries no part names or kinds; the full one is for t
   assert.ok(store.fullModel(id, { kind: "account", id: dev.id }).equals(src));
   assert.ok(store.fullModel(id, { kind: "creator", hash: creatorHashOf(KEY_A) }).equals(src));
   assert.equal(code(() => store.fullModel(id, { kind: "creator", hash: creatorHashOf(KEY_B) })), "403 detail_only");
+});
+
+test("the pass wording: older app texts are shown as 合格 / 不合格", () => {
+  assert.equal(passWords("目安を満たした：雨量 30 mm/h・風速 4.0 m/s"), "合格：雨量 30 mm/h・風速 4.0 m/s");
+  assert.equal(passWords("目安に届かない：雨量 30 mm/h"), "不合格：雨量 30 mm/h");
+  assert.equal(passWords("雨と風の実験で、雨を防いだ割合が 30.7 % と目安に届かない"), "雨と風の実験で、雨を防いだ割合が 30.7 % で不合格");
+  assert.equal(passWords("雨と風の実験で目安に届かない"), "雨と風の実験で不合格");
+  assert.equal(passWords("風上へ寄せ、目安の 80 % に届いた"), "風上へ寄せ、合格の基準の 80 % に届いた");
+  assert.equal(passWords("体に付ける重さの目安は 1.5 kg"), "体に付ける重さの目安は 1.5 kg");
 });

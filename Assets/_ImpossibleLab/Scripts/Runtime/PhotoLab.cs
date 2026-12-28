@@ -216,7 +216,7 @@ namespace ImpossibleLab
                     app.StartExperiment(); yield return Wait(LabState.RunningTest, 20f);
                     Debug.Log("[ILAB_PLAY] 始め " + what);
                     yield return Wait(LabState.ReviewingResult, 90f);
-                    Debug.Log($"[ILAB_PLAY] 終わり {what} {(app.LastResult?.Passed == true ? "合格" : "不合格")}");
+                    Debug.Log($"[ILAB_PLAY] 終わり {what} {(app.LastResult?.Verdict == true ? "合格" : app.LastResult?.Verdict == false ? "不合格" : "合否なし")}");
                     yield return new WaitForSeconds(1f);
                     app.BackToEditing(); yield return Wait(LabState.Editing, 20f);
                 }

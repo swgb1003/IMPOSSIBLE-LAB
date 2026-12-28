@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IMPOSSIBLE LIBRARY</title>
-<meta name="description" content="誰もが発明に携われる未来へ。Meta Quest の VR アプリ IMPOSSIBLE LAB で、だれかのひと言から生まれて試された発明のライブラリー。開発者が読んで採用できる">
+<meta name="description" content="誰もが発明に携われる未来へ。VRアプリ IMPOSSIBLE LAB で、だれかのひと言から生まれて試された発明のライブラリー。開発者が読んで採用できる">
 <link rel="canonical" href="{{url}}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="IMPOSSIBLE LIBRARY">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:title" content="IMPOSSIBLE LIBRARY">
-<meta property="og:description" content="Meta Quest の VR アプリで、だれかのひと言から生まれて試された発明のライブラリー。開発者が読んで採用できる">
+<meta property="og:description" content="VRアプリで、だれかのひと言から生まれて試された発明のライブラリー。開発者が読んで採用できる">
 <meta property="og:url" content="{{url}}">
 <meta property="og:image" content="{{origin}}/site/sample/images/p-7a2e6c0086-0.jpg">
 <meta property="og:image:alt" content="IMPOSSIBLE LAB の発明台に置いた、だんボール持ち上げリフト アゲルくん">
@@ -120,30 +120,62 @@
     </div>
   </section>
 
-  <section class="adopt" aria-labelledby="adopt-h">
-    <figure class="adopt-pic">
-      <img src="/site/adopt-lift-960.jpg" srcset="/site/adopt-lift-960.jpg 960w, /site/adopt-lift-1920.jpg 1920w"
-        sizes="(max-width: 760px) 100vw, 55vw" width="1920" height="2400" loading="lazy"
-        alt="IMPOSSIBLE LAB で作った、だんボール持ち上げリフト アゲルくん">
-      <figcaption>だんボール持ち上げリフト アゲルくん</figcaption>
-    </figure>
-    <div class="adopt-text" data-enter>
+  <!-- 手順：左に見出しとボタン、右の列に説明。その下に、点線でつないだ番号と3つの手順 -->
+  <section class="guide" aria-labelledby="adopt-h">
+    <div class="guide-head" data-enter>
       <h2 id="adopt-h">採用するには</h2>
-      <ol class="steps">
-        <li><a href="/inventions">発明品一覧で探す</a></li>
-        <li><a href="/signup">開発者として登録する</a></li>
-        <li><a href="/messages">採用して、発案者とやりとりする</a></li>
-      </ol>
+      <p class="guide-act"><a class="btn go" href="/inventions">発明品一覧を見る</a></p>
+      <div class="guide-lead">
+        <p>気になる発明を、研究や製品化のために採用できます。</p>
+        <p>採用は製品化の許諾ではなく、条件は発案者と話し合って決めます。</p>
+      </div>
     </div>
-    <div class="publish-text" data-enter>
+    <ol class="guide-steps" data-enter>
+      <li>
+        <span class="guide-no" aria-hidden="true"></span>
+        <h3>発明品を探す</h3>
+        <p>発明品一覧を、機能や状態で絞り込んで探します。試作品の 3D と写真、実験の結果の要点は、登録しなくても見られます。</p>
+      </li>
+      <li>
+        <span class="guide-no" aria-hidden="true"></span>
+        <h3>開発者として登録する</h3>
+        <p>登録すると、依頼の言葉や部品の構成、実験の条件、改良の履歴まで読めます。届いたメールのリンクを開くと、採用できるようになります。</p>
+        <p class="guide-link"><a href="/signup">開発者の新規登録</a></p>
+      </li>
+      <li>
+        <span class="guide-no" aria-hidden="true"></span>
+        <h3>採用して、やりとりする</h3>
+        <p>発明のページで「採用する」を押し、目的と理由を書いて送ります。発案者に知らせが届き、サイトの中でやりとりを始められます。</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="guide" aria-labelledby="publish-h">
+    <div class="guide-head" data-enter>
       <h2 id="publish-h">公開するには</h2>
-      <ol class="steps">
-        <li><b class="step-t">Quest に <span class="nw">IMPOSSIBLE LAB</span> を入れる</b><p>Meta Quest 3S 用。ストアでの配布はまだしていません。</p></li>
-        <li><b class="step-t">発明して、実験する</b></li>
-        <li><b class="step-t">公開する</b></li>
-      </ol>
-      <p class="terms-line"><a href="/pair">Quest の番号で入る</a></p>
+      <div class="guide-lead">
+        <p>VRアプリ <span class="nw">IMPOSSIBLE LAB</span> で作った発明を公開できます。</p>
+        <p>公開しても、アイデアの権利は発案者に残ります。公開はいつでも取り下げられます。</p>
+      </div>
     </div>
+    <ol class="guide-steps" data-enter>
+      <li>
+        <span class="guide-no" aria-hidden="true"></span>
+        <h3>アプリを入れる</h3>
+        <p>お手持ちのVR機器に <span class="nw">IMPOSSIBLE LAB</span> を入れて起動します。</p>
+      </li>
+      <li>
+        <span class="guide-no" aria-hidden="true"></span>
+        <h3>発明して、実験する</h3>
+        <p>ほしい道具を言葉で伝えると、AI が部品を組み立てます。仮想の実験場で試し、結果を見ながら改良します。公開できるのは、実験をした発明だけです。</p>
+      </li>
+      <li>
+        <span class="guide-no" aria-hidden="true"></span>
+        <h3>公開する</h3>
+        <p>発明を保存し、「発明ライブラリーに公開する」を押します。名前と内容を確かめて同意すると、このサイトに掲載されます。サイトに入ると、採用した開発者とやりとりできます。</p>
+        <p class="guide-link"><a href="/pair">お手持ちのVR機器の番号で入る</a></p>
+      </li>
+    </ol>
   </section>
 </main>
 

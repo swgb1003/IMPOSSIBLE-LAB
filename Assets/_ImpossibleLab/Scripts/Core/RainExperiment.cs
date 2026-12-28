@@ -277,6 +277,8 @@ namespace ImpossibleLab.Core
             return compareMode ? Config.SameConditions(o.Config) : Config.SameExceptMode(o.Config);
         }
         public bool Success => Passed ?? CoverageRatio >= SuccessCoverage;
+        /// <summary>合否。合格の基準が 1 つも無い実験は null（合否なし。2026-12-27、D-120）。雨の実験場は防いだ割合で決める。</summary>
+        public bool? Verdict => IsRain ? Success : Passed;
         public const float SuccessCoverage = 0.8f;
         public ExperimentMetric Metric(string key) => Metrics.Find(m => m.Key == key);
     }

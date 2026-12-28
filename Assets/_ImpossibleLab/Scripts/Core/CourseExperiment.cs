@@ -204,7 +204,7 @@ namespace ImpossibleLab.Core
                     h.Add(l.StartsWith("後ろに倒れる", System.StringComparison.Ordinal)
                         ? "後ろに倒れるので、重い部品を低くするか、後ろの車輪を後ろへ出してください"
                         : ProductExplain.Plain(l));
-                if (h.Count == 0) h.Add(r.Success ? "条件を厳しくして試せます" : "測れない基準があります");
+                if (h.Count == 0 && r.Passed.HasValue) h.Add(r.Success ? "条件を厳しくして試せます" : "測れない基準があります");
                 return h;
             }
             if (r.Environment == LabEnvironments.ObstacleCourse)

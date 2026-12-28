@@ -8,7 +8,7 @@ if (!s.live || !s.user) {
   for (const k of ["password", "sessions"]) $(k).remove();
 } else {
   const u = s.user;
-  $("lead").textContent = u.email ? u.email : "Quest の番号で入っています。";
+  $("lead").textContent = u.email ? u.email : "お手持ちのVR機器の番号で入っています。";
   drawPassword($("password"), u);
   drawSessions($("sessions"));
   if (u.kind === "account") drawLeave($("leave"));
@@ -18,7 +18,7 @@ phraseBreaks(document.querySelector("main"));
 function drawPassword(pane, u) {
   pane.append(el("h2", null, "パスワードの変更"));
   if (!u.email) {
-    pane.append(el("p", "note gap-t", "Quest の番号で入ったときは、パスワードはありません。"));
+    pane.append(el("p", "note gap-t", "お手持ちのVR機器の番号で入ったときは、パスワードはありません。"));
     return;
   }
   const form = el("form", "form");

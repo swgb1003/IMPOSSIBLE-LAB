@@ -11,6 +11,8 @@ namespace ImpossibleLab.Core
         // 先に書いた語ほど優先（"lid-motor" は「ふた」より「駆動部」）。英小文字の語の一部で照合する
         static readonly (string word, string ja)[] Words =
         {
+            // 改良の案で足す部品（2026-12-27）。守る部品の id を後ろに付けるので、先に照合する
+            ("wetcase", "防水ケース"), ("hush-", "防音材"), ("rain-cover", "覆い"), ("rain-roof", "屋根"), ("outrigger", "支え"), ("support-foot", "足"),
             ("motor", "駆動部"), ("battery", "電池"), ("pack", "電池"), ("cell", "電池"),
             ("handle", "持ち手"), ("grip", "持ち手"), ("wheel", "車輪"), ("caster", "車輪"), ("tire", "車輪"),
             ("lid", "ふた"), ("door", "扉"), ("drawer", "引き出し"), ("hood", "ひさし"), ("awning", "ひさし"),

@@ -105,7 +105,7 @@ namespace ImpossibleLab.Core
         }
 
         /// <summary>合否（目安の無い実験は null）。雨の実験場は防いだ割合で決める。</summary>
-        static bool? PassedOf(RainExperimentResult r) => r.IsRain ? r.Success : r.Passed;
+        static bool? PassedOf(RainExperimentResult r) => r.Verdict;
 
         static float? PrimaryOf(RainExperimentResult r) =>
             r.IsRain ? r.CoverageRatio : r.Metrics.FirstOrDefault(m => m.Primary)?.Value ?? r.Metrics.FirstOrDefault()?.Value;

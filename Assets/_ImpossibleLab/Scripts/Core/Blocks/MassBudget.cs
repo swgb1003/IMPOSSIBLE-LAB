@@ -139,5 +139,18 @@ namespace ImpossibleLab.Core
             float d = Mathf.Min(radius * 2f, LabCatalog.Part("canopy")?.MaxScale ?? 3f);
             p.Scale = new Vector3(d * Mathf.Sign(p.Scale.x == 0f ? 1f : p.Scale.x), p.Scale.y, d * Mathf.Sign(p.Scale.z == 0f ? 1f : p.Scale.z));
         }
+
+        /// <summary>覆いの半径を ratio 倍にしたときに、日よけの部品と傘の骨の横の大きさも ratio 倍にする（雨よけの覆いは SyncCanopy がそろえる）。</summary>
+        public static void ScaleCanopy(InventionDna dna, BehaviorSpec b, float ratio)
+        {
+            foreach (var p in dna.Parts)
+            {
+                bool cover = b.Type == "sun_shade" && p.Id == b.TargetPart;
+                if (!cover && p.Type != "umbrella_frame") continue;
+                var info = LabCatalog.Part(p.Type);
+                float Fit(float v) => info == null ? v : Mathf.Sign(v) * Mathf.Clamp(Mathf.Abs(v), info.MinScale, info.MaxScale);
+                p.Scale = new Vector3(Fit(p.Scale.x * ratio), p.Scale.y, Fit(p.Scale.z * ratio));
+            }
+        }
     }
 }

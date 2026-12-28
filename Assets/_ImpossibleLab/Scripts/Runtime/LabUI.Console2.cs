@@ -560,7 +560,10 @@ namespace ImpossibleLab
             if (App.Sm.State == LabState.RunningTest) { BuildC05Running(cfg, dna); return; }
             var r = App.LastResult;
             if (r == null) { ConFrame(new List<ConBtn>(), new ConBtn("編集して改良する", App.ImproveAndRetest, ConKind.Primary, 300f)); return; }
-            bool ok = r.Success;
+            // 合格・不合格・合否なし（合格の基準が無い実験。2026-12-27、D-120）
+            bool ok = r.Verdict == true, ng = r.Verdict == false;
+            Color vc = ok ? LabTheme.ConCy : ng ? LabTheme.ConRed : LabTheme.ConInk;
+            string verdictText = ok ? "✓ 合格" : ng ? "× 不合格" : "合否なし";
 
             c.Dial();
             ConTopView(dna, -1);
@@ -572,14 +575,13 @@ namespace ImpossibleLab
                 if (!g.YesNo && pg != null && pg.Key == g.Key) { prev = pg.Value; prevLabel = $"Rev.{App.BaselineResult.Revision} {pg.ValueText}"; }
                 string pass = g.Pass.HasValue && !g.YesNo ? $"目安 {g.Pass.Value:0.##}{(g.Unit == "%" ? " %" : g.Unit)}{(g.LowerIsBetter ? " 以下" : "")}" : null;
                 // 合否は、色（水色・赤）・形（✓ ×）・言葉の3つで示す
-                Color vc = ok ? LabTheme.ConCy : LabTheme.ConRed;
                 c.Gauge(g.YesNo ? (float?)null : g.Value, g.Max, g.YesNo ? null : g.Pass, pass, prev, prevLabel, vc);
                 var num = c.T(ConsoleLayer.C.x, 684f, g.YesNo || string.IsNullOrEmpty(g.Unit) ? g.ValueText : $"{g.ValueText}<size=40%> {g.Unit}</size>", g.YesNo ? 52f : 72f, vc, bold: true, anchor: 0, halo: true);
                 num.characterSpacing = -2f;
-                string gap = !ok && g.HasCriterion && !g.Passed && !g.YesNo && g.Pass.HasValue ? $"　あと {Mathf.Abs(g.Pass.Value - g.Value):0.#} {g.Unit}" : "";
-                c.T(ConsoleLayer.C.x, 738f, (ok ? "✓ 合格" : "× 不合格") + $"<size=70%>　{g.LabelJa}{gap}</size>", 28f, vc, bold: true, anchor: 0, halo: true);
+                string gap = ng && g.HasCriterion && !g.Passed && !g.YesNo && g.Pass.HasValue ? $"　あと {Mathf.Abs(g.Pass.Value - g.Value):0.#} {g.Unit}" : "";
+                c.T(ConsoleLayer.C.x, 738f, verdictText + $"<size=70%>　{g.LabelJa}{gap}</size>", 28f, vc, bold: true, anchor: 0, halo: true);
             }
-            else { c.Gauge(null, 100f); c.T(ConsoleLayer.C.x, 700f, ok ? "✓ 合格" : "× 不合格", 34f, ok ? LabTheme.ConCy : LabTheme.ConRed, bold: true, anchor: 0, halo: true); }
+            else { c.Gauge(null, 100f); c.T(ConsoleLayer.C.x, 700f, verdictText, 34f, vc, bold: true, anchor: 0, halo: true); }
 
             // 左上：結果 ／ 計算の前提
             c.Plate(LX, 78f, PW, 468f);
@@ -616,11 +618,33 @@ namespace ImpossibleLab
             {
                 bool hasTimeline = r.Timeline.Count > 0;
                 // 案のカード（案の文は 262 px に折り返し、右に押すボタン、下に計算し直した結果）と段落を積む。
+                // 変更をいくつも重ねた長い案は、文を横いっぱいに置き、その下に結果の文とボタンを並べる（2026-12-27）。
                 // 文は切らない。入りきらなければ右下の ◀ ▶ で送る（前は依頼の文や動きの記録を 1 行で切り、「ほか」でまとめていた。2026-12-20）
                 var blocks = new List<(float h, System.Action<float> draw)>();
                 void Card(string title, bool bold, string button, UnityAction act, string detail, Color detailCol)
                 {
                     var tl = c.Lines(title, 262f, 17f, bold);
+                    if (string.IsNullOrEmpty(detail))
+                    {
+                        blocks.Add((Mathf.Max(18f + (tl.Count - 1) * 17f * ConsoleLayer.Lead + 8f, 46f) + 18f, yy =>
+                        {
+                            c.PutLines(RX + 20f, yy + 18f, tl, 17f, LabTheme.ConInk, bold);
+                            c.Button(RX + 290f, yy, 144f, 46f, button, act, ConKind.Warm, 16f);
+                        }));
+                        return;
+                    }
+                    if (tl.Count > 2)
+                    {
+                        tl = c.Lines(title, 414f, 17f, bold);
+                        float by = 18f + (tl.Count - 1) * 17f * ConsoleLayer.Lead + 14f;
+                        blocks.Add((by + Mathf.Max(46f, 20f + c.NameHeight(detail, 254f, 16f, false, 5) + 8f) + 18f, yy =>
+                        {
+                            c.PutLines(RX + 20f, yy + 18f, tl, 17f, LabTheme.ConInk, bold);
+                            c.Button(RX + 290f, yy + by, 144f, 46f, button, act, ConKind.Warm, 16f);
+                            c.Name(RX + 20f, yy + by + 20f, 254f, detail, 16f, detailCol, maxLines: 5);
+                        }));
+                        return;
+                    }
                     float titleBottom = 18f + (Mathf.Max(1, tl.Count) - 1) * 17f * ConsoleLayer.Lead;
                     float dy = Mathf.Max(titleBottom, 40f) + 30f;
                     float h = dy + c.NameHeight(detail, 414f, 16f, false, 4) + 18f;
@@ -632,15 +656,24 @@ namespace ImpossibleLab
                     }));
                 }
                 // 失敗したとき：計算し直して合格すると確かめた改良の案（押すと新しい版にして、同じ条件でもう一度実験する）
-                var fixes = App.FixesFor(r);
+                var fixes = App.FixesFor(r, out bool fixing, out var limit);
                 for (int i = 0; i < fixes.Count && i < FixSuggestions.MaxShown; i++)
                 {
                     int idx = i;
                     Card(fixes[i].Title, true, "この案で再実験", () => App.ApplyFixAndRetest(idx), fixes[i].Detail, fixes[i].PassesAll ? LabTheme.ConCy : LabTheme.ConMut);
                 }
                 // 依頼の文（→「…」）が付いた案は、押すと編集の画面の改良の欄に入る
-                bool anyHint = false;
-                if (fixes.Count == 0)
+                bool anyHint = fixing || limit != null;
+                if (fixing) blocks.AddRange(ParaBlocks(RX + 20f, 414f, "改良の案を計算しています", LabTheme.ConMut, 17f, 178f));
+                else if (limit != null)
+                {
+                    // どう変えても合格に届かないとき：理由と、別の仕組みで設計を頼む文
+                    blocks.AddRange(ParaBlocks(RX + 20f, 414f, "この仕組みでは合格に届きません", LabTheme.ConRed, 17f, 178f, 2f));
+                    blocks.AddRange(ParaBlocks(RX + 20f, 414f, limit.Reason, LabTheme.ConInk, 17f, 178f, 14f));
+                    string ask = limit.Request;
+                    Card("別の仕組み：" + limit.Alternative, true, "この案で設計", () => App.DesignAnotherWay(ask), null, LabTheme.ConMut);
+                }
+                else if (fixes.Count == 0)
                 foreach (var h in App.ImprovementHints(r).Take(hasTimeline ? 1 : 2))
                 {
                     anyHint = true;
@@ -649,18 +682,18 @@ namespace ImpossibleLab
                     string req = m.Groups[1].Value;
                     Card(h.Substring(0, m.Index).Trim(), false, "この依頼で改良", () => App.ImproveWithRequest(req), "依頼：" + req, LabTheme.ConMut);
                 }
-                if (fixes.Count == 0 && hasTimeline)
+                if (fixes.Count == 0 && !fixing && hasTimeline)
                 {
                     // 動作プログラムが動いた順（仕様 28.9）。全部の段を出す
                     var tl = r.Timeline.Where(t => !t.Contains(" set_flag ")).Select(t => ProgramText.TimelineLine(t, dna)).ToList();
                     blocks.AddRange(ParaBlocks(RX + 20f, 414f, $"動作 {r.Timeline.Count(t => t.Contains(" start "))} 回：" + string.Join(" → ", tl), LabTheme.ConMut, 17f, 178f));
                 }
                 if (fixes.Count == 0 && !anyHint && !hasTimeline) blocks.AddRange(ParaBlocks(RX + 20f, 414f, "改善案はありません", LabTheme.ConMut, 17f, 178f));
-                ConBlocks("nextstep", 140f, 322f, blocks, new Rect(RX, 78f, PW, 468f), RX + 20f + 414f);
-                c.Button(RX + 20f, 330f, 203f, 56f, "同じ条件でもう一度", App.RerunSameConditions, ConKind.Normal, 18f);
-                c.Button(RX + 231f, 330f, 203f, 56f, "条件を変える", App.ChangeConditions, ConKind.Normal, 18f);
-                if (ok) c.Button(RX + 20f, 398f, 414f, 56f, "編集して改良する", App.ImproveAndRetest);
-                else c.Button(RX + 20f, 398f, 414f, 56f, "保存して終わる", App.Save);
+                ConBlocks("nextstep", 140f, 398f, blocks, new Rect(RX, 78f, PW, 468f), RX + 20f + 414f);
+                c.Button(RX + 20f, 406f, 203f, 56f, "同じ条件でもう一度", App.RerunSameConditions, ConKind.Normal, 18f);
+                c.Button(RX + 231f, 406f, 203f, 56f, "条件を変える", App.ChangeConditions, ConKind.Normal, 18f);
+                if (!ng) c.Button(RX + 20f, 474f, 414f, 56f, "編集して改良する", App.ImproveAndRetest);
+                else c.Button(RX + 20f, 474f, 414f, 56f, "保存して終わる", App.Save);
             }
 
             // 右下：前の版と比べる
@@ -696,8 +729,8 @@ namespace ImpossibleLab
             }
             else ConParas(RX + 20f, 610f, 414f, 742f, new[] { ("まだありません", LabTheme.ConMut) });
 
-            // 合格したら保存を主役に、届かなければ改良を主役にする
-            ConFrame(new List<ConBtn>(), ok ? new ConBtn("保存する", App.Save, ConKind.Primary, 300f) : new ConBtn("編集して改良する", App.ImproveAndRetest, ConKind.Primary, 300f),
+            // 不合格なら改良を主役に、それ以外は保存を主役にする
+            ConFrame(new List<ConBtn>(), !ng ? new ConBtn("保存する", App.Save, ConKind.Primary, 300f) : new ConBtn("編集して改良する", App.ImproveAndRetest, ConKind.Primary, 300f),
                 right: new List<ConBtn> { new ConBtn("製品の説明", OpenExplain, ConKind.Quiet, 170f) });
         }
 

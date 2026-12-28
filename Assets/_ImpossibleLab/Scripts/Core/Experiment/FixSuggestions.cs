@@ -17,11 +17,16 @@ namespace ImpossibleLab.Core
         public RevisionProposal Proposal;
         /// <summary>案を当てた設計で同じ実験を計算し直した結果、すべての合格条件を満たす。</summary>
         public bool PassesAll;
+        /// <summary>まとめて行う変更（1 つずつの題）。</summary>
+        public List<string> Steps = new List<string>();
+        /// <summary>この案を当てると、前に合格していたのに不合格になる実験の名前。</summary>
+        public List<string> Breaks = new List<string>();
     }
 
     /// <summary>
     /// 実験に失敗したときの改良の案（2026-11-27、D-53）。満たさなかった合格条件ごとに、部品の大きさ・位置・素材・品番、機能の値を変える案を作り、
-    /// 案を当てた設計で同じ実験計画を計算し直して、その条件を満たすものだけを返す（AI を使わない。PC がなくても使える）。
+    /// 案を当てた設計で同じ実験計画を計算し直して、すべての条件を満たすものだけを返す（AI を使わない。PC がなくても使える）。
+    /// 1 つの変更で届かなければ、いくつかの変更を重ねた案を探す（FixSearch。2026-12-27、D-120）。
     /// </summary>
     public static partial class FixSuggestions
     {
@@ -31,47 +36,8 @@ namespace ImpossibleLab.Core
         static string Name(PartSpec p) => p.ModelInfo?.LabelJa ?? TypeName(p.Type);
         static string TypeName(string type) => LabCatalog.Part(type)?.LabelJa ?? type;
 
-        public static List<FixSuggestion> For(InventionDna dna, RainExperimentResult r, int max = MaxShown)
-        {
-            var list = new List<FixSuggestion>();
-            if (dna == null || r == null || !r.IsScenarioLab || r.Passed != false) return list;
-            var plan = ResultCriteria.PlanOf(r);
-            if (plan == null) return list;
-            var failed = ResultCriteria.Evaluate(r).Where(c => c.Measured && !c.Passed).Select(c => c.Metric).ToList();
-            foreach (var metric in failed)
-            {
-                foreach (var (title, proposal) in Candidates(dna, r, plan, metric))
-                {
-                    if (list.Count >= max) return list;
-                    var s = Check(dna, r, plan, metric, title, proposal);
-                    if (s != null && !list.Any(x => x.Title == s.Title)) list.Add(s);
-                }
-            }
-            // すべての条件を満たす案を先に
-            return list.OrderByDescending(x => x.PassesAll).ToList();
-        }
-
-        /// <summary>案を当てて同じ実験を計算し直し、その条件を満たせば案にする。</summary>
-        static FixSuggestion Check(InventionDna dna, RainExperimentResult before, ExperimentPlan plan, string metric, string title, RevisionProposal proposal)
-        {
-            if (proposal == null || proposal.Operations.Count == 0) return null;
-            var applied = RevisionEngine.Apply(dna, proposal);
-            if (!applied.Success) return null;
-            RainExperimentResult after;
-            try { after = ScenarioRunner.RunPlan(applied.NewDna, PlanEditor.Clone(plan)).Result; }
-            catch (ArgumentException) { return null; }
-            var crit = ResultCriteria.Evaluate(after).FirstOrDefault(c => c.Metric == metric);
-            if (crit == null || !crit.Measured || !crit.Passed) return null;
-            var info = ExperimentCatalog.Metric(metric);
-            string Fmt(RainExperimentResult x) { var m = x.Metric(metric); return m == null ? "—" : info != null && info.YesNo ? MetricText.Value(info, m.Value) : m.Value.ToString(info?.Format ?? "0.##", Ci) + (info?.Unit ?? "").TrimEnd(); }
-            string label = System.Text.RegularExpressions.Regex.Replace(info?.LabelJa ?? metric, "（[^）]*）", "");
-            proposal.Summary = title;
-            return new FixSuggestion
-            {
-                Title = title, Metric = metric, Proposal = proposal, PassesAll = after.Passed == true,
-                Detail = (info != null && info.YesNo ? "" : label + " ") + $"{Fmt(before)} → {Fmt(after)}、" + (after.Passed == true ? "計算では合格" : "ほかの条件はまだ届かない"),
-            };
-        }
+        /// <summary>合格に届く案をまとめて計算する（画面では FixSearch を少しずつ進める）。</summary>
+        public static List<FixSuggestion> For(InventionDna dna, RainExperimentResult r, int max = MaxShown) => new FixSearch(dna, r, max).Finish().Found;
 
         static RevisionOperation Update(PartSpec p, Vector3? scale = null, Vector3? pos = null, string material = null, string model = null) =>
             new RevisionOperation { Op = RevisionOps.UpdatePart, PartId = p.Id, Scale = scale, Position = pos, Material = material, Model = model };
@@ -88,8 +54,8 @@ namespace ImpossibleLab.Core
 
         static RevisionProposal P(params RevisionOperation[] ops)
         {
-            var p = new RevisionProposal { Source = "fix" };
-            p.Operations.AddRange(ops.Where(o => o != null).Take(RevisionEngine.MaxOperations));
+            var p = new RevisionProposal { Source = RevisionEngine.FixSource };
+            p.Operations.AddRange(ops.Where(o => o != null).Take(RevisionEngine.MaxFixOperations));
             return p;
         }
 
@@ -161,7 +127,7 @@ namespace ImpossibleLab.Core
                 }
                 case "inflateMarginSec": return Toward(dna, "inflate", "inflateSec", now => new[] { now * 0.5f, now * 0.25f, 0f })
                         .Concat(BetterModel(dna, "inflate", "inflateSec", false));
-                case "selfPowerRatio": return Stronger(dna, "generate_power", ("useMinutes", 2f));
+                case "selfPowerRatio": return Toward(dna, "generate_power", "useMinutes", now => new[] { now * 2f, MaxCrankMinutes }.Where(v => v > now && v <= MaxCrankMinutes).ToArray());
                 case "bagFitRatio": return FoldSmaller(dna);
                 case "deploySec": return Toward(dna, "fold", "openSec", now => new[] { now * 0.5f, 0f }).Concat(BetterModel(dna, "fold", "autoOpen", true));
                 case "slopeHoldRatio": return Stronger(dna, "brake_stop", ("brakeForceN", 2f));
@@ -174,7 +140,7 @@ namespace ImpossibleLab.Core
         {
             float h = plan.Get("step", "heightM");
             var wheels = dna.Parts.Where(p => (p.Type == "wheel" || p.Type == "caster") && p.Joint == null).ToList();
-            if (wheels.Count == 0 || wheels.Count > RevisionEngine.MaxOperations) yield break;
+            if (wheels.Count == 0 || wheels.Count > RevisionEngine.MaxFixOperations) yield break;
             float mu = BlockCoefficients.V("wheelStepFriction");
             float k = 1f - 1f / Mathf.Sqrt(1f + mu * mu);
             float needR = h / k * 1.05f;
@@ -211,7 +177,7 @@ namespace ImpossibleLab.Core
             // 品番の電池が重ければ、同じ種類で軽い品番にする
             var bat = dna.Parts.Where(p => p.ModelInfo != null).OrderByDescending(p => MassModel.Part(p).Kg).FirstOrDefault();
             var light = bat != null ? PartModels.OfType(bat.Type).Where(m => m.MassKg > 0f && m.MassKg < bat.ModelInfo.MassKg * 0.6f).OrderByDescending(m => m.MassKg).FirstOrDefault() : null;
-            if (light != null) yield return ($"{TypeName(bat.Type)}を軽い{light.LabelJa}にする", P(Update(bat, model: light.Id)));
+            if (light != null && KeepsWork(dna, bat, light)) yield return ($"{TypeName(bat.Type)}を軽い{light.LabelJa}にする", P(Update(bat, scale: light.Size, model: light.Id)));
         }
 
         // ---------- 首：重い部品を頭の中心に寄せる ----------
@@ -262,17 +228,17 @@ namespace ImpossibleLab.Core
             foreach (var wp in w.Wet.Where(x => !x.Why.Contains("すき間")))
             {
                 var p = dna.FindPart(wp.Id);
-                var m = PartModels.OfType(p.Type).Where(x => x.Ip >= wp.Need).OrderBy(x => (x.Size - p.Scale).sqrMagnitude).FirstOrDefault();
-                if (m != null) { ops.Add(Update(p, model: m.Id)); names.Add($"{Name(p)}を IPX{m.Ip} の品番にする"); }
+                var m = DryModel(dna, p, wp.Need);
+                if (m != null) { ops.Add(Update(p, scale: m.Size, model: m.Id)); names.Add(DryTitle(dna, p, m)); }
                 else if (wp.Need == 4)
                 {
                     var h = LayoutFixer.Half(p);
-                    ops.Add(Add(dna, "cover-" + p.Id, "panel", p.Position + new Vector3(0f, h.y + 0.012f, 0f), new Vector3(h.x * 2f + 0.03f, 0.004f, h.z * 2f + 0.03f), material: "plastic"));
-                    names.Add($"{Name(p)}の上に覆いを付ける");
+                    ops.Add(Add(dna, "rain-cover-" + p.Id, "panel", p.Position + new Vector3(0f, h.y + 0.012f, 0f), new Vector3(h.x * 2f + 0.03f, 0.004f, h.z * 2f + 0.03f), material: "plastic"));
+                    names.Add($"{Label(dna, p)}の上に覆いを付ける");
                 }
             }
-            if (ops.Count == 0) yield break;
-            yield return (names.Count == 1 ? names[0] : string.Join("、", names.Take(2)) + (names.Count > 2 ? $" ほか {names.Count - 2} 件" : ""), P(ops.ToArray()));
+            if (ops.Count == 0 || names.Count > 3) yield break; // 直す所が多いときは、まとめて直す案（KeepDry）にする
+            yield return (JoinTitles(names), P(ops.ToArray()));
         }
 
         // ---------- やけど：加熱の電力を下げる・加熱部を広くする ----------
@@ -301,7 +267,8 @@ namespace ImpossibleLab.Core
             if (b != null)
                 foreach (float k in new[] { 1.3f, 1.6f, 2f })
                     yield return ($"{Name(b)}の幅と奥行きを {k.ToString("0.0", Ci)} 倍にする", P(Update(b, scale: new Vector3(b.Scale.x * k, b.Scale.y, b.Scale.z * k))));
-            // 床に着く部品がなければ、台を足す
+            // 床に着く部品がなければ、台を足す（走る物の下に台を置くと走れないので、置く物だけ）
+            if (dna.Parts.Any(p => Rolling.Contains(p.Type)) || StabilityModel.Moves(dna)) yield break;
             var c = CheckModels.Center(dna, out _);
             float w = Mathf.Max(0.2f, dna.Parts.Max(p => Mathf.Abs(p.Position.x) + LayoutFixer.Half(p).x) * 2.4f);
             float dpt = Mathf.Max(0.2f, dna.Parts.Max(p => Mathf.Abs(p.Position.z) + LayoutFixer.Half(p).z) * 2.4f);
@@ -400,23 +367,29 @@ namespace ImpossibleLab.Core
             // 風量が決まっているファンは、その風量で回したときにいちばん静かな品番（大きいファンをゆっくり回す。2026-12-07）
             var need = CheckModels.FanNeedM3h(dna);
             var paced = new HashSet<string>();
-            foreach (var f in dna.Parts.Where(p => p.Type == "fan" && need.ContainsKey(p.Id)).Take(RevisionEngine.MaxOperations))
+            foreach (var f in dna.Parts.Where(p => p.Type == "fan" && need.ContainsKey(p.Id)).Take(RevisionEngine.MaxFixOperations))
             {
                 float? now = f.ModelInfo != null ? CheckModels.FanDbAt(f.ModelInfo, need[f.Id]) : null;
                 var best = PartModels.OfType("fan").Select(m => (m, db: CheckModels.FanDbAt(m, need[f.Id])))
                     .Where(x => x.db.HasValue).OrderBy(x => x.db.Value).FirstOrDefault();
                 paced.Add(f.Id);
                 if (best.m == null || best.m.Id == f.Model || (now.HasValue && best.db.Value >= now.Value - 0.5f)) continue;
-                yield return ($"ファンを、求める風量でゆっくり回せる{best.m.LabelJa}にする", P(Update(f, model: best.m.Id)));
+                yield return ($"ファンを、求める風量でゆっくり回せる{best.m.LabelJa}にする", P(Update(f, scale: best.m.Size, model: best.m.Id)));
             }
-            var loud = dna.Parts.Where(p => (p.Type == "motor" || p.Type == "fan") && !paced.Contains(p.Id))
-                .OrderByDescending(p => p.ModelInfo?.Spec("noiseDb") ?? 0f).ToList();
+            var loud = dna.Parts.Where(p => (p.Type == "motor" || p.Type == "fan") && !paced.Contains(p.Id)).ToList();
             foreach (var type in loud.Select(p => p.Type).Distinct())
             {
-                var quiet = PartModels.OfType(type).Where(m => (m.Spec("noiseDb") ?? 99f) > 0f).OrderBy(m => m.Spec("noiseDb") ?? 99f).FirstOrDefault();
-                if (quiet == null) continue;
-                var parts = loud.Where(p => p.Type == type && p.Model != quiet.Id).Take(RevisionEngine.MaxOperations).ToList();
-                if (parts.Count > 0) yield return ($"{TypeName(type)}を静かな{quiet.LabelJa}にする", P(parts.Select(p => Update(p, model: quiet.Id)).ToArray()));
+                // 部品ごとに、回す力を今より落とさない、いちばん静かで大きさの近い品番（2026-12-27）
+                var ops = new List<RevisionOperation>(); var names = new List<string>();
+                foreach (var p in loud.Where(p => p.Type == type))
+                {
+                    float now = p.ModelInfo?.Spec("noiseDb") ?? PartModels.TypicalSpec(type, "noiseDb") ?? 66f;
+                    var quiet = PartModels.OfType(type).Where(m => (m.Spec("noiseDb") ?? 0f) > 0f && m.Spec("noiseDb").Value < now - 0.5f && KeepsWork(dna, p, m))
+                        .OrderBy(m => m.Spec("noiseDb").Value).ThenBy(m => (m.Size - p.Scale).sqrMagnitude).FirstOrDefault();
+                    if (quiet == null) continue;
+                    ops.Add(Update(p, scale: quiet.Size, model: quiet.Id)); names.Add(quiet.LabelJa);
+                }
+                if (ops.Count > 0) yield return ($"{TypeName(type)}{(ops.Count > 1 ? $" {ops.Count} 個" : "")}を静かな{names[0]}にする", P(ops.ToArray()));
             }
         }
 
@@ -424,7 +397,7 @@ namespace ImpossibleLab.Core
         static IEnumerable<(string, RevisionProposal)> Louder(InventionDna dna, ExperimentPlan plan)
         {
             if (dna.FindBehavior("alert") == null) yield break;
-            float need = plan.Get("noise", "ambientDb") + BlockCoefficients.V("audibleMarginDb") + 20f * Mathf.Log10(5f) + 1f;
+            float need = Mathf.Max(60f, plan.Get("noise", "ambientDb") + BlockCoefficients.V("audibleMarginDb") + 20f * Mathf.Log10(5f) + 1f);
             yield return ($"知らせる音を {Mathf.Ceil(need).ToString("0", Ci)} dB にする", P(Param("alert", "loudnessDb", Mathf.Ceil(need))));
         }
 
@@ -439,8 +412,7 @@ namespace ImpossibleLab.Core
                 if (pi == null) continue;
                 float now = dna.GetParameter(behavior, key, pi.Default);
                 // 部品の能力を超える値は検証で切られるので、能力の上限までにする（SERVICE_READINESS 126）
-                var cap = PartModels.CapacityOf(dna, dna.FindBehavior(behavior), key);
-                float top = cap.HasValue ? Mathf.Min(pi.Max, cap.Value.Value) : pi.Max;
+                float top = TopOf(dna, behavior, pi);
                 var tried = new HashSet<float>();
                 // 1 段・2 段・上限まで（計算し直して届くものだけが残る）
                 foreach (float k in new[] { factor, factor * factor, 0f })
@@ -590,8 +562,10 @@ namespace ImpossibleLab.Core
             // 1日の電力量に 2 割の余裕を見て、足りる容量の品番を小さい順に
             float need = (e.DailyWh - e.SolarWh) * 1.2f / Mathf.Max(0.1f, e.UsableWh > 0f && e.NominalWh > 0f ? e.UsableWh / e.NominalWh : 0.8f);
             var models = PartModels.OfType("battery").Where(m => (m.Spec("capacityWh") ?? 0f) > now).OrderBy(m => m.Spec("capacityWh")).ToList();
+            models.RemoveAll(m => !CanDrive(dna, bat, m)); // 使う電力を出せない電池（コイン電池など）は選ばない
             var fit = models.FirstOrDefault(m => (m.Spec("capacityWh") ?? 0f) >= need) ?? models.LastOrDefault();
-            if (bat != null && fit != null) yield return ($"電池を {fit.LabelJa} にする", P(Update(bat, model: fit.Id)));
+            // 容量と重さは品番の大きさのときの値なので、大きさも品番に合わせる
+            if (bat != null && fit != null) yield return ($"電池を {fit.LabelJa} にする", P(Update(bat, scale: fit.Size, model: fit.Id)));
             if (bat == null && fit != null)
             {
                 // 電池がない：いちばん大きい部品の中に、足りる容量の電池を入れる

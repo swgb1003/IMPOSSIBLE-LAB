@@ -108,7 +108,7 @@ namespace ImpossibleLab.Tests
             Assert.That(V(shaded, "shadeRatio"), Is.InRange(0.3f, 1f));
             Assert.Less(V(shaded, "sunExposureW"), V(bare, "sunExposureW"));
             Assert.IsNull(bare.Result.Metric("shadeRatio"), "日よけがなければ日陰率は出さない");
-            Assert.IsFalse(bare.Result.Passed ?? true, "測れる合格条件がない（日射は参考値）");
+            Assert.IsNull(bare.Result.Verdict, "測れる合格条件がないので、合否なし（日射は参考値。D-120）");
             var bigger = Run(Parasol(1.5f), plan);
             Assert.Greater(V(bigger, "shadeRatio"), V(shaded, "shadeRatio"));
         }
@@ -214,7 +214,7 @@ namespace ImpossibleLab.Tests
             Assert.IsFalse(run.Result.Passed);
             StringAssert.Contains("5000", run.Result.Criteria);
             var none = ScenarioRunner.RunPlan(Plain(), Plan(ExperimentCatalog.Stand, modules: M("darkness", ("lux", 2f))));
-            Assert.IsFalse(none.Result.Passed ?? true);
+            Assert.IsNull(none.Result.Verdict, "合格条件がないので、合否なし（D-120）");
             Assert.IsTrue(none.Result.Limits.Any(l => l.Contains("機能がこの発明にない")));
         }
 

@@ -171,7 +171,7 @@ export function createSite(siteDir: string, threeDir: string, sessionOf: (req: I
   /** 1件のページ：題名・説明・共有の札（OGP）・見出し・概要を HTML に入れる（中身は文字として入れ、タグにしない）。 */
   function withMeta(html: string, m: PageMeta, origin: string) {
     const title = `${m.name} | IMPOSSIBLE LIBRARY`;
-    const desc = oneLine(m.summary || `${m.name}。Meta Quest の VR アプリ IMPOSSIBLE LAB で作り、仮想の実験場で試した発明です。`, 120);
+    const desc = oneLine(m.summary || `${m.name}。VRアプリ IMPOSSIBLE LAB で作り、仮想の実験場で試した発明です。`, 120);
     const image = m.image ? origin + m.image : `${origin}/site/mark.svg`;
     return html
       .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)

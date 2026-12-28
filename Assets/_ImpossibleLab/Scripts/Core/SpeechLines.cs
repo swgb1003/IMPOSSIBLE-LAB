@@ -20,8 +20,8 @@ namespace ImpossibleLab.Core
         {
             if (r == null) return null;
             string label = r.IsScenarioLab ? Clip(PlanCandidates.ScenarioLabel(r.Scenario), 20) : ""; // 雨・運搬・移動の実験場は、実験は合格です のように言う
-            if (r.Passed == true) return $"{label}実験は、合格です。";
-            if (r.Passed == null) return $"{label}実験の結果が出ました。合否の基準はありません。";
+            if (r.Verdict == true) return $"{label}実験は、合格です。";
+            if (r.Verdict == null) return $"{label}実験の結果が出ました。合否の基準はありません。";
             var fail = ResultCriteria.Evaluate(r).FirstOrDefault(c => !c.Passed);
             string what = fail != null ? ExperimentCatalog.Metric(fail.Metric)?.LabelJa ?? r.Metrics.FirstOrDefault(m => m.Key == fail.Metric)?.LabelJa : null;
             // 読み上げでは、かっこの中（単位・補足）を言わない

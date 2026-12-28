@@ -575,6 +575,8 @@ namespace ImpossibleLab.Core
                 if (b == null || info == null) { p.Notes.Add($"{rule.Text}には、この発明に無い機能が必要です"); continue; }
                 float now = b.Parameters.TryGetValue(rule.Parameter, out var cur) ? cur : info.Default; // あとから足した値（風上への寄せなど）は既定値から
                 float target = UnityEngine.Mathf.Clamp(now + rule.Delta, info.Min, info.Max);
+                // 音を出さない設計（0 dB）に 10 dB 足しても聞こえないので、聞こえる大きさから始める（2026-12-27）
+                if (rule.Parameter == "loudnessDb" && rule.Delta > 0f) target = UnityEngine.Mathf.Max(target, UnityEngine.Mathf.Min(60f, info.Max));
                 // 部品の能力を超える分は切られる（SERVICE_READINESS 126）：能力の高い品番があれば品番も替え、無ければ能力の上限まで
                 var cap = rule.Delta > 0f ? PartModels.CapacityOf(current, b, rule.Parameter) : null;
                 if (cap.HasValue && target > cap.Value.Value * 1.001f)

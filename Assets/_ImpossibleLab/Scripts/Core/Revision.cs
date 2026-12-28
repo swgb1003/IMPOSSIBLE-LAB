@@ -58,6 +58,14 @@ namespace ImpossibleLab.Core
         /// <summary>add_rule のルール・add_joint の関節（JSON。適用時に DNA 全体と一緒に検証する）。update_joint の項目は RuleField を使う。</summary>
         public string RuleJson;
         public string JointJson;
+
+        public RevisionOperation Clone()
+        {
+            var c = (RevisionOperation)MemberwiseClone();
+            c.Part = Part?.Clone();
+            c.Parameters = new Dictionary<string, float>(Parameters);
+            return c;
+        }
     }
 
     public sealed class RevisionProposal
@@ -90,13 +98,20 @@ namespace ImpossibleLab.Core
     public static class RevisionEngine
     {
         public const int MaxOperations = 6;
+        /// <summary>
+        /// 実験を計算し直して作った改良の案（FixSuggestions）の印と、変更の数の上限（2026-12-27、D-120）。いくつもの部品をまとめて直すので AI の提案より多い。
+        /// AI の提案は、読み込むときに Source が "ai" になるので、この上限にはならない（TryParseProposal）。
+        /// </summary>
+        public const string FixSource = "fix";
+        public const int MaxFixOperations = 24;
+        static int Limit(RevisionProposal p) => p.Source == FixSource ? MaxFixOperations : MaxOperations;
 
         /// <summary>変更を複製に適用し、再検証してから新しい版を返す。元のDNAは変更しない。</summary>
         public static RevisionResult Apply(InventionDna current, RevisionProposal proposal)
         {
             var result = new RevisionResult();
             if (proposal == null || proposal.Operations.Count == 0) { result.Errors.Add("変更操作がありません"); return result; }
-            if (proposal.Operations.Count > MaxOperations) { result.Errors.Add($"変更操作は {MaxOperations} 個までです"); return result; }
+            if (proposal.Operations.Count > Limit(proposal)) { result.Errors.Add($"変更操作は {Limit(proposal)} 個までです"); return result; }
 
             var next = current.Clone();
             foreach (var op in proposal.Operations)
@@ -120,7 +135,8 @@ namespace ImpossibleLab.Core
             }
             if (result.Errors.Count > 0) return result;
             // 足した部品だけ、浮いていたら近くの部品に付ける（もとからある部品は利用者の配置のまま）
-            var added = next.Parts.Where(p => current.FindPart(p.Id) == null).Select(p => p.Id).ToList();
+            // もとの部品をまるごと入れる箱（防水ケース・防音材）は、その位置でないと意味がないので動かさない
+            var added = next.Parts.Where(p => current.FindPart(p.Id) == null && !next.Parts.Any(q => q != p && current.FindPart(q.Id) != null && CheckModels.Inside(q, p))).Select(p => p.Id).ToList();
             if (added.Count > 0) LayoutFixer.Apply(next, added);
 
             next.Revision = current.Revision + 1;
@@ -165,6 +181,8 @@ namespace ImpossibleLab.Core
             b.Parameters[pinfo.Key] = after;
             // 頭に付ける形は、頭上からの高さを形（覆いと支柱）で持つので、形も動かす
             if (op.BehaviorType == "follow_head" && pinfo.Key == "heightOffset") HeadForm.ShiftCanopy(dna, after - before);
+            // 日よけの半径を変えたら、日よけの部品と傘の骨の大きさも同じ割合で変える（影だけ広がって重さが変わらないのを防ぐ。雨よけは MassBudget.SyncCanopy）
+            if (pinfo.Key == "radius" && before > 0.01f && (op.BehaviorType == "sun_shade" || op.BehaviorType == "rain_shield")) MassBudget.ScaleCanopy(dna, b, after / before);
             r.Changes.Add(new ChangeLine { Label = $"{info.LabelJa}：{pinfo.LabelJa}", Before = LabCatalog.FormatValue(pinfo, before), After = LabCatalog.FormatValue(pinfo, after), Behavior = op.BehaviorType, Parameter = pinfo.Key });
         }
 

@@ -171,7 +171,7 @@ namespace ImpossibleLab.Core
                     else { results.Add(new JObject { ["at"] = at, ["error"] = "計画も条件もありません" }); continue; }
                     var metrics = new JObject();
                     foreach (var m in Metrics(r)) metrics[(string)m["key"]] = m["value"];
-                    bool? passed = r.IsRain ? r.Success : r.Passed;
+                    bool? passed = r.Verdict;
                     results.Add(new JObject { ["at"] = at, ["passed"] = passed.HasValue ? new JValue(passed.Value) : JValue.CreateNull(), ["metrics"] = metrics });
                 }
                 catch (Exception ex) { results.Add(new JObject { ["at"] = at, ["error"] = ex.Message }); }
@@ -252,7 +252,7 @@ namespace ImpossibleLab.Core
         {
             string mode = r.IsScenarioLab && r.Plan != null ? r.Plan.Mode : r.Config?.Mode ?? LabModes.Dream;
             var metrics = Metrics(r);
-            bool? passed = r.IsRain ? r.Success : r.Passed;
+            bool? passed = r.Verdict;
             string criteria = !string.IsNullOrEmpty(r.Criteria) ? RatioCriteria(r.Criteria)
                 : r.IsRain ? $"雨を防いだ割合 {RainExperimentResult.SuccessCoverage * 100:0} % 以上" : "";
             var o = new JObject

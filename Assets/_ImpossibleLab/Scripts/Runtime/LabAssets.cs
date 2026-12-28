@@ -49,7 +49,7 @@ namespace ImpossibleLab
         public Material Sky;
         public GameObject Plant;         // 観葉植物（葉：Poly Haven potted_plant_02、CC0。鉢は自作）
         public GameObject PartKit;       // 部品キット（ArtSource/blender/part_kit.py、DECISIONS D-26）
-        public GameObject LabHuman;      // 実験に出る人（男性、MPFB で作成。ArtSource/blender/lab_human.py、人型の骨）
+        public GameObject LabHuman;      // 実験に出る人（男性、写真のような人。ArtSource/blender/lab_human.py -- photo、人型の骨）
         public GameObject LabHumanProps; // その人が持つ小物（スマホ・紙の手提げ袋。ArtSource/blender/lab_human_props.py）
         public PhotoEnvAsset HubEnv;     // 研究所の光（部品の撮影台で使う。実行中の切り替えは PhotoLab）
         public Material PartCanopy;

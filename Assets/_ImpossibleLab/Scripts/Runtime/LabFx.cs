@@ -42,7 +42,7 @@ namespace ImpossibleLab
                 case LabState.AwaitingApproval: Play(_success, 0.7f); break;
                 case LabState.Error: Play(_warn, 0.8f); break;
                 case LabState.RunningTest: Play(_start, 0.8f); break;
-                case LabState.ReviewingResult: if (_app.LastResult != null) Play(_app.LastResult.Success ? _success : _warn, 0.8f); break;
+                case LabState.ReviewingResult: if (_app.LastResult != null) Play(_app.LastResult.Verdict == true ? _success : _app.LastResult.Verdict == false ? _warn : _tick, 0.8f); break;
                 case LabState.Saved: Play(_success, 0.6f); break;
             }
         }

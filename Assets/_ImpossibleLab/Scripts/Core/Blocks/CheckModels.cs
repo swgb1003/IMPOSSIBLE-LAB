@@ -38,7 +38,7 @@ namespace ImpossibleLab.Core
         static string Name(PartSpec p) => p.ModelInfo?.LabelJa ?? LabCatalog.Part(p.Type)?.LabelJa ?? p.Type;
 
         /// <summary>a の箱が b の箱の中に入っている（内蔵）。</summary>
-        static bool Inside(PartSpec a, PartSpec b)
+        public static bool Inside(PartSpec a, PartSpec b)
         {
             Vector3 ha = LayoutFixer.Half(a), hb = LayoutFixer.Half(b), d = a.Position - b.Position;
             for (int k = 0; k < 3; k++) if (Mathf.Abs(d[k]) + ha[k] > hb[k] + 1e-4f) return false;
@@ -774,6 +774,47 @@ namespace ImpossibleLab.Core
         /// </summary>
         static readonly HashSet<string> MotorDriven = new HashSet<string> { "massage", "scrub", "convey", "rotate_table", "open_close", "hoist", "dispense", "wash", "stir" };
 
+        /// <summary>防音材で囲める、音を出す部品（風を出す物と、物を載せて動く物は囲めない。2026-12-27、D-120）。</summary>
+        public static readonly HashSet<string> Enclosable = new HashSet<string> { "motor", "pump", "winch" };
+
+        /// <summary>モーターで回る部品（回転台・リフト・コンベア・ウインチ）のうち、音の値が無い品番。</summary>
+        public static bool DrivenByMotor(PartSpec p) =>
+            (p.Type == "winch" || p.Type == "conveyor" || p.Type == "turntable" || p.Type == "scissor_lift") && !EnergyModel.IsManual(p) && !((p.ModelInfo?.Spec("noiseDb") ?? 0f) > 0f);
+
+        /// <summary>音の値が無いモーターの音（品番の中央値）。</summary>
+        public static float TypicalMotorDb => Median("motor", "noiseDb") ?? 66f;
+
+        /// <summary>動いて音を出しているモーターか（動かす物が無いモーターは数えない）。ほかの種類は true。</summary>
+        public static bool MakesNoise(InventionDna dna, PartSpec p) =>
+            p.Type != "motor" || EnergyModel.IsMoved(dna, p) || dna.Behaviors.Any(b => MotorDriven.Contains(b.Type));
+
+        /// <summary>
+        /// コンベア・ウインチを、品番のいちばん速い速さより遅く動かすときの音の変わり方（dB、0 以下。2026-12-27、D-120）：
+        /// driveNoiseSpeedDb × log10(速さの比)。比は driveMinSpeedRatio まで。品番の音か速さが無ければ null。
+        /// </summary>
+        public static float? DriveSlowDb(InventionDna dna, PartSpec p)
+        {
+            var (type, key) = p.Type == "conveyor" ? ("convey", "beltSpeed") : p.Type == "winch" ? ("hoist", "speed") : (null, null);
+            float max = p.ModelInfo?.Spec("speedMs") ?? 0f;
+            var b = type == null ? null : dna.FindBehavior(type);
+            if (b == null || max <= 0f || !((p.ModelInfo.Spec("noiseDb") ?? 0f) > 0f) || !b.Parameters.TryGetValue(key, out float v)) return null;
+            return BlockCoefficients.V("driveNoiseSpeedDb") * Mathf.Log10(Mathf.Clamp(v / max, BlockCoefficients.V("driveMinSpeedRatio"), 1f));
+        }
+
+        /// <summary>
+        /// 部品をまるごと囲む防音材の箱で下がる音（dB。囲まれていなければ 0）：音をさえぎる機能と同じ式（HushModel.PanelDb）で、
+        /// 箱の面の重さと、囲える割合（block_sound の coverPct。機能が無ければその既定値）から出す。モーターの音は 500 Hz とみなす。
+        /// </summary>
+        public static float HushedDb(InventionDna dna, PartSpec p)
+        {
+            if (!Enclosable.Contains(p.Type)) return 0f;
+            var box = dna.Parts.FirstOrDefault(q => q != p && q.Type == "sound_panel" && Inside(p, q));
+            if (box == null) return 0f;
+            var m = MassModel.Part(box);
+            float cover = dna.GetParameter("block_sound", "coverPct", LabCatalog.Behavior("block_sound")?.Param("coverPct")?.Default ?? 90f);
+            return HushModel.PanelDb(m.Kg / Mathf.Max(1e-4f, m.AreaM2), 500f, cover);
+        }
+
         /// <summary>
         /// 動く音（1 m、dB）：動く部品の音の大きさを足し合わせる L = 10 log10(Σ 10^(Li/10))。知らせる音は騒音の中で聞こえる距離。
         /// ファンは、品番の音（最大の回転）を、求める風量に合わせた回転で出し直す：風量は回転数に比例し、音は fanNoiseSpeedDb × log10(回転数の比) 変わる
@@ -786,13 +827,16 @@ namespace ImpossibleLab.Core
             var fanNeed = FanNeedM3h(dna);
             var slowed = new List<string>();
             var shortOf = new List<string>();
+            var hushed = new List<string>();
+            var slowDrive = new List<string>();
+            bool ownMotor = dna.Parts.Any(p => p.Type == "motor" && MakesNoise(dna, p));
             foreach (var p in dna.Parts)
             {
                 float? db = null;
                 switch (p.Type)
                 {
                     case "motor": case "fan":
-                        if (p.Type == "motor" && !EnergyModel.IsMoved(dna, p) && !dna.Behaviors.Any(b => MotorDriven.Contains(b.Type))) break;
+                        if (!MakesNoise(dna, p)) break;
                         db = p.ModelInfo?.Spec("noiseDb") ?? Median(p.Type, "noiseDb");
                         if (p.Type == "fan" && db.HasValue && fanNeed.TryGetValue(p.Id, out var need))
                         {
@@ -808,13 +852,19 @@ namespace ImpossibleLab.Core
                     case "thruster": db = BlockCoefficients.V("thrusterNoiseDb"); break;
                     // 2026-12-01：機能 第3弾。モーターで動く部品は、動かす機能があるときモーターと同じ音で数える
                     case "winch": case "conveyor": case "turntable": case "scissor_lift":
-                        if (!EnergyModel.IsMoved(dna, p)) break;
-                        db = p.ModelInfo?.Spec("noiseDb") ?? Median("motor", "noiseDb"); break;
+                        if (!EnergyModel.IsMoved(dna, p) || EnergyModel.IsManual(p)) break; // 手巻きのウインチはモーターの音がしない（2026-12-27）
+                        // 音の値が無い品番は、回しているモーターの音で数える。モーターが別の部品としてあれば、そちらで数えている（二重に数えない。2026-12-27）
+                        if (DrivenByMotor(p) && ownMotor) break;
+                        db = p.ModelInfo?.Spec("noiseDb") ?? Median("motor", "noiseDb");
+                        if (DriveSlowDb(dna, p) is float less && less < 0f) { db += less; slowDrive.Add($"{Name(p)} {Inv(less, "0.0")} dB"); }
+                        break;
                     case "pump": db = BlockCoefficients.V("pumpNoiseDb"); break;
                     // 2026-12-25：換気フード（ファン入りの品番）
                     case "range_hood": if (!EnergyModel.IsManual(p)) db = p.ModelInfo?.Spec("noiseDb") ?? Median("range_hood", "noiseDb"); break;
                 }
                 if (!db.HasValue || db.Value <= 0f) continue;
+                float cut = HushedDb(dna, p);
+                if (cut > 0f) { db -= cut; hushed.Add($"{PartNames.Label(dna, p)} −{Inv(cut, "0.0")} dB"); }
                 r.Sources++;
                 sum += System.Math.Pow(10, db.Value / 10.0);
                 if (db.Value > loud) { loud = db.Value; r.Loudest = Name(p); }
@@ -825,6 +875,10 @@ namespace ImpossibleLab.Core
                 notes.Add($"ファンの回転を、求める風量に合わせて下げた：{string.Join("、", slowed)}。音は {Inv(BlockCoefficients.V("fanNoiseSpeedDb"), "0")} × log10(回転数の比) dB、電力は回転数の比の 3 乗で変わる（ASHRAE・AMCA の相似則。下げられるのは最大の {Inv(BlockCoefficients.V("fanMinSpeedRatio") * 100f, "0")} % まで）");
             if (shortOf.Count > 0)
                 notes.Add($"求める風量が最大の風量を超えるので、最大の回転の音のまま：{string.Join("、", shortOf)}");
+            if (slowDrive.Count > 0)
+                notes.Add($"いちばん速いときより遅く動かすので、音を下げた：{string.Join("、", slowDrive)}（{Inv(BlockCoefficients.V("driveNoiseSpeedDb"), "0")} × log10(速さの比)。大きいコンベアの実測より控えめにした目安）");
+            if (hushed.Count > 0)
+                notes.Add($"防音材で囲んだ部品の音を下げた：{string.Join("、", hushed)}（面の重さの式。すき間から漏れる音を含む。中にこもる熱は計算していない）");
             if (notes.Count > 0) r.FanNote = string.Join("。", notes);
             float alert = 0f;
             var al = dna.FindBehavior("alert");

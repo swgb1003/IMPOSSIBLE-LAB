@@ -28,7 +28,7 @@ namespace ImpossibleLab.EditorTools
             var zone = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             zone.transform.localScale = new Vector3(0.44f, 0.875f, 0.44f); zone.transform.position = new Vector3(0f, 0.875f, 0f);
             if (a.WetZone != null) zone.GetComponent<Renderer>().sharedMaterial = a.WetZone;
-            if (a.LabHuman == null) a.LabHuman = AssetDatabase.LoadAssetAtPath<GameObject>(LabHumanSetup.HumanPath);
+            if (a.LabHuman == null) a.LabHuman = AssetDatabase.LoadAssetAtPath<GameObject>(LabHumanSetup.PhotoPath);
             if (a.LabHumanProps == null) a.LabHumanProps = AssetDatabase.LoadAssetAtPath<GameObject>(LabHumanSetup.Dir + "/LabHumanProps.fbx");
             Debug.Log($"ILAB_HUMAN preview model={a.LabHuman} props={a.LabHumanProps}");
             LabHuman h = null;
@@ -88,6 +88,10 @@ namespace ImpossibleLab.EditorTools
             h.Apply(0f);
             Shot("stand_front", new Vector3(0.3f, 1.2f, 3.6f), new Vector3(0f, 0.95f, 0f));
             Shot("stand_side", new Vector3(3.6f, 1.2f, 0f), new Vector3(0f, 0.95f, 0f));
+            Shot("stand_back", new Vector3(-0.6f, 1.3f, -3.4f), new Vector3(0f, 0.95f, 0f));
+            Shot("face_front", new Vector3(0f, 1.62f, 1.15f), new Vector3(0f, 1.58f, 0f));
+            Shot("face_34", new Vector3(0.6f, 1.66f, 1.0f), new Vector3(0f, 1.58f, 0f));
+            Shot("face_back", new Vector3(-0.6f, 1.7f, -1.0f), new Vector3(0f, 1.58f, 0f));
             Shot("stand_feet", new Vector3(0.5f, 0.45f, 1.3f), new Vector3(0f, 0.1f, 0f));
             Shot("stand_shin", new Vector3(-0.5f, 0.5f, 1.0f), new Vector3(0f, 0.18f, 0f));
             Shot("stand_heel", new Vector3(0.4f, 0.5f, -1.1f), new Vector3(0f, 0.18f, 0f));
@@ -119,7 +123,7 @@ namespace ImpossibleLab.EditorTools
                 if (ph != null)
                 {
                     var c = ph.position;
-                    Shot("phone_eye", h.Eye + Vector3.up * 0.05f, c);
+                    Shot("phone_eye", h.Eye + (c - h.Eye).normalized * 0.05f, c);
                     Shot("phone_back", c + new Vector3(-0.15f, -0.05f, 0.5f), c);
                     Shot("phone_left", c + new Vector3(-0.5f, 0.1f, 0f), c);
                     Shot("phone_right", c + new Vector3(0.5f, 0.1f, 0.1f), c);

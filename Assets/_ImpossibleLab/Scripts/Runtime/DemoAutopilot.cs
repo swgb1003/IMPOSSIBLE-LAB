@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -881,6 +882,7 @@ namespace ImpossibleLab
             {
                 yield return new WaitForSeconds(1f);
                 yield return FixFlow();
+                yield return FixLimitFlow();
                 yield break;
             }
             // -ilabVerifyOnly room：研究所の見た目だけを通す（部屋・組み立ての演出・試作品・ゲートの扉。写真のような研究所の確認用。2026-12-24）
@@ -1244,7 +1246,7 @@ namespace ImpossibleLab
                     // 一覧の写真は、利用者の公開と同じく真ん中の試作品を撮ったもの（研究室の画面の切り抜きを混ぜない。2026-12-08）
                     ("stage", $"IMPOSSIBLE LAB で組み立てた Rev.{rev} の試作品", rev, StagePhoto(saved.Current)),
                     ("experiment", "Rev.1 の実験。横風 4 m/s、雨量 30 mm/h の中で人型の頭が濡れた", 1, CropJpg(_rainRunningShot, 440, 0, 720, 400)),
-                    ("experiment", $"Rev.{rev} の実験。雨の傾きに合わせて風上へ寄せ、目安の 80 % に届いた", rev, CropJpg(_rainRealityShot, 440, 0, 720, 400)),
+                    ("experiment", $"Rev.{rev} の実験。雨の傾きに合わせて風上へ寄せ、合格の基準の 80 % に届いた", rev, CropJpg(_rainRealityShot, 440, 0, 720, 400)),
                     ("result", "Rev.1 の結果", 1, CropJpg(_rainResultShot, 40, 80, 1060, 670)),
                 });
             }
@@ -1513,13 +1515,14 @@ namespace ImpossibleLab
                 while (_app.Sm.State == LabState.Drafting && wait2 < 10f) { _app.SubmitRequest(); wait2 += Time.unscaledDeltaTime; yield return null; }
                 yield return WaitState(LabState.AwaitingApproval);
                 var mapRows = _app.FunctionRows(_app.Preview, out bool mapDerived);
-                Check(mapRows.Count == 5 && !mapDerived && mapRows.Any(r => !r.Verifiable) && mapRows.Where(r => r.Verifiable).All(r => r.PlanTitle != null),
+                Check(mapRows.Count == 5 && !mapDerived && mapRows.Any(r => !r.Verifiable) && mapRows.Take(2).All(r => r.PlanTitle != null),
                     $"S02: AI function map ({mapRows.Count} rows, derived={mapDerived}, plans={string.Join(",", mapRows.Select(r => r.PlanTitle ?? "-"))})");
                 // 設計ができると製品の説明のページが先に開くので、閉じて設計の確認（要望の確かめ方）を見る
                 var ui2 = FindFirstObjectByType<LabUI>();
                 ui2.ShowExplain(false);
                 yield return null;
                 Check(!ui2.ExplainPage, "S02: design check page (needs map) is shown");
+                Check(!mapRows.Any(r => r.NoPlan) || OnScreen("実験の候補なし"), "S02: a need without an experiment says so");
                 yield return Shot("S02_function_map_ai_p1");
                 yield return Shot("S02_function_map_ai_p1_face", facePanel: "MainConsole");
                 int LawRows() => FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Count(t => t.gameObject.activeInHierarchy && t.text == "確かめる法律");
@@ -1602,6 +1605,7 @@ namespace ImpossibleLab
             yield return SampleRequestFlows();
             yield return TrialPlaceFlow();
             yield return FixFlow();
+            yield return FixLimitFlow();
             yield return SampleExperimentFlows();
             // 2026-11-27：1日使う（品番の消費電力と電池の容量から、電池の持ちを見る）
             yield return PlanLabFlow("daily", @"{ ""schemaVersion"": 3, ""id"": ""verify-daily-lantern"", ""name"": ""背負うランタン"", ""purpose"": ""夜道で足元を照らし、1日もつ"", ""tags"": [""lighting""], ""mount"": ""back"",
@@ -2644,6 +2648,7 @@ namespace ImpossibleLab
             _app.StartExperiment();
             yield return WaitState(LabState.RunningTest);
             yield return WaitState(LabState.ReviewingResult, 60f);
+            yield return WaitFixes();
             var fixes = _app.FixesFor(_app.LastResult);
             Check(_app.LastResult?.Passed == false && fixes.Count > 0 && fixes[0].PassesAll, $"fix: the failed step experiment offers a fix ({fixes.FirstOrDefault()?.Title} / {fixes.FirstOrDefault()?.Detail})");
             yield return null;
@@ -2671,6 +2676,7 @@ namespace ImpossibleLab
             _app.StartExperiment();
             yield return WaitState(LabState.RunningTest);
             yield return WaitState(LabState.ReviewingResult, 60f);
+            yield return WaitFixes();
             _app.ApplyFixAndRetest(0);
             yield return WaitState(LabState.RunningTest);
             yield return WaitState(LabState.ReviewingResult, 60f);
@@ -2683,6 +2689,103 @@ namespace ImpossibleLab
             yield return WaitState(LabState.Saved, 20f);
             tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; }
             yield return Shot("S06_saved_fix_face", facePanel: "MainConsole");
+        }
+
+        /// <summary>改良の案の計算が終わるまで待つ（画面では少しずつ計算する。D-120）。</summary>
+        IEnumerator WaitFixes(float max = 30f)
+        {
+            float t = 0f; bool busy = true;
+            while (t < max)
+            {
+                _app.FixesFor(_app.LastResult, out busy, out _);
+                if (!busy) break;
+                t += Time.unscaledDeltaTime; yield return null;
+            }
+            Check(!busy, $"fix: the search finishes ({t:0.0} s)");
+            yield return null; yield return null;
+        }
+
+        static bool OnScreen(string text) =>
+            FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None).Any(t => t.gameObject.activeInHierarchy && t.text.Contains(text));
+
+        /// <summary>
+        /// 合否の 3 通りと、合格に届かない実験（2026-12-27、D-120）：合格の基準が無い実験は「合否なし」、
+        /// 変更をいくつも重ねる案は 1 回で合格する、どう変えても届かない実験は理由と別の仕組みを出し、別の仕組みで設計を頼む画面へ進める。
+        /// -ilabVerifyDesign <file> で、AI の設計（proxy/eval の 1 行）も見本と同じように確かめる（長い案の収まりを見るため）。
+        /// </summary>
+        IEnumerator FixLimitFlow()
+        {
+            IEnumerator Open(InventionDna dna, List<ProposedPlan> plans, string tag, string scenario, string title = null)
+            {
+                if (_app.Sm.State == LabState.ReviewingResult) { _app.BackToEditing(); yield return WaitState(LabState.Editing, 20f); }
+                dna.Id = "verify-" + tag.Replace('_', '-');
+                _app.Repo.Save(new SavedInvention { Current = dna, AiPlans = plans ?? new List<ProposedPlan>() });
+                _app.OpenGallery();
+                yield return WaitState(LabState.Gallery);
+                yield return LoadDiscarding(dna.Id);
+                yield return WaitState(LabState.Editing);
+                _app.TestConfig.Mode = LabModes.Reality;
+                _app.GoToTestSetup();
+                yield return WaitState(LabState.ConfiguringTest);
+                int want = _app.PlanOptions.FindIndex(c => c.Plan.Scenario == scenario && (title == null || c.Title == title));
+                Check(want >= 0, $"{tag}: {scenario} is offered");
+                if (want > 0) { _app.SelectPlan(want); yield return null; }
+                yield return Wait();
+                _app.StartExperiment();
+                yield return WaitState(LabState.RunningTest);
+                yield return WaitState(LabState.ReviewingResult, 90f);
+                _app.FixesFor(_app.LastResult, out bool busy, out _);
+                if (busy) Check(OnScreen("改良の案を計算しています"), $"{tag}: the screen says that the fixes are being searched");
+                yield return WaitFixes();
+                yield return Shot("S05_result_" + tag + "_face", facePanel: "MainConsole");
+            }
+            IEnumerator Wait() { float tw = 0; while (_app.Transitioning && tw < 10f) { tw += Time.unscaledDeltaTime; yield return null; } }
+            InventionDna Sample(string file) => DnaJson.Parse(Resources.Load<TextAsset>("ImpossibleLabSamples/" + file).text).Dna;
+
+            // 合格の基準が無い実験
+            yield return Open(Sample("handsfree_rain"), null, "nocriteria", ExperimentCatalog.SafetyCheck);
+            Check(_app.LastResult != null && _app.LastResult.Verdict == null, $"nocriteria: no verdict without criteria ({_app.LastResult?.Verdict})");
+            Check(OnScreen("合否なし") && !OnScreen("不合格"), "nocriteria: the screen says 合否なし");
+
+            // 変更を重ねる案
+            yield return Open(Sample("flying_shoes"), null, "stackedfix", ExperimentCatalog.WearWalk);
+            var fixes = _app.FixesFor(_app.LastResult);
+            Check(fixes.Count > 0 && fixes[0].Steps.Count > 1, $"stackedfix: a fix with several changes ({fixes.FirstOrDefault()?.Title} / {fixes.FirstOrDefault()?.Detail})");
+            if (fixes.Count > 0)
+            {
+                _app.ApplyFixAndRetest(0);
+                yield return WaitState(LabState.RunningTest);
+                yield return WaitState(LabState.ReviewingResult, 90f);
+                Check(_app.LastResult?.Verdict == true, $"stackedfix: Rev.{_app.LastResult?.Revision} passes ({_app.LastResult?.Criteria})");
+                yield return Shot("S05_result_stackedfix_after_face", facePanel: "MainConsole");
+            }
+
+            // AI の設計の長い案（指定したときだけ）
+            var args = Environment.GetCommandLineArgs();
+            int di = Array.IndexOf(args, "-ilabVerifyDesign");
+            if (di >= 0 && di + 1 < args.Length && System.IO.File.Exists(args[di + 1]))
+            {
+                var rec = AiEvalRecord.FromJsonLine(System.IO.File.ReadAllLines(args[di + 1]).First(l => l.Trim().Length > 0));
+                var o = ProxyProtocol.ParseDesign(rec.HttpStatus, rec.Body, null);
+                int ti = Array.IndexOf(args, "-ilabVerifyPlan");
+                yield return Open(o.Dna, null, "longfix", ExperimentCatalog.Stand, ti >= 0 && ti + 1 < args.Length ? args[ti + 1] : null);
+                Log("longfix: " + string.Join(" / ", _app.FixesFor(_app.LastResult).Select(f => f.Title + "（" + f.Detail + "）")));
+            }
+
+            // どう変えても合格に届かない実験
+            yield return Open(Sample("folding_head_shade"), null, "fixlimit", ExperimentCatalog.Stand);
+            var none = _app.FixesFor(_app.LastResult, out _, out var limit);
+            Check(none.Count == 0 && limit != null, $"fixlimit: no fix, with a reason ({limit?.Reason} / {limit?.Alternative})");
+            Check(OnScreen("この仕組みでは合格に届きません") && OnScreen("この案で設計"), "fixlimit: the screen shows the reason and the other way");
+            if (limit == null) yield break;
+            string id = _app.Current.Current.Id;
+            _app.DesignAnotherWay(limit.Request);
+            yield return WaitState(LabState.Drafting, 20f);
+            yield return Wait();
+            Check(!_app.InRainLab && _app.Current == null && _app.RequestText == limit.Request, $"fixlimit: the request for another design is filled in ({_app.RequestText})");
+            Check(_app.Repo.Load(id, out _)?.Experiments.Count > 0, "fixlimit: the invention and its result are saved first");
+            yield return Shot("S01_another_way_face", facePanel: "MainConsole");
+            _app.SetRequestText("");
         }
 
         const string LiveRequest = "机の上で使う、首振りする小さな扇風機";

@@ -44,6 +44,12 @@ export const isSafetyExperiment = (e: { metrics: { key: string }[] }) => e.metri
 export const isShownExperiment = (e: { mode: string }) => e.mode === "reality";
 type Experiment = Invention["experiments"][number];
 
+/** 前の版のアプリが公開データに書いた「目安を満たした」「目安に届かない」を、画面と同じ「合格」「不合格」に読み替える（2026-12-27、D-119）。 */
+export const passWords = (s: string) => s
+  .replace(/(?:と|で、?)(?:合格の)?目安に届かない$/, "で不合格")
+  .replace(/^目安を満たした/, "合格").replace(/^目安に届かない/, "不合格")
+  .replace(/目安の (?=\d)/, "合格の基準の ");
+
 /**
  * サイトに出す形の発明：実験は REALITY だけ。DREAM の実験の注記にしか無い計算の前提（空想の条件の説明など）は外す。
  * 改良で実験の結果が変わったか（resultChanged）は、REALITY の実験だけで比べ直す。課題の文の頭のモードの名前も外す。
@@ -59,7 +65,11 @@ export function siteInvention(inv: Invention): Invention {
     revisions: inv.revisions.map((r) => ({ ...r, resultChanged: resultChangedAt(shown, r.revision) })),
     research: { ...inv.research, assumptions: inv.research.assumptions.filter(keep), simplified: inv.research.simplified.filter(keep) },
     // 前の版のアプリは「REALITY では〇〇が 30.7 % で、合格の目安に届かない」と書いていた
-    developer: { ...inv.developer, challenges: inv.developer.challenges.map((c) => c.replace(/^REALITY では/, "").replace(/合格の目安に届かない$/, "目安に届かない")) },
+    developer: {
+      ...inv.developer,
+      spec: inv.developer.spec.map((x) => ({ ...x, note: passWords(x.note) })),
+      challenges: inv.developer.challenges.map((c) => passWords(c.replace(/^REALITY では/, ""))),
+    },
   };
 }
 
@@ -79,7 +89,7 @@ function resultChangedAt(exps: Experiment[], revision: number) {
   return false;
 }
 
-/** 一覧に出す実験の要約：REALITY の同じ実験の最初の版と最後の版の主な計測と、目安を満たしたか。 */
+/** 一覧に出す実験の要約：REALITY の同じ実験の最初の版と最後の版の主な計測と、合否。 */
 export interface ResultSummary {
   title: string; mode: "reality"; label: string; unit: string; lowerIsBetter: boolean;
   /** 目安（安全に関わる計測では空）。 */
@@ -662,7 +672,7 @@ export class LibraryStore {
   private shownImages(rec: PubRecord) {
     const revs = new Set(this.pubData.get(rec.id)!.invention.experiments.filter(isShownExperiment).map((e) => e.revision));
     return this.imagesOf(rec).filter((m) => m.kind === "stage" || revs.has(m.revision))
-      .map((m) => ({ ...m, caption: m.caption.replace(/ ?(?:REALITY|DREAM) ?で/g, "") }));
+      .map((m) => ({ ...m, caption: passWords(m.caption.replace(/ ?(?:REALITY|DREAM) ?で/g, "")) }));
   }
 
   // ---------------- ほしい・試した ----------------

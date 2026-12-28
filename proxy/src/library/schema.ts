@@ -258,7 +258,7 @@ const FIELD_NAMES: Record<string, string> = {
   invention: "発明", creator: "発案者", consent: "同意", displayName: "表示名", glbBase64: "3D", jpgBase64: "写真",
   images: "写真", parts: "部品", experiments: "実験", revisions: "改良の履歴", needs: "要望", metrics: "計測", summary: "説明",
   request: "依頼の文", id: "ID", label: "名前", tags: "分類", sceneTags: "使う場面", mount: "付ける所",
-  conditions: "条件", criteria: "目安", notes: "注記", caption: "写真の説明", kind: "種類", revision: "版", version: "版",
+  conditions: "条件", criteria: "合格の基準", notes: "注記", caption: "写真の説明", kind: "種類", revision: "版", version: "版",
   users: "使う人", spec: "仕様", origin: "部品の出どころ", basis: "重さの出し方", modelBasis: "品番の値の根拠", terms: "製品にするときの希望", range: "幅", value: "値",
   developer: "開発者向けの情報", challenges: "課題", research: "計算の前提", recompute: "計算し直しの元", serverCheck: "サーバーでの計算し直し",
 };

@@ -323,6 +323,7 @@ namespace ImpossibleLab.Core
             foreach (var m in OfType(part.Type))
             {
                 if (m.Id == part.Model) continue;
+                if (b.Type == "play_audio" && m.Variant == "buzzer") continue; // ブザーとサイレンは声を出せない
                 var trial = dna.Clone();
                 trial.FindPart(part.Id).Model = m.Id;
                 var next = CapacityOf(trial, trial.FindBehavior(b.Type), parameter);

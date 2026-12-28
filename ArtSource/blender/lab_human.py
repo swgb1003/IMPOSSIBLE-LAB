@@ -10,6 +10,10 @@
 #   4. Assets/_ImpossibleLab/Art/Characters/LabHuman/LabHuman.fbx と画像に書き出す
 #   5. 確認用の画像を Logs/human/ に撮る
 # 実行：blender --background --factory-startup --python ArtSource/blender/lab_human.py
+#
+# 写真のような人（2026-12-26、D-117）：末尾に「-- photo」を付けると、骨・服の形・靴・素足・すその変形はそのままで、
+# 頭・目・髪・手を ArtSource/human/photo/LabHumanPhoto_mesh.npz に替え、写真から作った画像を使い、
+# 点の色の R に陰り（すき間の暗さ）を焼いて、Art/Characters/LabHumanPhoto/ に書き出す。前の人のファイルは変えない。
 import bpy, os, math, sys
 from mathutils import Vector, Matrix
 
@@ -18,6 +22,9 @@ SRC = os.path.join(ROOT, "ArtSource", "human", "LabHuman_base.fbx")
 OUT_DIR = os.path.join(ROOT, "Assets", "_ImpossibleLab", "Art", "Characters", "LabHuman")
 PREV = os.path.join(ROOT, "Logs", "human")
 HEIGHT = 1.75
+PHOTO = "--" in sys.argv and "photo" in sys.argv[sys.argv.index("--") + 1:]
+if PHOTO: OUT_DIR = os.path.join(os.path.dirname(OUT_DIR), "LabHumanPhoto")
+OUT_NAME = "LabHumanPhoto" if PHOTO else "LabHuman"
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(PREV, exist_ok=True)
 
@@ -157,12 +164,13 @@ hv = {v.index for v in body.data.vertices if v.groups and max(v.groups, key=lamb
 hc = np.array([sk[int(l_uv[1] * (sk.shape[0] - 1)) % sk.shape[0], int(l_uv[0] * (sk.shape[1] - 1)) % sk.shape[1], :3]
                for l_uv in (body.data.uv_layers[0].data[li].uv[:] for p in body.data.polygons for li, vi in zip(p.loop_indices, p.vertices) if vi in hv)])
 fc = np.concatenate([px[(u[:, 1] * (H - 1)).astype(int) % H, (u[:, 0] * (W - 1)).astype(int) % W, :3] for u in uvs])
+if PHOTO: hc = np.array([[206, 160, 132]], np.float32) / 255  # 写真の人の手の色
 gain = np.median(hc, 0) / np.maximum(np.median(fc, 0), 1e-3)
 print("ILAB_HUMAN feet uv", u0, u1, "crop", x1 - x0, y1 - y0, "hand", np.median(hc, 0), "feet", np.median(fc, 0), "gain", gain)
 out = np.ones((y1 - y0, x1 - x0, 4), np.float32); out[..., :3] = np.clip(crop * gain, 0, 1)
 feet_img = bpy.data.images.new("LabHuman_feet", x1 - x0, y1 - y0); feet_img.pixels.foreach_set(out.ravel())
 feet_img.scale(1024, 1024)  # 足は 3D Builds の皮の画像の中に散らばっているので、画像の全体を使う
-feet_img.filepath_raw = os.path.join(OUT_DIR, "LabHuman_feet.png"); feet_img.file_format = 'PNG'; feet_img.save()
+feet_img.filepath_raw = os.path.join(OUT_DIR, "Feet.png" if PHOTO else "LabHuman_feet.png"); feet_img.file_format = 'PNG'; feet_img.save()
 fmat = bpy.data.materials.new("LabHuman_feet")
 for side, o in src.items():
     mw = o.matrix_world
@@ -199,6 +207,65 @@ for key, side in (("TuckL", "l"), ("TuckR", "r")):
     for i in np.where(w > 0)[0]: sk_.data[i].co = inv @ Vector(q[i])
     print(f"ILAB_HUMAN {key} moves {int((w > 0).sum())} verts, hem radius max {r[w > 0.99].max():.3f} -> {r2[w > 0.99].max():.3f}")
 
+# ---- 2c. 写真のような人：頭・目・髪・手を替える、陰りを焼く ----
+if PHOTO:
+    from mathutils.bvhtree import BVHTree
+    pd = np.load(os.path.join(ROOT, "ArtSource", "human", "photo", "LabHumanPhoto_mesh.npz")); bones = [str(b) for b in pd["bones"]]
+    # 手の点の位置が元の体と合う（＝骨の休みの姿勢が、形を作ったときと同じ）ことを確かめる
+    bw = np.array([(body.matrix_world @ v.co)[:] for v in body.data.vertices]); bw = bw[np.abs(bw[:, 0]) > 0.3]
+    hv_ = pd["Hands/v"]; d_ = max(np.abs(bw - p).max(1).min() for p in hv_[::97])
+    print(f"ILAB_HUMAN hands differ {d_ * 1000:.3f} mm"); assert d_ < 1e-3
+    for m in [m for m in meshes if m is body or any(k in m.name for k in ("short04", "eyebrow", "eyelash", "low-poly"))]:
+        meshes.remove(m); bpy.data.objects.remove(m, do_unlink=True)
+
+    def add_mesh(part, name, tris=0):
+        v, t, uv, wt = pd[part + "/v"], pd[part + "/t"], pd[part + "/uv"], pd[part + "/w"]
+        me = bpy.data.meshes.new(name); me.from_pydata(v.tolist(), [], t.tolist())
+        me.uv_layers.new(name="UVMap").data.foreach_set("uv", uv.reshape(-1)); me.polygons.foreach_set("use_smooth", np.ones(len(t), bool))
+        me.materials.append(bpy.data.materials.new("LabHumanPhoto_" + part)); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+        for k in np.where(wt.max(0) > 0)[0]:
+            g = o.vertex_groups.new(name=bones[k])
+            for i in np.where(wt[:, k] > 0)[0]: g.add([int(i)], float(wt[i, k]), 'REPLACE')
+        if tris and len(t) > tris:  # 目・口・耳のまわりは細かいまま、頭の丸い所と首を減らす
+            keep = o.vertex_groups.new(name="keep"); face = np.clip((-0.075 - v[:, 1]) / 0.03, 0, 1) * np.clip((v[:, 2] - 1.525) / 0.02, 0, 1) * np.clip((1.665 - v[:, 2]) / 0.02, 0, 1)
+            for i in range(len(v)): keep.add([i], float(1 - 0.85 * face[i]), 'REPLACE')
+            md = o.modifiers.new("Reduce", 'DECIMATE'); md.ratio = tris / len(t); md.vertex_group = "keep"; md.vertex_group_factor = 4.0
+            select_only([o], o); bpy.ops.object.modifier_apply(modifier=md.name); o.vertex_groups.remove(o.vertex_groups["keep"])
+        md = o.modifiers.new("Armature", 'ARMATURE'); md.object = arm; o.parent = arm; meshes.append(o); return o
+    add_mesh("Head", "Head", 13000); add_mesh("Eyes", "low-poly"); add_mesh("Hair", "Hair"); add_mesh("Hands", "Hands")
+    for m in meshes:
+        n = "Clothes" if "casualsuit" in m.name else "Shoes" if "shoes05" in m.name else "Feet" if "feet" in m.name else None
+        if n:
+            mt = bpy.data.materials.get("LabHumanPhoto_" + n) or bpy.data.materials.new("LabHumanPhoto_" + n)
+            m.data.materials.clear(); m.data.materials.append(mt)
+    # 陰り：それぞれの点から半球に光の線を出し、体のほかの所に当たる割合（素足は靴と、靴は素足と重なるので、互いに数えない）
+    bpy.context.view_layer.update(); rng = np.random.default_rng(1); dirs = rng.normal(size=(96, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+    def tree(objs):
+        vs, ps = [], []
+        for o in objs:
+            k = len(vs); vs += [o.matrix_world @ v.co for v in o.data.vertices]; ps += [tuple(k + i for i in p.vertices) for p in o.data.polygons]
+        return BVHTree.FromPolygons(vs, ps)
+    full = [m for m in meshes if "feet" not in m.name and m.name != "Hair"]; T1 = tree(full); T2 = tree([m for m in meshes if "shoes05" not in m.name and m.name != "Hair"])
+    for m in meshes:
+        T_ = T2 if "feet" in m.name else T1; R3 = m.matrix_world.to_3x3(); ao = np.ones(len(m.data.vertices), np.float32)
+        for v in m.data.vertices:
+            nrm = (R3 @ v.normal).normalized(); p = m.matrix_world @ v.co + nrm * 0.0025; hit = tot = 0.0
+            for d in dirs:
+                c = float(d @ np.array(nrm))
+                if c < 0: c = -c; d = -d
+                h_ = T_.ray_cast(p, Vector(d), 0.22); tot += c
+                if h_[0] is not None: hit += c * (1 - h_[3] / 0.22)
+            ao[v.index] = 1 - hit / max(tot, 1e-6)
+        # となりの点とならす（点ごとのざらつきを消す）
+        e = np.array([x.vertices[:] for x in m.data.edges])
+        for _ in range(2):
+            s_ = np.zeros(len(ao)); c_ = np.zeros(len(ao)); np.add.at(s_, e[:, 0], ao[e[:, 1]]); np.add.at(s_, e[:, 1], ao[e[:, 0]]); np.add.at(c_, e.ravel(), 1); ao = 0.5 * ao + 0.5 * s_ / np.maximum(c_, 1)
+        # 目玉はまぶたの内がわに入っているので弱く、髪の毛束は数えない
+        ao = 1 - (1 - ao) * (0.0 if m.name == "Hair" else 0.45 if m.name == "low-poly" else 0.85); ao = np.clip(ao, 0.25, 1)
+        ca = m.data.color_attributes.new(name="Col", type='BYTE_COLOR', domain='CORNER'); li = np.zeros(len(m.data.loops), int); m.data.loops.foreach_get("vertex_index", li)
+        buf = np.ones((len(li), 4), np.float32); buf[:, :3] = ao[li][:, None]; ca.data.foreach_set("color_srgb", buf.ravel())
+        print(f"ILAB_HUMAN ao {m.name} median {np.median(ao):.2f} min {ao.min():.2f}")
+
 # ---- 3. 画像を小さくする ----
 for img in bpy.data.images:
     if img.size[0] == 0: continue
@@ -223,7 +290,7 @@ print(f"ILAB_HUMAN total tris={tris}")
 # ---- 4. 書き出し（画像は FBX のとなりに写す） ----
 for m in meshes:
     m.name = m.name.replace("Human.", "").replace("_export_copy", "").replace("Human", "Body")
-for img in bpy.data.images:
+for img in [] if PHOTO else bpy.data.images:
     if img.size[0] == 0 or not img.has_data or img == feet_img: continue
     base = os.path.splitext(os.path.basename(img.filepath or img.name))[0] or img.name
     path = os.path.join(OUT_DIR, "LabHuman_" + base + ".png")
@@ -231,10 +298,12 @@ for img in bpy.data.images:
     img.file_format = 'PNG'
     img.save()
 select_only([arm] + meshes, arm)
-bpy.ops.export_scene.fbx(filepath=os.path.join(OUT_DIR, "LabHuman.fbx"), use_selection=True, path_mode='RELATIVE',
+bpy.ops.export_scene.fbx(filepath=os.path.join(OUT_DIR, OUT_NAME + ".fbx"), use_selection=True, path_mode='RELATIVE',
                          embed_textures=False, apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y',
                          mesh_smooth_type='FACE', add_leaf_bones=False, use_armature_deform_only=True, bake_anim=False)
-print("ILAB_HUMAN exported", os.path.join(OUT_DIR, "LabHuman.fbx"))
+print("ILAB_HUMAN exported", os.path.join(OUT_DIR, OUT_NAME + ".fbx"))
+
+if PHOTO: sys.exit(0)  # 見た目は Unity で確かめる（LabHumanPreview.Run）
 
 # ---- 5. 確認用の画像 ----
 scn = bpy.context.scene

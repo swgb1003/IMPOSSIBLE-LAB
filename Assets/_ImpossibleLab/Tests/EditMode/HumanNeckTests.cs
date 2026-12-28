@@ -9,7 +9,7 @@ namespace ImpossibleLab.Tests
     /// <summary>首の負担の計算に使う首の付け根が、実験に出る人のモデルと合っている（モデルを作り直したら値も直す。2026-12-07）。</summary>
     public class HumanNeckTests
     {
-        const string ModelPath = "Assets/_ImpossibleLab/Art/Characters/LabHuman/LabHuman.fbx";
+        const string ModelPath = "Assets/_ImpossibleLab/Art/Characters/LabHumanPhoto/LabHumanPhoto.fbx";
 
         [Test]
         public void NeckBase_MatchesTheLabHumanModel()

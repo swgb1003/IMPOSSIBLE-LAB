@@ -274,7 +274,7 @@ export class Members {
 
   /** パスワードを変える。ほかの端末のログインは終える（この端末は続ける）。 */
   changePassword(who: Who, current: string, next: string, keepToken: string | null) {
-    if (!this.passwordOf(who)) throw new HttpError(409, "no_password", "Quest の番号で入ったときは、パスワードはありません");
+    if (!this.passwordOf(who)) throw new HttpError(409, "no_password", "お手持ちのVR機器の番号で入ったときは、パスワードはありません");
     this.confirmPassword(who, current);
     this.checkNewPassword(next);
     this.setPassword(who, next);
@@ -324,7 +324,7 @@ export class Members {
     if (!p || p.expiresAt <= Date.now()) {
       this.pairGate.fail(from);
       this.pairAllGate.fail("all");
-      throw new HttpError(401, "bad_code", "番号が違うか、期限が切れています。Quest で新しい番号を出してください");
+      throw new HttpError(401, "bad_code", "番号が違うか、期限が切れています。お手持ちのVR機器で新しい番号を出してください");
     }
     this.pairs.delete(k);
     return { kind: "creator", hash: p.creatorHash };

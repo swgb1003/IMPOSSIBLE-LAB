@@ -82,7 +82,7 @@ function seenLine(t, at) {
   const who = partnerName(t);
   if (!o) return el("p", "seen", `${who}はまだ開いていません`);
   if (o.lastOnly) return el("p", "seen", `${who}が最後に開いたのは ${stamp(o.at)}`);
-  return el("p", "seen", `${who}が ${stamp(o.at)} に${o.via === "quest" ? " Quest で" : ""}開きました`);
+  return el("p", "seen", `${who}が ${stamp(o.at)} に${o.via === "quest" ? "VR機器で" : ""}開きました`);
 }
 
 function msgBlock(t, m) {

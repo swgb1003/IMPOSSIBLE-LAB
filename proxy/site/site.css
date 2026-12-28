@@ -162,7 +162,7 @@ button { font: inherit; color: inherit; }
 .stage .fallback { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mut); font-size: var(--s1); }
 .stage .fallback[hidden] { display: none; }
 
-/* 数値（前の版の値 → いまの値）→ そのすぐ下に目安を満たしたか・目安の1行 → 何の計測か・どの実験のどの版か → 数値の注記 */
+/* 数値（前の版の値 → いまの値）→ そのすぐ下に合否・合格の基準の1行 → 何の計測か・どの実験のどの版か → 数値の注記 */
 .fig { display: flex; flex-direction: column; gap: 8px; }
 .fig .fig-l { color: var(--ink); font-weight: 500; }
 .fig .v { font: 600 var(--s5)/1 var(--nu); color: var(--cy); font-variant-numeric: tabular-nums; }
@@ -323,7 +323,7 @@ li[hidden] { display: none; }
 .row .meta { margin-top: auto; }
 .st.adopted { color: var(--or); }
 .st.considering, .st.open { color: var(--ink); }
-/* 一覧の結果：数値（前の版 → いまの版）→ 何の計測か → 目安を満たしたか → どの実験のどの版か */
+/* 一覧の結果：数値（前の版 → いまの版）→ 何の計測か → 合否 → どの実験のどの版か */
 .result { padding: var(--pad) var(--pad) var(--pad) 0; display: flex; flex-direction: column; gap: 8px; }
 .res-l { font-size: var(--s1); color: var(--ink); }
 .res-v { font: 600 var(--s4)/1 var(--nu); color: var(--cy); display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }

@@ -6,7 +6,7 @@
 // ・詳しい内容の構成は写真の数によらず決まっている：実験の記録 → まだ確かめていないこと → 部品表としくみ → 改良の履歴 → 前提と課題。
 // ・しくみには製品のしくみだけを書く。実験で確かめていない要望（未実験）と、研究所では確かめられない要望は「まだ確かめていないこと」に分ける。
 // ・実験の結果は REALITY（重さと電力を入れた計算）だけを出す。見本のファイルに残る DREAM の記録は読んだときに除く。
-// ・数値の板は1枚：数値のすぐ下に目安を満たしたかと目安、その下に何をどの版で測ったか、最後に数値の注記を1つ。
+// ・数値の板は1枚：数値のすぐ下に合否と合格の基準、その下に何をどの版で測ったか、最後に数値の注記を1つ。
 //   安全に関わる計測は合否を出さない。結果が無ければ、数値の板は出さずに「実験の結果はまだありません」とだけ書く。
 // 文字はすべて textContent で入れる（公開データをそのまま HTML にしない）。
 import { $, el, date, isShownRun, NO_RESULT, phraseBreaks, runName, sceneOf, shownImages, VALUE_NOTE } from "./text.js";
@@ -25,8 +25,8 @@ let cadApi = null;
 const PHONE = matchMedia("(max-width: 760px)");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** 目安を満たしたかの言葉（合格・不合格とは言わない）。 */
-const verdict = (e) => (e.safety ? SAFETY_NOTE : e.passed === true ? "目安を満たした" : e.passed === false ? "目安に届かない" : "合否なし");
+/** 合否の言葉（VR の結果の画面と同じ。安全に関わる計測は合否を出さない）。 */
+const verdict = (e) => (e.safety ? SAFETY_NOTE : e.passed === true ? "合格" : e.passed === false ? "不合格" : "合否なし");
 const primaries = (e) => e.metrics.filter((m) => m.primary);
 /** 計算し直した数の見せ方（100 以上は整数、10 以上は小数 1 桁、ほかは 2 桁まで）。 */
 const short = (v) => String(Number(v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2)));
@@ -153,13 +153,13 @@ function figures(page, inv) {
   v.replaceChildren();
   if (before) v.append(el("span", "was", before.m.display), el("span", "arrow", "→"));
   v.append(m.display, el("small", null, m.unit));
-  // 項目の途中で折り返さないよう、1項目ずつまとめて置く（「目安 雨を／防いだ割合」と切れないように）
+  // 項目の途中で折り返さないよう、1項目ずつまとめて置く（「基準 雨を／防いだ割合」と切れないように）
   const state = $("fig-state");
   state.replaceChildren(el("span", "nw", verdict(e)));
-  // 目安は「・」で区切った条件ごとにまとめ、条件と条件の間でだけ折り返す
+  // 基準は「・」で区切った条件ごとにまとめ、条件と条件の間でだけ折り返す
   if (!e.safety && e.criteria) {
     state.append("　");
-    e.criteria.split("・").forEach((c, i) => state.append(...(i ? ["・"] : []), el("span", "nw", i ? c : `目安 ${c}`)));
+    e.criteria.split("・").forEach((c, i) => state.append(...(i ? ["・"] : []), el("span", "nw", i ? c : `基準 ${c}`)));
   }
   $("fig-label").textContent = m.label;
   const where = [runName(e.title), `${before ? `Rev.${before.e.revision} → ` : ""}Rev.${e.revision}`];
@@ -610,7 +610,7 @@ function experiments(page, inv) {
   if (list.length === 0) box.append(el("p", "note", NO_RESULT));
   else {
     const detail = page.detail;
-    const cols = [["版", false], ["実験", false], ["主な計測", false], ["結果", false], ["目安", false], ...(detail ? [["条件", false], ["条件の番号", true]] : [])];
+    const cols = [["版", false], ["実験", false], ["主な計測", false], ["結果", false], ["合格の基準", false], ...(detail ? [["条件", false], ["条件の番号", true]] : [])];
     const rows = [], groups = [];
     for (const e of list) {
       const tr = el("tr");
@@ -620,7 +620,7 @@ function experiments(page, inv) {
       tr.append(
         cell(`Rev.${e.revision}`, { cls: "nw" }), cell(what), cell(ms, { label: "主な計測" }),
         cell(verdictCell(e), { cls: e.safety ? "safety" : null, label: "結果" }),
-        cell(e.safety && !detail ? "—" : e.criteria || "—", { label: "目安" }),
+        cell(e.safety && !detail ? "—" : e.criteria || "—", { label: "合格の基準" }),
       );
       if (detail) {
         tr.append(cell(e.conditions.map((c) => `${c.label} ${c.value}`).join("・") || "—", { label: "条件" }), cell(String(e.seed), { cls: "num", label: "条件の番号" }));
@@ -794,13 +794,13 @@ function details(inv) {
     needs.append(li);
   }
 
-  // まだ確かめていないこと：実験で確かめられるのに、まだ実験していない要望（未実験）、今の版で測ったが目安に届かない・
-  // 目安を決めていない要望と、研究所では確かめられない要望。
+  // まだ確かめていないこと：実験で確かめられるのに、まだ実験していない要望（未実験）、今の版で測ったが不合格・
+  // 合格の基準を決めていない要望と、研究所では確かめられない要望。
   // 確かめたかはサーバーが今の版の実験の記録から決める（check）。無い時は、確かめられない要望だけを出す
   const judged = inv.needs.some((n) => n.check);
   const todo = inv.needs.filter((n) => (n.check ? n.check.state !== "checked" : n.status === "unverifiable"));
   $("todo-count").textContent = `${todo.length} 件`;
-  if (todo.length === 0) $("todo").append(el("p", "note", judged ? "すべての要望が目安を満たしました。" : "記録なし"));
+  if (todo.length === 0) $("todo").append(el("p", "note", judged ? "すべての要望が実験に合格しました。" : "記録なし"));
   else {
     const trows = todo.map((n) => {
       const tr = el("tr");
@@ -809,11 +809,11 @@ function details(inv) {
       const plans = n.check?.plans ?? [];
       const by = `「${(n.check?.by ?? []).join("」「")}」`;
       const how = !open ? plain(n.note) || "確かめる実験がない"
-        : state === "short" ? `${by}の実験で目安に届かなかった`
-        : state === "measured" ? `${by}の実験で測ったが、目安を決めていない`
+        : state === "short" ? `${by}の実験で不合格`
+        : state === "measured" ? `${by}の実験で測ったが、合格の基準を決めていない`
         : plans.length ? `「${plans.join("」か「")}」の実験`
-        : n.check.anyExperiment ? "目安を決める" : "確かめる実験が決まっていない";
-      const label = { untested: "未実験", short: "目安に届かない", measured: "測っただけ", unverifiable: "確かめられない" }[state] ?? "未実験";
+        : n.check.anyExperiment ? "合格の基準を決める" : "確かめる実験が決まっていない";
+      const label = { untested: "未実験", short: "不合格", measured: "測っただけ", unverifiable: "確かめられない" }[state] ?? "未実験";
       tr.append(cell(n.need, { label: "要望" }), cell(label, { cls: "nw", label: "状態" }), cell(how, { label: open ? "確かめる実験" : "理由" }));
       return tr;
     });

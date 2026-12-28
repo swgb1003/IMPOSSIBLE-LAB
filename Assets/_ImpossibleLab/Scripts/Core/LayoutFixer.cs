@@ -115,8 +115,9 @@ namespace ImpossibleLab.Core
             {
                 if (p.Type == "wheel" || !canMove(p)) continue;
                 float bottom = p.Position.y - Half(p).y;
-                if (bottom >= limit - 1e-5f) continue;
-                p.Position += Vector3.up * (limit - bottom);
+                float to = p.Type == "caster" ? floor : limit; // キャスターは床に着けて転がす（2026-12-27）
+                if (bottom >= to - 1e-5f) continue;
+                p.Position += Vector3.up * (to - bottom);
                 lifted++;
             }
             return lifted;

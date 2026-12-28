@@ -31,7 +31,7 @@ requestAnimationFrame(() => hero.classList.add("in"));
 const enter = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); enter.unobserve(e.target); }
 }, { rootMargin: "0px 0px -12% 0px" });
-for (const n of document.querySelectorAll("[data-enter], .adopt-pic, .board > .t")) enter.observe(n);
+for (const n of document.querySelectorAll("[data-enter], .board > .t")) enter.observe(n);
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 /** 描く場所の大きさを合わせる。変わった時だけ作り直す（同じ大きさでも作り直すと描き直しが重くなり、スクロールが引っかかる）。 */
@@ -83,13 +83,13 @@ function pickFeature(items, page) {
 
 // 区切りは全角の空白でなく余白で取る（行末の全角空白が枠の外へはみ出さないように）
 const sub = (x) => { const s = el("span", "shelf-sub"); s.append(el("span", "sep", `Rev.${x.revision}`), resultText(x)); return s; };
-/** 結果の短い言い方：「持ち上げて置く実験で目安を満たした」。合格・不合格とは言わない。安全に関わる計測は合否を出さない。 */
+/** 結果の短い言い方：「持ち上げて置く実験で合格」。安全に関わる計測は合否を出さない。 */
 const resultText = (x) => {
   const r = shownResult(x);
   if (!r) return NO_RESULT;
   const what = runName(r.title);
   if (r.safety) return `${what}は安全に関わるため合否なし`;
-  return `${what}で${r.after.passed === true ? "目安を満たした" : r.after.passed === false ? "目安に届かない" : "合否なし"}`;
+  return `${what}で${r.after.passed === true ? "合格" : r.after.passed === false ? "不合格" : "合否なし"}`;
 };
 const metricNodes = (e) => e.metrics.filter((m) => m.primary).flatMap((m, i) => [...(i ? ["・"] : []), el("span", "nw", `${m.label} ${m.display} ${m.unit}`)]);
 
@@ -137,7 +137,7 @@ function slide(x, i, n) {
     const fig = el("p", "gal-fig");
     fig.append(el("span", "v", r.after.display), el("span", "u", r.unit));
     const label = el("p", "gal-fig-l");
-    const verdict = r.safety ? "安全に関わるため合否なし" : r.after.passed === true ? "目安を満たした" : r.after.passed === false ? "目安に届かない" : "合否なし";
+    const verdict = r.safety ? "安全に関わるため合否なし" : r.after.passed === true ? "合格" : r.after.passed === false ? "不合格" : "合否なし";
     label.append(el("span", "sep", r.label), el(r.after.passed === true && !r.safety ? "b" : "span", "nw", verdict));
     t.append(fig, label);
   } else t.append(el("p", "gal-none", NO_RESULT));
@@ -428,7 +428,7 @@ function facts(inv) {
     if (!e) return revisionFact(rev);
     const li = el("li");
     li.append(el("span", "who-said", `Rev.${e.revision} の実験`),
-      el("span", e.passed && !e.safety ? "pass sep" : "sep", e.safety ? "安全に関わる計測" : e.passed ? "目安を満たした" : "目安に届かない"), ...metricNodes(e));
+      el("span", e.passed && !e.safety ? "pass sep" : "sep", e.safety ? "安全に関わる計測" : e.passed === true ? "合格" : e.passed === false ? "不合格" : "合否なし"), ...metricNodes(e));
     return li;
   }));
 }

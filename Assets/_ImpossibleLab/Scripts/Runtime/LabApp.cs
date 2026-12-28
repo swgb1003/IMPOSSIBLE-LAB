@@ -2005,22 +2005,74 @@ namespace ImpossibleLab
 
         /// <summary>実験からの改善案（実測値に基づく単純な規則。AIではない）。</summary>
         // ---------------- 失敗したときの改良の案（D-53） ----------------
-        List<FixSuggestion> _fixes = new List<FixSuggestion>();
-        RainExperimentResult _fixesFor;
-        int _fixesRev = -1;
+        static readonly List<FixSuggestion> NoFixes = new List<FixSuggestion>();
+        /// <summary>案の計算に、1 フレームで使う時間（秒）。</summary>
+        const double FixFrameSec = 0.005;
+        FixSearch _fix;
+        Coroutine _fixCo;
+        int _fixRev = -1;
 
         /// <summary>結果に合わせた改良の案（計算し直して合格すると確かめた案。結果と版が同じあいだは覚えておく）。</summary>
-        public List<FixSuggestion> FixesFor(RainExperimentResult r)
+        public List<FixSuggestion> FixesFor(RainExperimentResult r) => FixesFor(r, out _, out _);
+
+        /// <summary>
+        /// 結果に合わせた改良の案。初めて聞かれたときに計算を始め、画面が止まらないよう少しずつ進める（2026-12-27、D-120）。
+        /// 計算中は busy。合格に届く案が無ければ limit に、届かない理由と別の仕組みが入る。終わったら画面を作り直す。
+        /// </summary>
+        public List<FixSuggestion> FixesFor(RainExperimentResult r, out bool busy, out FixLimit limit)
         {
+            busy = false; limit = null;
             var dna = Current?.Current;
-            if (r == null || dna == null || r.Revision != dna.Revision) return new List<FixSuggestion>();
-            if (!ReferenceEquals(r, _fixesFor) || _fixesRev != dna.Revision)
+            if (r == null || dna == null || r.Revision != dna.Revision) return NoFixes;
+            if (_fix == null || !ReferenceEquals(r, _fix.Shown) || _fixRev != dna.Revision)
             {
-                _fixesFor = r; _fixesRev = dna.Revision;
-                try { _fixes = FixSuggestions.For(dna, r); }
-                catch (Exception e) { Debug.LogWarning("[ILAB] fix suggestions failed: " + e.Message); _fixes = new List<FixSuggestion>(); }
+                if (_fixCo != null) StopCoroutine(_fixCo);
+                _fixRev = dna.Revision;
+                _fix = new FixSearch(dna, r, guards: Current.Experiments.Where(IsRealityResult));
+                _fixCo = _fix.Done ? null : StartCoroutine(RunFix(_fix));
             }
-            return _fixes;
+            busy = !_fix.Done;
+            limit = _fix.Done ? _fix.Limit : null;
+            return _fix.Done ? _fix.Found : NoFixes;
+        }
+
+        IEnumerator RunFix(FixSearch search)
+        {
+            float started = Time.realtimeSinceStartup;
+            while (!search.Done)
+            {
+                yield return null;
+                if (!ReferenceEquals(search, _fix)) yield break;
+                if (Sm.State != LabState.ReviewingResult) continue; // 画面を離れているあいだは進めない
+                double until = Time.realtimeSinceStartupAsDouble + FixFrameSec;
+                try { do search.Step(); while (!search.Done && Time.realtimeSinceStartupAsDouble < until); }
+                catch (Exception e) { Debug.LogWarning("[ILAB] fix suggestions failed: " + e.Message); search.Cancel(); }
+            }
+            _fixCo = null;
+            Debug.Log($"[ILAB] fix search {search.Found.Count} found, runs={search.Runs}, limit={search.Limit?.Metric}, {(Time.realtimeSinceStartup - started):0.0}s");
+            if (Sm.State == LabState.ReviewingResult) Notify();
+        }
+
+        /// <summary>この仕組みでは合格に届かないとき：今の発明を保存してから、別の仕組みの依頼の文を入れて指示の画面へ戻る。設計を頼むのは利用者（料金がかかるため）。</summary>
+        public void DesignAnotherWay(string request)
+        {
+            if (!ResultButtonsOpen) return;
+            try { SaveCurrent(); }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[ImpossibleLab] save failed: " + e.Message);
+                ShowToast("保存に失敗しました。ストレージの空き容量を確認してください");
+                return;
+            }
+            string name = Current.Current.Name;
+            ResetDeviceInRainLab();
+            StartCoroutine(MoveArea(toRainLab: false, then: () =>
+            {
+                Sm.Transition(LabState.Editing);
+                NewInventionNow();
+                SetRequestText(request);
+                ShowToast($"{name}を保存しました");
+            }));
         }
 
         // ---------------- 偶然で決まる所を変えた計算し直し（2026-12-03） ----------------
@@ -2031,7 +2083,8 @@ namespace ImpossibleLab
         /// 画面の作り直しの判定に使う（計算し直しが終わったら描き直す）。実験の ID も入れる：入れないと、前の実験の「済み」のまま
         /// 次の実験の計算し直しが終わっても印が変わらず、画面が「計算し直しています」のまま残る。
         /// </summary>
-        public string SweepSignature => _sweep == null ? "" : (_sweep.Shown?.ExperimentId ?? "") + (_sweep.Done ? ":done" : ":busy") + (_coef == null || _coef.Done ? ":cdone" : ":cbusy");
+        public string SweepSignature => (_fix == null ? "" : (_fix.Shown?.ExperimentId ?? "") + (_fix.Done ? ":fdone" : ":fbusy")) +
+            (_sweep == null ? "" : (_sweep.Shown?.ExperimentId ?? "") + (_sweep.Done ? ":done" : ":busy") + (_coef == null || _coef.Done ? ":cdone" : ":cbusy"));
 
         // 係数の幅で計算し直した 3 段の合否（2026-12-07。SERVICE_READINESS 47）。偶然の計算し直しのあとに、同じく 1 フレームに 1 回ずつ計算する
         CoefficientRange.Run _coef;
@@ -2082,6 +2135,7 @@ namespace ImpossibleLab
             {
                 yield return null;
                 if (!ReferenceEquals(run, _sweep)) yield break;
+                if (_fix != null && !_fix.Done && Sm.State == LabState.ReviewingResult) continue; // 改良の案を先に計算する
                 try { run.Step(); }
                 catch (Exception e) { Debug.LogWarning("[ILAB] seed sweep failed: " + e.Message); yield break; }
             }
@@ -2126,7 +2180,7 @@ namespace ImpossibleLab
         public void ApplyFixAndRetest(int index)
         {
             if (!ResultButtonsOpen) return;
-            var list = FixesFor(LastResult);
+            var list = FixesFor(LastResult, out _, out _);
             if (index < 0 || index >= list.Count) return;
             var fix = list[index];
             var res = RevisionEngine.Apply(Current.Current, fix.Proposal);

@@ -64,12 +64,12 @@ namespace ImpossibleLab.Core
                 if (m == null) continue;
                 string unit = m.Value<string>("unit");
                 var cond = string.Join("・", PublicationBuilder.Conditions(r).Where(c => c.label != "時間").Take(4).Select(c => $"{c.label} {c.value}"));
-                bool passed = r.IsRain ? r.Success : r.Passed ?? false;
+                bool? passed = r.Verdict;
                 rows.Add(new SpecRow
                 {
                     Label = PublicationBuilder.Title(r),
                     Value = $"{m.Value<string>("label")} {m.Value<string>("display")}{(string.IsNullOrEmpty(unit) ? "" : " " + unit)}",
-                    Note = (passed ? "目安を満たした" : "目安に届かない") + (string.IsNullOrEmpty(cond) ? "" : "：" + cond),
+                    Note = (passed == true ? "合格" : passed == false ? "不合格" : "合否なし") + (string.IsNullOrEmpty(cond) ? "" : "：" + cond),
                 });
             }
             return rows.Take(12).ToList();
@@ -88,7 +88,7 @@ namespace ImpossibleLab.Core
         static readonly HashSet<string> PowerSources = new HashSet<string> { "battery", "solar", "charger", "capacitor", "hand_generator", "piezo", "power_plug" };
 
         /// <summary>
-        /// 現実にするための課題：確かめられない要望・目安に届かない実験に加えて、形と使い方から決まる課題
+        /// 現実にするための課題：確かめられない要望・不合格の実験に加えて、形と使い方から決まる課題
         /// （浮かぶ機械の落下・音・法規、計算で仮定した部品、体に載る重さ、電源の無い電気部品、熱・回る羽根）。
         /// </summary>
         public static List<string> Challenges(InventionDna dna, List<FunctionNeed> needs, List<RainExperimentResult> current)
@@ -98,12 +98,11 @@ namespace ImpossibleLab.Core
                 list.Add(string.IsNullOrEmpty(n.Note) ? $"{n.Need}は確かめられていない" : $"{n.Need}：{n.Note}");
             foreach (var r in current)
             {
-                bool passed = r.IsRain ? r.Success : r.Passed ?? true;
-                if (passed) continue;
+                if (r.Verdict != false) continue;
                 var m = PublicationBuilder.Metrics(r).FirstOrDefault(x => x.Value<bool>("primary"));
-                if (m == null) { list.Add($"{PublicationBuilder.Title(r)}で目安に届かない"); continue; }
+                if (m == null) { list.Add($"{PublicationBuilder.Title(r)}で不合格"); continue; }
                 string unit = m.Value<string>("unit");
-                list.Add($"{PublicationBuilder.Title(r)}で、{m.Value<string>("label")}が {m.Value<string>("display")}{(string.IsNullOrEmpty(unit) ? "" : " " + unit)} と目安に届かない");
+                list.Add($"{PublicationBuilder.Title(r)}で、{m.Value<string>("label")}が {m.Value<string>("display")}{(string.IsNullOrEmpty(unit) ? "" : " " + unit)} で不合格");
             }
             // 確かめるべき法律（2026-12-07。SERVICE_READINESS 114。合否は出さない）。頭の上を飛ぶ物は、下で人の上を飛ぶことと合わせて書く
             foreach (var law in LegalChecklist.For(dna))

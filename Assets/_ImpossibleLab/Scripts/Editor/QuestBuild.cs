@@ -18,6 +18,20 @@ namespace ImpossibleLab.EditorTools
         [MenuItem("IMPOSSIBLE LAB/5. Quest APK（Release・計測用）をビルド")]
         public static void BuildRelease() => Build("Builds/Android/ImpossibleLab.apk", BuildOptions.None);
 
+        /// <summary>本体と同じ中身の別アプリ「研究所の試作」。実機で実験の流れを命令で進めて測るときに使い、本体の保存データを変えない。測り終えたら Quest から消す。</summary>
+        public static void BuildTrial()
+        {
+            var android = NamedBuildTarget.Android;
+            string name = PlayerSettings.productName, id = PlayerSettings.GetApplicationIdentifier(android);
+            try
+            {
+                PlayerSettings.productName = "研究所の試作";
+                PlayerSettings.SetApplicationIdentifier(android, "jp.impossiblelab.labtrial");
+                Build("Builds/Android/LabTrial.apk", BuildOptions.Development);
+            }
+            finally { PlayerSettings.productName = name; PlayerSettings.SetApplicationIdentifier(android, id); AssetDatabase.SaveAssets(); }
+        }
+
         static void Build(string path, BuildOptions options)
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)

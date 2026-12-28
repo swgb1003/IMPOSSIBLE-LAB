@@ -240,7 +240,7 @@ namespace ImpossibleLab.Core
 
         /// <summary>
         /// 合否：実験計画の合格条件（なければ ExperimentCatalog.DefaultCriteria のうち測れたもの）をすべて満たすこと。
-        /// 測れなかった条件があれば不合格（理由を「制限」に出す）。
+        /// 測れなかった条件があれば不合格（理由を「制限」に出す）。基準が 1 つも無ければ合否なし（null。2026-12-27、D-120。前は不合格にしていた）。
         /// </summary>
         static void Judge(SimContext ctx, int modelCount)
         {
@@ -249,7 +249,7 @@ namespace ImpossibleLab.Core
             if (ctx.Reality) { AddMass(ctx); AddCost(ctx); }
             if (modelCount == 0) r.Limits.Add(ctx.Plan.Scenario == ExperimentCatalog.DailyUse ? "電気を使う部品がこの発明にない" : "このシナリオで働く機能がこの発明にない");
             var criteria = ctx.Plan.Criteria.Count > 0 ? ctx.Plan.Criteria : ExperimentCatalog.DefaultCriteriaFor(ctx.Plan).Where(c => r.Metric(c.Metric) != null).ToList();
-            bool ok = criteria.Count > 0;
+            bool ok = true;
             var texts = new List<string>();
             foreach (var c in criteria)
             {
@@ -260,9 +260,12 @@ namespace ImpossibleLab.Core
                 if (m == null) { ok = false; r.Limits.Add($"合格条件 {target} を測れなかった"); continue; }
                 if (!c.Check(m.Value)) { ok = false; r.Limits.Add($"合格条件 {target} を満たさない：結果は {MetricText.Value(info, m.Value)}"); }
             }
-            r.Passed = ok;
-            r.Criteria = texts.Count > 0 ? string.Join("・", texts) : "測れる計測項目がなく、合格条件なし";
+            r.Passed = criteria.Count > 0 ? ok : (bool?)null;
+            r.Criteria = texts.Count > 0 ? string.Join("・", texts) : NoCriteria;
         }
+
+        /// <summary>合格の基準が 1 つも無い実験の Criteria の文（前に保存した結果を読むときも、これで合否なしと見分ける）。</summary>
+        public const string NoCriteria = "測れる計測項目がなく、合格条件なし";
 
         /// <summary>REALITY の共通層：総質量（推定）と、装着部位の重さの目安に対する割合（体に付けるものだけ）。</summary>
         static void AddMass(SimContext ctx)
@@ -373,7 +376,7 @@ namespace ImpossibleLab.Core
             else r.Assumptions.Add("加速度 3 m/s²、電力・重量の制約なし");
             r.Assumptions.Add("移動ロボットの実際の制御・センサー性能の予測ではない");
 
-            bool overload = !hasCarry || capacity < payload;
+            bool overload = payload > 0f && (!hasCarry || capacity < payload);
             if (!canFollow) r.Limits.Add("ユーザー追従の機能がないため、ロボットはついて来られない");
             if (overload) r.Limits.Add(hasCarry ? $"積載量 {capacity:0.0} kg < 積荷 {payload:0.0} kg：運べない" : "積載の機能がないため、積荷を運べない");
             if (!avoid) r.Assumptions.Add("障害物回避の機能がないため、障害物を避けずに進む");

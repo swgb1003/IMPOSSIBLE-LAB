@@ -831,6 +831,7 @@ namespace ImpossibleLab
             yield return Wait(0.4f);
             Begin("fix");
             yield return Wait(1.8f);
+            { bool busy = true; for (float tf = 0f; busy && tf < 30f; tf += Time.deltaTime) { _app.FixesFor(r1, out busy, out _); if (busy) yield return null; } }
             var fixes = _app.FixesFor(r1);
             Log("fixes: " + string.Join(" / ", fixes.Select(f => f.Title + "（" + f.Detail + "）")));
             Log("hints: " + string.Join(" / ", _app.ImprovementHints(r1)));

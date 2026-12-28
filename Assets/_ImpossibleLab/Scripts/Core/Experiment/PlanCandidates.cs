@@ -46,6 +46,7 @@ namespace ImpossibleLab.Core
                 if (ai?.Plan == null) continue;
                 var errors = new List<string>();
                 ExperimentPlanJson.Validate(ai.Plan, dna, errors);
+                if (errors.Count == 0 && ai.Plan.Has("rain") && !RainMeasurable(dna)) errors.Add("服で防ぐ雨は、頭の上の覆いの計算では測れません");
                 if (errors.Count > 0) { rejected?.Add($"{Short(ai.Title, 20)}：{errors[0]}"); continue; }
                 var plan = PlanEditor.Clone(ai.Plan);
                 FitPayload(plan, dna);
@@ -70,7 +71,10 @@ namespace ImpossibleLab.Core
             m.Params["sizeM"] = StabilityModel.FitPayloadSize(dna, size);
         }
 
-        /// <summary>機能ブロックから決まる標準の計画。既存3カテゴリの実験場は、機能が欠けていても（結果に理由を出すため）用意する。</summary>
+        /// <summary>
+        /// 機能ブロックから決まる標準の計画。発明に合わない実験（雨よけでない物の雨、案内役について行かない物の障害物コース、足元を照らさない物の夜道、
+        /// 部屋の中だけで使う物の雨と寒さなど）は出さない（2026-12-27、D-120。前は合わない実験も並べ、何度改良しても不合格のままだった）。
+        /// </summary>
         /// <remarks>
         /// 主な機能（最初の機能）が分野の機能なら、その機能を測る実験を最初に、ほかの分野の実験を次に並べる（2026-12-25）。
         /// 耳当てに雨の実験、拡大鏡に夜道の実験が最初に選ばれるのを防ぐ。それ以外の発明の順は変えない。
@@ -85,21 +89,22 @@ namespace ImpossibleLab.Core
         static IEnumerable<PlanCandidate> InOrder(InventionDna dna)
         {
             bool Has(string b) => dna.FindBehavior(b) != null;
-            string cat = dna.Category;
-            // 動作プログラム（仕様 28.7）：近づいて離れる。動きの手順がある発明では最初の候補にする
-            if (Features.MotionProgram && dna.Program != null)
+            // 動作プログラム（仕様 28.7）：近づいて離れる。距離で動く手順がある発明では最初の候補にする
+            if (Features.MotionProgram && ProgramExpectation.FromProgram(dna) != null)
                 yield return C("近づいて離れる", "人が近づいたとき、期待どおりに動くか", ExperimentCatalog.ApproachDevice,
                     M("approach", ("count", 3f), ("speed", 1f), ("nearM", 0.5f), ("farM", 3f), ("dwellSec", 2f)));
-            if (Has("rain_shield") || cat == "protection")
+            if (RainMeasurable(dna))
                 yield return C("雨と風の中に立つ", "頭上の雨をどれだけ防げるか", ExperimentCatalog.Stand,
                     M("rain", ("intensity", 20f)), M("wind", ("speed", 3f), ("directionDeg", 90f)));
-            if (Has("follow_user") || cat == "carrier")
+            // 床を走ってついてくる物の実験（頭の上に浮いてついてくる物には合わない）。物を載せる機能が無ければ、積荷は載せない
+            if (Has("follow_user") && !Has("hover") && !HeadForm.Floats(dna))
                 yield return C("障害物コースを歩く", "ぶつからずに、遅れずについて来られるか", ExperimentCatalog.WalkRoute,
-                    M("obstacles", ("count", 4f)), M("payload", ("kg", 5f)));
-            if (Has("hover") || cat == "mobility" && !Has("glide_down")) // 降りるだけの発明（パラシュート）は飛んで行けない
+                    M("obstacles", ("count", 4f)), M("payload", ("kg", Has("carry_load") ? 5f : 0f)));
+            // 頭の上に浮いてついてくる物（進む機能が無い）は、目標へ飛ばない
+            if (Has("hover") && Has("move_forward"))
                 yield return C("目標まで飛ぶ", "横風の中で、揺れずに目標へ着地できるか", ExperimentCatalog.FlyToTarget,
                     M("target", ("distanceM", 7f)), M("wind", ("speed", 4f), ("directionDeg", 0f)));
-            if (Has("illuminate"))
+            if (Has("illuminate") && LightsGround(dna))
                 yield return C("暗い道で足元を照らす", "夜道で足元が見える明るさか", ExperimentCatalog.Stand, M("darkness", ("lux", 2f)));
             else if (Has("alert"))
                 yield return C("夜道で知らせる", "暗い中で気づいてもらえる距離", ExperimentCatalog.Stand, M("darkness", ("lux", 2f)));
@@ -157,7 +162,7 @@ namespace ImpossibleLab.Core
                 yield return dna.FindPart(dna.FindBehavior("show_display").TargetPart ?? "")?.Type == "projector"
                     ? C("映した文字を読む", "3 m 先から、映した文字が読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 100f)))
                     : C("画面を読む", "明るい屋外で 3 m 先から読めるか", ExperimentCatalog.Stand, M("viewer", ("distanceM", 3f), ("lux", 10000f)));
-            if (Has("open_close") && !(Features.MotionProgram && dna.Program != null))
+            if (Has("open_close") && !(Features.MotionProgram && ProgramExpectation.FromProgram(dna) != null))
                 yield return C("近づくと開く", "人が着くまでに開き切るか", ExperimentCatalog.ApproachDevice,
                     M("approach", ("count", 3f), ("speed", 1f), ("nearM", 0.5f), ("farM", 3f), ("dwellSec", 2f)));
             if (Has("notify_phone"))
@@ -215,7 +220,7 @@ namespace ImpossibleLab.Core
             bool worn = CheckModels.WornOnBody(dna), ground = dna.Mount == "ground";
             if (worn)
                 yield return C("身に付けて歩く", dna.Mount == "head" ? "重さ、首にかかる力、前が見えるか" : "付ける場所に合う重さか", ExperimentCatalog.WearWalk);
-            if (dna.Parts.Any(p => CheckModels.IsElectric(dna, p)) && dna.Mount != "fixed")
+            if (dna.Parts.Any(p => CheckModels.IsElectric(dna, p)) && dna.Mount != "fixed" && UsedOutdoors(dna))
                 yield return C("雨と寒さの中で使う", "電気部品が濡れないか、電池が弱らないか", ExperimentCatalog.OutdoorWeather,
                     M("outdoor", ("puddleM", 0.03f), ("ambientC", 0f)));
             if (Has("support_body"))
@@ -238,14 +243,38 @@ namespace ImpossibleLab.Core
             else if ((ground || dna.Mount == "fixed") && dna.FunctionMap.Any(n => n.Status != "unverifiable" && n.Metrics.Any(k => k == "windRatio" || k == "blowAwayMs")))
                 yield return C("風で飛ばされないか", "風速 8 m/s で飛ばされないか", ExperimentCatalog.StrengthCheck,
                     M("wind", ("speed", 8f), ("directionDeg", 90f)));
-            if ((Part("light") || Part("reflector") || Has("illuminate") || Has("alert")) && (worn || ground))
+            if ((Part("light") || Part("reflector") || Has("illuminate") || Has("alert")) && (worn || ground && UsedOutdoors(dna)))
                 yield return C("夜道で車から見えるか", "車が止まれる距離より先から見えるか", ExperimentCatalog.NightRoad, M("car", ("speedKmh", 40f)));
             if (CheckModels.WhyNot("noisy", dna) == null || CheckModels.WhyNot("speaker", dna) == null)
                 yield return C("音を確かめる", Has("play_audio") ? "騒音の中で声が聞き取れる距離" : "動く音の大きさ、知らせが聞こえる距離",
                     ExperimentCatalog.NoiseCheck, M("noise", ("ambientDb", 55f)));
-            if (ground && (Part("wheel") || Part("caster") || Part("crawler") || Part("leg")))
+            if (ground && UsedOutdoors(dna) && (Part("wheel") || Part("caster") || Part("crawler") || Part("leg")))
                 yield return C("段差を越える", "5 cm の段差に乗り上がれるか", ExperimentCatalog.StepOver, M("step", ("heightM", 0.05f)));
         }
+
+        /// <summary>外で使う働き（この機能があれば、使う場面の書き方によらず外で使う物とみなす）。</summary>
+        static readonly HashSet<string> OutdoorBehaviors = new HashSet<string>
+        { "rain_shield", "sun_shade", "follow_user", "hover", "navigate", "float_on_water", "propel_water", "glide_down" };
+
+        /// <summary>
+        /// 外で使う発明か：体に付ける物、タグ・使う場面が外か移動、外で使う働きのどれか。手に持つ物・床に置く物で、部屋の中の場面しか無ければ外で使わない。
+        /// 使う場面が無い前の発明は、走る・運ぶ物だけを外で使うとみなす（どこで使うかが書いていないため）。
+        /// </summary>
+        public static bool UsedOutdoors(InventionDna dna)
+        {
+            if (dna == null) return false;
+            if (dna.Mount == "air" || CheckModels.WornOnBody(dna) && dna.Mount != "hand") return true;
+            if (dna.Tags.Contains("outdoor") || dna.Scenes.Contains("outdoor") || dna.Scenes.Contains("travel")) return true;
+            if (dna.Behaviors.Any(b => OutdoorBehaviors.Contains(b.Type))) return true;
+            return dna.Scenes.Count == 0 && dna.Behaviors.Any(b => b.Type == "drive" || b.Type == "carry_load");
+        }
+
+        /// <summary>雨と風の実験で測れる雨よけか：計算は頭の上の覆いだけを見るので、服（レインコート）が防ぐ雨は測れない。</summary>
+        public static bool RainMeasurable(InventionDna dna) => dna?.FindBehavior("rain_shield") != null && !dna.Parts.Any(p => p.Type == "garment");
+
+        /// <summary>前の足元を照らす照明か。手元を大きく見せる・まぶしさを抑える卓上の明かりは、足元でなく手元を照らす（「読む・見る」で確かめる）。</summary>
+        static bool LightsGround(InventionDna dna) =>
+            dna.FindBehavior("magnify") == null && (dna.FindBehavior("soften_light") == null || UsedOutdoors(dna));
 
         static PlanCandidate C(string title, string aim, string scenario, params PlanModule[] modules)
         {

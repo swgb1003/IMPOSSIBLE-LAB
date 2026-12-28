@@ -172,26 +172,38 @@
 .shelf-row.on .shelf-name { color: var(--ink); }
 .shelf-row a:hover .shelf-name, .shelf-row a:focus-visible .shelf-name { color: var(--ink); }
 
-/* ---------- 採用するには・自分の発明を公開するには：#111 の板。左に試作品の写真、右に2つの手順 ---------- */
-.adopt {
-  position: relative; overflow: hidden; margin: 24px var(--edge) 0;
-  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 var(--gap);
-  background: var(--plate); border-radius: var(--r-card);
+/* ---------- 採用するには・公開するには：#111 の板。上は左に見出しとボタン・右の列に説明、下は点線でつないだ番号と3つの手順 ---------- */
+.guide {
+  --no: 60px; --col-gap: 56px; --in: clamp(48px, 8.4vw, 136px);
+  position: relative; margin: 24px var(--edge) 0; padding: 104px var(--in) 112px;
+  background: var(--plate); border-radius: var(--r-card); overflow: hidden;
 }
-/* 画像は板の左半分いっぱい（板の角で切る） */
-.adopt-pic { grid-column: 1 / span 6; grid-row: 1 / span 2; align-self: stretch; position: relative; overflow: hidden; }
-.adopt-pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
-.adopt-pic figcaption { position: absolute; left: 24px; top: 24px; font-size: var(--s1); color: var(--ink); background: #000; padding: 6px 14px; border-radius: var(--r-pill); }
-.adopt-text { grid-column: 8 / span 4; grid-row: 1; align-self: start; padding: 96px 0 40px; }
-.publish-text { grid-column: 8 / span 4; grid-row: 2; align-self: start; padding: 40px 0 96px; }
-.adopt h2 { font: 600 clamp(30px, 3vw, 44px)/1.15 var(--jp); }
-.steps { margin-top: 28px; display: grid; gap: 24px; }
-.steps a, .steps .step-t { font: 600 var(--s3)/1.4 var(--jp); text-decoration: none; color: var(--ink); }
-.steps a:hover { color: var(--cy); }
-.steps p { margin-top: 4px; font-size: var(--s1); color: var(--mut); }
-.terms-line { margin-top: 36px; font-size: var(--s1); color: var(--mut); }
-.terms-line a { color: var(--ink); text-underline-offset: 4px; }
-.adopt + * { margin-top: 0; }
+.guide-head { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 0 var(--col-gap); }
+.guide h2 { grid-column: 1 / span 2; font: 600 var(--h2)/1.1 var(--jp); }
+.guide-act { grid-column: 1 / span 2; margin-top: 32px; }
+.guide-lead { grid-column: 3; grid-row: 1 / span 2; display: grid; gap: 14px; align-content: start; font-size: var(--s2); line-height: 1.75; }
+.guide-lead p + p { font-size: var(--s1); }
+.guide-steps { margin-top: 88px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--col-gap); container-type: inline-size; counter-reset: guide; }
+.guide-steps li { position: relative; counter-increment: guide; }
+.guide-no { position: relative; display: grid; place-items: center; width: var(--no); height: var(--no); border: 3px solid var(--ink); border-radius: 50%; font: 600 var(--s2)/1 var(--nu); font-variant-numeric: tabular-nums; }
+/* 番号はリストの順番から出す */
+.guide-steps li .guide-no::before { content: counter(guide, decimal-leading-zero); } /* taste-skill-ignore：順番に意味のある手順で、参考サイトの番号の形を指定されたため */
+/* 番号をつなぐ点線（丸い点の並び）。最後は板の右の余白で矢印になる */
+.guide-no::after, .guide-steps li:first-child::before {
+  content: ""; position: absolute; top: calc(var(--no) / 2 - 2px); height: 4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='4'%3E%3Ccircle cx='6' cy='2' r='1.6' fill='%23f5f5f7'/%3E%3C/svg%3E") left center / 12px 4px space no-repeat;
+}
+.guide-no::after { margin-top: -3px; left: calc(100% + 11px); width: calc((100cqw - 2 * var(--col-gap)) / 3 + var(--col-gap) - var(--no) - 16px); }
+.guide-steps li:first-child::before { right: calc(100% + 8px); width: calc(var(--in) * .55); }
+.guide-steps li:last-child .guide-no::after { width: calc((100cqw - 2 * var(--col-gap)) / 3 - var(--no) + var(--in) * .4 - 12px); }
+.guide-steps li:last-child::after {
+  content: ""; position: absolute; top: calc(var(--no) / 2 - 7px); right: calc(var(--in) * -.4 - 6px); width: 14px; height: 14px;
+  border: solid var(--ink); border-width: 3px 3px 0 0; rotate: 45deg;
+}
+.guide h3 { margin-top: 32px; font: 600 var(--s3)/1.4 var(--jp); }
+.guide-steps p { margin-top: 12px; font-size: var(--s1); line-height: 1.85; }
+.guide-link a { text-underline-offset: 4px; }
+.guide-link a:hover { color: var(--cy); }
 .title-page .end-board { margin-top: 24px; }
 .title-page .end-board .t { border-radius: var(--r-card); }
 
@@ -223,11 +235,13 @@
   .gal.paused .gal-dot.run i::after, .gal.hold .gal-dot.run i::after { animation-play-state: paused; }
   .gal.still .gal-dot.run i::after { animation: none; }
 
-  /* 写真は下から開き、少し大きい所から落ち着く */
-  .js .adopt-pic { clip-path: inset(100% 0 0 0); transition: clip-path 1100ms cubic-bezier(.7, 0, .2, 1); }
-  .js .adopt-pic img { transform: scale(1.12); transform-origin: left bottom; transition: transform 1500ms var(--ease); }
-  .js .adopt-pic.in { clip-path: inset(0); }
-  .js .adopt-pic.in img { transform: none; }
+  /* 手順：番号が左から順に出て、点線が次の番号へ伸びる */
+  .js .guide-steps[data-enter] > :nth-child(2) { transition-delay: 260ms; }
+  .js .guide-steps[data-enter] > :nth-child(3) { transition-delay: 520ms; }
+  .js .guide-no::after { clip-path: inset(0 100% 0 0); transition: clip-path 700ms var(--ease) 200ms; }
+  .js .guide-steps.in .guide-no::after { clip-path: inset(0); }
+  .js .guide-steps.in li:nth-child(2) .guide-no::after { transition-delay: 460ms; }
+  .js .guide-steps.in li:nth-child(3) .guide-no::after { transition-delay: 720ms; }
 }
 @keyframes gal-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
@@ -240,7 +254,7 @@
   .others-stage { margin-left: var(--pad); }
   .shelf-row a { grid-template-columns: 96px minmax(0, 1fr); }
   .shelf-pic { width: 96px; height: 72px; }
-  .adopt-text, .publish-text { grid-column: 7 / span 6; padding-right: var(--pad); }
+  .guide { --col-gap: 36px; --in: 48px; }
   .gal-slide { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
@@ -275,13 +289,24 @@
   .gal-dots { height: 48px; padding: 0 12px; }
   .gal-play { width: 48px; height: 48px; }
 
-  .adopt { display: flex; flex-direction: column; margin: 16px var(--edge) 0; min-height: 0; padding: 0; }
-  .adopt-text { order: 1; padding: 56px var(--pad) 32px; }
-  .publish-text { order: 2; padding: 24px var(--pad) 40px; }
-  .adopt-pic { order: 3; }
-  .adopt-pic img { width: 100%; height: auto; aspect-ratio: 4 / 5; }
-  .steps a { font-size: 20px; }
+  /* 手順は縦に並べ、番号を左、文を右に置く。点線は次の番号へ下りる */
+  .guide { --no: 52px; margin: 16px var(--edge) 0; padding: 64px var(--pad) 56px; }
+  .guide-head { display: flex; flex-direction: column; align-items: stretch; }
+  .guide-lead { order: 1; margin-top: 20px; }
+  .guide-act { order: 2; margin-top: 28px; }
+  .guide-steps { margin-top: 48px; grid-template-columns: minmax(0, 1fr); container-type: normal; }
+  .guide-steps li { padding: 0 0 40px calc(var(--no) + 20px); }
+  .guide-steps li:last-child { padding-bottom: 0; }
+  .guide-no { position: absolute; left: 0; top: 0; }
+  .guide-no::after, .guide-steps li:last-child::after { display: none; }
+  .guide-steps li:not(:last-child)::before {
+    content: ""; position: absolute; left: calc(var(--no) / 2 - 2px); right: auto; top: calc(var(--no) + 8px); bottom: 8px; width: 4px; height: auto;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='12'%3E%3Ccircle cx='2' cy='6' r='1.6' fill='%23f5f5f7'/%3E%3C/svg%3E") repeat-y center top;
+  }
+  .guide h3 { margin-top: 0; padding-top: 9px; font-size: 22px; }
 }
+
+@media (max-width: 520px) { .guide-act .btn { width: 100%; } }
 
 /* 公開中の発明：行は名前と結果の1〜2行だけなので、タブレットの縦向きでも 3D の横に並べる。積むのはスマホだけ（title.js の rowsControl と同じ条件） */
 @media (max-width: 760px) {

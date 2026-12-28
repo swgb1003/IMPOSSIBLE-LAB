@@ -141,14 +141,14 @@ function drawActivity(pane, me) {
 
 function drawCreator(me) {
   $("name").textContent = me.named ? me.name : "発案者";
-  $("lead").textContent = me.email ? me.email : "Quest の番号で入っています。";
+  $("lead").textContent = me.email ? me.email : "お手持ちのVR機器の番号で入っています。";
   if (me.publicId) { const a = el("a", "btn s sm", "ほかの人から見えるページ"); a.href = `/creators/${me.publicId}`; $("head-acts").append(a); }
   const main = $("main");
   main.className = "t span12 pane";
   $("side").remove();
   main.append(el("div", "blk-h"));
   main.firstChild.append(el("h2", null, "公開した発明"), el("span", "num", `${me.inventions.length} 件`));
-  if (me.inventions.length === 0) { main.append(el("p", "note", "まだありません。Quest の保存の画面から公開できます。")); return; }
+  if (me.inventions.length === 0) { main.append(el("p", "note", "まだありません。お手持ちのVR機器の保存の画面から公開できます。")); return; }
   const tbl = el("table", "tbl");
   const head = el("thead");
   const hr = el("tr");

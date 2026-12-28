@@ -50,7 +50,7 @@ MonoBehaviour:
   Sky: {fileID: 2100000, guid: 35765abaae30dc44eb88f80063be9e4f, type: 2}
   Plant: {fileID: 0}
   PartKit: {fileID: 919132149155446097, guid: 3fd7ec635203f834b8f77eccde0e65cd, type: 3}
-  LabHuman: {fileID: 919132149155446097, guid: bdfbd61020748264c8ff35b8ee117b5a, type: 3}
+  LabHuman: {fileID: 919132149155446097, guid: b76725c34736e2e44a695b3c85e3b54d, type: 3}
   LabHumanProps: {fileID: 919132149155446097, guid: 36768ed2977a7b444b0fb1c9379f2ce6, type: 3}
   HubEnv: {fileID: 11400000, guid: 5496cc5b8a2df094e8fc3cf359dbcc62, type: 2}
   PartCanopy: {fileID: 2100000, guid: 00829e73aa420d74a9bb35c824dfa119, type: 2}

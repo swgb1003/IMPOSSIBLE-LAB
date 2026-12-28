@@ -1,0 +1,7 @@
+while [ ! -s prof.png ]; do sleep 5; done; sleep 3
+C="navy blue cotton button-up shirt with natural fabric wrinkles"; J="black leather belt and dark blue denim jeans"; E="real fabric texture, visible stitching, soft even studio lighting, natural muted colors, plain light gray background, sharp focus, highly detailed photo"
+sh i2i.sh bu70.png ../nh/bv/i_back_up.png 0.7 5 "Studio photograph from directly behind of a Japanese man standing with arms held out diagonally, back of his head with short black hair, wearing a $C, $J with back pockets, $E"
+sh i2i.sh fl70.png ../nh/bv/i_front_lo.png 0.7 5 "Studio photograph of the legs of a man standing with feet apart, front view, wearing $J with natural creases at the knees and hems, plain white leather sneakers with white laces, $E"
+sh i2i.sh bl70.png ../nh/bv/i_back_lo.png 0.7 5 "Studio photograph from behind of the legs of a man standing with feet apart, wearing $J with back pockets and natural creases behind the knees, plain white leather sneakers seen from behind, $E"
+sh i2i.sh lu70.png ../nh/bv/i_left_up.png 0.65 5 "Studio photograph in exact side profile of a Japanese man standing, facing left, arm hanging down at his side, wearing a $C, $J, $E"
+sh i2i.sh ll70.png ../nh/bv/i_left_lo.png 0.65 5 "Studio photograph in exact side view of the legs of a man standing, facing left, wearing dark blue denim jeans with natural creases and side seam, plain white leather sneakers with white rubber sole, $E"

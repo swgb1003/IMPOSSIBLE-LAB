@@ -90,6 +90,9 @@ namespace ImpossibleLab.Core
             // 2026-12-07（SERVICE_READINESS 112）：ファンの音を、求める風量に合わせた回転数で出す
             C("fanNoiseSpeedDb", "ファンの音の回転数による変化（回転数の比の常用対数 1 あたり）", "dB", 50f, 50f, 60f, "literature", "同じファンを同じ通り道で回すと、音は 50 × log10(回転数の比) dB 変わる（ASHRAE Handbook 2023 HVAC Applications 49 章、AMCA「Basics of Fan Noise」2020 の Lw2 = Lw1 + 50 log10(RPM2/RPM1)）。PC 用の小さい羽根では 60（Huang & Wang, J. Acoust. Soc. Am. 2005）。山洋電気 9GA1212 の仕様（6400→2550 min⁻¹ で 57→34 dB(A)）は 50 の式より 3 dB 多く下がる"),
             C("fanMinSpeedRatio", "ファンの回転を下げられる下限（最大の回転に対する割合）", "", 0.4f, 0.23f, 0.4f, "literature", "品番ごとに違う。確かめた例：山洋電気 9GA1212 は PWM 25 % で 2550 ÷ 6400 min⁻¹ ≈ 0.40（技術報告 No.43、2017）、Noctua NF-A12x25 は PWM 20 % で 460 ÷ 2000 rpm ≈ 0.23（メーカーの仕様）"),
+            // 2026-12-27（D-120）：コンベア・ウインチの音を、動かす速さに合わせる
+            C("driveNoiseSpeedDb", "コンベア・ウインチの音の速さによる変化（速さの比の常用対数 1 あたり）", "dB", 20f, 10f, 33f, "estimate", "鉱山用の長いベルトコンベアの実測で、2〜6 m/s では速さが 2 倍になると約 10 dB 大きくなる（van Zyl「Overland Conveyor Noise」Beltcon 18、2015。log10 あたり約 33 dB）。小さくて遅い機械では確かめた値が無いので、控えめに 20（2 倍で 6 dB）とした"),
+            C("driveMinSpeedRatio", "コンベア・ウインチの音を下げられる速さの下限（いちばん速い速さに対する割合）", "", 0.25f, 0.2f, 0.5f, "tuning", "これより遅くしても、モーターの音が残るとみなす（調整用の仮定）"),
             C("breezeFeelMs", "風を感じる風速の目安", "m/s", 1f, 0.5f, 1.5f, "tuning", "体に当たって涼しさを感じる風の目安（調整用の仮定）"),
             C("readArcmin", "文字が読める大きさ（見込む角度）", "分", 20f, 16f, 22f, "literature", "ISO 9241-303 で文字の高さは見込む角度 20〜22 分が推奨、16 分が最小（要確認）"),
             C("screenReflectance", "画面の反射率", "", 0.05f, 0.02f, 0.1f, "estimate", "周りの光が画面に映る割合の目安（光沢のある液晶。要調査）"),
