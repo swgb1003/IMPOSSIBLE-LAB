@@ -1,0 +1,3207 @@
+{
+ "url": "https://ddf.zebrasand.co.jp/",
+ "at": "2026-12-27T09:42:10.141Z",
+ "allow": [],
+ "viewports": [
+  {
+   "width": 1440,
+   "height": 900,
+   "load": "load",
+   "screens": 12,
+   "filled": [
+    0.15,
+    0.13,
+    0.66,
+    0.6,
+    0.47,
+    0.29,
+    0.37,
+    1,
+    0.44,
+    0.14,
+    0.15,
+    0.16
+   ],
+   "motion": {
+    "elements": 98,
+    "css": 15,
+    "transitions": 67,
+    "scripted": 16,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "page": {
+     "height": 16276,
+     "screens": 18.1,
+     "words": 292,
+     "img": 2,
+     "video": 0,
+     "canvas": 0,
+     "svg": 31,
+     "sections": 15,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 4,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [
+      "118.png",
+      "%E8%A8%98%E4%BA%8B%E3%83%90%E3%83%8A%E3%83%BCB-1"
+     ],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "ゼブラの群れに、 新しい与信を。",
+     "words": 2,
+     "chars": 16,
+     "lines": 2,
+     "size": 60,
+     "vw": 4.2,
+     "font": "helvetica-neue-lt-pro",
+     "weight": 600,
+     "tracking": 0.055,
+     "leading": 1.4,
+     "upper": false,
+     "italic": false,
+     "mono": false,
+     "align": "left",
+     "position": "left",
+     "widthRatio": 0.26,
+     "top": 267,
+     "tag": "h2",
+     "kind": "heading"
+    },
+    "h1": {
+     "text": "",
+     "words": 0,
+     "lines": 1,
+     "size": 30,
+     "font": "helvetica-neue-lt-pro"
+    },
+    "headings": [
+     {
+      "text": "ゼブラの群れに、 新しい与信を。",
+      "words": 2,
+      "chars": 16,
+      "lines": 2,
+      "size": 60,
+      "vw": 4.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.26,
+      "top": 267,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "企業の可能性を、 資金の選択肢へ。",
+      "words": 2,
+      "chars": 17,
+      "lines": 2,
+      "size": 48,
+      "vw": 3.3,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.81,
+      "top": 1206,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "説明会・イベント",
+      "words": 1,
+      "chars": 8,
+      "lines": 1,
+      "size": 40,
+      "vw": 2.8,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.33,
+      "top": 2364,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "ゼブラレンズ",
+      "words": 1,
+      "chars": 6,
+      "lines": 1,
+      "size": 60,
+      "vw": 4.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.41,
+      "top": 2523,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "事業の歩みを、 資金で支える。",
+      "words": 2,
+      "chars": 15,
+      "lines": 2,
+      "size": 60,
+      "vw": 4.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.44,
+      "top": 5145,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "資金提供の概要",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 40,
+      "vw": 2.8,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.67,
+      "top": 6190,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "たとえば、こんな 資金ニーズに。",
+      "words": 2,
+      "chars": 16,
+      "lines": 2,
+      "size": 40,
+      "vw": 2.8,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.29,
+      "top": 7750,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "まずは説明会で、 サービスを知るところから。",
+      "words": 2,
+      "chars": 22,
+      "lines": 2,
+      "size": 40,
+      "vw": 2.8,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.48,
+      "top": 8784,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "A dazzle of zebras.",
+      "words": 4,
+      "chars": 19,
+      "lines": 2,
+      "size": 60,
+      "vw": 4.2,
+      "font": "PP Woodland",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.33,
+      "top": 10127,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "ゼブラ企業とは",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 36,
+      "vw": 2.5,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.37,
+      "top": 11254,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "Zebras and Company",
+      "words": 3,
+      "chars": 18,
+      "lines": 2,
+      "size": 60,
+      "vw": 4.2,
+      "font": "PP Woodland",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.23,
+      "top": 12022,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "まずは、説明会で。",
+      "words": 1,
+      "chars": 9,
+      "lines": 1,
+      "size": 48,
+      "vw": 3.3,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "center",
+      "position": "center",
+      "widthRatio": 0.6,
+      "top": 14238,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "審査に申し込む",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 36,
+      "vw": 2.5,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.43,
+      "top": 15045,
+      "tag": "h2",
+      "kind": "heading"
+     }
+    ],
+    "headingSummary": {
+     "count": 13,
+     "maxLines": 2,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 1,
+     "medianWords": 2,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "helvetica-neue-lt-pro",
+       "share": 0.95,
+       "mono": false
+      },
+      {
+       "family": "PP Woodland",
+       "share": 0.04,
+       "mono": false
+      },
+      {
+       "family": "游ゴシック",
+       "share": 0,
+       "mono": false
+      }
+     ],
+     "familyCount": 3,
+     "sizes": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      22,
+      25,
+      36,
+      40,
+      48,
+      60
+     ],
+     "sizeCount": 15,
+     "notLoaded": [
+      "游ゴシック"
+     ],
+     "body": {
+      "font": "helvetica-neue-lt-pro",
+      "size": 15,
+      "leading": 1.8,
+      "weight": 400,
+      "tracking": 0,
+      "contrast": 15.3
+     },
+     "measureChars": 76,
+     "max": {
+      "size": 60,
+      "vw": 4.2,
+      "font": "helvetica-neue-lt-pro",
+      "text": "ゼ"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0.03,
+     "centerShare": 0.02,
+     "smallText": 2
+    },
+    "eyebrows": [
+     {
+      "text": "A new credit for zebras",
+      "above": "ゼブラの群れに、 新しい与信を。",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": false,
+      "size": 18,
+      "top": 210
+     },
+     {
+      "text": "EVENTS",
+      "above": "説明会・イベント",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 16,
+      "top": 2311
+     },
+     {
+      "text": "Dazzle Debt Fundを特徴づける、",
+      "above": "ゼブラレンズ",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": false,
+      "size": 18,
+      "top": 2460
+     },
+     {
+      "text": "PRODUCT",
+      "above": "資金提供の概要",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 16,
+      "top": 6137
+     },
+     {
+      "text": "On the name Dazzle",
+      "above": "A dazzle of zebras.",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 16,
+      "top": 10074
+     },
+     {
+      "text": "WHAT ARE ZEBRAS",
+      "above": "ゼブラ企業とは",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 16,
+      "top": 11201
+     }
+    ],
+    "numbered": [
+     {
+      "text": "01",
+      "size": 16,
+      "top": 3429
+     },
+     {
+      "text": "02",
+      "size": 16,
+      "top": 3644
+     },
+     {
+      "text": "03",
+      "size": 16,
+      "top": 3887
+     },
+     {
+      "text": "01",
+      "size": 15,
+      "top": 9016
+     },
+     {
+      "text": "02",
+      "size": 15,
+      "top": 9016
+     },
+     {
+      "text": "03",
+      "size": 15,
+      "top": 9016
+     }
+    ],
+    "color": {
+     "bodyBg": "#f3f0e6",
+     "bodyBgHsl": {
+      "h": 46,
+      "s": 0.35,
+      "l": 0.93
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#fafaf7",
+       "top": 2150,
+       "hsl": {
+        "h": 60,
+        "s": 0.23,
+        "l": 0.97
+       }
+      },
+      {
+       "color": "#1a1a1a",
+       "top": 12666,
+       "hsl": {
+        "h": 0,
+        "s": 0,
+        "l": 0.1
+       }
+      },
+      {
+       "color": "#e3e0d5",
+       "top": 14906,
+       "hsl": {
+        "h": 47,
+        "s": 0.2,
+        "l": 0.86
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#1a1a1a",
+       "share": 0.75
+      },
+      {
+       "color": "#fafaf7",
+       "share": 0.2
+      },
+      {
+       "color": "#898c89",
+       "share": 0.04
+      },
+      {
+       "color": "#d85518",
+       "share": 0.01
+      }
+     ],
+     "button": {
+      "bg": "#9d7050",
+      "hsl": {
+       "h": 25,
+       "s": 0.32,
+       "l": 0.46
+      },
+      "fg": "#fafaf7"
+     },
+     "lowContrast": [
+      {
+       "text": "審査に申し込む",
+       "ratio": 4.1,
+       "need": 4.5,
+       "size": 16.5,
+       "fg": "#fafaf7",
+       "bg": "#9d7050"
+      },
+      {
+       "text": "オンライン説明会",
+       "ratio": 4.1,
+       "need": 4.5,
+       "size": 11,
+       "fg": "#fafaf7",
+       "bg": "#9d7050"
+      }
+     ]
+    },
+    "buttons": {
+     "count": 4,
+     "inHero": 2,
+     "radius": 12,
+     "height": 66,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "審査に申し込む 審査に申し込む"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 2,
+     "shadowOverlay": 0,
+     "shadowSamples": [
+      "section#events.l-section.c-events → rgba(123, 94, 92, 0.06) 5px 2px 9px 0px",
+      "div.js-iv.c-cta__card → rgba(123, 94, 92, 0.06) 5px 2px 9px 0px"
+     ],
+     "gradients": 2,
+     "scrims": 16,
+     "gradientSamples": [
+      "div.c → radial-gradient(32% 32% at 5% 52%, rgb(196, 205, 185) 0%, rgba(0, 0, 0, 0) 100%), radial-gradient(18% 18% at 5",
+      "div.o → radial-gradient(32% 32% at 5% 52%, rgb(199, 208, 185) 0%, rgba(0, 0, 0, 0) 100%), radial-gradient(18% 18% at 5"
+     ],
+     "gradientText": 0,
+     "hairlines": 8,
+     "hairlineSamples": [
+      "li 730px",
+      "li 730px",
+      "li 730px",
+      "li 730px",
+      "div.c-border.show-pc 1264px rule"
+     ],
+     "outlinedBoxes": 1,
+     "dashed": 12,
+     "blurred": 1,
+     "roundedBoxes": 19,
+     "boxRadius": 24,
+     "squareMedia": 1,
+     "roundedMedia": 2,
+     "mediaRadius": 12,
+     "textShadow": 0,
+     "cardRows": [
+      {
+       "count": 3,
+       "iconTopped": false,
+       "rounded": true,
+       "top": 3385
+      },
+      {
+       "count": 4,
+       "iconTopped": false,
+       "rounded": true,
+       "top": 7975
+      }
+     ]
+    },
+    "heroMedia": [
+     {
+      "type": "svg",
+      "ratio": 0.27
+     }
+    ],
+    "nav": {
+     "links": 7,
+     "fixed": false,
+     "height": 0,
+     "floatingPill": false,
+     "blur": false
+    },
+    "fontsLoaded": [
+     "pp woodland",
+     "dnp-shuei-gothic-kin-std",
+     "helvetica-neue-lt-pro"
+    ]
+   },
+   "layout": {
+    "viewport": {
+     "w": 1440,
+     "h": 900
+    },
+    "pageH": 16276,
+    "margins": {
+     "left": 151,
+     "right": 0
+    },
+    "sections": [
+     {
+      "sel": "main.l-main",
+      "tag": "main",
+      "top": 0,
+      "height": 15236,
+      "words": 38,
+      "media": 4,
+      "middle": 0,
+      "heading": null,
+      "left": 123,
+      "right": 0,
+      "textLeft": 123,
+      "textRight": 121,
+      "fullBleed": true,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": true
+     },
+     {
+      "sel": "footer.c-footer",
+      "tag": "footer",
+      "top": 15356,
+      "height": 920,
+      "words": 0,
+      "media": 2,
+      "middle": 0,
+      "heading": null,
+      "left": null,
+      "right": null,
+      "textLeft": null,
+      "textRight": null,
+      "fullBleed": true,
+      "footer": true,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [
+     {
+      "top": 1092,
+      "height": 1056
+     },
+     {
+      "top": 4808,
+      "height": 896
+     },
+     {
+      "top": 7532,
+      "height": 1860
+     },
+     {
+      "top": 9612,
+      "height": 884
+     },
+     {
+      "top": 10932,
+      "height": 4856
+     }
+    ],
+    "h1s": [
+     {
+      "text": "",
+      "size": 30,
+      "top": 18,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 187,
+      "n": 1
+     }
+    ],
+    "leftBlocks": 1,
+    "bodySize": 15,
+    "stage": false,
+    "explains": false,
+    "slivers": [],
+    "voidShare": 0.13,
+    "voidBox": {
+     "x": 0,
+     "y": 240,
+     "w": 360,
+     "h": 480
+    }
+   },
+   "app": null,
+   "consoleErrors": []
+  },
+  {
+   "width": 768,
+   "height": 1024,
+   "load": "load",
+   "screens": 12,
+   "filled": [
+    0.09,
+    0.24,
+    0.86,
+    0.57,
+    0.2,
+    0.71,
+    0.99,
+    0.23,
+    0.2,
+    0.27,
+    0.15,
+    0.33
+   ],
+   "motion": {
+    "elements": 79,
+    "css": 15,
+    "transitions": 61,
+    "scripted": 3,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "page": {
+     "height": 15525,
+     "screens": 15.2,
+     "words": 304,
+     "img": 2,
+     "video": 0,
+     "canvas": 0,
+     "svg": 31,
+     "sections": 15,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 4,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [
+      "118.png",
+      "%E8%A8%98%E4%BA%8B%E3%83%90%E3%83%8A%E3%83%BCB-1"
+     ],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "ゼブラの群れに、 新しい与信を。",
+     "words": 2,
+     "chars": 16,
+     "lines": 2,
+     "size": 40,
+     "vw": 5.2,
+     "font": "helvetica-neue-lt-pro",
+     "weight": 600,
+     "tracking": 0.055,
+     "leading": 1.4,
+     "upper": false,
+     "italic": false,
+     "mono": false,
+     "align": "left",
+     "position": "center",
+     "widthRatio": 0.93,
+     "top": 206,
+     "tag": "h2",
+     "kind": "heading"
+    },
+    "h1": {
+     "text": "",
+     "words": 0,
+     "lines": 1,
+     "size": 28,
+     "font": "helvetica-neue-lt-pro"
+    },
+    "headings": [
+     {
+      "text": "ゼブラの群れに、 新しい与信を。",
+      "words": 2,
+      "chars": 16,
+      "lines": 2,
+      "size": 40,
+      "vw": 5.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.93,
+      "top": 206,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "企業の可能性を、 資金の選択肢へ。",
+      "words": 2,
+      "chars": 17,
+      "lines": 2,
+      "size": 32,
+      "vw": 4.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.93,
+      "top": 1545,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "説明会・イベント",
+      "words": 1,
+      "chars": 8,
+      "lines": 1,
+      "size": 28,
+      "vw": 3.6,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.91,
+      "top": 2483,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "ゼブラレンズ",
+      "words": 1,
+      "chars": 6,
+      "lines": 1,
+      "size": 40,
+      "vw": 5.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.93,
+      "top": 3524,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "財務内容・事業性",
+      "words": 1,
+      "chars": 8,
+      "lines": 1,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.27,
+      "top": 4059,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "経営基盤",
+      "words": 1,
+      "chars": 4,
+      "lines": 1,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.14,
+      "top": 4276,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "社会関係資本",
+      "words": 1,
+      "chars": 6,
+      "lines": 1,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.21,
+      "top": 4492,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "事業の歩みを、 資金で支える。",
+      "words": 2,
+      "chars": 15,
+      "lines": 2,
+      "size": 40,
+      "vw": 5.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.93,
+      "top": 5065,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "資金提供の概要",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 28,
+      "vw": 3.6,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.67,
+      "top": 5672,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "たとえば、こんな 資金ニーズに。",
+      "words": 2,
+      "chars": 16,
+      "lines": 2,
+      "size": 28,
+      "vw": 3.6,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.46,
+      "top": 7359,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "補助金交付までの つなぎ資金",
+      "words": 2,
+      "chars": 14,
+      "lines": 2,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.36,
+      "top": 7767,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "エクイティ調達までの つなぎ資金",
+      "words": 2,
+      "chars": 16,
+      "lines": 2,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.36,
+      "top": 8037,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "在庫現金化までの 運転資金",
+      "words": 2,
+      "chars": 13,
+      "lines": 2,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.36,
+      "top": 8286,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "事業の支出と入金を つなぐ資金",
+      "words": 2,
+      "chars": 15,
+      "lines": 2,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.36,
+      "top": 8546,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "まずは説明会で、 サービスを知るところから。",
+      "words": 2,
+      "chars": 22,
+      "lines": 2,
+      "size": 28,
+      "vw": 3.6,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.93,
+      "top": 8966,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "関連記事",
+      "words": 1,
+      "chars": 4,
+      "lines": 1,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.93,
+      "top": 9832,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "A dazzle of zebras.",
+      "words": 4,
+      "chars": 19,
+      "lines": 2,
+      "size": 40,
+      "vw": 5.2,
+      "font": "PP Woodland",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.93,
+      "top": 10517,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "ゼブラ企業とは",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.93,
+      "top": 11515,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "Zebras and Company",
+      "words": 3,
+      "chars": 18,
+      "lines": 2,
+      "size": 40,
+      "vw": 5.2,
+      "font": "PP Woodland",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.29,
+      "top": 12020,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "よくあるご質問",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.93,
+      "top": 12672,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "まずは、説明会で。",
+      "words": 1,
+      "chars": 9,
+      "lines": 1,
+      "size": 32,
+      "vw": 4.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "center",
+      "position": "center",
+      "widthRatio": 0.71,
+      "top": 13925,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "審査に申し込む",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 26,
+      "vw": 3.4,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.57,
+      "top": 14565,
+      "tag": "h2",
+      "kind": "heading"
+     }
+    ],
+    "headingSummary": {
+     "count": 22,
+     "maxLines": 2,
+     "over2Lines": 0,
+     "statements": 0,
+     "centered": 1,
+     "medianWords": 1,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "helvetica-neue-lt-pro",
+       "share": 0.95,
+       "mono": false
+      },
+      {
+       "family": "PP Woodland",
+       "share": 0.05,
+       "mono": false
+      },
+      {
+       "family": "游ゴシック",
+       "share": 0,
+       "mono": false
+      }
+     ],
+     "familyCount": 3,
+     "sizes": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      20,
+      26,
+      28,
+      32,
+      40
+     ],
+     "sizeCount": 12,
+     "notLoaded": [
+      "游ゴシック"
+     ],
+     "body": {
+      "font": "helvetica-neue-lt-pro",
+      "size": 14,
+      "leading": 1.8,
+      "weight": 400,
+      "tracking": 0,
+      "contrast": 15.3
+     },
+     "measureChars": 76,
+     "max": {
+      "size": 40,
+      "vw": 5.2,
+      "font": "helvetica-neue-lt-pro",
+      "text": "ゼ"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0.03,
+     "centerShare": 0.02,
+     "smallText": 1
+    },
+    "eyebrows": [
+     {
+      "text": "OPERATED BY ZEBRAS AND COMPANY",
+      "above": "ゼブラの群れに、 新しい与信を。",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": false,
+      "size": 10,
+      "top": 126
+     },
+     {
+      "text": "EVENTS",
+      "above": "説明会・イベント",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 2436
+     },
+     {
+      "text": "Dazzle Debt Fundを特徴づける、",
+      "above": "ゼブラレンズ",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": false,
+      "size": 17,
+      "top": 3465
+     },
+     {
+      "text": "PRODUCT",
+      "above": "資金提供の概要",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 5625
+     },
+     {
+      "text": "行政向け事業 / 不動産事業",
+      "above": "補助金交付までの つなぎ資金",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 7724
+     },
+     {
+      "text": "株式による資金調達を予定する企業",
+      "above": "エクイティ調達までの つなぎ資金",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 7994
+     },
+     {
+      "text": "製造・小売・卸売",
+      "above": "在庫現金化までの 運転資金",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 8243
+     },
+     {
+      "text": "まちづくり・リノベーション",
+      "above": "事業の支出と入金を つなぐ資金",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 8503
+     },
+     {
+      "text": "JOURNAL",
+      "above": "関連記事",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 9785
+     },
+     {
+      "text": "On the name Dazzle",
+      "above": "A dazzle of zebras.",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 10470
+     },
+     {
+      "text": "WHAT ARE ZEBRAS",
+      "above": "ゼブラ企業とは",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 11468
+     },
+     {
+      "text": "Operated by",
+      "above": "Zebras and Company",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": false,
+      "size": 14,
+      "top": 11967
+     },
+     {
+      "text": "QUESTIONS",
+      "above": "よくあるご質問",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 12625
+     }
+    ],
+    "numbered": [
+     {
+      "text": "01",
+      "size": 15,
+      "top": 4053
+     },
+     {
+      "text": "02",
+      "size": 15,
+      "top": 4269
+     },
+     {
+      "text": "03",
+      "size": 15,
+      "top": 4486
+     },
+     {
+      "text": "01",
+      "size": 14,
+      "top": 9288
+     },
+     {
+      "text": "02",
+      "size": 14,
+      "top": 9419
+     },
+     {
+      "text": "03",
+      "size": 14,
+      "top": 9551
+     }
+    ],
+    "color": {
+     "bodyBg": "#f3f0e6",
+     "bodyBgHsl": {
+      "h": 46,
+      "s": 0.35,
+      "l": 0.93
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#1a1a1a",
+       "top": -2,
+       "hsl": {
+        "h": 0,
+        "s": 0,
+        "l": 0.1
+       }
+      },
+      {
+       "color": "#fafaf7",
+       "top": 2274,
+       "hsl": {
+        "h": 60,
+        "s": 0.23,
+        "l": 0.97
+       }
+      },
+      {
+       "color": "#e3e0d5",
+       "top": 2764,
+       "hsl": {
+        "h": 47,
+        "s": 0.2,
+        "l": 0.86
+       }
+      },
+      {
+       "color": "#e2e1d7",
+       "top": 3398,
+       "hsl": {
+        "h": 55,
+        "s": 0.16,
+        "l": 0.86
+       }
+      },
+      {
+       "color": "#edebdc",
+       "top": 3393,
+       "hsl": {
+        "h": 53,
+        "s": 0.32,
+        "l": 0.9
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#1a1a1a",
+       "share": 0.74
+      },
+      {
+       "color": "#fafaf7",
+       "share": 0.21
+      },
+      {
+       "color": "#898c89",
+       "share": 0.04
+      },
+      {
+       "color": "#d85518",
+       "share": 0.01
+      }
+     ],
+     "button": {
+      "bg": "#9d7050",
+      "hsl": {
+       "h": 25,
+       "s": 0.32,
+       "l": 0.46
+      },
+      "fg": "#fafaf7"
+     },
+     "lowContrast": [
+      {
+       "text": "OPERATED BY ZEBRAS AND COMPANY",
+       "ratio": 3,
+       "need": 4.5,
+       "size": 10,
+       "fg": "#898c89",
+       "bg": "#f3f0e6"
+      },
+      {
+       "text": "／ EST. 2026",
+       "ratio": 3,
+       "need": 4.5,
+       "size": 10,
+       "fg": "#898c89",
+       "bg": "#f3f0e6"
+      },
+      {
+       "text": "審査に申し込む",
+       "ratio": 4.1,
+       "need": 4.5,
+       "size": 15.4,
+       "fg": "#fafaf7",
+       "bg": "#9d7050"
+      }
+     ]
+    },
+    "buttons": {
+     "count": 4,
+     "inHero": 2,
+     "radius": 12,
+     "height": 62,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "審査に申し込む 審査に申し込む",
+      "審査に申し込む 審査に申し込む"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 2,
+     "shadowOverlay": 1,
+     "shadowSamples": [
+      "section#events.l-section.c-events → rgba(123, 94, 92, 0.06) 5px 2px 9px 0px",
+      "div.js-iv.c-cta__card → rgba(123, 94, 92, 0.06) 5px 2px 9px 0px"
+     ],
+     "gradients": 2,
+     "scrims": 17,
+     "gradientSamples": [
+      "div.c → radial-gradient(32% 32% at 5% 52%, rgb(196, 205, 185) 0%, rgba(0, 0, 0, 0) 100%), radial-gradient(18% 18% at 5",
+      "div.o → radial-gradient(32% 32% at 5% 52%, rgb(199, 208, 185) 0%, rgba(0, 0, 0, 0) 100%), radial-gradient(18% 18% at 5"
+     ],
+     "gradientText": 0,
+     "hairlines": 9,
+     "hairlineSamples": [
+      "div.c-menus__column 384px",
+      "div.c-menus__column 384px",
+      "div.c-menus__column 384px",
+      "li 609px",
+      "li 609px"
+     ],
+     "outlinedBoxes": 1,
+     "dashed": 8,
+     "blurred": 1,
+     "roundedBoxes": 17,
+     "boxRadius": 24,
+     "squareMedia": 1,
+     "roundedMedia": 2,
+     "mediaRadius": 12,
+     "textShadow": 0,
+     "cardRows": [
+      {
+       "count": 4,
+       "iconTopped": false,
+       "rounded": true,
+       "top": 7579
+      }
+     ]
+    },
+    "heroMedia": [
+     {
+      "type": "svg",
+      "ratio": 0.55
+     }
+    ],
+    "nav": {
+     "links": 2,
+     "fixed": false,
+     "height": 0,
+     "floatingPill": false,
+     "blur": false
+    },
+    "fontsLoaded": [
+     "pp woodland",
+     "dnp-shuei-gothic-kin-std",
+     "helvetica-neue-lt-pro"
+    ]
+   },
+   "layout": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "pageH": 15525,
+    "margins": {
+     "left": 28,
+     "right": 28
+    },
+    "sections": [
+     {
+      "sel": "main.l-main",
+      "tag": "main",
+      "top": 0,
+      "height": 14696,
+      "words": 114,
+      "media": 4,
+      "middle": 0,
+      "heading": {
+       "text": "ゼブラレンズ",
+       "size": 40,
+       "tag": "h2"
+      },
+      "left": 28,
+      "right": 0,
+      "textLeft": 28,
+      "textRight": 30,
+      "fullBleed": true,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "footer.c-footer",
+      "tag": "footer",
+      "top": 14808,
+      "height": 717,
+      "words": 0,
+      "media": 2,
+      "middle": 0,
+      "heading": null,
+      "left": null,
+      "right": null,
+      "textLeft": null,
+      "textRight": null,
+      "fullBleed": true,
+      "footer": true,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [
+     {
+      "top": 1408,
+      "height": 2060
+     },
+     {
+      "top": 3884,
+      "height": 1640
+     },
+     {
+      "top": 7236,
+      "height": 2548
+     },
+     {
+      "top": 9920,
+      "height": 1088
+     },
+     {
+      "top": 11344,
+      "height": 3852
+     }
+    ],
+    "h1s": [
+     {
+      "text": "",
+      "size": 28,
+      "top": 16,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 28,
+      "n": 4
+     }
+    ],
+    "leftBlocks": 4,
+    "bodySize": 14,
+    "stage": false,
+    "explains": false,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": null,
+   "consoleErrors": []
+  },
+  {
+   "width": 390,
+   "height": 844,
+   "load": "load",
+   "screens": 12,
+   "filled": [
+    0.28,
+    0.41,
+    0.68,
+    0.7,
+    0.38,
+    0.24,
+    0.62,
+    0.98,
+    1,
+    0.55,
+    0.21,
+    0.25
+   ],
+   "motion": {
+    "elements": 65,
+    "css": 15,
+    "transitions": 46,
+    "scripted": 4,
+    "videos": 0,
+    "playingVideos": 0
+   },
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "page": {
+     "height": 17090,
+     "screens": 20.2,
+     "words": 302,
+     "img": 2,
+     "video": 0,
+     "canvas": 0,
+     "svg": 31,
+     "sections": 15,
+     "horizontalOverflow": 0,
+     "overflowCulprits": [],
+     "uiFragments": 0,
+     "uiAbuse": false,
+     "realPictures": 3,
+     "videoCount": 0,
+     "uiPictures": 0,
+     "pictureSamples": [
+      "118.png"
+     ],
+     "blendText": 0,
+     "sideScrollers": 0,
+     "brokenImages": [],
+     "emoji": [],
+     "videosNoPoster": 0
+    },
+    "hero": {
+     "text": "ゼブラの群れに、 新しい与信を。",
+     "words": 2,
+     "chars": 16,
+     "lines": 2,
+     "size": 40,
+     "vw": 10.3,
+     "font": "helvetica-neue-lt-pro",
+     "weight": 600,
+     "tracking": 0.055,
+     "leading": 1.4,
+     "upper": false,
+     "italic": false,
+     "mono": false,
+     "align": "left",
+     "position": "center",
+     "widthRatio": 0.86,
+     "top": 206,
+     "tag": "h2",
+     "kind": "heading"
+    },
+    "h1": {
+     "text": "",
+     "words": 0,
+     "lines": 1,
+     "size": 28,
+     "font": "helvetica-neue-lt-pro"
+    },
+    "headings": [
+     {
+      "text": "ゼブラの群れに、 新しい与信を。",
+      "words": 2,
+      "chars": 16,
+      "lines": 2,
+      "size": 40,
+      "vw": 10.3,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 206,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "企業の可能性を、 資金の選択肢へ。",
+      "words": 2,
+      "chars": 17,
+      "lines": 2,
+      "size": 32,
+      "vw": 8.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 1229,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "説明会・イベント",
+      "words": 1,
+      "chars": 8,
+      "lines": 1,
+      "size": 28,
+      "vw": 7.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.82,
+      "top": 2300,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "ゼブラレンズ",
+      "words": 1,
+      "chars": 6,
+      "lines": 1,
+      "size": 40,
+      "vw": 10.3,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 3177,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "財務内容・事業性",
+      "words": 1,
+      "chars": 8,
+      "lines": 1,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.53,
+      "top": 3856,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "経営基盤",
+      "words": 1,
+      "chars": 4,
+      "lines": 1,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.28,
+      "top": 4123,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "社会関係資本",
+      "words": 1,
+      "chars": 6,
+      "lines": 1,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.42,
+      "top": 4390,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "事業の歩みを、 資金で支える。",
+      "words": 2,
+      "chars": 15,
+      "lines": 2,
+      "size": 40,
+      "vw": 10.3,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 5039,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "資金提供の概要",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 28,
+      "vw": 7.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.6,
+      "top": 5848,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "たとえば、こんな 資金ニーズに。",
+      "words": 2,
+      "chars": 16,
+      "lines": 2,
+      "size": 28,
+      "vw": 7.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 7878,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "補助金交付までの つなぎ資金",
+      "words": 2,
+      "chars": 14,
+      "lines": 2,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.69,
+      "top": 8292,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "エクイティ調達までの つなぎ資金",
+      "words": 2,
+      "chars": 16,
+      "lines": 2,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.69,
+      "top": 8637,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "在庫現金化までの 運転資金",
+      "words": 2,
+      "chars": 13,
+      "lines": 2,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.69,
+      "top": 8960,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "事業の支出と入金を つなぐ資金",
+      "words": 2,
+      "chars": 15,
+      "lines": 2,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "right",
+      "widthRatio": 0.69,
+      "top": 9295,
+      "tag": "h3",
+      "kind": "heading"
+     },
+     {
+      "text": "まずは説明会で、 サービスを知るところから。",
+      "words": 2,
+      "chars": 22,
+      "lines": 3,
+      "size": 28,
+      "vw": 7.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 9710,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "関連記事",
+      "words": 1,
+      "chars": 4,
+      "lines": 1,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 10770,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "A dazzle of zebras.",
+      "words": 4,
+      "chars": 19,
+      "lines": 2,
+      "size": 40,
+      "vw": 10.3,
+      "font": "PP Woodland",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 11487,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "ゼブラ企業とは",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 12496,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "Zebras and Company",
+      "words": 3,
+      "chars": 18,
+      "lines": 2,
+      "size": 40,
+      "vw": 10.3,
+      "font": "PP Woodland",
+      "weight": 600,
+      "tracking": 0,
+      "leading": 1.1,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "left",
+      "widthRatio": 0.57,
+      "top": 13177,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "よくあるご質問",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "left",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 13956,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "まずは、説明会で。",
+      "words": 1,
+      "chars": 9,
+      "lines": 1,
+      "size": 32,
+      "vw": 8.2,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 600,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "center",
+      "position": "center",
+      "widthRatio": 0.63,
+      "top": 15361,
+      "tag": "h2",
+      "kind": "heading"
+     },
+     {
+      "text": "審査に申し込む",
+      "words": 1,
+      "chars": 7,
+      "lines": 1,
+      "size": 26,
+      "vw": 6.7,
+      "font": "helvetica-neue-lt-pro",
+      "weight": 700,
+      "tracking": 0.055,
+      "leading": 1.4,
+      "upper": false,
+      "italic": false,
+      "mono": false,
+      "align": "center",
+      "position": "center",
+      "widthRatio": 0.86,
+      "top": 15918,
+      "tag": "h2",
+      "kind": "heading"
+     }
+    ],
+    "headingSummary": {
+     "count": 22,
+     "maxLines": 3,
+     "over2Lines": 1,
+     "statements": 0,
+     "centered": 2,
+     "medianWords": 1,
+     "mixedFontHeadings": 0
+    },
+    "type": {
+     "families": [
+      {
+       "family": "helvetica-neue-lt-pro",
+       "share": 0.95,
+       "mono": false
+      },
+      {
+       "family": "PP Woodland",
+       "share": 0.05,
+       "mono": false
+      },
+      {
+       "family": "游ゴシック",
+       "share": 0,
+       "mono": false
+      }
+     ],
+     "familyCount": 3,
+     "sizes": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      20,
+      26,
+      28,
+      32,
+      40
+     ],
+     "sizeCount": 12,
+     "notLoaded": [
+      "游ゴシック"
+     ],
+     "body": {
+      "font": "helvetica-neue-lt-pro",
+      "size": 14,
+      "leading": 1.8,
+      "weight": 400,
+      "tracking": 0,
+      "contrast": 15.3
+     },
+     "measureChars": 48,
+     "max": {
+      "size": 40,
+      "vw": 10.3,
+      "font": "helvetica-neue-lt-pro",
+      "text": "ゼ"
+     },
+     "monoShare": 0,
+     "monoProseShare": 0,
+     "monoFamilies": [],
+     "monoSamples": [],
+     "microLabels": 0,
+     "microLabelShare": 0,
+     "microSamples": [],
+     "upperShare": 0.03,
+     "centerShare": 0.04,
+     "smallText": 1
+    },
+    "eyebrows": [
+     {
+      "text": "OPERATED BY ZEBRAS AND COMPANY",
+      "above": "ゼブラの群れに、 新しい与信を。",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": false,
+      "size": 10,
+      "top": 126
+     },
+     {
+      "text": "EVENTS",
+      "above": "説明会・イベント",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 2253
+     },
+     {
+      "text": "Dazzle Debt Fundを特徴づける、",
+      "above": "ゼブラレンズ",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": false,
+      "size": 17,
+      "top": 3088
+     },
+     {
+      "text": "PRODUCT",
+      "above": "資金提供の概要",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 5801
+     },
+     {
+      "text": "行政向け事業 / 不動産事業",
+      "above": "補助金交付までの つなぎ資金",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 8249
+     },
+     {
+      "text": "株式による資金調達を予定する企業",
+      "above": "エクイティ調達までの つなぎ資金",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 8593
+     },
+     {
+      "text": "製造・小売・卸売",
+      "above": "在庫現金化までの 運転資金",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 8917
+     },
+     {
+      "text": "まちづくり・リノベーション",
+      "above": "事業の支出と入金を つなぐ資金",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 9251
+     },
+     {
+      "text": "JOURNAL",
+      "above": "関連記事",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 10723
+     },
+     {
+      "text": "On the name Dazzle",
+      "above": "A dazzle of zebras.",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 11440
+     },
+     {
+      "text": "WHAT ARE ZEBRAS",
+      "above": "ゼブラ企業とは",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 12449
+     },
+     {
+      "text": "Operated by",
+      "above": "Zebras and Company",
+      "upper": false,
+      "tracked": false,
+      "mono": false,
+      "pill": false,
+      "size": 14,
+      "top": 13124
+     },
+     {
+      "text": "QUESTIONS",
+      "above": "よくあるご質問",
+      "upper": true,
+      "tracked": false,
+      "mono": false,
+      "pill": true,
+      "size": 13,
+      "top": 13909
+     }
+    ],
+    "numbered": [
+     {
+      "text": "01",
+      "size": 15,
+      "top": 3849
+     },
+     {
+      "text": "02",
+      "size": 15,
+      "top": 4116
+     },
+     {
+      "text": "03",
+      "size": 15,
+      "top": 4383
+     },
+     {
+      "text": "01",
+      "size": 14,
+      "top": 10123
+     },
+     {
+      "text": "02",
+      "size": 14,
+      "top": 10301
+     },
+     {
+      "text": "03",
+      "size": 14,
+      "top": 10480
+     }
+    ],
+    "color": {
+     "bodyBg": "#f3f0e6",
+     "bodyBgHsl": {
+      "h": 46,
+      "s": 0.35,
+      "l": 0.93
+     },
+     "dark": false,
+     "sectionBgs": [
+      {
+       "color": "#1a1a1a",
+       "top": -14,
+       "hsl": {
+        "h": 0,
+        "s": 0,
+        "l": 0.1
+       }
+      },
+      {
+       "color": "#fafaf7",
+       "top": 2140,
+       "hsl": {
+        "h": 60,
+        "s": 0.23,
+        "l": 0.97
+       }
+      },
+      {
+       "color": "#e2e1d7",
+       "top": 3035,
+       "hsl": {
+        "h": 55,
+        "s": 0.16,
+        "l": 0.86
+       }
+      },
+      {
+       "color": "#edebdc",
+       "top": 3030,
+       "hsl": {
+        "h": 53,
+        "s": 0.32,
+        "l": 0.9
+       }
+      },
+      {
+       "color": "#f3f0e6",
+       "top": 3808,
+       "hsl": {
+        "h": 46,
+        "s": 0.35,
+        "l": 0.93
+       }
+      },
+      {
+       "color": "#e3e0d5",
+       "top": 15794,
+       "hsl": {
+        "h": 47,
+        "s": 0.2,
+        "l": 0.86
+       }
+      }
+     ],
+     "textColors": [
+      {
+       "color": "#1a1a1a",
+       "share": 0.74
+      },
+      {
+       "color": "#fafaf7",
+       "share": 0.21
+      },
+      {
+       "color": "#898c89",
+       "share": 0.04
+      },
+      {
+       "color": "#d85518",
+       "share": 0.01
+      }
+     ],
+     "button": {
+      "bg": "#9d7050",
+      "hsl": {
+       "h": 25,
+       "s": 0.32,
+       "l": 0.46
+      },
+      "fg": "#fafaf7"
+     },
+     "lowContrast": [
+      {
+       "text": "OPERATED BY ZEBRAS AND COMPANY",
+       "ratio": 3,
+       "need": 4.5,
+       "size": 10,
+       "fg": "#898c89",
+       "bg": "#f3f0e6"
+      },
+      {
+       "text": "／ EST. 2026",
+       "ratio": 3,
+       "need": 4.5,
+       "size": 10,
+       "fg": "#898c89",
+       "bg": "#f3f0e6"
+      },
+      {
+       "text": "審査に申し込む",
+       "ratio": 4.1,
+       "need": 4.5,
+       "size": 15.4,
+       "fg": "#fafaf7",
+       "bg": "#9d7050"
+      }
+     ]
+    },
+    "buttons": {
+     "count": 4,
+     "inHero": 2,
+     "radius": 12,
+     "height": 62,
+     "withShadow": 0,
+     "withGradient": 0,
+     "mono": 0,
+     "upper": 0,
+     "heroLabels": [
+      "審査に申し込む 審査に申し込む",
+      "審査に申し込む 審査に申し込む"
+     ]
+    },
+    "surfaces": {
+     "shadowStatic": 2,
+     "shadowOverlay": 0,
+     "shadowSamples": [
+      "section#events.l-section.c-events → rgba(123, 94, 92, 0.06) 5px 2px 9px 0px",
+      "div.js-iv.c-cta__card → rgba(123, 94, 92, 0.06) 5px 2px 9px 0px"
+     ],
+     "gradients": 2,
+     "scrims": 19,
+     "gradientSamples": [
+      "div.c → radial-gradient(32% 32% at 5% 52%, rgb(196, 205, 185) 0%, rgba(0, 0, 0, 0) 100%), radial-gradient(18% 18% at 5",
+      "div.o → radial-gradient(32% 32% at 5% 52%, rgb(199, 208, 185) 0%, rgba(0, 0, 0, 0) 100%), radial-gradient(18% 18% at 5"
+     ],
+     "gradientText": 0,
+     "hairlines": 9,
+     "hairlineSamples": [
+      "div.c-menus__column 390px",
+      "div.c-menus__column 390px",
+      "div.c-menus__column 390px",
+      "li 294px",
+      "li 294px"
+     ],
+     "outlinedBoxes": 1,
+     "dashed": 6,
+     "blurred": 1,
+     "roundedBoxes": 14,
+     "boxRadius": 24,
+     "squareMedia": 1,
+     "roundedMedia": 2,
+     "mediaRadius": 12,
+     "textShadow": 0,
+     "cardRows": []
+    },
+    "heroMedia": [
+     {
+      "type": "svg",
+      "ratio": 0.32
+     }
+    ],
+    "nav": {
+     "links": 2,
+     "fixed": false,
+     "height": 0,
+     "floatingPill": false,
+     "blur": false
+    },
+    "fontsLoaded": [
+     "pp woodland",
+     "dnp-shuei-gothic-kin-std",
+     "helvetica-neue-lt-pro"
+    ]
+   },
+   "layout": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "pageH": 17090,
+    "margins": {
+     "left": 28,
+     "right": 28
+    },
+    "sections": [
+     {
+      "sel": "main.l-main",
+      "tag": "main",
+      "top": 0,
+      "height": 16187,
+      "words": 114,
+      "media": 4,
+      "middle": 0,
+      "heading": {
+       "text": "ゼブラレンズ",
+       "size": 40,
+       "tag": "h2"
+      },
+      "left": 28,
+      "right": 0,
+      "textLeft": 28,
+      "textRight": 28,
+      "fullBleed": true,
+      "footer": false,
+      "hero": true,
+      "continues": false,
+      "pinned": false
+     },
+     {
+      "sel": "footer.c-footer",
+      "tag": "footer",
+      "top": 16299,
+      "height": 791,
+      "words": 0,
+      "media": 1,
+      "middle": 0,
+      "heading": null,
+      "left": null,
+      "right": null,
+      "textLeft": null,
+      "textRight": null,
+      "fullBleed": true,
+      "footer": true,
+      "hero": false,
+      "continues": false,
+      "pinned": false
+     }
+    ],
+    "gaps": [
+     {
+      "top": 1092,
+      "height": 2000
+     },
+     {
+      "top": 3712,
+      "height": 1988
+     },
+     {
+      "top": 7756,
+      "height": 2964
+     },
+     {
+      "top": 10884,
+      "height": 1268
+     },
+     {
+      "top": 12324,
+      "height": 4512
+     }
+    ],
+    "h1s": [
+     {
+      "text": "",
+      "size": 28,
+      "top": 20,
+      "firstScreen": true
+     }
+    ],
+    "edgeText": [],
+    "edges": [
+     {
+      "x": 28,
+      "n": 4
+     }
+    ],
+    "leftBlocks": 4,
+    "bodySize": 14,
+    "stage": false,
+    "explains": false,
+    "slivers": [],
+    "voidShare": 0,
+    "voidBox": null
+   },
+   "app": null,
+   "consoleErrors": []
+  }
+ ],
+ "findings": [
+  {
+   "level": "FAIL",
+   "id": "eyebrow",
+   "width": 1440,
+   "message": "6 eyebrow/kicker label(s) above headings: \"A new credit for zebras\" above \"ゼブラの群れに、 新しい与信を。\"; \"EVENTS\" (pill) above \"説明会・イベント\"; \"Dazzle Debt Fundを特徴づける、\" above \"ゼブラレンズ\"; \"PRODUCT\" (pill) above \"資金提供の概要\"; \"On the name Dazzle\" (pill) above \"A dazzle of zebras.\"",
+   "fix": "Delete them. If the label carried real information, fold it into the headline or the supporting sentence.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "numbering",
+   "width": 1440,
+   "message": "Decorative index numbers: \"01\", \"02\", \"03\", \"01\", \"02\", \"03\"",
+   "fix": "Remove them. If order truly matters, write it into the words (\"First, …\") or use a real <ol>.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "gradient",
+   "width": 1440,
+   "message": "2 gradient fill(s): div.c → radial-gradient(32% 32% at 5% 52%, rgb(196, 205, 185) 0%, rgba(0, 0, 0, 0) 100%), radial-gradient(18% 18% at 5 | div.o → radial-gradient(32% 32% at 5% 52%, rgb(199, 208, 185) 0%, rgba(0, 0, 0, 0) 100%), radial-gradient(18% 18% at 5",
+   "fix": "Use a flat colour or a real image. The only gradient allowed by default is a neutral scrim over a photo for legibility.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "shadow",
+   "width": 1440,
+   "message": "2 box-shadow(s) on elements at rest: section#events.l-section.c-events → rgba(123, 94, 92, 0.06) 5px 2px 9px 0px | div.js-iv.c-cta__card → rgba(123, 94, 92, 0.06) 5px 2px 9px 0px",
+   "fix": "Remove. Separate surfaces with a tone step or space. Shadows are for things that really float (menus, dialogs, sticky bars).",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "hairline",
+   "width": 1440,
+   "message": "8 thin rule(s)/divider line(s): li 730px | li 730px | li 730px | li 730px",
+   "fix": "Delete. Separate with space, a tone change, or scale. Lines are only for real tables and form fields.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "outlined-box",
+   "width": 1440,
+   "message": "1 box(es) drawn with a 1px outline.",
+   "fix": "Prefer a filled surface or no box.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "dashed",
+   "width": 1440,
+   "message": "12 dashed/dotted border(s).",
+   "fix": "Remove unless it is a real drop zone.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "card-rows",
+   "width": 1440,
+   "message": "2 rows of identical boxed cards.",
+   "fix": "Vary the composition; not every section is a card grid."
+  },
+  {
+   "level": "FAIL",
+   "id": "palette-claude",
+   "width": 1440,
+   "message": "Cream + terracotta palette (page background #f3f0e6, section #fafaf7, text #fafaf7, text #d85518).",
+   "fix": "Re-draw the palette from the library. This pairing reads as an assistant brand, not yours.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "contrast",
+   "width": 1440,
+   "message": "Low-contrast text: \"審査に申し込む\" 4.1:1 needs 4.5:1; \"オンライン説明会\" 4.1:1 needs 4.5:1",
+   "fix": "Darken or lighten the text colour.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "font-fallback",
+   "width": 1440,
+   "message": "Typeface(s) declared but not loaded, so a fallback is rendering: 游ゴシック",
+   "fix": "Fix the font URL / family name, or the screenshots you are judging are not the design.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "size-count",
+   "width": 1440,
+   "message": "15 different font sizes (10, 11, 12, 13, 14, 15, 16, 17, 18, 22, 25, 36, 40, 48, 60).",
+   "fix": "A page needs about five: display, heading, lead, body, small.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "body-size",
+   "width": 1440,
+   "message": "Body text is 15px.",
+   "fix": "Body copy 16–20px."
+  },
+  {
+   "level": "WARN",
+   "id": "no-footage",
+   "width": 1440,
+   "message": "No video anywhere on the page.",
+   "fix": "Look for one honest clip with scripts/assets.mjs --video (the place, the material, the process) and use it as a muted loop with a poster frame. Defend its absence only if no clip fits the subject."
+  },
+  {
+   "level": "WARN",
+   "id": "small-text",
+   "width": 1440,
+   "message": "2 text block(s) under 13px.",
+   "fix": "Nothing meant to be read goes below 13px.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "focal-point",
+   "width": 1440,
+   "message": "The first screen has no dominant element: the largest type is 60px (4.2vw) and no single picture holds a third of the viewport.",
+   "fix": "Make one thing lead: the headline at display size, or one large picture. A grid of many small pictures is not one thing; in blind tests jurors marked a first screen without a headline down every time. On the strongest studied sites the largest type has a median of 8.4vw."
+  },
+  {
+   "level": "FAIL",
+   "id": "off-centre",
+   "width": 1440,
+   "message": "The page sits off-centre: its content comes to 151px from the left edge but only to 0px from the right, at 1440px.",
+   "fix": "Give the page one pair of equal margins. Check the wrapper for a max-width without margin-inline: auto, a grid with an empty last column, or padding on one side only. If one side is meant to hold air, it must still be closed by something that reaches the margin (a picture, the navigation's last item, a figure)."
+  },
+  {
+   "level": "FAIL",
+   "id": "blank-gap",
+   "width": 1440,
+   "message": "5 stretch(es) of the page hold nothing at all: 1056px at 1092px; 896px at 4808px; 1860px at 7532px; 884px at 9612px (the screen is 900px tall).",
+   "fix": "Close the gap: a section gap is 120–240px on desktop and 72–112px on a phone. Look for a min-height: 100vh on a short section, an empty grid row, a hidden element still holding its space, or a reveal that never fired. A deliberate rest is a placed picture or colour field, not nothing.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "small-title",
+   "width": 1440,
+   "message": "The h1 is 30px (\"\").",
+   "fix": "Set the title at display size, or make the large text of the first screen the h1.",
+   "alsoAt": [
+    768
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "name-only-title",
+   "width": 1440,
+   "message": "The h1 is a bare name (\"\") and nothing else on the first screen says what this is.",
+   "fix": "Keep the name if it leads, and give the line under it (18px or more) the plain words: what it is, for whom, where or when. In the study of 97 Sites of the Day, first screens that named nothing lost usability and content points.",
+   "alsoAt": [
+    768,
+    390
+   ]
+  },
+  {
+   "level": "WARN",
+   "id": "long-pin",
+   "width": 1440,
+   "message": "The same large text stays on screen for 4 screens in a row: \"ゼブラレンズ\"",
+   "fix": "A pinned element earns two screens, and something must change at each. Shorten the run or give every screen its own content."
+  },
+  {
+   "level": "FAIL",
+   "id": "empty-screens",
+   "width": 1440,
+   "message": "5 of 12 desktop screens are almost empty ground (under 20% of the screen holds text, a picture or a colour field): screens 1, 2, 10, 11, 12.",
+   "fix": "An empty screen is a rest only once per page. Elsewhere it means the section is underbuilt: set its content larger, give it the full information, put it on a colour field, or cut it."
+  },
+  {
+   "level": "FAIL",
+   "id": "body-size",
+   "width": 768,
+   "message": "Body text is 14px (the size most of the running text is set in).",
+   "fix": "Body copy 16–20px. Map small sizes from blueprints onto your body step.",
+   "alsoAt": [
+    390
+   ]
+  },
+  {
+   "level": "FAIL",
+   "id": "headline-lines",
+   "width": 390,
+   "message": "1 headline(s) wrap past two lines at 390px: \"まずは説明会で、 サービスを知るところから。\" → 3 lines (2 words, 28px)",
+   "fix": "Cut words first (a headline is a title, not a sentence). Then give it a wider measure. Lower the size only as a last resort and never below the scale you chose. A real statement paragraph belongs in a <p> or <blockquote> at 24px or less."
+  }
+ ],
+ "images": [
+  {
+   "viewport": "desktop",
+   "width": 1440,
+   "fold": "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\desktop-fold.jpg",
+   "pages": [
+    "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\desktop-page-01.jpg",
+    "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\desktop-page-02.jpg",
+    "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\desktop-page-03.jpg"
+   ],
+   "film": []
+  },
+  {
+   "viewport": "tablet",
+   "width": 768,
+   "fold": "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\tablet-fold.jpg",
+   "pages": [
+    "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\tablet-page-01.jpg",
+    "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\tablet-page-02.jpg"
+   ],
+   "film": []
+  },
+  {
+   "viewport": "mobile",
+   "width": 390,
+   "fold": "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\mobile-fold.jpg",
+   "pages": [
+    "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\mobile-page-01.jpg",
+    "D:\\IMPOSSIBLE_LAB\\.taste-skill\\ref-ddf\\mobile-page-02.jpg"
+   ],
+   "film": []
+  }
+ ]
+}

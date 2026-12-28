@@ -10,13 +10,14 @@
 # ヘッドセット・コントローラー（quest_gear.py）とスマホ・紙袋（LabHumanProps.fbx）は骨に付け、スライドの側で姿ごとに出し入れする。
 # 出力：docs/presentation/web/media/models/human.glb（確かめの画像は引数のフォルダへ）
 #   blender --background --factory-startup --python vr_human.py -- [確かめの画像のフォルダ]
-import bpy, math, os, sys, importlib.util
+import bpy, json, math, os, sys, importlib.util
 from mathutils import Vector, Matrix, Quaternion, Euler
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 CHAR = os.path.join(ROOT, "Assets", "_ImpossibleLab", "Art", "Characters", "LabHuman")
 OUT = os.path.join(HERE, "..", "media", "models", "human.glb")
+HOLD = json.load(open(os.path.join(HERE, "phone_hold.json"), encoding="utf-8"))   # アプリのスマホの持ち方（Unity の LabHumanPoseDump.cs が書く）
 FPS = 30
 
 spec = importlib.util.spec_from_file_location("quest_gear", os.path.join(HERE, "quest_gear.py"))
@@ -36,6 +37,10 @@ def setup_scene(live=False):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=os.path.join(CHAR, "LabHuman.fbx"))
     human = [o for o in bpy.data.objects if o not in before]
+    for o in [o for o in human if o.name.startswith("LabBody_feet")]:       # 靴を脱いだときの素足（アプリの靴の試用用）は使わない
+        human.remove(o); bpy.data.objects.remove(o, do_unlink=True)
+    for o in human:                                                          # 裾をしまう変形も使わない
+        if o.type == 'MESH' and o.data.shape_keys: o.shape_key_clear()
     arm = next(o for o in human if o.type == 'ARMATURE')
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=os.path.join(CHAR, "LabHumanProps.fbx"))
@@ -185,10 +190,46 @@ def hand_rot(rest, f, n):
     return B2 @ B.inverted() @ R0
 
 
-def ik_setup(arm):
+# スライドは正面から見るので、アプリの形のままだとスマホが口元に重なる。肩を軸に、腕を少し下げる（手とスマホの形は変えない）
+HOLD_LOWER = Matrix.Rotation(math.radians(10), 3, 'X')
+
+
+def _hold_turn(n):
+    D = Matrix(HOLD[n]["turn"])
+    return D if n == "clavicle_l" else HOLD_LOWER @ D
+
+
+def app_hold(arm):
+    """アプリの「スマホを見る」左腕と左手の形を、骨の回転（親に対して）にして返す。体が休みの姿勢のときの値。"""
+    rest = {b.name: b.matrix_local.to_3x3() for b in arm.data.bones}
+    W = arm.matrix_world.to_3x3().normalized()
+    def pose(n):
+        return (W.inverted() @ _hold_turn(n) @ W @ rest[n]) if n in HOLD else rest[n]
+    out = {}
+    for n in HOLD:
+        if n.startswith("_"): continue
+        par = arm.data.bones[n].parent.name
+        r = (rest[par].inverted() @ rest[n]).inverted() @ (pose(par).inverted() @ pose(n))
+        out[n] = r.normalized().to_quaternion()
+    return out
+
+
+def app_hold_wrist(arm):
+    """上の形の手首・ひじの位置と、手の向き（指の向き f・手のひらの向き n）。体が休みの姿勢のときの値。"""
+    H = hand_frame(arm, "l")
+    D = {n: _hold_turn(n) for n in ("clavicle_l", "upperarm_l", "lowerarm_l", "hand_l")}
+    J = {n: bone_w(arm, n) for n in D}
+    sh = J["clavicle_l"] + D["clavicle_l"] @ (J["upperarm_l"] - J["clavicle_l"])
+    el = sh + D["upperarm_l"] @ (J["lowerarm_l"] - J["upperarm_l"])
+    wr = el + D["lowerarm_l"] @ (J["hand_l"] - J["lowerarm_l"])
+    return {"shoulder": sh, "elbow": el, "wrist": wr, "f": D["hand_l"] @ H["f"], "n": D["hand_l"] @ H["n"]}
+
+
+def ik_setup(arm, sides=("r", "l")):
     sc = bpy.context.scene
     E = {}
     for side, sx in (("r", -1), ("l", 1)):
+        if side not in sides: continue
         tgt = bpy.data.objects.new("IK_hand_" + side, None); sc.collection.objects.link(tgt)
         pole = bpy.data.objects.new("IK_pole_" + side, None); sc.collection.objects.link(pole)
         tgt.rotation_mode = 'QUATERNION'
@@ -323,9 +364,10 @@ def anim_vr(arm):
     return bake(arm, "vr", 0, L)
 
 
-def place_prop_phone(arm, phone, H):
-    """スマホを左手のひらに載せる：画面は手のひらと反対（顔の方）、長い辺は指の向き。"""
+def place_prop_phone(arm, phone):
+    """スマホを左手に持たせる：アプリと同じ位置と向き（手のひらは裏の左下、指は裏を斜めに通って右の縁に掛かる）。"""
     phone.parent = None
+    P = HOLD["_phone_on_rest_hand"]
     dims = phone.dimensions
     # スマホの座標：画面は -Y、長い辺は大きい方の軸
     long_l = Vector((0, 0, 1)) if dims.z >= dims.x else Vector((1, 0, 0))
@@ -333,9 +375,10 @@ def place_prop_phone(arm, phone, H):
     def basis(a, b):
         c = a.cross(b).normalized()
         return Matrix((a, b, c)).transposed()
-    R = basis(H["f"], -H["n"] * -1) @ basis(long_l, screen_l).inverted()
-    center = H["palm"] * 0.5 + H["knuckle"] * 0.5 + H["n"] * (min(dims) / 2 + 0.014)
-    phone.matrix_world = Matrix.Translation(center) @ R.to_4x4()
+    R = basis(Vector(P["up"]), Vector(P["screen"])) @ basis(long_l, screen_l).inverted()
+    mid = sum((Vector(c) for c in phone.bound_box), Vector()) / 8
+    S = Matrix.Diagonal(phone.scale).to_4x4()
+    phone.matrix_world = Matrix.Translation(Vector(P["center"])) @ R.to_4x4() @ S @ Matrix.Translation(-mid)
     bpy.context.view_layer.update()
     attach(phone, arm, "hand_l")
 
@@ -360,18 +403,17 @@ def anim_rain(arm):
     reset_pose(arm)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode='POSE')
-    curl(arm, "l", {"index": (18, 22, 12), "middle": (24, 28, 14), "ring": (30, 32, 16), "pinky": (34, 34, 18)}, hand_frame(arm, "l"))
     curl(arm, "r", {"index": (70, 85, 50), "middle": (75, 88, 50), "ring": (78, 88, 50), "pinky": (80, 88, 50)}, hand_frame(arm, "r"))
-    E = ik_setup(arm)
+    # 左腕：アプリの形のまま（胸の動きに付いて動く）
+    for n, q in app_hold(arm).items():
+        pb = arm.pose.bones[n]; pb.rotation_mode = 'QUATERNION'
+        pb.rotation_quaternion = q
+        for fr in (0, 120): pb.keyframe_insert("rotation_quaternion", frame=fr)
+    E = ik_setup(arm, ("r",))
     L = 120
-    eye = Vector((0.0, -0.13, 1.64))
     for fr in (0, 30, 60, 90, 120):
         ph = fr / L * 2 * math.pi
         br = math.sin(ph)
-        lw = Vector((0.10, -0.30, 1.21 + 0.006 * br))
-        f = Vector((-0.55, -0.70, 0.45))                   # 指は前・右・上へ
-        n = (eye + Vector((0, 0, -0.05)) - lw).normalized()   # 手のひらは顔の方（画面も顔の方）
-        key_hand(E, "l", fr, lw, f, n)
         rw = Vector((-0.235, 0.005, 0.86 + 0.004 * br))
         key_hand(E, "r", fr, rw, Vector((0.05, 0.0, -1)), Vector((1, 0, 0.1)))
         key_bone(arm, "head", fr, x=16 + 1.2 * br, y=3)
@@ -389,8 +431,7 @@ def anim_rain(arm):
 # → 膝から崩れ落ちる（つま先を立てて両膝を床に）→ 背を丸めて肩で息をする。
 # 0〜2 秒（0〜60 こま）が崩れる動き、2〜5 秒（60〜150 こま）が息。スライドは 5 秒のあと 2〜5 秒をくり返す。
 DESPAIR_FALL, DESPAIR_END = 60, 150
-RAIN_FINGERS = {"l": {"index": (18, 22, 12), "middle": (24, 28, 14), "ring": (30, 32, 16), "pinky": (34, 34, 18)},
-                "r": {"index": (70, 85, 50), "middle": (75, 88, 50), "ring": (78, 88, 50), "pinky": (80, 88, 50)}}
+RAIN_FINGERS = {"r": {"index": (70, 85, 50), "middle": (75, 88, 50), "ring": (78, 88, 50), "pinky": (80, 88, 50)}}
 HOLD_FINGERS = {"index": (10, 14, 8), "middle": (12, 16, 8), "ring": (16, 18, 10), "pinky": (20, 20, 10)}
 FINGERS = [f"{n}_0{k}_{s}" for n in ("index", "middle", "ring", "pinky", "thumb") for k in (1, 2, 3) for s in ("l", "r")]
 
@@ -465,6 +506,7 @@ def anim_despair(arm):
     bpy.ops.object.mode_set(mode='POSE')
     # 指：雨の姿（スマホ・紙袋）→ 頭を抱える手
     q_rain = _finger_quats(arm, RAIN_FINGERS)
+    q_rain.update({n: q for n, q in app_hold(arm).items() if n in FINGERS})      # 左手はアプリの持ち方
     q_hold = _finger_quats(arm, {"l": HOLD_FINGERS, "r": HOLD_FINGERS})
     _key_fingers(arm, 0, q_rain)
     _key_fingers(arm, 6, q_rain)
@@ -500,9 +542,11 @@ def anim_despair(arm):
     # 腕：雨の姿の手首から、耳の横へ（頭の骨に付いて動く位置を、こまごとに求めて打つ）
     E = ik_setup(arm)
     head_b = arm.data.bones["head"]
-    rain_l = (Vector((0.10, -0.30, 1.21)), Vector((-0.55, -0.70, 0.45)), None)
+    A = app_hold_wrist(arm)
+    rain_l = (A["wrist"], A["f"], A["n"])
+    mid_l = (A["shoulder"] + A["wrist"]) / 2
+    pole_l = mid_l + (A["elbow"] - mid_l).normalized() * 0.7 - bone_w(arm, "spine_03")      # 雨の姿のひじの向き
     rain_r = (Vector((-0.235, 0.005, 0.86)), Vector((0.05, 0.0, -1)), Vector((1, 0, 0.1)))
-    eye = Vector((0.0, -0.13, 1.64))
     rest_head = (arm.matrix_world @ head_b.matrix_local).to_3x3()
     for fr in list(range(0, DESPAIR_FALL + 1, 2)) + list(range(DESPAIR_FALL + 6, DESPAIR_END + 1, 6)):
         sc.frame_set(fr)
@@ -516,11 +560,7 @@ def anim_despair(arm):
             ear_wrist = Hm.translation + ax_x * (sx * 0.100) + ax_y * (-0.050) + ax_z * (0.000)     # 手のひらが耳に当たる
             f_hold = (ax_y - ax_z * 0.35).normalized()
             n_hold = -ax_x * sx
-            if side == "l":
-                w0, f0, _ = rain_l
-                n0 = (eye + Vector((0, 0, -0.05)) - w0).normalized()
-            else:
-                w0, f0, n0 = rain_r
+            w0, f0, n0 = rain_l if side == "l" else rain_r
             wrist = w0.lerp(ear_wrist, w)
             # 途中は少し外へふくらませて、体に刺さらないように
             wrist = wrist + ax_x * (sx * 0.10 * math.sin(math.pi * w)) + ax_z * (0.08 * math.sin(math.pi * w))
@@ -528,7 +568,7 @@ def anim_despair(arm):
             n = n0.normalized().lerp(n_hold, w).normalized()
             key_hand(E, side, fr, wrist, f, n)
             # ひじ：頭を抱えている間は横・前へ張る
-            pole = ch.translation + Vector((sx * 0.34, 0.10, -0.70)).lerp(Vector((sx * 0.55, -0.45, 0.05)), w)
+            pole = ch.translation + (pole_l if side == "l" else Vector((sx * 0.34, 0.10, -0.70))).lerp(Vector((sx * 0.55, -0.45, 0.05)), w)
             E_pole = bpy.data.objects["IK_pole_" + side]
             E_pole.location = pole; E_pole.keyframe_insert("location", frame=fr)
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -1100,7 +1140,7 @@ def build(live=False):
     place_controller(arm, cr, "r"); place_controller(arm, cl, "l")
     phone = next(o for o in props if o.name.startswith("PROP_Phone") and o.parent is None)
     bag = next(o for o in props if o.name.startswith("PROP_Bag") and o.parent is None)
-    place_prop_phone(arm, phone, hand_frame(arm, "l"))
+    place_prop_phone(arm, phone)
     place_prop_bag(arm, bag, hand_frame(arm, "r"))
     head.name, cr.name, cl.name = "VR_Headset", "VR_Controller_R", "VR_Controller_L"
     phone.name, bag.name = "PROP_Phone", "PROP_Bag"

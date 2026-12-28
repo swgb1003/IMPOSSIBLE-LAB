@@ -1,3 +1,4 @@
+import { folioOf } from "./folio.js";
 // 発表者用の画面：話す言葉（今の段を明るく）、次のページ、経った時間と時刻。
 // スライドの窓（プロジェクターに映す方）から P で開く。ここで押したキーとボタンは、スライドの窓を送る。
 // 話す言葉の「（クリック）」で段を分け、今の段だけを白、言い終えた段を暗くする。
@@ -83,7 +84,7 @@ export function runPresenter(slides, stepsOf) {
   let state = { idx: 0, step: 0 };
   function render() {
     const s = slides[state.idx];
-    page.textContent = `${state.idx + 1} / ${slides.length}`;
+    page.textContent = folioOf(slides, state.idx);
     title.textContent = headOf(s);
     const text = s?.querySelector(".notes")?.textContent.trim() ?? "";
     const parts = text ? text.split("（クリック）") : ["（話す言葉はありません）"];

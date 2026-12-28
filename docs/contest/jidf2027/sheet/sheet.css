@@ -1,0 +1,164 @@
+/* JIDF学生文化デザイン賞2027 プロジェクトシート（A4横・3ページ）。build.mjs で PDF にする。
+   紙の色の地に墨色の文字、強調は発明台の輪のオレンジだけ。
+   本文は明朝 9pt・行送り 17pt で3ページ共通。説明の小さい字はゴシック、測った数字はアプリとサイトの数字の書体（Oxanium）。
+   列は 12 列（左右の余白 12mm・列の間 4mm）。2ページ目の画像の格子は 2 列ぶんを 1 つにした 6 列（1 つ 42.17mm）。
+   説明の小さい字は 8pt より小さくしない。 */
+/* 書体は fonts/ の太さを固定したファイルを使う（make_fonts.py で用意する）。
+   太さを変えられるフォントのままだと、Chrome は PDF に輪郭だけの字として埋め込む。 */
+@font-face { font-family: "Noto Serif JP"; font-weight: 500; src: url("fonts/NotoSerifJP-Medium.ttf"); }
+@font-face { font-family: "Noto Serif JP"; font-weight: 700; src: url("fonts/NotoSerifJP-Bold.ttf"); }
+@font-face { font-family: "Noto Sans JP"; font-weight: 400; src: url("fonts/NotoSansJP-Regular.ttf"); }
+@font-face { font-family: "Noto Sans JP"; font-weight: 500; src: url("fonts/NotoSansJP-Medium.ttf"); }
+@font-face { font-family: "Noto Sans JP"; font-weight: 700; src: url("fonts/NotoSansJP-Bold.ttf"); }
+@font-face { font-family: "Oxanium"; font-weight: 500; src: url("fonts/Oxanium-Medium.ttf"); }
+@font-face { font-family: "Oxanium"; font-weight: 600; src: url("fonts/Oxanium-SemiBold.ttf"); }
+
+@page { size: 297mm 210mm; margin: 0; }
+:root {
+  --paper: #f5f3ed;
+  --ink: #15171a;
+  --body: #33363b;
+  --mute: #5a5e64;
+  --or: #ff6a26;
+  --or-ink: #e0500c;
+  --mx: 12mm;
+  --g: 4mm;
+  --serif: "Noto Serif JP", serif;
+  --sans: "Noto Sans JP", sans-serif;
+  --nu: "Oxanium", "Noto Sans JP", sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #77797c; }
+body {
+  font: 500 9pt/17pt var(--serif); color: var(--body);
+  font-kerning: normal; line-break: strict; word-break: auto-phrase;
+  text-spacing-trim: trim-start; text-autospace: normal;
+}
+/* 文節の途中で行が変わると読みにくい所だけ、ひとまとまりにする */
+.nb { white-space: nowrap; }
+img { display: block; width: 100%; height: 100%; object-fit: cover; }
+ol, ul { list-style: none; }
+.page { width: 297mm; height: 210mm; background: var(--paper); position: relative; overflow: hidden; break-after: page; }
+@media screen { .page { margin: 8mm auto; } }
+
+/* 文字の役割 */
+.ttl { font: 700 17pt/24pt var(--serif); color: var(--ink); font-feature-settings: "palt"; letter-spacing: .04em; }
+.h { font: 700 11pt/17pt var(--serif); color: var(--ink); font-feature-settings: "palt"; letter-spacing: .03em; }
+.cap { font: 500 8pt/12.5pt var(--sans); color: var(--mute); font-feature-settings: "palt"; letter-spacing: .02em; }
+.brand { font: 600 10pt/14pt var(--nu); color: var(--ink); letter-spacing: .1em; white-space: nowrap; }
+b, strong { font-weight: 700; color: var(--ink); }
+.nw { white-space: nowrap; }
+
+/* ---------- 1ページ目：表紙 ---------- */
+/* 左の 5 列に言葉、右の 7 列は縦長の絵を紙の端まで。絵の上には字を置かない */
+.cover .hero { position: absolute; left: 127.42mm; top: 0; right: 0; height: 210mm; }
+.cover .col { position: absolute; left: var(--mx); top: var(--mx); bottom: var(--mx); width: 107.4mm; display: flex; flex-direction: column; }
+.cover .mast { font: 600 13pt/17pt var(--nu); color: var(--ink); letter-spacing: .1em; white-space: nowrap; }
+.cover .mast span { margin: 0 .7em; font-weight: 500; opacity: .55; }
+.cover h1 { margin-top: 40mm; white-space: nowrap; font: 700 38pt/47pt var(--serif); color: var(--ink); font-feature-settings: "palt"; letter-spacing: .05em; }
+.cover .body { margin-top: 9mm; display: grid; row-gap: 3mm; }
+/* 2つのサービスの名前は、いちばん下にそろえて置く */
+.cover .svc { margin-top: auto; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 4mm; row-gap: 1.2mm; align-items: baseline; }
+.cover .svc .brand { font-size: 9.5pt; line-height: 14pt; }
+
+/* ---------- 2・3ページ目の見出し ---------- */
+.head { position: absolute; left: var(--mx); right: var(--mx); top: 10.5mm; }
+
+/* ---------- 2ページ目：アプリとサイトの画面 ---------- */
+.sec { position: absolute; left: var(--mx); right: var(--mx); }
+.sec.lab { top: 22mm; }
+.sec.lib { top: 136.4mm; }
+/* 段の頭：1行目に名前・ひとことの説明・画面の種類、2行目から本文（1行 46 字まで） */
+.sec-h { margin-bottom: 3mm; }
+.sec-h .name { display: flex; align-items: baseline; column-gap: 4.2mm; white-space: nowrap; }
+.sec-h .brand { font-size: 12pt; line-height: 17pt; }
+.sec-h .lead { max-width: 146mm; }
+.steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: var(--g); row-gap: 3.6mm; }
+.steps li { min-width: 0; }
+/* 明るい画像の縁が紙に溶けないよう、ごく薄い線で押さえる */
+.steps figure { aspect-ratio: 42.17 / 25; background: #000; outline: .12mm solid rgba(21, 23, 26, .16); outline-offset: -.12mm; }
+.steps h3 { font: 700 10.5pt/15pt var(--serif); color: var(--ink); font-feature-settings: "palt"; letter-spacing: .04em; margin-top: 1.8mm; display: flex; align-items: baseline; gap: 1.5mm; }
+.steps h3 i { font: 600 11pt/15pt var(--nu); color: var(--ink); font-style: normal; }
+/* 説明は2行ぶんの高さを取っておく（1行の所も下の段の位置が変わらない） */
+.steps p { font: 400 8pt/12.5pt var(--sans); color: var(--body); font-feature-settings: "palt"; letter-spacing: .01em; min-height: 25pt; }
+/* LAB：左に 1〜4（2×2）、中央に実験（2 段ぶん）、右に 6・7 */
+.lab .s1 { grid-area: 1 / 1; }
+.lab .s2 { grid-area: 1 / 2; }
+.lab .s3 { grid-area: 2 / 1; }
+.lab .s4 { grid-area: 2 / 2; }
+.lab .s5 { grid-area: 1 / 3 / span 2 / span 3; }
+.lab .s6 { grid-area: 1 / 6; }
+.lab .s7 { grid-area: 2 / 6; }
+.steps .big { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.steps .big figure { aspect-ratio: auto; position: relative; min-height: 0; outline: 0; background: none; }
+.steps .big figure img { position: absolute; inset: 0; }
+/* 測った数字は、画像の左下に紙の色の切り欠きを作ってそこに置く（表紙の説明と同じ置き方） */
+.result { position: absolute; left: -.3mm; bottom: -.3mm; background: var(--paper); padding: 2.2mm 5mm .3mm .3mm; }
+.result .lbl { font: 700 9pt/14pt var(--serif); color: var(--ink); letter-spacing: .04em; }
+.result .num { font: 600 27pt/31pt var(--nu); color: var(--ink); white-space: nowrap; margin-top: .4mm; font-variant-numeric: tabular-nums; }
+.result .num small { font-size: 12pt; margin-left: .2mm; }
+.result .num .from { color: var(--mute); font-weight: 500; font-size: 17pt; }
+.result .num .from small { font-size: 9pt; }
+.result .num .arr { font: 500 13pt/1 var(--sans); color: var(--mute); margin: 0 1.4mm; position: relative; top: -1mm; }
+.result .num .to { color: var(--or-ink); }
+.big .foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--g); }
+.big .foot p { min-height: 0; }
+.big .foot p.cap { font: 500 8pt/12.5pt var(--sans); color: var(--mute); white-space: nowrap; }
+.big .foot p.txt { font: 500 9pt/17pt var(--serif); color: var(--body); letter-spacing: 0; font-feature-settings: normal; margin-top: 1.55mm; white-space: nowrap; }
+/* LIBRARY：左の 4 つぶんに画面、右の 2 つぶんにほかの発明品 */
+.sec.lib { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: var(--g); }
+.lib .sec-h { grid-area: 1 / 1 / 2 / 5; }
+.lib .steps { grid-area: 2 / 1 / 3 / 5; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.more { grid-area: 1 / 5 / 3 / 7; display: flex; flex-direction: column; }
+/* 絵は下端（床）をそろえ、名前は左の画面の説明と同じ高さから始める */
+.more ul { flex: 1; display: grid; grid-template-columns: 34mm minmax(0, 1fr); column-gap: var(--g); align-items: end; }
+.more li { display: flex; flex-direction: column; align-items: flex-start; }
+.more img { width: auto; object-fit: contain; }
+.more .lift img { height: 36mm; }
+.more .conv img { height: 28.4mm; margin-bottom: -2mm; }
+.more li p { height: 15.9mm; padding-top: 2.5mm; font: 500 8pt/12.5pt var(--sans); color: var(--ink); font-feature-settings: "palt"; letter-spacing: .02em; white-space: nowrap; }
+
+/* ---------- 3ページ目：社会的な意義と、この先の広がり方 ---------- */
+.p3 .top { position: absolute; left: var(--mx); right: var(--mx); top: 24.5mm; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--g); }
+/* 左の文は、上端と下端の字の位置を右の画像の上下にそろえる */
+.p3 .left { grid-column: 1 / span 4; display: flex; flex-direction: column; margin: -1.2mm 0; }
+.p3 .top figure { grid-column: 5 / span 8; aspect-ratio: 1600 / 925; }
+.stat .pre, .stat .post { font: 700 11pt/17pt var(--serif); color: var(--ink); font-feature-settings: "palt"; letter-spacing: .03em; }
+.stat .big { font: 600 58pt/56pt var(--nu); color: var(--ink); white-space: nowrap; margin: 1.2mm 0 1.6mm; font-variant-numeric: tabular-nums; }
+.stat .big small { font: 700 15pt/1 var(--serif); letter-spacing: .04em; }
+.stat .big small:first-child { margin-right: -.6mm; }
+.stat .big small:last-child { margin-left: -1mm; }
+.stat .cap { margin-top: 1.8mm; }
+.pts { margin-top: auto; display: grid; row-gap: 7mm; }
+.pts .h { margin-bottom: .6mm; }
+.p3 .bot { position: absolute; left: var(--mx); right: var(--mx); top: 141.7mm; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--g); }
+.flow { grid-column: 1 / span 6; }
+.flow .h, .road .h { margin-bottom: 2.6mm; }
+/* 3者のやりとりの図。オレンジは、発明が採用されて製品に向かう所（右の図の一番上と同じ意味）。料金の話は載せない */
+.deal { display: grid; grid-template-columns: 18mm minmax(0, 1fr) 30mm minmax(0, 1fr) 18mm; height: 29.4mm; }
+.deal .who { display: flex; flex-direction: column; align-items: center; justify-content: center; row-gap: .8mm; font: 700 9.5pt/13pt var(--serif); letter-spacing: .06em; color: var(--ink); background: rgba(21, 23, 26, .085); }
+.deal .who.op { background: var(--ink); color: var(--paper); }
+.deal .who.op .brand { font-size: 7.4pt; line-height: 10pt; color: var(--paper); text-align: center; white-space: normal; letter-spacing: .1em; }
+.deal .lane { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); padding: 0 1.2mm; }
+.deal .lane li { position: relative; padding-top: 1.6mm; text-align: center; font: 500 8pt/11.5pt var(--sans); color: var(--ink); font-feature-settings: "palt"; letter-spacing: .02em; white-space: nowrap; }
+.deal .lane li::before { content: ""; position: absolute; left: 0; right: 1.2mm; top: 6.9mm; border-top: .3mm solid currentColor; }
+.deal .lane li::after { content: ""; position: absolute; right: 0; top: 5.95mm; border-left: 2.1mm solid currentColor; border-top: 1.1mm solid transparent; border-bottom: 1.1mm solid transparent; }
+.deal .lane li.back::before { left: 1.2mm; right: 0; }
+.deal .lane li.back::after { right: auto; left: 0; border-left: 0; border-right: 2.1mm solid currentColor; }
+.deal .lane li.win { color: var(--or-ink); font-weight: 700; }
+.deal .lane li.win::before { border-top-color: var(--or); border-top-width: .5mm; top: 6.8mm; }
+.deal .lane li.win::after { border-left-color: var(--or); }
+.flow > p { margin-top: 3mm; }
+.road { grid-column: 7 / span 6; }
+.road ol { display: grid; row-gap: 1.8mm; }
+.road li { display: grid; grid-template-columns: var(--s) minmax(0, 1fr); column-gap: 2.6mm; align-items: center; }
+.road li span { font: 500 8pt/9.4mm var(--sans); color: var(--mute); text-align: right; font-feature-settings: "palt"; white-space: nowrap; }
+.road li b { display: block; height: 9.4mm; padding: 0 3.2mm; font: 700 9pt/9.4mm var(--serif); letter-spacing: .04em; font-feature-settings: "palt"; white-space: nowrap; background: rgba(21, 23, 26, .085); color: var(--ink); }
+.road li.goal b { background: var(--or); }
+.road li.base { grid-template-columns: minmax(0, 1fr); }
+.road li.base b { background: var(--ink); color: var(--paper); }
+.road li.base b em { font: 500 8pt/9.4mm var(--sans); font-style: normal; margin-left: 4mm; letter-spacing: .02em; }
+/* 図の横は時間（左が立ち上げ、右が将来） */
+.road .axis { display: flex; align-items: center; gap: 2.6mm; margin-top: 2.2mm; font: 500 8pt/11.5pt var(--sans); color: var(--mute); font-feature-settings: "palt"; }
+.road .axis i { flex: 1; height: 0; border-top: .2mm solid var(--mute); position: relative; }
+.road .axis i::after { content: ""; position: absolute; right: -.1mm; top: -1mm; border-left: 1.7mm solid var(--mute); border-top: .9mm solid transparent; border-bottom: .9mm solid transparent; }

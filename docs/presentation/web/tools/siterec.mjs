@@ -3,7 +3,9 @@
 // 場面が飛ぶ所（ログイン・別のサイトへ移る所）で区切り lib/00, lib/01, … を変え、動画にするときに重ねてつなぐ。工程の終わりは lib-chapters.json。
 // ページの時間（performance.now・Date・requestAnimationFrame・タイマー・CSS の動き）をこちらで 1/30 秒ずつ進めてから撮るので、
 // 撮るのが遅くても、動画の動きはなめらか。マウスの矢印はページに重ねて描く（ヘッドレスでは矢印が写らないため）。
-//   node siterec.mjs <出力フォルダ> <発明のID> [--every N] [--only find,price] [--base http://127.0.0.1:8798] [--model 品番の名前]
+// --talk を付けると、採用のあとに やりとり（talk：開発者が発案者に書いて送る）→ 返事（reply：発案者がお知らせから開いて返事を送る）も撮る
+// （発案者のログインは、写しに入れるときに import-pub.ts の --creator-login で付けておく。既定は aoi@sample.invalid）。
+//   node siterec.mjs <出力フォルダ> <発明のID> [--every N] [--only find,price] [--base http://127.0.0.1:8798] [--model 品番の名前] [--talk] [--creator メール]
 import { Browser, sleep } from "file:///C:/Users/swgb1/.claude/skills/design-taste-frontend/scripts/lib/cdp.mjs";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
@@ -14,6 +16,8 @@ const ONLY = opt("--only")?.split(",") ?? null;
 /** 編集の場面で選んだ品番（この品番の今の価格を調べる）。 */
 const MODEL = opt("--model") ?? "小型カメラ";
 const BASE = opt("--base") ?? "http://127.0.0.1:8798";
+const TALK = process.argv.includes("--talk");
+const CREATOR = opt("--creator") ?? "aoi@sample.invalid";
 // どれも 2100×844 の動画にする。見つける・採用の場面は画面の幅 1920 px（試作品の 3D と名前、採用の画面が一度に入る）、
 // 字を読ませる 確かめる・価格 の場面は 1440 px（ノートパソコンの大きさ。字が 3 割大きく写る）。切り替えは場面が変わる所
 let W = 1920, H = 772, DSF = 2100 / 1920;
@@ -192,9 +196,30 @@ async function typeText(t, perChar = 2) {
   for (const ch of t) { await p.send("Input.insertText", { text: ch }); await step(perChar); }
 }
 
-async function login() {
-  const st = await p.eval(`fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "nonomura@sample.invalid", password: "mihon-2026" }) }).then((r) => r.status)`);
+async function login(email = "nonomura@sample.invalid") {
+  const st = await p.eval(`fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: ${JSON.stringify(email)}, password: "mihon-2026" }) }).then((r) => r.status)`);
   if (st !== 200) throw new Error("login " + st);
+}
+
+/** やりとりの画面で、書く欄の下が画面の下に来るまで下げ、書いて「送る」を押し、送った言葉が出るまで待つ。 */
+async function writeAndSend(text) {
+  const form = await rect("form.compose");
+  await scrollTo(Math.max(0, Math.round(form.top + form.h - H + 16)), 1.2);
+  await sec(0.6);
+  const ta = await rect("form.compose textarea");
+  await moveTo(ta.x - ta.w * 0.25, ta.y, 0.7);
+  await click();
+  await sec(0.3);
+  await typeText(text, 2);
+  await sec(0.6);
+  const send = await rect("form.compose button", "送る");
+  await moveTo(send.x, send.y, 0.6);
+  await sec(0.25);
+  await click();
+  await until(`(document.querySelector('[data-slot="msgs"]')?.textContent || "").includes(${JSON.stringify(text.slice(0, 12))})`, 10, "message sent");
+  // 送った言葉が書く欄の上に見えるように、もう一度下げる
+  const f2 = await rect("form.compose");
+  await scrollTo(Math.max(0, Math.round(f2.top + f2.h - H + 16)), 0.6);
 }
 
 /** 新しい区切りを始める（chapter はこの区切りが属する工程。--only で選ぶ名前）。 */
@@ -253,8 +278,14 @@ try {
   await login();
   await nav(`${BASE}/inventions/${PUB}`, { settle: 3 });
   for (let i = 0; i < 20 && await p.eval(`document.body.textContent.includes("図を作っています")`); i++) { await sleep(400); await sec(0.2); }
+  // 動画の画面は低い（1440×579）ので、ページの上のままだと、縦に長い 3D の欄の真ん中にある試作品の下が切れる。
+  // 名前と試作品の全体が入るところまで少し下げてから撮り始める（試作品は欄の真ん中に立つ。下に 40 px ほどの余白）
+  const stageY = await p.eval(`(() => { const s = document.querySelector("[data-slot=board-first] .stage").getBoundingClientRect(); return Math.max(0, Math.round(s.top + scrollY + s.height / 2 + 125 - innerHeight)); })()`);
+  await p.eval(`window.scrollTo({ top: ${stageY}, behavior: "instant" })`);
+  console.log("check scroll", stageY);
+  await sec(0.5);
   begin("check");
-  await sec(1.0);
+  await sec(1.8); // 試作品の全体を見せてから下へ（重ねてつなぐ 0.5 秒のあと、1 秒ほど止めて見せる）
   const spec = await rect("[data-slot=board-spec]");
   await scrollTo(spec.top - 70, 1.4);
   await sec(1.6);
@@ -375,6 +406,49 @@ try {
     await nav(await p.eval("location.href"));
     await sec(2.0);
     mark("adopt");
+    await sec(0.4);
+    end();
+  }
+  if (TALK) {
+    const thread = await p.eval("location.pathname");
+    if (!thread.startsWith("/messages/")) throw new Error("not on the thread page: " + thread);
+    // ========== やりとり：開発者が、採用の理由の下に続けて発案者に書いて送る ==========
+    await setWidth(1440);
+    await nav(`${BASE}${thread}`, { settle: 1.5 });
+    {
+      const form = await rect("form.compose");
+      await p.eval(`window.scrollTo({ top: ${Math.max(0, Math.round(form.top + form.h - H + 16 - H * 0.35))}, behavior: "instant" })`);
+    }
+    await sec(0.3);
+    begin("talk");
+    await sec(0.9);
+    await writeAndSend("実験の数字を見ました。まず試作品を1つ作ってみたいので、打ち合わせの日を相談させてください。");
+    await sec(1.8);
+    mark("talk");
+    await sec(0.4);
+    end();
+    // ========== 返事：発案者がログインし、お知らせから開いて返事を送る ==========
+    await p.eval(`fetch("/api/logout", { method: "POST" }).then((r) => r.status)`);
+    await nav(`${BASE}/`);
+    await login(CREATOR);
+    await nav(`${BASE}/notifications`, { settle: 1.5 });
+    await until(`!!document.querySelector("[data-slot=list] a.th-item")`, 10, "notifications");
+    begin("reply");
+    await sec(1.2);
+    const item = await p.eval(`(() => { const a = [...document.querySelectorAll("[data-slot=list] a.th-item")]; const e = a.find((x) => x.textContent.includes("返事が届きました")) || a.find((x) => x.textContent.includes("採用しました")); if (!e) return null; const b = e.querySelector("b").getBoundingClientRect(); return { x: b.left + Math.min(b.width * 0.4, 260), y: b.top + b.height / 2 }; })()`);
+    if (!item) throw new Error("no notification");
+    await moveTo(item.x, item.y, 0.9);
+    await sec(0.4);
+    const navDone = new Promise((r) => { const off = b.on(p.sessionId, "Page.loadEventFired", () => { off(); r(); }); setTimeout(r, 15000); });
+    await click();
+    await navDone;
+    await sleep(300);
+    await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: mouse.x, y: mouse.y });
+    await until(`!!document.querySelector("form.compose")`, 10, "thread page");
+    await sec(1.2);
+    await writeAndSend("ありがとうございます。ぜひお願いします。来週の平日の夕方なら、いつでも大丈夫です。");
+    await sec(2.0);
+    mark("reply");
     await sec(0.4);
     end();
   }

@@ -1,0 +1,64 @@
+{
+ "lab": {
+  "duration": 132.767,
+  "chapters": [
+   {
+    "key": "ask",
+    "end": 9.533
+   },
+   {
+    "key": "build",
+    "end": 29.567
+   },
+   {
+    "key": "edit",
+    "end": 43.4
+   },
+   {
+    "key": "trial",
+    "end": 72.467
+   },
+   {
+    "key": "test",
+    "end": 87.933
+   },
+   {
+    "key": "fix",
+    "end": 115.833
+   },
+   {
+    "key": "publish",
+    "end": 132.167
+   }
+  ]
+ },
+ "lib": {
+  "duration": 79.1,
+  "chapters": [
+   {
+    "key": "find",
+    "end": 9.567
+   },
+   {
+    "key": "check",
+    "end": 23.467
+   },
+   {
+    "key": "price",
+    "end": 38.967
+   },
+   {
+    "key": "adopt",
+    "end": 53.733
+   },
+   {
+    "key": "talk",
+    "end": 64.6
+   },
+   {
+    "key": "reply",
+    "end": 78.7
+   }
+  ]
+ }
+}

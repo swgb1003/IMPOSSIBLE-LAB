@@ -4,6 +4,7 @@
 // 操作の録画（video[data-ends]）は 1 本の動画を工程に分け、→ 1 回ごとに 1 工程ずつ流して、工程の終わりで止める。
 // 確認用の指定：?p=3（3枚目）&s=1（段）&t=5（3D の時刻を 5 秒に止める）&still（文字の動きを最後の姿で止める）&edit（編集モードで開く）
 import "./deck.css";
+import { folioOf } from "./folio.js";
 import { World } from "./world.js";
 import { runPresenter } from "./presenter.js";
 import { setupExtras } from "./extras.js";
@@ -54,7 +55,7 @@ function runDeck() {
       if (s.dataset.folio === "off") return;
       let f = s.querySelector(":scope > .folio");
       if (!f) { f = document.createElement("div"); f.className = "folio"; s.append(f); }
-      f.textContent = `${i + 1} / ${slides.length}`;
+      f.textContent = folioOf(slides, i);
     });
   }
   numberFolios();
@@ -195,7 +196,7 @@ function runDeck() {
     const n = slides[idx]?.querySelector(".notes");
     notesPanel.innerHTML = "";
     const b = document.createElement("b");
-    b.textContent = `${idx + 1} / ${slides.length}`;
+    b.textContent = folioOf(slides, idx);
     const p = document.createElement("div");
     p.textContent = n ? n.textContent.trim() : "";
     notesPanel.append(b, p);
